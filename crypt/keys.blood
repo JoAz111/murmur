@@ -1,0 +1,42 @@
+/// Pairs of keys, as every part of WhatsApp's encryption uses them.
+namespace crypt
+
+/// Comes before a public key that Signal sends, and says which kind it is.
+pub const KEY_KIND: u8 = 5
+pub const PUBLIC_BYTES: u64 = 33
+
+/// It has no `Show` on purpose, so that nobody prints the private one by mistake.
+@derive(Copy)
+pub struct KeyPair { pub private: [u8; 32], pub public: [u8; 32] }
+
+/// The pair that belongs to 32 random bytes.
+pub fn key_pair(random: [u8; 32]) -> KeyPair {
+    let private = random
+    // The bits that Curve25519 fixes. They are stored fixed, as the phone stores them.
+    private[0] = private[0] & 248
+    private[31] = (private[31] & 127) | 64
+    let public = std.crypto.x25519_public(private)
+    assert public != private
+    assert private[31] >= 64
+    KeyPair { private, public }
+}
+
+/// A public key as Signal sends it: its kind, and then the key.
+pub fn to_public_bytes(public: [u8; 32]) -> Vec<u8> ensures { r => r.len() == PUBLIC_BYTES } {
+    let bytes = Vec.with_capacity<u8>(PUBLIC_BYTES)
+    bytes.push(KEY_KIND)
+    assert bytes.len() == 1
+    bytes.push_bytes(public)
+    bytes
+}
+
+/// Reads what [[to_public_bytes]] writes.
+pub fn from_public_bytes(bytes: [u8]) -> Option<[u8; 32]> {
+    if bytes.len != PUBLIC_BYTES { return .None }
+    if bytes[0] != KEY_KIND { return .None }
+    let public: [u8; 32] = [0; 32]
+    for i in 0..32 { public[i] = bytes[i + 1] }
+    assert public[0] == bytes[1]
+    assert public[31] == bytes[32]
+    .Some(public)
+}

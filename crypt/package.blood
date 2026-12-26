@@ -1,0 +1,7 @@
+/// Keys, sessions, and what they encrypt. Pure: whoever calls brings the randomness and the clock.
+Package {
+    name: "crypt"
+    version: "0.0.1"
+    caps: []
+    deps: [Dep { name: "cipher", caps: [] }]
+}

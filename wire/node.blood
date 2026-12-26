@@ -1,0 +1,68 @@
+/// What travels between WhatsApp and us, once it is decrypted: a tree of nodes, like XML.
+namespace wire
+
+pub const NODE_DEPTH_MAX: u64 = 32
+
+@derive(Eq, Show)
+pub enum Value {
+    Text { text: str }
+    Address { address: Address }
+}
+
+@derive(Eq, Show)
+pub struct Attribute { pub key: str, pub value: Value }
+
+@derive(Eq, Show)
+pub enum Content {
+    Nothing
+    Text { text: str }
+    Bytes { bytes: Vec<u8> }
+    Nodes { nodes: Vec<Node> }
+}
+
+@derive(Eq, Show)
+pub struct Node {
+    pub tag: str
+    pub attributes: Vec<Attribute> = []
+    pub content: Content
+}
+
+/// The attribute `key` as text, whichever way it was sent.
+pub fn Node.attribute(node: Node, key: str) -> Option<str> {
+    assert !node.tag.is_empty()
+    assert !key.is_empty()
+    for a in node.attributes {
+        if a.key != key { continue }
+        return match a.value {
+            .Text { text } => .Some(text.clone())
+            .Address { address } => .Some(address.text())
+        }
+    }
+    .None
+}
+
+/// The attribute `key` as an address, whichever way it was sent.
+pub fn Node.address(node: Node, key: str) -> Option<Address> {
+    assert !node.tag.is_empty()
+    assert !key.is_empty()
+    for a in node.attributes {
+        if a.key != key { continue }
+        return match a.value {
+            .Text { text } => parse_address(text)
+            .Address { address } => .Some(address.clone())
+        }
+    }
+    .None
+}
+
+/// The first node inside with this tag.
+pub fn Node.child(node: Node, tag: str) -> Option<Node> {
+    assert !tag.is_empty()
+    assert !node.tag.is_empty()
+    let .Nodes { nodes } = node.content else { return .None }
+    for n in nodes {
+        assert !n.tag.is_empty()
+        if n.tag == tag { return .Some(n.clone()) }
+    }
+    .None
+}

@@ -1,0 +1,198 @@
+/// Everything the window knows. What should happen outside goes into `outbox` as an [[Effect]],
+/// and the answer comes back as [[News]]. This is the seam between the window, storage and
+/// WhatsApp.
+namespace core.state
+
+/// The window empties the outbox many times a second. More than this is a mistake in our code.
+pub const OUTBOX_COUNT_MAX: u64 = 1_024
+pub const QUERY_BYTES_MAX: u64 = 256
+pub const HITS_COUNT_MAX: u64 = 100
+
+/// What someone can switch on and off for a chat.
+@derive(Copy, Eq, Show)
+pub enum Switch { Pin, Mute, Archive, Unread }
+
+/// What the person at the window did.
+@derive(Eq, Show)
+pub enum Msg {
+    /// To the next chat, or the one before.
+    Step { is_down: bool }
+    Open { chat: wire.Address }
+    Close
+    /// The window came to the front, or went behind another.
+    Focus { is_focused: bool }
+    /// The whole text in the field, after each change.
+    Draft { text: str }
+    /// Sends the draft. The window makes `id` from randomness.
+    Send { id: str }
+    /// Tries again to send a message that failed.
+    Retry { id: str }
+    Toggle { chat: wire.Address, switch: Switch }
+    ShowOlder
+    /// The whole text in the search field. Empty ends the search.
+    Search { query: str }
+    ShowArchived { is_shown: bool }
+    /// Asks for a code to link with, for this phone number.
+    Link { phone: str }
+}
+
+/// What the outside is asked to do. Each one can be asked twice without harm.
+@derive(Eq, Show)
+pub enum Effect {
+    /// Everything that storage has about the chats.
+    LoadChats
+    /// The newest messages of a chat, or the newest before the message `before`.
+    LoadMessages { chat: wire.Address, visit: u64, before: Option<str> }
+    /// Stores the message, sends it, and tells how far it comes.
+    Send { chat: wire.Address, message: core.chat.Message }
+    /// Tells our other devices and the sender that everything up to this message was read.
+    MarkRead { chat: wire.Address, until: str }
+    /// Stores the chat as it is now, and tells our other devices.
+    Store { chat: core.chat.Chat }
+    Search { visit: u64, query: str }
+    Link { phone: str }
+}
+
+/// Where we stand with WhatsApp.
+@derive(Eq, Show)
+pub enum Connection {
+    Starting
+    /// No account yet, or our account was unlinked on the phone.
+    Unlinked
+    /// To be typed on the phone.
+    Linking { code: str }
+    LinkFailed { why: LinkFailure }
+    Connecting
+    Online
+    Offline
+}
+
+@derive(Copy, Eq, Show)
+pub enum LinkFailure { BadNumber, Expired, Refused, NoNetwork }
+
+@derive(Eq, Show)
+pub struct Hit { pub chat: wire.Address, pub message: core.chat.Message }
+
+/// What the outside answers or reports. It may be late, twice, out of order, or about nothing that
+/// we know.
+@derive(Eq, Show)
+pub enum News {
+    Clock { now: core.chat.Second }
+    Connection { connection: Connection }
+    /// All chats, as storage has them.
+    Chats { chats: Vec<core.chat.Chat> }
+    /// An answer to `LoadMessages`.
+    Messages { visit: u64, messages: Vec<core.chat.Message>, has_older: bool }
+    MessagesFailed { visit: u64 }
+    /// A new message, or a new version of one, from WhatsApp or from another device of ours.
+    /// `name` is what a chat that we do not know yet is called. `is_new` tells whether storage had
+    /// never seen it: a change to an older one is not new.
+    Arrived { chat: wire.Address, name: str, message: core.chat.Message, is_new: bool }
+    Delivery { chat: wire.Address, id: str, delivery: core.chat.Delivery }
+    /// The chat was read on another device of ours.
+    ReadElsewhere { chat: wire.Address }
+    Found { visit: u64, hits: Vec<Hit> }
+}
+
+@derive(Copy, Eq, Show) pub enum Load { Waiting, Ready, Failed }
+
+/// The chat that is open.
+@derive(Eq, Show)
+pub struct Conversation {
+    pub chat: wire.Address
+    /// Tells a late answer for an earlier chat from the one we wait for.
+    pub visit: u64
+    pub load: Load = .Waiting
+    /// The oldest first.
+    pub messages: Vec<core.chat.Message> = []
+    pub has_older: bool = false
+    pub is_loading_older: bool = false
+}
+
+@derive(Eq, Show)
+pub struct Search {
+    pub query: str
+    pub visit: u64
+    pub load: Load = .Waiting
+    /// Messages. The chats whose names fit are in [[State.visible]].
+    pub hits: Vec<Hit> = []
+}
+
+pub struct State {
+    pub now: core.chat.Second
+    pub connection: Connection = .Starting
+    pub load: Load = .Waiting
+    /// Pinned ones first, and then the newest.
+    pub chats: Vec<core.chat.Chat> = []
+    pub open: Option<Conversation> = .None
+    pub search: Option<Search> = .None
+    pub shows_archived: bool = false
+    pub is_focused: bool = true
+    /// Counts what was asked, so that a late answer is recognized.
+    pub visit: u64 = 0
+    pub outbox: Vec<Effect> = []
+}
+
+pub fn State.start(now: core.chat.Second) -> State {
+    let s = State { now }
+    send(mut s, .LoadChats)
+    assert s.outbox.len() == 1
+    assert s.chats.is_empty()
+    s
+}
+
+/// The only way into the outbox.
+priv fn send(mut s: State, move effect: Effect) {
+    assert s.outbox.len() < OUTBOX_COUNT_MAX
+    s.outbox.push(effect)
+    assert !s.outbox.is_empty()
+}
+
+/// A number for a question whose answer may come late.
+priv fn next_visit(mut s: State) -> u64 {
+    assert s.visit < std.u64.MAX
+    s.visit += 1
+    assert s.visit > 0
+    s.visit
+}
+
+/// The place of a chat in `chats`.
+pub fn State.find(s: State, chat: wire.Address) -> Option<u64> {
+    assert s.chats.len() <= core.chat.CHATS_COUNT_MAX
+    for i in 0..s.chats.len() { if s.chats[i].address == chat { return .Some(i) } }
+    .None
+}
+
+/// The places in `chats` of what the list shows, in its order.
+pub fn State.visible(s: State) -> Vec<u64> {
+    let query = if s.search is .Some(search) { search.query.lower() } else { "" }
+    assert query.len() <= QUERY_BYTES_MAX * 3 // Lower case can take more bytes.
+    let shown = [i for i in 0..s.chats.len() if shows(s, s.chats[i], query)]
+    assert shown.len() <= s.chats.len()
+    shown
+}
+
+/// A search looks through the archive too.
+priv fn shows(s: State, chat: core.chat.Chat, query: str) -> bool {
+    if query.is_empty() { return chat.is_archived == s.shows_archived }
+    chat.name.lower().contains(query)
+}
+
+/// How many chats have something new, for the icon in the Dock.
+pub fn State.unread_count(s: State) -> u64 {
+    assert s.chats.len() <= core.chat.CHATS_COUNT_MAX
+    let count: u64 = 0
+    for c in s.chats { if c.is_unread() && !c.is_muted && !c.is_archived { count += 1 } }
+    assert count <= s.chats.len()
+    count
+}
+
+/// Everything that is always true, whatever arrives in whatever order.
+pub fn State.is_sound(s: State) -> bool {
+    if s.chats.len() > core.chat.CHATS_COUNT_MAX { return false }
+    if s.outbox.len() > OUTBOX_COUNT_MAX { return false }
+    if s.search is .Some(search) && search.query.is_empty() { return false }
+    let .Some(open) = s.open else { return true }
+    if open.messages.len() > core.chat.MESSAGES_COUNT_MAX { return false }
+    s.find(open.chat).is_some()
+}

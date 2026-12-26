@@ -1,0 +1,211 @@
+/// How the state takes in what storage and WhatsApp say. None of it is trusted: it may be late,
+/// twice, out of order, or too much.
+namespace core.state
+
+pub fn receive(mut s: State, move news: News) {
+    assert s.is_sound()
+    match move news {
+        .Clock { now } => s.now = now
+        .Connection { connection } => s.connection = connection
+        .Chats { chats } => take_chats(mut s, chats)
+        .Messages { visit, messages, has_older } => {
+            take_messages(mut s, visit, messages, has_older)
+            mark_open_read(mut s)
+        }
+        .MessagesFailed { visit } => fail_messages(mut s, visit)
+        .Arrived { chat, name, message, is_new } => arrive(mut s, chat, name, message, is_new)
+        .Delivery { chat, id, delivery } => deliver(mut s, chat, id, delivery)
+        .ReadElsewhere { chat } => if s.find(chat) is .Some(at) {
+            s.chats[at].unread_count = 0
+            s.chats[at].is_marked_unread = false
+        }
+        .Found { visit, hits } => take_hits(mut s, visit, hits)
+    }
+    assert s.is_sound()
+}
+
+/// Pinned ones first, and then the newest. Those that are equal keep their places.
+priv fn sort(mut s: State) {
+    s.chats.sort_by { a, b =>
+        if a.is_pinned != b.is_pinned {
+            if a.is_pinned { std.Ordering.Less } else { std.Ordering.Greater }
+        } else { b.active_at().cmp(a.active_at()) }
+    }
+    for i in 1..s.chats.len() {
+        let (above, below) = (s.chats[i - 1].is_pinned, s.chats[i].is_pinned)
+        assert above || !below
+        if above == below { assert s.chats[i - 1].active_at() >= s.chats[i].active_at() }
+    }
+}
+
+/// Storage answers once, at the start. What arrived before that is newer, and stays.
+priv fn take_chats(mut s: State, move chats: Vec<core.chat.Chat>) {
+    for chat in move chats {
+        if s.chats.len() == core.chat.CHATS_COUNT_MAX { break }
+        if s.find(chat.address).is_none() { s.chats.push(chat) }
+    }
+    s.load = .Ready
+    sort(mut s)
+    assert s.load is .Ready
+    assert s.chats.len() <= core.chat.CHATS_COUNT_MAX
+}
+
+priv fn take_messages(
+    mut s: State,
+    visit: u64,
+    move messages: Vec<core.chat.Message>,
+    has_older: bool,
+) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    if c.visit == visit {
+        for m in move messages { if m.is_sound() { insert(mut c.messages, m) } }
+        assert c.messages.len() <= core.chat.MESSAGES_COUNT_MAX
+        c.has_older = has_older
+        c.load = .Ready
+        c.is_loading_older = false
+    }
+    s.open = .Some(c)
+    assert s.open.is_some()
+}
+
+priv fn fail_messages(mut s: State, visit: u64) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    if c.visit == visit {
+        // Those that are there stay readable when only the older ones fail.
+        if c.load is .Waiting { c.load = .Failed }
+        assert !(c.load is .Waiting)
+        c.is_loading_older = false
+    }
+    s.open = .Some(c)
+    assert s.open.is_some()
+}
+
+/// Puts a message in its place, or a new version over the one with the same id. When there are too
+/// many, the oldest goes: storage still has it.
+priv fn insert(mut messages: Vec<core.chat.Message>, move message: core.chat.Message) {
+    assert messages.len() <= core.chat.MESSAGES_COUNT_MAX
+    let place = messages.len()
+    for i in 0..messages.len() {
+        if messages[i].id == message.id {
+            messages[i] = newer_version(messages[i], message)
+            return
+        }
+        if place == messages.len() && core.chat.is_later(messages[i], message) { place = i }
+    }
+    if place > 0 { assert core.chat.is_later(message, messages[place - 1]) }
+    try { messages.insert(place, message)? } catch { std.NotFound { .. } => assert false }
+    if messages.len() > core.chat.MESSAGES_COUNT_MAX {
+        try { messages.remove(0)? } catch { std.NotFound { .. } => assert false }
+    }
+    assert messages.len() <= core.chat.MESSAGES_COUNT_MAX
+}
+
+/// `next`, but at the time of `old`, and never less delivered than it was.
+priv fn newer_version(old: core.chat.Message, next: core.chat.Message) -> core.chat.Message {
+    assert old.id == next.id
+    let author = if old.author is .Me { delivery } && next.author is .Me { delivery: arrived } {
+        core.chat.Author.Me { delivery: further(delivery, arrived) }
+    } else { old.author.clone() }
+    assert (author is .Me { .. }) == (old.author is .Me { .. })
+    // What was deleted stays deleted, also when the first version comes late.
+    let is_deleted = old.content is .Deleted
+    let content = if is_deleted { core.chat.Content.Deleted } else { next.content.clone() }
+    core.chat.Message { id: old.id.clone(), author, sent_at: old.sent_at, content }
+}
+
+/// Deliveries come out of order. A failure only counts for what has not left yet.
+priv fn further(old: core.chat.Delivery, next: core.chat.Delivery) -> core.chat.Delivery {
+    if old is .Waiting && next is .Failed { return next }
+    let result = if next.rank() > old.rank() { next } else { old }
+    assert result.rank() >= old.rank()
+    assert result.rank() >= next.rank()
+    result
+}
+
+priv fn arrive(
+    mut s: State,
+    chat: wire.Address,
+    move name: str,
+    move message: core.chat.Message,
+    is_new: bool,
+) {
+    if !message.is_sound() { return }
+    if s.find(chat).is_none() {
+        if s.chats.len() == core.chat.CHATS_COUNT_MAX { return }
+        s.chats.push(core.chat.Chat { address: chat.clone(), name })
+    }
+    let is_theirs = message.author is .Other { .. }
+    take_message(mut s, chat, message)
+    let .Some(at) = s.find(chat) else { return }
+    assert s.chats[at].last.is_some()
+    if is_new && is_theirs {
+        s.chats[at].unread_count += 1
+        assert s.chats[at].is_unread()
+    }
+    if s.open is .Some(c) && c.chat == chat { mark_open_read(mut s) }
+}
+
+/// Puts a message into the list, and into the chat if it is open.
+priv fn take_message(mut s: State, chat: wire.Address, move message: core.chat.Message) {
+    let .Some(at) = s.find(chat) else { return }
+    assert message.is_sound()
+    refresh_last(mut s, at, message)
+    if Option.take(mut s.open) is .Some(c) {
+        if c.chat == chat { insert(mut c.messages, message) }
+        s.open = .Some(c)
+    }
+    sort(mut s)
+    assert s.find(chat).is_some()
+}
+
+/// Shows `message` in the list, if it is the newest of its chat or a new version of that one.
+priv fn refresh_last(mut s: State, at: u64, message: core.chat.Message) {
+    assert at < s.chats.len()
+    let .Some(last) = s.chats[at].last else {
+        s.chats[at].last = .Some(message.clone())
+        return
+    }
+    if last.id == message.id {
+        s.chats[at].last = .Some(newer_version(last, message))
+    } else if core.chat.is_later(message, last) {
+        s.chats[at].last = .Some(message.clone())
+    }
+    assert s.chats[at].last.is_some()
+}
+
+priv fn deliver(mut s: State, chat: wire.Address, id: str, delivery: core.chat.Delivery) {
+    let .Some(at) = s.find(chat) else { return }
+    assert s.chats[at].address == chat
+    if s.chats[at].last is .Some(last) && last.id == id {
+        s.chats[at].last = .Some(delivered(last, delivery))
+    }
+    let .Some(c) = Option.take(mut s.open) else { return }
+    if c.chat == chat {
+        assert c.visit <= s.visit
+        for i in 0..c.messages.len() {
+            if c.messages[i].id == id { c.messages[i] = delivered(c.messages[i], delivery) }
+        }
+    }
+    s.open = .Some(c)
+    assert s.open.is_some()
+}
+
+priv fn delivered(message: core.chat.Message, next: core.chat.Delivery) -> core.chat.Message {
+    assert !message.id.is_empty()
+    let .Me { delivery } = message.author else { return message.clone() }
+    let author: core.chat.Author = .Me { delivery: further(delivery, next) }
+    assert author is .Me { .. }
+    core.chat.Message { author, ..message.clone() }
+}
+
+priv fn take_hits(mut s: State, visit: u64, move hits: Vec<Hit>) {
+    let .Some(search) = Option.take(mut s.search) else { return }
+    if search.visit == visit {
+        hits.truncate(HITS_COUNT_MAX)
+        assert hits.len() <= HITS_COUNT_MAX
+        search.hits = hits
+        search.load = .Ready
+    }
+    s.search = .Some(search)
+    assert s.search.is_some()
+}

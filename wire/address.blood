@@ -1,0 +1,108 @@
+/// Who or where a message goes to. WhatsApp calls this a JID, and writes it as text like
+/// `user:device@server`. Ported from `wacore/binary/src/jid.rs` in whatsapp-rust v0.9.0.
+namespace wire
+
+/// Far longer than any real one.
+pub const USER_BYTES_MAX: u64 = 128
+
+/// What kind of address it is.
+@derive(Copy, Eq, Show)
+pub enum Server {
+    /// A phone number.
+    Phone
+    /// An account by its hidden number, which tells nobody the phone number.
+    Hidden
+    Group
+    Broadcast
+    Channel
+    /// The first two again, for a business that lets Meta run its phone.
+    HostedPhone
+    HostedHidden
+    Messenger
+    Interop
+    Bot
+    Call
+}
+
+pub const SERVERS: [(Server, str); 11] = [
+    (.Phone, "s.whatsapp.net"),
+    (.Hidden, "lid"),
+    (.Group, "g.us"),
+    (.Broadcast, "broadcast"),
+    (.Channel, "newsletter"),
+    (.HostedPhone, "hosted"),
+    (.HostedHidden, "hosted.lid"),
+    (.Messenger, "msgr"),
+    (.Interop, "interop"),
+    (.Bot, "bot"),
+    (.Call, "call"),
+]
+
+pub fn Server.text(server: Server) -> str {
+    for row in SERVERS {
+        assert !row.1.is_empty()
+        if row.0 == server { return row.1.clone() }
+    }
+    assert false
+    ""
+}
+
+@derive(Eq, Show)
+pub struct Address {
+    /// Empty when the server itself is meant.
+    pub user: str
+    pub server: Server
+    /// One of the devices of an account. 0 is the phone, or the account as a whole.
+    pub device: u16 = 0
+}
+
+/// The account, without the device.
+pub fn Address.account(address: Address) -> Address ensures { r => r.device == 0 } {
+    assert address.user.len() <= USER_BYTES_MAX
+    let server: Server = match address.server {
+        .HostedPhone => .Phone
+        .HostedHidden => .Hidden
+        other => other
+    }
+    Address { user: address.user.clone(), server }
+}
+
+pub fn Address.text(address: Address) -> str {
+    let server = address.server.text()
+    assert !server.is_empty()
+    assert address.user.len() <= USER_BYTES_MAX
+    if address.user.is_empty() { return server }
+    if address.device == 0 { return "${address.user}@$server" }
+    "${address.user}:${address.device}@$server"
+}
+
+/// Reads what [[Address.text]] writes. Anything else is no address.
+pub fn parse_address(text: str) -> Option<Address> {
+    let at = text.find("@") ?? return server_alone(text)
+    assert at < text.len()
+    let .Some(server) = find_server(text[at + 1..text.len()]) else { return .None }
+    let user: view str = text[0..at]
+    if user.len() == 0 || user.len() > USER_BYTES_MAX { return .None }
+    let colon = user.find(":") ?? return .Some(Address { user: user.to_owned(), server })
+    assert colon < user.len()
+    if colon == 0 { return .None }
+    let device = std.num.parse_u64(user[colon + 1..user.len()]) ?? return .None
+    if device > 65_535 { return .None }
+    assert user.len() <= USER_BYTES_MAX
+    .Some(Address { user: user[0..colon].clone(), server, device: device.to_u16() })
+}
+
+priv fn server_alone(text: str) -> Option<Address> {
+    assert !text.contains("@")
+    let .Some(server) = find_server(text) else { return .None }
+    assert server.text() == text || text == "c.us"
+    .Some(Address { user: "", server })
+}
+
+/// `c.us` is an older name for phone numbers. Taking both as one keeps one person from becoming
+/// two.
+priv fn find_server(text: str) -> Option<Server> {
+    if text == "c.us" { return .Some(.Phone) }
+    for row in SERVERS { if row.1 == text { return .Some(row.0) } }
+    .None
+}

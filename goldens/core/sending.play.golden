@@ -1,0 +1,90 @@
+> chats 1 2
+  asks for the chats
+  chat1
+  chat2
+> open 2
+  asks for messages of 2, visit 1, before now
+  chat1
+  chat2
+  open 2:
+> messages 1 all
+  chat1
+  chat2
+  open 2:
+> draft  hello there 
+  chat1
+  chat2 draft= hello there 
+  open 2:
+> send M1
+  asks to send 2 M1/1000/waiting/hello there
+  chat2 last=M1/1000/waiting/hello there
+  chat1
+  open 2: M1/1000/waiting/hello there
+> send M2
+  chat2 last=M1/1000/waiting/hello there
+  chat1
+  open 2: M1/1000/waiting/hello there
+> delivery 2 M1 read
+  chat2 last=M1/1000/read/hello there
+  chat1
+  open 2: M1/1000/read/hello there
+> delivery 2 M1 delivered
+  chat2 last=M1/1000/read/hello there
+  chat1
+  open 2: M1/1000/read/hello there
+> delivery 2 M1 failed
+  chat2 last=M1/1000/read/hello there
+  chat1
+  open 2: M1/1000/read/hello there
+> retry M1
+  chat2 last=M1/1000/read/hello there
+  chat1
+  open 2: M1/1000/read/hello there
+> clock 2000
+  chat2 last=M1/1000/read/hello there
+  chat1
+  open 2: M1/1000/read/hello there
+> draft again
+  chat2 draft=again last=M1/1000/read/hello there
+  chat1
+  open 2: M1/1000/read/hello there
+> send M3
+  asks to send 2 M3/2000/waiting/again
+  chat2 last=M3/2000/waiting/again
+  chat1
+  open 2: M1/1000/read/hello there M3/2000/waiting/again
+> delivery 2 M3 failed
+  chat2 last=M3/2000/failed/again
+  chat1
+  open 2: M1/1000/read/hello there M3/2000/failed/again
+> retry M3
+  asks to send 2 M3/2000/waiting/again
+  chat2 last=M3/2000/waiting/again
+  chat1
+  open 2: M1/1000/read/hello there M3/2000/waiting/again
+> delivery 2 M3 sent
+  chat2 last=M3/2000/sent/again
+  chat1
+  open 2: M1/1000/read/hello there M3/2000/sent/again
+> open 1
+  asks for messages of 1, visit 2, before now
+  chat2 last=M3/2000/sent/again
+  chat1
+  open 1:
+> delivery 2 M3 read
+  chat2 last=M3/2000/read/again
+  chat1
+  open 1:
+> messages 1 all X/1/-/wrong
+  chat2 last=M3/2000/read/again
+  chat1
+  open 1:
+> failed 2
+  chat2 last=M3/2000/read/again
+  chat1
+  open 1:
+> open 1
+  asks for messages of 1, visit 3, before now
+  chat2 last=M3/2000/read/again
+  chat1
+  open 1:

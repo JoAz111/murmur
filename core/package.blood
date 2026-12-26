@@ -1,0 +1,7 @@
+/// What the chats hold and how they change. Pure: it asks for what it needs, and hears back.
+Package {
+    name: "core"
+    version: "0.0.1"
+    caps: []
+    deps: [Dep { name: "wire", caps: [] }]
+}

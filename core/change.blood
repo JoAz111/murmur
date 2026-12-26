@@ -1,0 +1,172 @@
+/// How the state answers what the person at the window does.
+namespace core.state
+
+pub fn update(mut s: State, move msg: Msg) {
+    assert s.is_sound()
+    match move msg {
+        .Step { is_down } => step(mut s, is_down)
+        .Open { chat } => open(mut s, chat)
+        .Close => s.open = .None
+        .Focus { is_focused } => {
+            s.is_focused = is_focused
+            mark_open_read(mut s)
+        }
+        .Draft { text } => draft(mut s, text)
+        .Send { id } => send_draft(mut s, id)
+        .Retry { id } => retry(mut s, id)
+        .Toggle { chat, switch } => toggle(mut s, chat, switch)
+        .ShowOlder => show_older(mut s)
+        .Search { query } => search(mut s, query)
+        .ShowArchived { is_shown } => s.shows_archived = is_shown
+        .Link { phone } => send(mut s, .Link { phone })
+    }
+    assert s.is_sound()
+}
+
+/// Opens the chat below or above the open one. It stops at both ends.
+priv fn step(mut s: State, is_down: bool) {
+    let shown = s.visible()
+    if shown.is_empty() { return }
+    let next: u64 = 0
+    if s.open is .Some(conversation) {
+        for i in 0..shown.len() {
+            if s.chats[shown[i]].address != conversation.chat { continue }
+            next = if is_down { std.num.min(i + 1, shown.len() - 1) } else { i.saturating_sub(1) }
+        }
+    }
+    assert next < shown.len()
+    let chat = s.chats[shown[next]].address.clone()
+    open(mut s, chat)
+    assert s.open.is_some()
+}
+
+priv fn open(mut s: State, chat: wire.Address) {
+    if s.find(chat).is_none() { return }
+    // What is already open stays as it is, unless it did not load.
+    if s.open is .Some(c) && c.chat == chat && !(c.load is .Failed) { return }
+    let visit = next_visit(mut s)
+    s.open = .Some(Conversation { chat: chat.clone(), visit })
+    send(mut s, .LoadMessages { chat: chat.clone(), visit, before: .None })
+    assert visit == s.visit
+    assert s.open.is_some()
+}
+
+/// A chat counts as read once its messages are there and the window is in front, not before.
+priv fn mark_open_read(mut s: State) {
+    if !s.is_focused { return }
+    let .Some(conversation) = s.open else { return }
+    if !(conversation.load is .Ready) { return }
+    let chat = conversation.chat.clone()
+    let .Some(at) = s.find(chat) else { return }
+    assert s.chats[at].address == chat
+    if !s.chats[at].is_unread() { return }
+    let has_new = s.chats[at].unread_count > 0
+    s.chats[at].unread_count = 0
+    s.chats[at].is_marked_unread = false
+    if has_new && s.chats[at].last is .Some(last) {
+        send(mut s, .MarkRead { chat, until: last.id.clone() })
+    } else {
+        send(mut s, .Store { chat: s.chats[at].clone() })
+    }
+    assert !s.chats[at].is_unread()
+    assert !s.outbox.is_empty()
+}
+
+/// The place in `chats` of the chat that is open.
+priv fn place_of_open(s: State) -> Option<u64> {
+    let .Some(conversation) = s.open else { return .None }
+    assert conversation.visit <= s.visit
+    let at = s.find(conversation.chat)
+    assert at.is_some()
+    at
+}
+
+priv fn draft(mut s: State, move text: str) {
+    let .Some(at) = place_of_open(s) else { return }
+    assert at < s.chats.len()
+    if text.len() > core.chat.TEXT_BYTES_MAX { return }
+    s.chats[at].draft = text
+    assert s.chats[at].draft.len() <= core.chat.TEXT_BYTES_MAX
+}
+
+priv fn send_draft(mut s: State, id: str) {
+    let .Some(at) = place_of_open(s) else { return }
+    let text = s.chats[at].draft.trim().clone()
+    if text.is_empty() { return }
+    let message = core.chat.Message {
+        id: id.clone(),
+        author: .Me { delivery: .Waiting },
+        sent_at: s.now,
+        content: .Text { text },
+    }
+    assert message.is_sound()
+    assert message.author is .Me { delivery: .Waiting }
+    s.chats[at].draft = ""
+    let chat = s.chats[at].address.clone()
+    take_message(mut s, chat, message.clone())
+    send(mut s, .Send { chat, message })
+    assert s.open.is_some()
+}
+
+priv fn retry(mut s: State, id: str) {
+    let .Some(conversation) = Option.take(mut s.open) else { return }
+    let chat = conversation.chat.clone()
+    let again: Option<core.chat.Message> = .None
+    for i in 0..conversation.messages.len() {
+        if conversation.messages[i].id != id { continue }
+        if !(conversation.messages[i].author is .Me { delivery: .Failed }) { continue }
+        conversation.messages[i].author = .Me { delivery: .Waiting }
+        again = .Some(conversation.messages[i].clone())
+    }
+    s.open = .Some(conversation)
+    let .Some(message) = again else { return }
+    assert message.id == id
+    assert message.author is .Me { delivery: .Waiting }
+    if s.find(chat) is .Some(at) { refresh_last(mut s, at, message) }
+    send(mut s, .Send { chat, message })
+}
+
+priv fn toggle(mut s: State, chat: wire.Address, switch: Switch) {
+    let .Some(at) = s.find(chat) else { return }
+    match switch {
+        .Pin => s.chats[at].is_pinned = !s.chats[at].is_pinned
+        .Mute => s.chats[at].is_muted = !s.chats[at].is_muted
+        .Archive => s.chats[at].is_archived = !s.chats[at].is_archived
+        .Unread => {
+            let was_unread = s.chats[at].is_unread()
+            s.chats[at].is_marked_unread = !was_unread
+            s.chats[at].unread_count = 0
+            assert s.chats[at].is_unread() != was_unread
+        }
+    }
+    send(mut s, .Store { chat: s.chats[at].clone() })
+    sort(mut s)
+    assert s.find(chat).is_some()
+}
+
+priv fn show_older(mut s: State) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    let can_load = c.has_older && c.load is .Ready && !c.is_loading_older
+    let has_room = c.messages.len() < core.chat.MESSAGES_COUNT_MAX
+    if can_load && has_room && !c.messages.is_empty() {
+        assert c.visit <= s.visit
+        c.is_loading_older = true
+        let before: Option<str> = .Some(c.messages[0].id.clone())
+        send(mut s, .LoadMessages { chat: c.chat.clone(), visit: c.visit, before })
+    }
+    s.open = .Some(c)
+    assert s.open.is_some()
+}
+
+priv fn search(mut s: State, query: str) {
+    if query.is_empty() {
+        s.search = .None
+        return
+    }
+    if query.len() > QUERY_BYTES_MAX { return }
+    assert !query.is_empty()
+    let visit = next_visit(mut s)
+    s.search = .Some(Search { query: query.clone(), visit })
+    send(mut s, .Search { visit, query: query.clone() })
+    assert s.search.is_some()
+}

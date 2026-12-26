@@ -1,0 +1,16 @@
+start
+chats 1 2
+arrived 1 A/100/-/hey
+arrived 2 B/200/-/yo
+open 1
+messages 1 more Z/50/read/old A/100/-/hey
+arrived 1 C/90/-/late
+behind
+arrived 1 D/300/-/more
+front
+older
+older
+messages 1 all Y/40/-/first
+changed 1 D/300/-/!
+changed 1 D/300/-/more
+read-elsewhere 2

@@ -1,0 +1,21 @@
+chats 1 2
+open 2
+messages 1 all
+draft  hello there 
+send M1
+send M2
+delivery 2 M1 read
+delivery 2 M1 delivered
+delivery 2 M1 failed
+retry M1
+clock 2000
+draft again
+send M3
+delivery 2 M3 failed
+retry M3
+delivery 2 M3 sent
+open 1
+delivery 2 M3 read
+messages 1 all X/1/-/wrong
+failed 2
+open 1

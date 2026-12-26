@@ -1,0 +1,65 @@
+> arrived 3 A/100/-/early
+  asks for the chats
+  chat3 new=1 last=A/100/-/early
+> chats 1 2 3
+  chat3 new=1 last=A/100/-/early
+  chat1
+  chat2
+> pin 1
+  asks to store chat1 pinned
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+  chat2
+> archive 2
+  asks to store chat2 archived
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+> search CHAT2
+  asks to search CHAT2, visit 1
+  chat2 archived
+> found 1 2 H/5/-/old
+  chat2 archived
+  hit 2 H/5/-/old
+> search chat
+  asks to search chat, visit 2
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+  chat2 archived
+> found 1 2 H/5/-/old
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+  chat2 archived
+> search 
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+> unread 1
+  asks to store chat1 marked pinned
+  chat1 marked pinned
+  chat3 new=1 last=A/100/-/early
+> unread 1
+  asks to store chat1 pinned
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+> down
+  asks for messages of 1, visit 3, before now
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+  open 1:
+> down
+  asks for messages of 3, visit 4, before now
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+  open 3:
+> down
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+  open 3:
+> up
+  asks for messages of 1, visit 5, before now
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+  open 1:
+> open 7
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+  open 1:

@@ -20,6 +20,8 @@ priv fn answer(name: str, text: str) -> str fails { std.Malformed } {
     if name.ends_with(".opened") { return line_by_line(text) { line => describe_cbc_open(line)? }? }
     if name.ends_with(".sign") { return line_by_line(text) { line => describe_sign(line)? }? }
     if name.ends_with(".verify") { return line_by_line(text) { line => describe_verify(line)? }? }
+    if name.ends_with(".play") { return play(text) }
+    if name.ends_with(".address") { return line_by_line(text) { line => describe_address(line) } }
     if name.ends_with(".counts") { describe_budget(text) } else { describe_findings(text) }
 }
 
@@ -103,7 +105,9 @@ pub fn main() -> u8 {
         try {
             let o = cli.parse<Options>(std.os.args())?
             let tally = Tally {}
-            for folder in ["check", "cipher", "wire"] { run_folder(folder, o.update, mut tally)? }
+            for folder in ["check", "cipher", "core", "wire"] {
+                run_folder(folder, o.update, mut tally)?
+            }
             std.sys.Stdio.write_out("${tally.samples_count} samples, ${tally.wrong_count} wrong\n")?
             if tally.wrong_count == 0 && tally.samples_count > 0 { 0 } else { 1 }
         } catch {

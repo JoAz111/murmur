@@ -1,0 +1,172 @@
+/// Plays what a person does and what the outside says, one a line, and writes down after each line
+/// what the state asks for and what it shows. Chats are named by their number.
+namespace goldens
+
+priv fn play(text: str) -> str {
+    let s = core.state.State.start(1_000)
+    let out = ""
+    for line in text.lines() {
+        out.push("> $line\n")
+        if !play_line(mut s, line) { out.push("  what is that?\n") }
+        for effect in s.outbox { out.push("  asks ${show_effect(effect)}\n") }
+        s.outbox.clear()
+        out.push(show_state(s))
+    }
+    out
+}
+
+priv fn play_line(mut s: core.state.State, line: str) -> bool {
+    let w = line.split(" ")
+    let count = w.len()
+    let rest = if count > 1 { line[w[0].len() + 1..line.len()].clone() } else { "" }
+    match w[0] {
+        "start" => {}
+        "down" => core.state.update(mut s, .Step { is_down: true })
+        "up" => core.state.update(mut s, .Step { is_down: false })
+        "open" => core.state.update(mut s, .Open { chat: person(rest) })
+        "close" => core.state.update(mut s, .Close)
+        "front" => core.state.update(mut s, .Focus { is_focused: true })
+        "behind" => core.state.update(mut s, .Focus { is_focused: false })
+        "draft" => core.state.update(mut s, .Draft { text: rest })
+        "send" => core.state.update(mut s, .Send { id: rest })
+        "retry" => core.state.update(mut s, .Retry { id: rest })
+        "pin" => core.state.update(mut s, .Toggle { chat: person(rest), switch: .Pin })
+        "mute" => core.state.update(mut s, .Toggle { chat: person(rest), switch: .Mute })
+        "archive" => core.state.update(mut s, .Toggle { chat: person(rest), switch: .Archive })
+        "unread" => core.state.update(mut s, .Toggle { chat: person(rest), switch: .Unread })
+        "older" => core.state.update(mut s, .ShowOlder)
+        "search" => core.state.update(mut s, .Search { query: rest })
+        "clock" => core.state.receive(mut s, .Clock { now: second(rest) })
+        "chats" => core.state.receive(mut s, .Chats { chats: [stored(p) for p in rest.split(" ")] })
+        "read-elsewhere" => core.state.receive(mut s, .ReadElsewhere { chat: person(rest) })
+        "failed" => core.state.receive(mut s, .MessagesFailed { visit: number(rest) })
+        "messages" => play_messages(mut s, w)
+        "arrived" | "changed" => play_arrival(mut s, w)
+        "delivery" => play_delivery(mut s, w)
+        "found" => play_found(mut s, w)
+        _ => return false
+    }
+    true
+}
+
+/// `messages VISIT more|all MESSAGE...`
+priv fn play_messages(mut s: core.state.State, w: Vec<str>) {
+    let messages = [message(w[i]) for i in 3..w.len()]
+    let news: core.state.News = .Messages {
+        visit: number(w[1]), messages, has_older: w[2] == "more",
+    }
+    core.state.receive(mut s, news)
+}
+
+/// `arrived CHAT MESSAGE`, or `changed` for one that storage has already.
+priv fn play_arrival(mut s: core.state.State, w: Vec<str>) {
+    core.state.receive(mut s, .Arrived {
+        chat: person(w[1]), name: "chat${w[1]}", message: message(w[2]), is_new: w[0] == "arrived",
+    })
+}
+
+/// `delivery CHAT ID STATE`
+priv fn play_delivery(mut s: core.state.State, w: Vec<str>) {
+    core.state.receive(mut s, .Delivery {
+        chat: person(w[1]), id: w[2].clone(), delivery: delivery(w[3]),
+    })
+}
+
+/// `found VISIT CHAT MESSAGE`
+priv fn play_found(mut s: core.state.State, w: Vec<str>) {
+    let hit = core.state.Hit { chat: person(w[2]), message: message(w[3]) }
+    core.state.receive(mut s, .Found { visit: number(w[1]), hits: [hit] })
+}
+
+priv fn number(text: str) -> u64 { std.num.parse_u64(text) ?? 0 }
+
+priv fn second(text: str) -> core.chat.Second { core.chat.Second(number(text)) }
+
+priv fn person(user: str) -> wire.Address { wire.Address { user: user.clone(), server: .Phone } }
+
+priv fn stored(user: str) -> core.chat.Chat {
+    core.chat.Chat { address: person(user), name: "chat$user" }
+}
+
+priv fn delivery(name: str) -> core.chat.Delivery {
+    match name {
+        "failed" => .Failed
+        "sent" => .Sent
+        "delivered" => .Delivered
+        "read" => .Read
+        _ => .Waiting
+    }
+}
+
+/// `ID/SECOND/STATE/TEXT` for one of ours, and `ID/SECOND/-/TEXT` for one of theirs. The text `!`
+/// stands for a deleted message.
+priv fn message(text: str) -> core.chat.Message {
+    let p = text.split("/")
+    let author: core.chat.Author = if p[2] == "-" {
+        .Other { address: person("9"), name: "Nine" }
+    } else { .Me { delivery: delivery(p[2]) } }
+    let content: core.chat.Content = if p[3] == "!" { .Deleted } else {
+        .Text { text: p[3].clone() }
+    }
+    core.chat.Message { id: p[0].clone(), author, sent_at: second(p[1]), content }
+}
+
+priv fn show_message(m: core.chat.Message) -> str {
+    let from = match m.author {
+        .Me { delivery } => delivery.name().lower()
+        .Other { .. } => "-"
+    }
+    let what = match m.content {
+        .Text { text } => text.clone()
+        .Deleted => "!"
+        .Unknown => "?"
+    }
+    let at: u64 = m.sent_at
+    "${m.id}/$at/$from/$what"
+}
+
+priv fn show_effect(effect: core.state.Effect) -> str {
+    match effect {
+        .LoadChats => "for the chats"
+        .LoadMessages { chat, visit, before } => {
+            "for messages of ${chat.user}, visit $visit, before ${before ?? "now"}"
+        }
+        .Send { chat, message } => "to send ${chat.user} ${show_message(message)}"
+        .MarkRead { chat, until } => "to mark ${chat.user} as read until $until"
+        .Store { chat } => "to store ${show_chat(chat)}"
+        .Search { visit, query } => "to search $query, visit $visit"
+        .Link { phone } => "to link $phone"
+    }
+}
+
+priv fn show_chat(c: core.chat.Chat) -> str {
+    let out = c.name.clone()
+    if c.unread_count > 0 { out.push(" new=${c.unread_count}") }
+    if c.is_marked_unread { out.push(" marked") }
+    if c.is_pinned { out.push(" pinned") }
+    if c.is_muted { out.push(" muted") }
+    if c.is_archived { out.push(" archived") }
+    if !c.draft.is_empty() { out.push(" draft=${c.draft}") }
+    if c.last is .Some(m) { out.push(" last=${show_message(m)}") }
+    out
+}
+
+priv fn show_state(s: core.state.State) -> str {
+    let out = ""
+    for i in s.visible() { out.push("  ${show_chat(s.chats[i])}\n") }
+    if s.open is .Some(c) {
+        out.push("  open ${c.chat.user}:")
+        for m in c.messages { out.push(" ${show_message(m)}") }
+        out.push("\n")
+    }
+    if s.search is .Some(search) {
+        for hit in search.hits { out.push("  hit ${hit.chat.user} ${show_message(hit.message)}\n") }
+    }
+    out
+}
+
+/// An address, and who it belongs to.
+priv fn describe_address(line: str) -> str {
+    let .Some(address) = wire.parse_address(line) else { return "none" }
+    "${address.text()} of ${address.account().text()}"
+}

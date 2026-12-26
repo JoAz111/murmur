@@ -1,7 +1,7 @@
 # Architecture
 
-Draft 2, 26 December 2026. So far there is the check, the goldens, the frames of `wire`, and
-AES and signatures in `cipher`.
+Draft 2, 26 December 2026. So far there is the check, the goldens, AES and signatures
+in `cipher`, pairs of keys in `crypt`, frames, addresses and nodes in `wire`, and the state in `core`.
 
 ## Goals
 
@@ -46,13 +46,12 @@ app/              opens the window, joins everything together
   view/           what is drawn: chat list, conversation, search, settings, call
   outside/        network, storage and media files, and the invented WhatsApp for demos
   platform/       the Mac's own parts: microphone, camera, video, notifications, keychain
-core/
-  state/          the state, its Effects and its News
+core/ *           chats and messages, the state, its Effects and its News
 call/             signals, relay, sound, video
   voice/          the voice codec
-wire/ *           frames *, handshake, nodes, pairing
+wire/ *           frames *, addresses *, nodes *, handshake, pairing
   proto/          the Protobuf messages we use
-crypt/            sessions, groups, media, settings
+crypt/ *          keys *, sessions, groups, media, settings
 cipher/ *         AES in CBC mode, Signal's signatures: what Blood lacks
 goldens/ *        samples and their known answers, a folder for each package
 tools/
@@ -72,6 +71,24 @@ What may use what. `package.blood` holds everyone to it.
 | `call` | `wire`, `crypt` |
 | `core` | `wire`, `crypt`, `call` |
 | `app` | all of them, and the system |
+
+## The seams
+
+Where parts meet, one side can be right and the other too, and the whole still wrong. So one owner
+writes these, and whoever works on a part asks before changing them.
+
+| Seam | Between | In |
+|---|---|---|
+| `Msg` | the window and the state | `core/state.blood` |
+| `Effect`, `News` | the state, and storage and WhatsApp | `core/state.blood` |
+| `Chat`, `Message`, `Delivery` | everyone who shows, stores or sends | `core/chat.blood` |
+| `Node`, `Address` | the binary format, and all that talks through it | `wire/node.blood`, `wire/address.blood` |
+| `KeyPair` | the handshake, sessions and pairing | `crypt/keys.blood` |
+
+- The outside answers each `Effect` with `News`, and may be late, wrong or silent. The state copes.
+- Storage decides whether a message is new, since the state only remembers what is on screen.
+- A message counts as read when its chat is open and the window is in front.
+- Randomness and time are passed in, as arguments.
 
 ## Where the knowledge comes from
 

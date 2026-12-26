@@ -1,0 +1,94 @@
+/// What a chat is made of.
+namespace core.chat
+
+pub const CHATS_COUNT_MAX: u64 = 10_000
+/// As many messages as an open chat holds at once. The rest is in storage.
+pub const MESSAGES_COUNT_MAX: u64 = 2_000
+/// WhatsApp takes no longer text.
+pub const TEXT_BYTES_MAX: u64 = 65_536
+pub const ID_BYTES_MAX: u64 = 128
+/// The end of the year 9999. Whatever claims to be later is wrong.
+pub const SECOND_MAX: u64 = 253_402_300_799
+
+/// Seconds since 1970, in UTC.
+pub type Second = u64 where self <= SECOND_MAX
+
+/// How far a message of ours has come. Later is further, and it never goes back.
+@derive(Copy, Eq, Show, std.Name)
+pub enum Delivery { Failed, Waiting, Sent, Delivered, Read }
+
+@derive(Eq, Show)
+pub enum Author {
+    Me { delivery: Delivery }
+    /// An account, never one of its devices.
+    Other { address: wire.Address, name: str }
+}
+
+@derive(Eq, Show)
+pub enum Content {
+    Text { text: str }
+    Deleted
+    /// Something that Murmur cannot show yet. It says so, so that nobody misses a message.
+    Unknown
+}
+
+@derive(Eq, Show)
+pub struct Message {
+    /// Unique in its chat. The sender makes it.
+    pub id: str
+    pub author: Author
+    pub sent_at: Second
+    pub content: Content
+}
+
+@derive(Eq, Show)
+pub struct Chat {
+    /// A group, or the account of the other one.
+    pub address: wire.Address
+    pub name: str
+    /// The newest one, for the list.
+    pub last: Option<Message> = .None
+    pub unread_count: u64 = 0
+    /// Marked as unread by hand.
+    pub is_marked_unread: bool = false
+    pub is_pinned: bool = false
+    pub is_muted: bool = false
+    pub is_archived: bool = false
+    pub draft: str = ""
+}
+
+pub fn Delivery.rank(delivery: Delivery) -> u64 ensures { r => r <= 4 } {
+    match delivery {
+        .Failed => 0
+        .Waiting => 1
+        .Sent => 2
+        .Delivered => 3
+        .Read => 4
+    }
+}
+
+pub fn Chat.is_unread(chat: Chat) -> bool { chat.unread_count > 0 || chat.is_marked_unread }
+
+pub fn Chat.is_group(chat: Chat) -> bool { chat.address.server is .Group }
+
+/// When something last happened, to sort by.
+pub fn Chat.active_at(chat: Chat) -> u64 {
+    let .Some(message) = chat.last else { return 0 }
+    assert !message.id.is_empty()
+    assert message.sent_at <= SECOND_MAX
+    message.sent_at
+}
+
+/// Whether `a` comes after `b`. The id decides when both were sent in the same second, so that the
+/// order is the same every time.
+pub fn is_later(a: Message, b: Message) -> bool {
+    if a.sent_at != b.sent_at { return a.sent_at > b.sent_at }
+    a.id > b.id
+}
+
+/// Whether what arrives can be a message at all. What fails here is left out.
+pub fn Message.is_sound(message: Message) -> bool {
+    if message.id.is_empty() || message.id.len() > ID_BYTES_MAX { return false }
+    let .Text { text } = message.content else { return true }
+    text.len() <= TEXT_BYTES_MAX
+}
