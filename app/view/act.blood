@@ -13,6 +13,9 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
         .State(own) => desk.tell(own)
         .Write(stroke) => desk.write(stroke)
         .Send => desk.send()
+        .Name { index } => desk.mention(index)
+        .StepName { index } => desk.named = index
+        .StopNaming => if desk.naming() is .Some(naming) { desk.unnamed = .Some(naming.at) }
         .FocusSearch => {
             desk.uncover_list()
             desk.menu = .None
@@ -112,7 +115,7 @@ priv fn Desk.choose(mut desk: Desk, choices: app.Choices) {
     desk.errand = .Settle
 }
 
-priv fn Desk.write(mut desk: Desk, move stroke: Stroke) {
+pub fn Desk.write(mut desk: Desk, move stroke: Stroke) {
     let is_marked = !desk.writing.selection.empty()
     match stroke {
         .Copy if is_marked => {
@@ -125,6 +128,8 @@ priv fn Desk.write(mut desk: Desk, move stroke: Stroke) {
         _ => {}
     }
     desk.writing.step(stroke)
+    desk.named = 0
+    if !desk.writing.doc.text().contains("@") { desk.unnamed = .None }
     let text = desk.writing.doc.text().to_owned()
     core.state.update(mut desk.state, .Draft { text })
 }
@@ -232,7 +237,7 @@ pub fn Desk.voice_of(desk: Desk, id: str) -> Option<Voice> {
 
 priv fn Desk.show_message(mut desk: Desk, id: str) {
     let .Some(c) = desk.state.open else { return }
-    if c.messages.any({ m => m.id == id }) { return desk.talk.want("message $id") }
+    if c.messages.any({ m => m.id == id }) { return desk.want_message(id) }
     let chat = c.chat.clone()
     core.state.update(mut desk.state, .OpenAt { chat, message: id.clone() })
 }

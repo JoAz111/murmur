@@ -12,6 +12,10 @@ pub enum Msg {
     Send
     /// The whole text in the field for a phone number.
     Phone(str)
+    /// Mentions one of the offered people, or only steps to another one of them.
+    Name { index: u64 }
+    StepName { index: u64 }
+    StopNaming
     FocusSearch
     /// Shows everybody whom one can write to.
     FindPeople
@@ -96,6 +100,9 @@ pub struct Desk {
     pub deleting: Option<str> = .None
     /// Which of the found rows Enter opens.
     pub found: u64 = 0
+    /// Which of the offered names Enter takes, and the @ for which nobody is wanted.
+    pub named: u64 = 0
+    pub unnamed: Option<u64> = .None
     /// The chat that went to the archive a moment ago.
     pub archived: Option<wire.Address> = .None
     /// The chats that a notification of ours tells about.
@@ -177,7 +184,7 @@ pub fn Desk.refresh(mut desk: Desk) needs { std.sys.Clock } {
     if !desk.is_placed {
         desk.is_placed = true
         // A found message comes first, then the first new one, and else the newest.
-        if c.target is .Some(id) { desk.talk.want("message $id") } else if c.divider.is_some() {
+        if c.target is .Some(id) { desk.want_message(id) } else if c.divider.is_some() {
             desk.talk.want("new")
         }
     }

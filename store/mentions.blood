@@ -2,9 +2,6 @@
 /// came, and put the name in when somebody reads it, since we may only learn it later.
 namespace store
 
-/// These two are not seen. They keep a name in one piece when it is written the other way round.
-priv const NAME_START: str = "\u{2068}"
-priv const NAME_END: str = "\u{2069}"
 /// More than anybody reads.
 priv const MENTIONS_COUNT_MAX: u64 = 64
 priv const DIGITS_COUNT_MIN: u64 = 6
@@ -22,12 +19,66 @@ priv fn with_names(text: str) -> str needs { sql.Db } fails { sql.Error } {
         let is_apart = at == 0 || !std.text.is_ascii_alnum(text.byte(at - 1))
         let digits = if is_apart { text[at + 1..end].clone() } else { "" }
         if mentioned(digits)? is .Some(name) {
-            out.push("$NAME_START@$name$NAME_END")
+            out.push("${core.state.NAME_START}@$name${core.state.NAME_END}")
         } else { out.push(text[at..end]) }
         from = end
     }
     out.push(text[from..text.len()])
     out
+}
+
+/// Who is in a group, or nothing if we never asked. Those with the same name get the end of their
+/// address behind it, so that a name means only one of them.
+pub fn people_in(chat: wire.Address) -> Option<Vec<core.state.Person>> needs { sql.Db } fails {
+    sql.Error
+} {
+    let .Some(members) = members_of(chat)? else { return .None }
+    let out: Vec<core.state.Person> = []
+    let seen: Map<str, u64> = Map.new()
+    for account in members.accounts {
+        let address = chat_address(account)?
+        let name = if is_us(address)? { "You" } else { name_of(address)? }
+        if seen.contains(name) {
+            let user = address.user
+            let end = user.floor_char_boundary(user.len().saturating_sub(4))
+            name = "$name ${user[end..user.len()]}"
+        }
+        seen.insert(name.clone(), 1)
+        out.push(core.state.Person { address, name })
+    }
+    out.sort_by { a, b => a.name.lower().cmp(b.name.lower()) }
+    .Some(out)
+}
+
+/// The text with digits instead of names, as it goes out, and who is mentioned in it.
+pub fn without_names(chat: wire.Address, text: str) -> (str, Vec<wire.Address>) needs {
+    sql.Db
+} fails { sql.Error } {
+    let mark = "${core.state.NAME_START}@"
+    let mentioned: Vec<wire.Address> = []
+    if chat.server != .Group || !text.contains(mark) { return (text.clone(), mentioned) }
+    let people = people_in(chat)? ?? []
+    let is_hidden = if members_of(chat)? is .Some(m) { m.is_hidden } else { false }
+    let (out, from): (str, u64) = ("", 0)
+    for _ in 0..MENTIONS_COUNT_MAX {
+        let at = text.find_from(mark, from) ?? break
+        let start = at + mark.len()
+        let end = text.find_from(core.state.NAME_END, start) ?? break
+        assert start <= end
+        let name = text[start..end]
+        let next = end + core.state.NAME_END.len()
+        out.push(text[from..at])
+        from = next
+        let .Some(person) = people.find({ p => p.name == name }) else {
+            out.push(text[at..next])
+            continue
+        }
+        let who = if is_hidden { key_address(person.address)? } else { person.address.clone() }
+        out.push("@${who.user}")
+        if !mentioned.contains(who) { mentioned.push(who.account()) }
+    }
+    out.push(text[from..text.len()])
+    (out, mentioned)
 }
 
 /// What we call the account with these digits, if we know it.

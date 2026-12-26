@@ -27,8 +27,11 @@ click Theo Marchetti
 wait 500
 look
         chevron.left | Theo Marchetti | ellipsis
-        11:24
         11:31
+        arrow.down
+        0:42
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
         Where do I have to go? | 11:40
         Sent you the address | 11:48 | checkmark | checkmark
         plus | Message | paperplane.fill

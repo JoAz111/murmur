@@ -233,6 +233,10 @@ priv fn act_on_shelf(mut w: World, wires: Wires, at: u64, words: Vec<str>) -> bo
     match words[0] {
         "keys" => send_shelf_key(mut w, at)
         "change" => change_shelf(mut w.server, words)
+        "members" => {
+            let chat = chat_named(w.server, words[2])
+            hand(mut w, wires, at, .Asked { effect: .FindMembers { chat } })
+        }
         "race" => w.server.is_racing = true
         "boast" => w.server.is_boasting = true
         "mark" => {

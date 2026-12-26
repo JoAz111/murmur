@@ -71,6 +71,7 @@ priv fn take_query(mut c: Client, node: wire.Node) needs {
                 if take_group(c, group)? {
                     tell(mut c, .Chats { chats: store.load_chats(c.now)? })
                 }
+                tell_members(mut c, chat)?
             } else {
                 // We are not in it any more, so nothing can be sent there.
                 fail_waiting(mut c, chat)?

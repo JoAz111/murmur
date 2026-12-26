@@ -11,6 +11,14 @@ priv fn picture_size(file: core.chat.File, most: f32) -> ui.Size {
     ui.Size { w: std.num.max(w * scale, least), h: std.num.max(h * scale, least) }
 }
 
+/// How large a picture has to be drawn to fill `size` without being bent.
+priv fn covering(file: core.chat.File, size: ui.Size) -> ui.Size {
+    let (w, h) = (file.width.to_f32(), file.height.to_f32())
+    if w <= 0.0 || h <= 0.0 { return size }
+    let scale = std.num.max(size.w / w, size.h / h)
+    ui.Size { w: w * scale, h: h * scale }
+}
+
 /// A photo, a video or a sticker, or its tiny preview while it is not here. A click opens it.
 priv fn picture_part(
     mut v: ui.View<Msg>,
@@ -18,15 +26,21 @@ priv fn picture_part(
     id: str,
     file: core.chat.File,
     size: ui.Size,
+    radius: f32,
 ) {
     let look = desk.look
     let is_sticker = file.kind is .Sticker
     let back = if is_sticker { ui.Color.clear() } else { look.veil.color() }
     let frame = v.style(ui.Style {
-        bg: .Some(back), radius: app.look.PHOTO_RADIUS, clip_children: true,
+        bg: .Some(back), radius, clip_children: true,
     })
     v.stack("picture", ui.Box { w: .Fixed(size.w), h: .Fixed(size.h), style: frame }) { mut v =>
-        if desk.picture_of(id, file) is .Some(image) { v.image("image", size, image) }
+        if desk.picture_of(id, file) is .Some(image) {
+            // What stands over on both sides is cut off.
+            v.col("cut", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                v.image("image", covering(file, size), image)
+            }
+        }
         let clear = ui.Color.clear()
         let hit = v.style(ui.Style {
             font: ui.Font.sized(0.0, 0), bg: .Some(clear), hover_bg: .Some(clear),

@@ -59,3 +59,11 @@ priv fn describe_said(line: str) -> str fails { std.Malformed } {
     }
     "${parts[0]}: ${said.replace("\n", "\n    ")}"
 }
+
+/// `WHO TEXT`: a text of ours that mentions somebody, as bytes.
+priv fn mention(line: str) -> str {
+    let end = line.find(" ") ?? return "no text"
+    let mentioned: Vec<wire.Address> = []
+    if wire.parse_address(line[0..end].clone()) is .Some(who) { mentioned.push(who.clone()) }
+    std.enc.hex_str(wire.text_letter(line[end + 1..line.len()], .None, mentioned))
+}

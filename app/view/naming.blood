@@ -1,0 +1,82 @@
+/// Mentions somebody in a group: whoever fits what stands behind the @ is offered above the field.
+namespace app.view
+
+priv const OFFERED_COUNT_MAX: u64 = 5
+/// No name that somebody looks for is longer.
+priv const QUERY_BYTES_MAX: u64 = 40
+
+/// The place of the @ that the caret stands behind, and who fits.
+pub struct Naming { pub at: u64, pub people: Vec<core.state.Person> }
+
+pub fn Desk.naming(desk: Desk) -> Option<Naming> {
+    let w = desk.writing
+    if !w.selection.empty() || !w.composed.is_empty() || !w.is_focused { return .None }
+    let text = w.doc.text()
+    let caret = w.selection.caret
+    let at = text[0..caret].rfind("@") ?? return .None
+    if desk.unnamed == .Some(at) || caret - at > QUERY_BYTES_MAX { return .None }
+    // Behind a letter it is an address, and behind the mark somebody is mentioned already.
+    let is_start = at == 0 || text.byte(at - 1) is ' ' | '\n' | '('
+    let query = text[at + 1..caret]
+    if !is_start || query.contains("\n") { return .None }
+    let people = desk.state.members_like(query)
+    if people.is_empty() { return .None }
+    people.truncate(OFFERED_COUNT_MAX)
+    .Some(Naming { at, people })
+}
+
+/// Puts the name in the place of what was written of it.
+pub fn Desk.mention(mut desk: Desk, index: u64) {
+    let .Some(naming) = desk.naming() else { return }
+    if index >= naming.people.len() { return }
+    let selection = ui.FieldSelection { anchor: naming.at, caret: desk.writing.selection.caret }
+    let name = naming.people[index].name
+    let text = "${core.state.NAME_START}@$name${core.state.NAME_END} "
+    desk.write(.Replace { selection, text })
+    desk.focus = .Some(field_id())
+}
+
+/// The keys that belong to the offered names while there are any.
+priv fn answer_names(count: u64, named: u64, e: ui.InputEvent) -> Option<Msg> {
+    let .Key { key, .. } = e.kind else { return .None }
+    if e.mods.cmd || e.mods.shift || e.mods.opt || e.mods.ctrl { return .None }
+    let last = count - 1
+    match key {
+        .Enter | .Tab => .Some(.Name { index: std.num.min(named, last) })
+        .Down => .Some(.StepName { index: if named >= last { 0 } else { named + 1 } })
+        .Up => .Some(.StepName { index: if named == 0 { last } else { named - 1 } })
+        .Escape => .Some(.StopNaming)
+        _ => .None
+    }
+}
+
+priv fn names_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
+    let .Some(naming) = desk.naming() else { return }
+    let look = desk.look
+    let shape = v.style(ui.Style {
+        bg: .Some(look.raised.color()), radius: app.look.PHOTO_RADIUS, clip_children: true,
+        overlay: true, border_w: 1.0, border: .Some(look.line.color()),
+    })
+    v.col("names", ui.Box { w: .Fixed(width), style: shape, pad: ui.Insets.all(4.0) }) { mut v =>
+        for i in 0..naming.people.len() {
+            let person = naming.people[i]
+            let rest = if i == desk.named { look.selected.color() } else { ui.Color.clear() }
+            let hit = v.style(ui.Style {
+                font: ui.Font.sized(0.0, 0), radius: app.look.MENU_ROW_RADIUS, bg: .Some(rest),
+                hover_bg: .Some(look.hover.color()), pressed_bg: .Some(look.selected.color()),
+            })
+            v.stack("name$i", ui.Box { h: .Fixed(app.look.AVATAR_SMALL + 10.0) }) { mut v =>
+                v.button_box("hit", "Mention ${person.name}", .Fill, .Fill, hit, .Name { index: i })
+                v.row("parts", ui.Box {
+                    h: .Fill, align: .Center, gap: 10.0, pad: ui.Insets.xy(8.0, 0.0),
+                }) { mut v =>
+                    v.decorative()
+                    let side = app.look.AVATAR_SMALL
+                    avatar(mut v, desk, person.name, person.address, side)
+                    line(mut v, "who", person.name, width - side - 40.0, app.look.NAME, look.text)
+                }
+            }
+        }
+    }
+    v.spacer("names below", .Fill, .Fixed(app.look.GAP))
+}

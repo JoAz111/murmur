@@ -20,6 +20,8 @@ pub struct Attachment {
     pub preview: Vec<u8> = []
     /// How loud a voice message is over its length, each from 0 to 100.
     pub waveform: Vec<u8> = []
+    /// Who is mentioned in the caption.
+    pub mentioned: Vec<Address> = []
 }
 
 /// Which message one answers, and what that said.
@@ -51,6 +53,16 @@ pub fn to_32(bytes: Option<Vec<u8>>) -> Option<[u8; 32]> {
 
 /// The file in a message, and what the message answers.
 priv fn attachment_of(letter: Letter) -> Option<(Attachment, Option<Context>)> {
+    let (file, context) = file_of(letter)?
+    let names = if context is .Some(c) { c.mentioned.clone() } else { [] }
+    file.mentioned = [
+        who.account() for name in names if parse_address(name) is .Some(who)
+    ]
+    assert file.mentioned.len() <= names.len()
+    .Some((file, context))
+}
+
+priv fn file_of(letter: Letter) -> Option<(Attachment, Option<Context>)> {
     if letter.image is .Some(m) { return from_image(m) }
     if letter.video is .Some(m) { return from_video(m) }
     if letter.round_video is .Some(m) { return from_video(m) }
@@ -138,7 +150,7 @@ priv fn filled(text: str) -> Option<str> {
 /// A file, as we send it. While it has no path, it is not on the server yet.
 pub fn attachment_letter(a: Attachment, quote: Option<Quote>) -> Vec<u8> {
     assert a.locked.size <= FILE_BYTES_MAX
-    let (context, f) = (to_context(quote), a.locked.clone())
+    let (context, f) = (to_context(quote, a.mentioned), a.locked.clone())
     let (path, size) = (Option.Some(f.path.clone()), Option.Some(f.size))
     let (key, hash) = (Option.Some(f.key.to_vec()), Option.Some(f.hash.to_vec()))
     let sealed_hash = Option.Some(f.sealed_hash.to_vec())
@@ -174,13 +186,17 @@ pub fn attachment_letter(a: Attachment, quote: Option<Quote>) -> Vec<u8> {
     bytes
 }
 
-priv fn to_context(quote: Option<Quote>) -> Option<Context> {
-    let .Some(q) = quote else { return .None }
+priv fn to_context(quote: Option<Quote>, people: Vec<Address>) -> Option<Context> {
+    let mentioned = [who.text() for who in people]
+    for who in mentioned { assert !who.contains(":") }
+    let .Some(q) = quote else {
+        return if mentioned.is_empty() { .None } else { .Some(Context { mentioned }) }
+    }
     assert !q.id.is_empty()
     let author: Option<str> = if q.author is .Some(who) { .Some(who.text()) } else { .None }
     let letter = wire.proto.encode(Letter { text: .Some(q.text.clone()) })
     assert letter.len() > q.text.len()
-    .Some(Context { id: .Some(q.id.clone()), author, letter: .Some(letter) })
+    .Some(Context { id: .Some(q.id.clone()), author, letter: .Some(letter), mentioned })
 }
 
 /// What a message answers, if it answers one.

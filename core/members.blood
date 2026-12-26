@@ -1,0 +1,50 @@
+/// Whom one can mention in the open group.
+namespace core.state
+
+/// WhatsApp lets 1,024 people into a group.
+pub const MEMBERS_COUNT_MAX: u64 = 2_048
+/// These two are not seen. They keep a name in one piece when it is written the other way round,
+/// and show storage where a mention begins and ends.
+pub const NAME_START: str = "\u{2068}"
+pub const NAME_END: str = "\u{2069}"
+
+/// Asks once for each visit, and only if somebody begins to write a name.
+priv fn need_members(mut s: State) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    let chat = c.chat.clone()
+    assert c.visit <= s.visit
+    let is_asked = c.members.is_some() || chat.server != .Group
+    if !is_asked { c.members = .Some([]) }
+    s.open = .Some(c)
+    assert s.open.is_some()
+    if !is_asked { send(mut s, .FindMembers { chat }) }
+}
+
+priv fn take_members(mut s: State, chat: wire.Address, move members: Vec<Person>) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    assert c.visit <= s.visit
+    if c.chat == chat && c.members.is_some() && members.len() <= MEMBERS_COUNT_MAX {
+        c.members = .Some(members)
+    }
+    s.open = .Some(c)
+    assert s.open.is_some()
+}
+
+/// The others in the open group who have a word in their name that starts with `query`.
+pub fn State.members_like(s: State, query: str) -> Vec<Person> {
+    let .Some(c) = s.open else { return [] }
+    let members = c.members ?? return []
+    assert members.len() <= MEMBERS_COUNT_MAX
+    let start = query.lower()
+    let found = [
+        p.clone() for p in members if !s.is_ours(p.address) &&
+            (p.name.lower().starts_with(start) || p.name.lower().contains(" $start"))
+    ]
+    assert found.len() <= members.len()
+    if query.is_empty() { assert found.len() + 1 >= members.len() }
+    found
+}
+
+priv fn State.is_ours(s: State, who: wire.Address) -> bool {
+    s.account is .Some(account) && account.address == who.account()
+}

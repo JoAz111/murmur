@@ -50,21 +50,6 @@ priv fn address_of(at: u64) -> wire.Address {
     wire.Address { user: "${NUMBER_FIRST + at}", server }
 }
 
-/// Members of groups who have no chat of their own get a number that depends on their name.
-priv fn author_of(chat: u64, who: str, delivery: core.chat.Delivery) -> core.chat.Author {
-    if who == ME { return .Me { delivery } }
-    if who.is_empty() {
-        return .Other { address: address_of(chat), name: SEEDS[chat].name.clone() }
-    }
-    for at in 0..SEEDS.len() {
-        if SEEDS[at].name == who { return .Other { address: address_of(at), name: who.clone() } }
-    }
-    let sum: u64 = 0
-    for c in who.chars() { sum += c.to_u64() }
-    let user = "${NUMBER_FIRST + 100 + sum % 700}"
-    .Other { address: wire.Address { user, server: .Phone }, name: who.clone() }
-}
-
 priv fn message_of(
     id: str,
     line: (u64, str, u64, u64, str),
@@ -216,6 +201,7 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
             }
         }
         .Meet { who } => s.later(now_ms + 120, .Face { face: face_of(who) })
+        .FindMembers { chat } => s.later(now_ms + 50, .Members { chat, members: climbers() })
         .Type { .. } | .Appear { .. } => {}
         .Link => s.link(now_ms)
         other => s.ask_for_account(now_ms, other)

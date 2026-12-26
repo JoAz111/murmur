@@ -62,6 +62,17 @@
   - receipt inactive A4 to 94912340000001:1@lid
   - receipt inactive A4 to 94912340000001:1@lid
   1 A4 to 120363000000000001@g.us is delivered
+> write 2 120363000000000001 B5 Hi ⁨@cy⁩ and ⁨@You⁩, not ⁨@dee⁩
+  - B5 to 120363000000000001@g.us: skmsg
+  2 B5 to 120363000000000001@g.us is sent
+  3 gets in 120363000000000001@g.us (Walkers): B5/1797638400/-/Hi ⁨@You⁩ and ⁨@bo⁩, not ⁨@dee⁩
+  1 gets in 120363000000000001@g.us (Walkers): B5/1797638400/-/Hi ⁨@cy⁩ and ⁨@bo⁩, not ⁨@dee⁩
+  - receipt inactive B5 to 94912340000002:1@lid
+  - receipt inactive B5 to 94912340000002:1@lid
+  2 B5 to 120363000000000001@g.us is delivered
+> members 3 120363000000000001
+  3 120363000000000001@g.us has ada, bo, You
+  3 120363000000000001@g.us has ada, bo, You
 > read 2 120363000000000001 A1
   - receipt read A1 to 94912340000001@lid
   - is asked whether it still hears
@@ -95,4 +106,4 @@
   - receipt inactive A3 to 94912340000001:1@lid
   1 A3 to 120363000000000001@g.us is delivered
 > chats 3
-  3 chats: 120363000000000001@g.us/Walkers/3 120363000000000002@g.us/Bakers/0
+  3 chats: 120363000000000001@g.us/Walkers/4 120363000000000002@g.us/Bakers/0

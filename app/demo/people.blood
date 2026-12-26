@@ -142,3 +142,29 @@ priv const TALK: [str; 7] = [
     "👍",
     "Meeting at the usual place, seven sharp. The gate closes at eight",
 ]
+
+/// Everybody but us in the group of the climbers.
+priv fn climbers() -> Vec<core.state.Person> {
+    let out: Vec<core.state.Person> = []
+    for who in CLIMBERS {
+        if author_of(CLIMBERS_AT, who, .Read) is .Other { address, name } {
+            out.push(core.state.Person { address: address.clone(), name: name.clone() })
+        }
+    }
+    out
+}
+
+/// Members of groups who have no chat of their own get a number that depends on their name.
+priv fn author_of(chat: u64, who: str, delivery: core.chat.Delivery) -> core.chat.Author {
+    if who == ME { return .Me { delivery } }
+    if who.is_empty() {
+        return .Other { address: address_of(chat), name: SEEDS[chat].name.clone() }
+    }
+    for at in 0..SEEDS.len() {
+        if SEEDS[at].name == who { return .Other { address: address_of(at), name: who.clone() } }
+    }
+    let sum: u64 = 0
+    for c in who.chars() { sum += c.to_u64() }
+    let user = "${NUMBER_FIRST + 100 + sum % 700}"
+    .Other { address: wire.Address { user, server: .Phone }, name: who.clone() }
+}

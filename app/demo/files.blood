@@ -132,14 +132,22 @@ priv fn filled_messages() -> Vec<(u64, core.chat.Message)> {
     photo.caption = "The harbour last night"
     let video = drawn_file(.Video, HILLS)
     video.seconds = 42
-    let rows: [(str, u64, core.chat.Content); 7] = [
+    let last = drawn_file(.Photo, HARBOUR)
+    last.caption = "All of the *weekend*"
+    let rows: [(str, u64, core.chat.Content); 12] = [
         ("", 1_105, .File { file: photo }),
         (ME, 1_109, .Text { text: "Wow, that light" }),
         ("", 1_112, .File { file: voice }),
-        ("", 1_114, .File { file: video }),
+        ("", 1_114, .File { file: video.clone() }),
         (ME, 1_121, .File { file: plan }),
         ("", 1_124, .File { file: drawn_file(.Sticker, PEAR) }),
         ("", 1_131, .File { file: drawn_file(.Photo, HILLS) }),
+        // These come together.
+        (ME, 1_140, .File { file: drawn_file(.Photo, HARBOUR) }),
+        (ME, 1_140, .File { file: drawn_file(.Photo, HILLS) }),
+        (ME, 1_140, .File { file: drawn_file(.Photo, HARBOUR) }),
+        (ME, 1_140, .File { file: video.clone() }),
+        (ME, 1_140, .File { file: last }),
     ]
     let out: Vec<(u64, core.chat.Message)> = []
     for i in 0..rows.len() {
@@ -164,8 +172,8 @@ priv fn filled_messages() -> Vec<(u64, core.chat.Message)> {
 /// Where the file of an invented message is, once somebody asked for it.
 priv fn place_of(id: str) -> str {
     match id {
-        "file0" => HARBOUR
-        "file3" | "file6" => HILLS
+        "file0" | "file7" | "file9" | "file11" => HARBOUR
+        "file3" | "file6" | "file8" | "file10" => HILLS
         "file5" => PEAR
         _ => "$DRAWN$id"
     }

@@ -42,7 +42,7 @@ priv fn apply(mut c: Client, envelope: Envelope, move said: wire.Said) -> Option
             if envelope.rewrites is .Some(first) && store.edit_message(chat, first, author, text)? {
                 return .Some((first.clone(), false))
             }
-            let letter = if quote.is_some() { wire.text_letter(text, quote) } else { [] }
+            let letter = if quote.is_some() { wire.text_letter(text, quote, []) } else { [] }
             // Whoever comes late only sees what is written from now on.
             let id = envelope.rewrites.clone() ?? envelope.id.clone()
             let first = Envelope { id: id.clone(), ..envelope.clone() }

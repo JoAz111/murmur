@@ -25,6 +25,7 @@ pub fn receive(mut s: State, move news: News) {
         }
         .Found { visit, hits, people } => take_hits(mut s, visit, hits, people)
         .Typing { chat, name, is_typing } => take_typist(mut s, chat, name, is_typing)
+        .Members { chat, members } => take_members(mut s, chat, members)
         .Removed { chat, ids } => remove(mut s, chat, ids)
         .Account { account } => s.account = account
         .Space { bytes } => s.files_bytes = .Some(bytes)

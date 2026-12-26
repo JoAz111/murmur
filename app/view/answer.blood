@@ -169,10 +169,9 @@ priv fn tray_file(mut v: ui.View<Msg>, desk: Desk, index: u64) {
     })
     v.stack("file$index", ui.Box { w: .Fixed(side), h: .Fixed(side), style: shape }) { mut v =>
         if desk.picture_of(tray_id(file), file) is .Some(image) {
-            // As large as it takes to fill the square. What stands over is cut off.
-            let (w, h) = (file.width.to_f32(), file.height.to_f32())
-            let scale = side / std.num.max(std.num.min(w, h), 1.0)
-            v.image("image", ui.Size { w: w * scale, h: h * scale }, image)
+            v.col("cut", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                v.image("image", covering(file, ui.Size { w: side, h: side }), image)
+            }
         } else {
             v.col("about", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
                 symbol(mut v, "symbol", "doc.fill", 22.0, 18.0, look.text_second)

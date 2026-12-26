@@ -1,0 +1,106 @@
+/// Photos and videos that came together, in one bubble.
+namespace app.view
+
+/// What came within so many seconds of the one before belongs to it.
+priv const ALBUM_SECONDS_MAX: u64 = 60
+/// So many are shown. The last of them says how many more there are.
+priv const TILES_COUNT_MAX: u64 = 4
+priv const TILE_GAP: f32 = 3.0
+priv const TILE_RADIUS: f32 = 3.0
+
+/// Whether two messages of one run belong in one bubble. `has_words` says whether something was
+/// written to any of those before: there is only room for the words of one.
+priv fn joins_album(
+    before: core.chat.Message,
+    message: core.chat.Message,
+    has_words: bool,
+) -> bool {
+    let .Some(old) = tile_of(before) else { return false }
+    let .Some(new) = tile_of(message) else { return false }
+    if (has_words || !old.caption.is_empty()) && !new.caption.is_empty() { return false }
+    let from: u64 = before.sent_at
+    let to: u64 = message.sent_at
+    to.saturating_sub(from) <= ALBUM_SECONDS_MAX
+}
+
+/// The file of a message that can stand among others.
+priv fn tile_of(message: core.chat.Message) -> Option<core.chat.File> {
+    if message.quote.is_some() { return .None }
+    let .File { file } = message.content else { return .None }
+    if file.kind is .Photo | .Video { .Some(file.clone()) } else { .None }
+}
+
+/// The rows of an album: how many stand beside each other, and how tall that is for its width.
+priv fn album_rows(count: u64) -> Vec<(u64, f32)> {
+    match count {
+        2 => [(2, 0.62)]
+        3 => [(1, 0.62), (2, 0.5)]
+        _ => [(2, 0.5), (2, 0.5)]
+    }
+}
+
+priv fn album_size(count: u64, most: f32) -> ui.Size {
+    let w = std.num.min(app.look.PHOTO_SIDE_MAX, most)
+    let rows = album_rows(count)
+    let h = (rows.len() - 1).to_f32() * TILE_GAP
+    for row in rows { h += row.1 * w }
+    ui.Size { w, h }
+}
+
+priv fn album_part(mut v: ui.View<Msg>, desk: Desk, album: Vec<core.chat.Message>, width: f32) {
+    let frame = v.style(ui.Style { radius: app.look.PHOTO_RADIUS, clip_children: true })
+    v.col("album", ui.Box { w: .Fixed(width), gap: TILE_GAP, style: frame }) { mut v =>
+        let next: u64 = 0
+        for (count, share) in album_rows(album.len()) {
+            v.row("row$next", ui.Box { gap: TILE_GAP }) { mut v =>
+                let w = (width - (count - 1).to_f32() * TILE_GAP) / count.to_f32()
+                for at in next..next + count {
+                    let is_last = at + 1 == TILES_COUNT_MAX
+                    let more = if is_last { album.len() - TILES_COUNT_MAX } else { 0 }
+                    tile_part(mut v, desk, album[at], ui.Size { w, h: share * width }, more)
+                }
+            }
+            next += count
+        }
+    }
+}
+
+/// One of them, with a menu of its own.
+priv fn tile_part(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    message: core.chat.Message,
+    size: ui.Size,
+    more: u64,
+) {
+    let .File { file } = message.content else { return }
+    let look = desk.look
+    v.stack(message.id, ui.Box { w: .Fixed(size.w), h: .Fixed(size.h) }) { mut v =>
+        picture_part(mut v, desk, message.id, file, size, TILE_RADIUS)
+        if more > 0 {
+            let shade = v.style(ui.Style { bg: .Some(look.shade.color()) })
+            v.col("more", ui.Box {
+                h: .Fill, align: .Center, justify: .Center, style: shade,
+            }) { mut v =>
+                v.decorative()
+                let style = ink(mut v, app.look.LARGE_EMOJI, look.on_shade)
+                v.text("count", "+$more", style)
+            }
+        }
+        if !message.reactions.is_empty() {
+            v.col("felt", ui.Box { h: .Fill, justify: .End, pad: ui.Insets.all(5.0) }) { mut v =>
+                reaction_capsule(mut v, look, message)
+            }
+        }
+        let subject: Subject = .Message { id: message.id.clone() }
+        if !desk.has_menu(subject) && !v.hover_within(v.scope_id()) { return }
+        v.col("corner", ui.Box { h: .Fill, align: .End, pad: ui.Insets.all(5.0) }) { mut v =>
+            let shape = v.style(ui.Style { radius: 7.0, bg: .Some(look.raised.color()) })
+            v.row("shape", ui.Box { w: .Hug, h: .Hug, style: shape }) { mut v =>
+                let is_open = desk.has_menu(subject)
+                let side = ui.Size { w: 26.0, h: 22.0 }
+                menu_button(mut v, look, "Photo menu", side, is_open, subject)
+            }
+        }
+    }
+}

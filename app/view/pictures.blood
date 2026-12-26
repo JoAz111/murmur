@@ -71,11 +71,8 @@ pub fn Pictures.spare(mut pictures: Pictures) -> Vec<ui.ImageId> {
 /// The messages with files that are in sight, or almost.
 priv fn Desk.files_in_sight(desk: Desk) -> Vec<(str, core.chat.File)> {
     let .Some(c) = desk.state.open else { return [] }
-    let at = desk.talk.list.shown()
     let out: Vec<(str, core.chat.File)> = []
-    for row in at.first..std.num.min(at.end, desk.talk.rows.len()) {
-        let .Message { index, .. } = desk.talk.rows[row] else { continue }
-        if index >= c.messages.len() { continue }
+    for index in desk.messages_in_sight() {
         if c.messages[index].content is .File { file } {
             out.push((c.messages[index].id.clone(), file.clone()))
         }
@@ -110,11 +107,11 @@ pub fn Desk.people_in_sight(desk: Desk) -> Vec<wire.Address> {
     if desk.shows_settings && s.account is .Some(ours) { out.push(ours.address.clone()) }
     let .Some(c) = s.open else { return out }
     out.push(c.chat.clone())
+    if desk.naming() is .Some(naming) {
+        for person in naming.people { out.push(person.address.clone()) }
+    }
     if c.chat.server != .Group { return out }
-    let shown = desk.talk.list.shown()
-    for row in shown.first..std.num.min(shown.end, desk.talk.rows.len()) {
-        let .Message { index, .. } = desk.talk.rows[row] else { continue }
-        if index >= c.messages.len() { continue }
+    for index in desk.messages_in_sight() {
         if c.messages[index].author is .Other { address, .. } { out.push(address.clone()) }
     }
     out

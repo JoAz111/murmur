@@ -204,6 +204,12 @@ priv fn ask_members(mut c: Client, chat: wire.Address) {
     question(mut c, "w:g2", "get", chat, [query], .Members { chat: chat.clone() })
 }
 
+/// Who is in a group goes to the window, if we know it already.
+priv fn tell_members(mut c: Client, chat: wire.Address) needs { sql.Db } fails { sql.Error } {
+    let .Some(members) = store.people_in(chat)? else { return }
+    tell(mut c, .Members { chat: chat.clone(), members })
+}
+
 priv fn take_groups(mut c: Client, answer: wire.Node) needs { sql.Db } fails { sql.Error } {
     let groups = if answer.child("groups") is .Some(list) { list.children() } else { [] }
     for group in groups { let _ = take_group(c, group)? }

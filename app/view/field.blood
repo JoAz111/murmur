@@ -47,6 +47,7 @@ priv fn field_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
                 v.text("text", w.notice, style)
             }
         }
+        names_part(mut v, desk, column_width(width))
         tray_part(mut v, desk, column_width(width))
         let shape = v.style(ui.Style {
             bg: .Some(look.glass.color()),
@@ -70,7 +71,7 @@ priv fn field_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
             }) { mut v =>
                 v.stack("sheet", ui.Box { h: .Fixed(text_height(w)) }) { mut v =>
                     marks(mut v, look, w)
-                    text_part(mut v, look, w)
+                    text_part(mut v, desk)
                 }
             }
             let is_empty = w.doc.text().trim().is_empty() && desk.tray.is_empty()
@@ -79,7 +80,11 @@ priv fn field_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
     }
 }
 
-priv fn text_part(mut v: ui.View<Msg>, look: app.look.Palette, w: Writing) {
+priv fn text_part(mut v: ui.View<Msg>, desk: Desk) {
+    let look = desk.look
+    let w = desk.writing
+    let named = desk.named
+    let offered_count = if desk.naming() is .Some(naming) { naming.people.len() } else { 0 }
     let text = w.shown()
     let clear = ui.Color.clear()
     let style = v.style(ui.Style {
@@ -93,7 +98,12 @@ priv fn text_part(mut v: ui.View<Msg>, look: app.look.Palette, w: Writing) {
     let spec = ui.FieldSpec { h: .Fill, style }
     let (name, rev) = ("Message", w.doc.rev())
     v.platform_field_with_hint("text", name, name, text, w.selection, rev, true, spec)
-    v.on_input { move e => w.answer(move e) }
+    v.on_input { move e =>
+        if offered_count > 0 && answer_names(offered_count, named, e) is .Some(msg) {
+            return .Send(msg)
+        }
+        w.answer(move e)
+    }
 }
 
 /// The selection, and the caret.

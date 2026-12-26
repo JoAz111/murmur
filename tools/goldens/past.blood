@@ -20,7 +20,7 @@ priv fn past_item(
     }) }
 }
 
-priv fn past_text(text: str) -> Option<Vec<u8>> { .Some(wire.text_letter(text, .None)) }
+priv fn past_text(text: str) -> Option<Vec<u8>> { .Some(wire.text_letter(text, .None, [])) }
 
 /// With Bo: something of everything that can happen to a message. The newest comes first.
 priv fn past_with_bo(bo: Phone) -> wire.PastChat {

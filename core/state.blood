@@ -107,6 +107,8 @@ pub enum Effect {
     /// Gets the photo of a person or a group.
     Meet { who: wire.Address }
     Type { chat: wire.Address, is_typing: bool }
+    /// Finds out who is in a group.
+    FindMembers { chat: wire.Address }
     /// Whether somebody is looking at the window. Others see that we are online then.
     Appear { is_here: bool }
     /// Tells our other devices and the sender that everything up to this message was read.
@@ -180,6 +182,8 @@ pub enum News {
     ReadElsewhere { chat: wire.Address }
     /// It may come more than once for a search, whenever there is more to find.
     Found { visit: u64, hits: Vec<Hit>, people: Vec<Person> }
+    /// Who is in a group. No two of them have the same name.
+    Members { chat: wire.Address, members: Vec<Person> }
     /// Somebody writes in a chat, or stopped.
     Typing { chat: wire.Address, name: str, is_typing: bool }
     /// Messages are gone without a trace, because somebody removed them on another device of ours.
@@ -219,6 +223,8 @@ pub struct Conversation {
     /// How many were unread when the chat was opened.
     pub unread_count: u64 = 0
     pub divider: Option<Divider> = .None
+    /// Who is in this group. Nothing if nobody asked.
+    pub members: Option<Vec<Person>> = .None
     /// What the next message answers.
     pub reply: Option<core.chat.Quote> = .None
     /// Which message the draft will replace.

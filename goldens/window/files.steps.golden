@@ -28,12 +28,12 @@ look
     🎉🎉
     Amira Haddad | Yesterday
     Draft: | see you at the station then?
-        Theo Marchetti | Hut plan and packing list.pdf | ellipsis
-        arrow.down
-        PDF · 284 KB
-        11:21 | checkmark | checkmark
-        11:24
+        Theo Marchetti | ellipsis
         11:31
+        arrow.down
+        0:42
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
         Where do I have to go? | 11:40
         Sent you the address | 11:48 | checkmark | checkmark
         plus | Message | paperplane.fill
@@ -67,18 +67,20 @@ look
     🎉🎉
     Amira Haddad | Yesterday
     Draft: | see you at the station then?
-        Theo Marchetti | ellipsis
-        Today
-        The harbour last night | 11:05
-        ❤️ 👍 2
         Theo Marchetti
+        Theo Marchetti | ellipsis
         The harbour last night
         Wow, that light | Edited | 11:09 | checkmark | checkmark
         play.fill | 0:07
         11:12
+        arrow.down
+        0:42 | 11:14
+        Hut plan and packing list.pdf
+        arrow.down
+        PDF · 284 KB
+        11:21 | checkmark | checkmark
         ↓
         plus | Message | paperplane.fill
-        arrow.down
 picture files-start
 click Voice message
 wait 3000
@@ -118,8 +120,9 @@ look
     Draft: | see you at the station then?
         Theo Marchetti | folder | xmark | ellipsis
         Today
-        The harbour last night | 11:05
-        ❤️ 👍 2 | chevron.right
+        The harbour last night | chevron.right
+        11:05
+        ❤️ 👍 2
         Theo Marchetti
         The harbour last night
         Wow, that light | Edited | 11:09 | checkmark | checkmark
@@ -127,7 +130,6 @@ look
         11:12
         ↓
         plus | Message | The harbour last night | paperplane.fill
-        arrow.down
 picture files-photo
 press right
 wait 1500
@@ -163,7 +165,8 @@ look
     Draft: | see you at the station then?
         Theo Marchetti | folder | xmark | ellipsis
         Today
-        The harbour last night | 11:05
+        The harbour last night | chevron.right
+        11:05
         ❤️ 👍 2
         Theo Marchetti
         The harbour last night
@@ -172,7 +175,6 @@ look
         11:12
         ↓
         plus | Message | paperplane.fill
-        arrow.down
 picture files-newer
 click Older photo
 wait 300
@@ -209,8 +211,9 @@ look
     Draft: | see you at the station then?
         Theo Marchetti | folder | xmark | ellipsis
         Today
-        The harbour last night | 11:05
-        ❤️ 👍 2 | chevron.right
+        The harbour last night | chevron.right
+        11:05
+        ❤️ 👍 2
         Theo Marchetti
         The harbour last night
         Wow, that light | Edited | 11:09 | checkmark | checkmark
@@ -218,7 +221,6 @@ look
         11:12
         ↓
         plus | Message | The harbour last night | paperplane.fill
-        arrow.down
 press escape
 wait 100
 look
@@ -259,7 +261,8 @@ look
         11:12
         ↓
         plus | Message | paperplane.fill
-        arrow.down
+scroll 300
+wait 300
 click Video
 wait 1500
 scroll 420
@@ -293,17 +296,13 @@ look
     🎉🎉
     Amira Haddad | Yesterday
     Draft: | see you at the station then?
-        The harbour last night
         Theo Marchetti | ellipsis
-        Wow, that light | Edited | 11:09 | checkmark | checkmark
-        play.fill | 0:07
-        11:12
         play.fill
         0:42 | 11:14
         Hut plan and packing list.pdf
         doc.fill
         PDF · 284 KB
         ellipsis | 11:21 | checkmark | checkmark
+        11:24
         ↓
         plus | Message | paperplane.fill
-        11:24

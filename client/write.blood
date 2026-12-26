@@ -8,9 +8,19 @@ priv fn write(mut c: Client, chat: wire.Address, message: core.chat.Message) nee
 } fails { sql.Error } {
     let to = store.chat_address(chat)?
     let quote = find_quote(c, to, message.quote)?
+    let plain = message.clone()
     let letter = match message.content {
-        .Text { text } => wire.text_letter(text, quote)
-        .File { file } => wire.attachment_letter(new_attachment(file), quote)
+        .Text { text } => {
+            let (words, mentioned) = store.without_names(to, text)?
+            plain.content = .Text { text: words.clone() }
+            wire.text_letter(words, quote, mentioned)
+        }
+        .File { file } => {
+            let (caption, mentioned) = store.without_names(to, file.caption)?
+            let new = core.chat.File { caption, ..file.clone() }
+            plain.content = .File { file: new.clone() }
+            wire.attachment_letter(new_attachment(new, mentioned), quote)
+        }
         .Deleted | .Unknown => return
     }
     if to.server is .Bot {
@@ -20,7 +30,7 @@ priv fn write(mut c: Client, chat: wire.Address, message: core.chat.Message) nee
     }
     let is_plain = quote.is_none() && message.content is .Text { .. }
     let more: Vec<u8> = if is_plain { [] } else { letter.clone() }
-    if !store.add_message(to, message, more)? {
+    if !store.add_message(to, plain, more)? {
         let _ = store.set_delivery(to, message.id, .Waiting)?
     }
     store.enqueue(store.Parcel { id: message.id.clone(), chat: to, letter })?
@@ -28,7 +38,7 @@ priv fn write(mut c: Client, chat: wire.Address, message: core.chat.Message) nee
 }
 
 /// A file that is not on the server yet, so it has no path and no keys.
-priv fn new_attachment(file: core.chat.File) -> wire.Attachment {
+priv fn new_attachment(file: core.chat.File, mentioned: Vec<wire.Address>) -> wire.Attachment {
     wire.Attachment {
         locked: wire.Locked {
             kind: file.kind, path: "", key: [0; 32], hash: [0; 32], sealed_hash: [0; 32],
@@ -37,6 +47,7 @@ priv fn new_attachment(file: core.chat.File) -> wire.Attachment {
         mime: file.mime.clone(), name: file.name.clone(), caption: file.caption.clone(),
         width: file.width, height: file.height, seconds: file.seconds,
         preview: file.preview.clone(), waveform: file.waveform.clone(),
+        mentioned: mentioned.clone(),
     }
 }
 
@@ -108,10 +119,13 @@ priv fn change(mut c: Client, chat: wire.Address, id: str, how: Change) needs {
             (store.react(to, id, .None, emoji)?, wire.reaction_letter(which, emoji, now))
         }
         .Edit { text } => {
-            let letter = wire.note_letter(which, .Some(text.clone()), now)
-            (store.edit_message(to, id, .None, text)?, letter)
+            let (words, mentioned) = store.without_names(to, text)?
+            let letter = wire.note_letter(which, .Some(words.clone()), mentioned, now)
+            (store.edit_message(to, id, .None, words)?, letter)
         }
-        .Delete => (store.delete_message(to, id, author)?, wire.note_letter(which, .None, now))
+        .Delete => {
+            (store.delete_message(to, id, author)?, wire.note_letter(which, .None, [], now))
+        }
     }
     if !is_done { return }
     tell_message(mut c, to, id, false)?

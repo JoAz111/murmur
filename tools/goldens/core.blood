@@ -162,6 +162,7 @@ priv fn show_message(m: core.chat.Message) -> str {
 priv fn show_effect(effect: core.state.Effect) -> str {
     match effect {
         .LoadChats => "for the chats"
+        .FindMembers { chat } => "for who is in ${chat.user}"
         .LoadMessages { chat, visit, page } => {
             let which = match page {
                 .Newest => "before now"

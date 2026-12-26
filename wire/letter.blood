@@ -79,11 +79,11 @@ pub fn pad(plain: [u8], random: u8) -> Vec<u8> ensures { r => r.len() > plain.le
 }
 
 /// A text, as we send it.
-pub fn text_letter(text: str, quote: Option<Quote>) -> Vec<u8> ensures {
+pub fn text_letter(text: str, quote: Option<Quote>, mentioned: Vec<Address>) -> Vec<u8> ensures {
     r => r.len() > text.len()
 } {
     assert text.len() <= LETTER_BYTES_MAX / 2
-    let context = to_context(quote)
+    let context = to_context(quote, mentioned)
     if context.is_none() { return wire.proto.encode(Letter { text: .Some(text.clone()) }) }
     let long = LongText { text: .Some(text.clone()), context }
     let bytes = wire.proto.encode(Letter { long_text: .Some(long) })
@@ -101,7 +101,12 @@ pub fn reaction_letter(which: Which, emoji: str, milliseconds: u64) -> Vec<u8> {
 }
 
 /// Takes a message of ours back, or changes what it says.
-pub fn note_letter(which: Which, text: Option<str>, milliseconds: u64) -> Vec<u8> {
+pub fn note_letter(
+    which: Which,
+    text: Option<str>,
+    mentioned: Vec<Address>,
+    milliseconds: u64,
+) -> Vec<u8> {
     assert which.id.is_some()
     // Only an admin changes what others wrote, and can only delete it.
     let is_by_admin = text.is_none() && which.author.is_some()
@@ -110,7 +115,7 @@ pub fn note_letter(which: Which, text: Option<str>, milliseconds: u64) -> Vec<u8
     let .Some(new) = text else {
         return wire.proto.encode(Letter { note: .Some(Note { about, kind: .Some(.Delete) }) })
     }
-    let letter = Option.Some(text_letter(new, .None))
+    let letter = Option.Some(text_letter(new, .None, mentioned))
     let note = Note { about, kind: .Some(.Edit), letter, milliseconds: .Some(milliseconds) }
     wire.proto.encode(Letter { note: .Some(note) })
 }

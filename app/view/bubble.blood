@@ -1,15 +1,18 @@
-/// One message.
+/// One message, or several photos that came together.
 namespace app.view
 
 priv fn bubble_row(
     mut v: ui.View<Msg>,
     desk: Desk,
-    message: core.chat.Message,
+    messages: [core.chat.Message],
     is_group: bool,
     run: Run,
     width: f32,
 ) needs { std.sys.Clock } {
     let look = desk.look
+    // The last one stands for all. Its time is when the album was complete.
+    let message = messages[messages.len() - 1]
+    let is_album = messages.len() > 1
     let is_mine = message.author is .Me { .. }
     let most = std.num.min(width * app.look.BUBBLE_SHARE_MAX, app.look.BUBBLE_WIDTH_MAX)
     let above = if run.is_first { app.look.RUN_GAP } else { app.look.BUBBLE_GAP }
@@ -21,7 +24,7 @@ priv fn bubble_row(
         pad: spread(0.0, above, 0.0, 0.0),
     }) { mut v =>
         let subject: Subject = .Message { id: message.id.clone() }
-        let has_menu = !offers(desk, subject).is_empty()
+        let has_menu = !is_album && !offers(desk, subject).is_empty()
         let is_shown = has_menu && (desk.has_menu(subject) || v.hover_within(v.scope_id()))
         if is_mine { message_menu(mut v, desk, subject.clone(), is_shown) }
         if is_group && message.author is .Other { address, name } {
@@ -30,7 +33,9 @@ priv fn bubble_row(
             }
         }
         v.col("stack", ui.Box { w: .Hug, align: if is_mine { .End } else { .Start } }) { mut v =>
-            content(mut v, desk, message, is_group, run, most)
+            if is_album { album(mut v, desk, messages, is_group, run, most) } else {
+                content(mut v, desk, message, is_group, run, most)
+            }
             if message.author is .Me { delivery: .Failed } {
                 let again: Msg = .State(.Retry { id: message.id.clone() })
                 v.row("failed", ui.Box { w: .Hug, h: .Fixed(24.0), align: .Center }) { mut v =>
@@ -69,17 +74,13 @@ priv struct Shape {
     fold: Option<bool> = .None
     quote: Option<core.chat.Quote> = .None
     file: Option<core.chat.File> = .None
+    /// More than one photo or video, instead of a file.
+    album: Vec<core.chat.Message> = []
     has_tail: bool
 }
 
-priv fn content(
-    mut v: ui.View<Msg>,
-    desk: Desk,
-    message: core.chat.Message,
-    is_group: bool,
-    run: Run,
-    most: f32,
-) needs { std.sys.Clock } {
+/// A bubble without content, by who sent it.
+priv fn shape_of(desk: Desk, message: core.chat.Message, is_group: bool, run: Run) -> Shape {
     let look = desk.look
     let is_mine = message.author is .Me { .. }
     let shape = Shape {
@@ -94,6 +95,43 @@ priv fn content(
         shape.author = name.clone()
         shape.author_ink = app.look.name_ink(address, look.is_dark)
     }
+    shape
+}
+
+priv fn album(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    messages: [core.chat.Message],
+    is_group: bool,
+    run: Run,
+    most: f32,
+) needs { std.sys.Clock } {
+    // Each photo shows its own reactions.
+    let last = core.chat.Message { reactions: [], ..messages[messages.len() - 1].clone() }
+    let shape = shape_of(desk, last, is_group, run)
+    shape.album = messages.to_vec()
+    for message in messages {
+        if tile_of(message) is .Some(file) && !file.caption.is_empty() {
+            let is_open = desk.unfolded is .Some(id) && id == last.id
+            shape.text = if is_open { file.caption.clone() } else { shorten(file.caption) }
+            let is_cut = shape.text.len() < file.caption.len()
+            if is_open || is_cut { shape.fold = .Some(is_open) }
+        }
+    }
+    bubble(mut v, desk, last, shape, most)
+}
+
+priv fn content(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    message: core.chat.Message,
+    is_group: bool,
+    run: Run,
+    most: f32,
+) needs { std.sys.Clock } {
+    let look = desk.look
+    let is_mine = message.author is .Me { .. }
+    let shape = shape_of(desk, message, is_group, run)
     match message.content {
         .Text { text } => {
             if is_large(text) && message.quote.is_none() {
@@ -110,7 +148,7 @@ priv fn content(
             if file.kind is .Sticker {
                 return bare(mut v, look, message) { mut v =>
                     let side = app.look.STICKER_SIDE
-                    picture_part(mut v, desk, message.id, file, ui.Size { w: side, h: side })
+                    picture_part(mut v, desk, message.id, file, ui.Size { w: side, h: side }, 0.0)
                 }
             }
             shape.file = .Some(file.clone())
@@ -154,14 +192,19 @@ priv fn measure(
     let has_text = !shape.text.is_empty()
     let is_beside = shape.fold.is_none() && has_text && !starts_right(shape.text)
     let m = Measure { width: 0.0, is_beside }
+    let side = most - 2.0 * app.look.PHOTO_PAD
+    if !shape.album.is_empty() { m.picture = .Some(album_size(shape.album.len(), side)) }
     if shape.file is .Some(file) {
         if file.kind is .Photo | .Video | .Gif {
-            let size = picture_size(file, most - 2.0 * app.look.PHOTO_PAD)
-            m.picture = .Some(size)
-            m.is_over = !has_text
-            inner = size.w + 2.0 * (app.look.PHOTO_PAD - app.look.BUBBLE_PAD_X)
-            m.width = inner
-        } else { m.width = std.num.min(app.look.FILE_WIDTH, inner) }
+            m.picture = .Some(picture_size(file, side))
+        } else {
+            m.width = std.num.min(app.look.FILE_WIDTH, inner)
+        }
+    }
+    if m.picture is .Some(size) {
+        m.is_over = !has_text
+        inner = size.w + 2.0 * (app.look.PHOTO_PAD - app.look.BUBBLE_PAD_X)
+        m.width = inner
     }
     if is_beside { m.blank = blank_of(mut v, room, shape.font) }
     let extra = if is_beside { room } else { 0.0 }
@@ -255,16 +298,23 @@ priv fn inside(
             quote_part(mut v, look, quote, width + 2.0 * (pad - space), .Some(show))
         }
     }
+    if !shape.album.is_empty() {
+        v.row("photos", ui.Box { pad: ui.Insets.xy(edge, 0.0) }) { mut v =>
+            album_part(mut v, desk, shape.album, width + 2.0 * (pad - edge))
+        }
+    }
     if shape.file is .Some(file) {
         let side = if m.picture.is_some() { edge } else { pad }
         v.row("file", ui.Box { pad: ui.Insets.xy(side, 0.0) }) { mut v =>
-            if m.picture is .Some(size) { picture_part(mut v, desk, message.id, file, size) } else {
+            if m.picture is .Some(size) {
+                picture_part(mut v, desk, message.id, file, size, app.look.PHOTO_RADIUS)
+            } else {
                 file_part(mut v, desk, message.id, file, width)
             }
         }
     }
     if !shape.text.is_empty() {
-        let above: f32 = if shape.file.is_some() { 5.0 } else { 0.0 }
+        let above: f32 = if m.picture.is_some() || shape.file.is_some() { 5.0 } else { 0.0 }
         v.row("words", ui.Box { pad: spread(pad, above, pad, 0.0) }) { mut v =>
             if !m.strips.is_empty() {
                 return strips_part(mut v, look, m.strips, width, shape.color)

@@ -1,0 +1,28 @@
+light
+wait 1000
+click Sunday climbers
+wait 500
+type Ask @
+wait 200
+look
+picture names-all
+type no
+wait 100
+picture names-one
+press escape
+wait 100
+look
+type a @i
+wait 100
+press down
+press enter
+wait 100
+type or @pr
+press tab
+type and me@pr
+look
+picture names-written
+press enter
+wait 500
+look
+picture names-sent

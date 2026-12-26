@@ -195,10 +195,11 @@ priv fn piece_row(
             let text = if count == 1 { "1 new message" } else { "$count new messages" }
             capsule(mut v, look, "new", text, look.accent)
         }
-        .Message { index, run } => {
-            if index >= c.messages.len() { return }
+        .Message { index, count, run } => {
+            if index + count > c.messages.len() { return }
+            let some = c.messages[index..index + count]
             v.row("place", ui.Box { justify: .Center }) { mut v =>
-                bubble_row(mut v, desk, c.messages[index], is_group, run, column_width(width))
+                bubble_row(mut v, desk, some, is_group, run, column_width(width))
             }
         }
         .End => {

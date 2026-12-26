@@ -23,7 +23,8 @@ pub enum Piece {
     Day(u64)
     /// Above the first new message.
     Divider { count: u64 }
-    Message { index: u64, run: Run }
+    /// One message, or `count` that stand in one bubble as an album.
+    Message { index: u64, count: u64, run: Run }
     /// The room that the field covers.
     End
 }
@@ -132,8 +133,19 @@ priv fn pieces_of(c: core.state.Conversation) -> (Vec<Piece>, Vec<str>) needs { 
     let days = [day_of(m.sent_at) for m in c.messages]
     // Whether each message starts a run. There is one more, so that the last one ends there.
     let starts = [starts_run(c, days, index) for index in 0..count + 1]
+    let has_words = false
     for index in 0..count {
         let message = c.messages[index]
+        let words = tile_of(message) is .Some(file) && !file.caption.is_empty()
+        if !starts[index] && joins_album(c.messages[index - 1], message, has_words) &&
+            pieces[pieces.len() - 1] is .Message { index: first, count: before, run } {
+            has_words = has_words || words
+            let whole = Run { is_last: starts[index + 1], ..run }
+            let last = pieces.len() - 1
+            pieces[last] = .Message { index: first, count: before + 1, run: whole }
+            continue
+        }
+        has_words = words
         if index == 0 || days[index] != days[index - 1] {
             pieces.push(.Day(days[index]))
             keys.push("day ${days[index]}")
@@ -143,12 +155,36 @@ priv fn pieces_of(c: core.state.Conversation) -> (Vec<Piece>, Vec<str>) needs { 
             keys.push("new")
         }
         let is_last = starts[index + 1]
-        pieces.push(.Message { index, run: Run { is_first: starts[index], is_last } })
+        pieces.push(.Message { index, count: 1, run: Run { is_first: starts[index], is_last } })
         keys.push("message ${message.id}")
     }
     pieces.push(.End)
     keys.push("end")
     (pieces, keys)
+}
+
+/// The messages of the open chat that are in sight, or almost.
+pub fn Desk.messages_in_sight(desk: Desk) -> Vec<u64> {
+    let .Some(c) = desk.state.open else { return [] }
+    let at = desk.talk.list.shown()
+    let out: Vec<u64> = []
+    for row in at.first..std.num.min(at.end, desk.talk.rows.len()) {
+        let .Message { index, count, .. } = desk.talk.rows[row] else { continue }
+        for i in index..std.num.min(index + count, c.messages.len()) { out.push(i) }
+    }
+    out
+}
+
+/// Scrolls to a message of the open chat. In an album, it goes by the first one there.
+pub fn Desk.want_message(mut desk: Desk, id: str) {
+    let .Some(c) = desk.state.open else { return }
+    let .Some(at) = c.messages.find_index({ m => m.id == id }) else { return }
+    for row in 0..desk.talk.rows.len() {
+        let .Message { index, count, .. } = desk.talk.rows[row] else { continue }
+        if index <= at && at < index + count {
+            return desk.talk.want("message ${c.messages[index].id}")
+        }
+    }
 }
 
 priv fn starts_run(c: core.state.Conversation, days: Vec<u64>, index: u64) -> bool {
@@ -171,14 +207,15 @@ priv fn starts_run(c: core.state.Conversation, days: Vec<u64>, index: u64) -> bo
 
 /// How tall a row of a conversation probably is, before it was ever drawn.
 priv fn likely_height(c: core.state.Conversation, piece: Piece) -> f32 {
-    let (index, run) = match piece {
+    let (index, count, run) = match piece {
         .Start => return app.look.HEAD_HEIGHT
         .Older | .Day(_) | .Divider { .. } => return app.look.DAY_HEIGHT
         .End => return app.look.FIELD_HEIGHT_MIN + app.look.FIELD_BELOW + app.look.TALK_END
-        .Message { index, run } => (index, run)
+        .Message { index, count, run } => (index, count, run)
     }
     let height = 2.0 * app.look.BUBBLE_PAD_Y
     height += if run.is_first { app.look.RUN_GAP } else { app.look.BUBBLE_GAP }
+    if count > 1 { return height + album_size(count, app.look.PHOTO_SIDE_MAX).h }
     let message = c.messages[index]
     if message.quote.is_some() { height += app.look.QUOTE_HEIGHT + 5.0 }
     if !message.reactions.is_empty() { height += app.look.REACTION_BELOW }
