@@ -7,8 +7,10 @@
   1 is Connection.Linking { code: FFLEBPAL }
   1 is Connection.Connecting
   1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
   1 is Connection.Online
   1 chats: 700@g.us/Rowing/0
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
 > face bo 11
 > face 700 22
 > meet 1 bo
@@ -19,6 +21,7 @@
   1 sees 700@g.us as 22: photo at https://pps.whatsapp.net/v/22.jpg?a=b
 > meet 1 cy
   - asks for 4912340000003@s.whatsapp.net, knows nothing
+  1 sees no photo of 4912340000003@s.whatsapp.net
 > meet 1 bo
   1 sees 4912340000002@s.whatsapp.net as 11: photo at https://pps.whatsapp.net/v/11.jpg?a=b
 > face bo 12
@@ -29,6 +32,7 @@
   1 sees no photo of 4912340000002@s.whatsapp.net
 > face cy secret
   - asks for 4912340000003@s.whatsapp.net, knows nothing
+  1 sees no photo of 4912340000003@s.whatsapp.net
 > face cy far
   - asks for 4912340000003@s.whatsapp.net, knows nothing
 > face cy busy
@@ -49,7 +53,9 @@
 > online 1
 > wait 2
   1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
   1 is Connection.Online
   - asks for 4912340000002@s.whatsapp.net, knows nothing
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
   1 sees 4912340000002@s.whatsapp.net as 13: photo at https://pps.whatsapp.net/v/13.jpg?a=b
 > wait 5

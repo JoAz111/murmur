@@ -1,0 +1,47 @@
+/// What the person chose for this computer. It is a small file and not in the database, since it
+/// is needed before the window opens, and stays when the account goes.
+namespace app
+
+@derive(Copy, Eq, Show, std.Json)
+pub enum Theme { System, Light, Dark }
+
+@derive(Copy, Eq, Show, std.Json)
+pub struct Choices {
+    pub theme: Theme = .System
+    /// How large everything is, in thousandths.
+    pub scale_milli: u64 = 1_000
+    pub has_pattern: bool = true
+    pub notifies: bool = true
+    /// Whether a notification says what the message says.
+    pub shows_text: bool = true
+    pub has_sound: bool = true
+    /// Whether the system was ever asked if we may notify.
+    pub was_asked: bool = false
+    /// Which files come by themselves once they are in sight.
+    pub loads_photos: bool = true
+    pub loads_voice: bool = true
+    pub loads_videos: bool = false
+    pub loads_documents: bool = false
+}
+
+priv const CHOICES_BYTES_MAX: u64 = 65_536
+
+priv fn choices_path(folder: str) -> str { std.path.join(folder, "choices.json") }
+
+/// The usual ones, if there is no such file or if it is broken.
+pub fn read_choices(folder: str) -> Choices needs { std.sys.Fs } {
+    let read: Option<Choices> = try {
+        let bytes = std.sys.Fs.read_regular_bounded(choices_path(folder), CHOICES_BYTES_MAX)?
+        std.json.decode_bytes<Choices>(bytes)?
+    }
+    let choices = read ?? Choices {}
+    // The file may have been changed by hand.
+    for scale in app.look.SCALES_MILLI { if scale == choices.scale_milli { return choices } }
+    Choices { scale_milli: 1_000, ..choices }
+}
+
+pub fn write_choices(folder: str, choices: Choices) needs { std.sys.Fs } fails {
+    std.sys.IoError
+} {
+    std.sys.Fs.write_atomic(choices_path(folder), std.bytes.of_str(std.json.encode(choices)))?
+}

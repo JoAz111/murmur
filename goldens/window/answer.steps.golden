@@ -5,7 +5,7 @@ hover Where do I have to go?
 click Message menu
 wait 100
 look
-    Chats
+    Chats | gearshape
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -31,10 +31,6 @@ look
     🎉🎉
     Amira Haddad | Yesterday
     Draft: | see you at the station then?
-        Theo Marchetti
-        The harbour last night
-        arrow.down
-        0:42
         Theo Marchetti | Hut plan and packing list.pdf | ellipsis
         arrow.down
         PDF · 284 KB
@@ -67,7 +63,7 @@ type !
 press enter
 wait 500
 look
-    Chats
+    Chats | gearshape
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -93,10 +89,6 @@ look
     🎉🎉
     Amira Haddad | Yesterday
     Draft: | see you at the station then?
-        Theo Marchetti
-        The harbour last night
-        arrow.down
-        0:42
         Theo Marchetti | ellipsis
         11:24
         11:31
@@ -114,7 +106,7 @@ wait 100
 click Delete…
 wait 100
 look
-    Chats
+    Chats | gearshape
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -140,10 +132,6 @@ look
     🎉🎉
     Amira Haddad | Yesterday
     Draft: | see you at the station then?
-        Theo Marchetti
-        The harbour last night
-        arrow.down
-        0:42
         Theo Marchetti | ellipsis
         11:24
         11:31
@@ -162,7 +150,7 @@ look
 click Delete for everyone
 wait 500
 look
-    Chats
+    Chats | gearshape
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -188,10 +176,6 @@ look
     🎉🎉
     Amira Haddad | Yesterday
     Draft: | see you at the station then?
-        Theo Marchetti
-        The harbour last night
-        arrow.down
-        0:42
         Theo Marchetti | ellipsis
         11:24
         11:31

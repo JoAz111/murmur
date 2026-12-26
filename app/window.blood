@@ -24,7 +24,7 @@ pub fn turn(
     mut desk: app.view.Desk,
     mut r: ui.app.Runner<ui.app.Main, app.view.Msg>,
 ) -> bool needs {
-    app.Outside, app.Sound, std.sys.Clock, std.sys.Random, ui.WindowHost, ui.desktop.Host
+    app.Notes, app.Outside, app.Sound, std.sys.Clock, std.sys.Random, ui.WindowHost, ui.desktop.Host
 } {
     let unread_count = desk.state.unread_count()
     let has_news = false
@@ -32,9 +32,11 @@ pub fn turn(
         if exchange(mut desk) { has_news = true }
         if desk.state.outbox.is_empty() { break }
     }
+    app.system.show_notes(mut desk, std.sys.Clock.now())
     if app.system.follow_notes(mut desk) { has_news = true }
     if look_at(mut desk, r) { has_news = true }
     if desk.waits.tick(std.sys.Clock.now()) { has_news = true }
+    if desk.scale_milli != desk.choices.scale_milli { resize(mut desk, mut r) }
     if !desk.is_pattern_tried { hang_pattern(mut desk, mut r) }
     // First, or a voice message that was just started would count as over.
     run_errand(mut desk, mut r)
@@ -62,7 +64,7 @@ pub fn turn(
 
 /// Hands over what the state asked for, and takes in what came back. Returns whether anything did.
 priv fn exchange(mut desk: app.view.Desk) -> bool needs {
-    app.Outside, std.sys.Clock, ui.desktop.Host
+    app.Outside, std.sys.Clock
 } {
     let now_ns = std.sys.Clock.now()
     for effect in move std.mem.take(mut desk.state.outbox) {
@@ -72,7 +74,7 @@ priv fn exchange(mut desk: app.view.Desk) -> bool needs {
     for news in move app.Outside.collect(now_ns) {
         has_news = true
         core.state.receive(mut desk.state, news.clone())
-        app.system.announce(mut desk, news)
+        app.system.announce(mut desk, news, now_ns)
     }
     has_news
 }
@@ -81,16 +83,29 @@ priv fn exchange(mut desk: app.view.Desk) -> bool needs {
 priv fn look_at(
     mut desk: app.view.Desk,
     r: ui.app.Runner<ui.app.Main, app.view.Msg>,
-) -> bool needs { ui.WindowHost } {
+) -> bool needs { app.Outside, ui.WindowHost } {
     let .Some(info) = r.window(ui.app.MAIN) else { return false }
     let is_same_size = info.w == desk.width && info.h == desk.height
     let is_same = is_same_size && info.focused == desk.state.is_focused
     desk.width = info.w
     desk.height = info.h
     if info.focused != desk.state.is_focused {
+        // The system may have changed its mind while we were behind.
+        if info.focused && desk.choices.theme is .System { app.Outside.give(.AskTheme) }
         core.state.update(mut desk.state, .Focus { is_focused: info.focused })
     }
     !is_same
+}
+
+/// Makes everything larger or smaller. Where the system cannot do that, it stays as it is.
+priv fn resize(
+    mut desk: app.view.Desk,
+    mut r: ui.app.Runner<ui.app.Main, app.view.Msg>,
+) needs { ui.WindowHost } {
+    if r.window(ui.app.MAIN).is_none() { return }
+    let scale_milli = desk.choices.scale_milli
+    let _ = r.with_window(ui.app.MAIN) { mut w => let _ = w.set_ui_scale(scale_milli) }
+    desk.scale_milli = scale_milli
 }
 
 /// Hands the pattern to the window, once. Without it the ground is plain.
@@ -102,7 +117,9 @@ priv fn hang_pattern(
     desk.is_pattern_tried = true
     let .Some(picture) = app.view.pattern_picture(desk.look.pattern) else { return }
     let id = ui.ImageId.none()
+    let before = std.mem.replace(mut desk.pattern, .None)
     let _ = r.with_window(ui.app.MAIN) { mut w =>
+        if before is .Some(old) { w.release_image(old) }
         id = w.upload_image(picture.pixels, picture.width, picture.height)
     }
     if !id.is_none() { desk.pattern = .Some(id) }
@@ -129,7 +146,8 @@ priv fn hang_pictures(
                 desk.pictures.keep(key, if id.is_none() { .None } else { .Some(id) })
             }
             .Packed { visit, file } => if desk.takes(visit) { desk.tray.push(file.clone()) }
-            .Watched => {}
+            .Theme { is_dark } => if desk.choices.theme is .System { desk.wear(is_dark) }
+            .Nothing => {}
             .Refused { visit, why } => if desk.takes(visit) { desk.writing.notice = why.clone() }
         }
     }
@@ -191,6 +209,14 @@ priv fn run_errand(
             desk.writing.notice = "This Mac can’t play that. It takes macOS 15.4 or newer."
         }
         .Pause => app.Sound.pause()
+        .Settle => {
+            match desk.choices.theme {
+                .Light => desk.wear(false)
+                .Dark => desk.wear(true)
+                .System => app.Outside.give(.AskTheme)
+            }
+            app.Outside.give(.Keep { choices: desk.choices })
+        }
     }
     let .Some(text) = next else { return }
     let selection = desk.writing.selection

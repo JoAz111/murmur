@@ -6,6 +6,7 @@
 /// `write M CHAT ID TEXT`, `answer M CHAT ID QUOTED TEXT`, `file M CHAT ID NAME`,
 /// `react M CHAT ID EMOJI`, `edit M CHAT ID WORD`, `delete M CHAT ID`, `fetch M CHAT ID`,
 /// `read M CHAT ID`, `open M CHAT`, `chats M`, `past M WHAT WAY`, `offline M`, `online M`,
+/// `privacy M reads|last|online REACH`, `clear M`, `unlink M`,
 /// `face CHAT ID|none|secret|busy|far`, what the photo is, `meet M CHAT`, who shows it,
 /// `wait SECONDS`, and `spoil`, which breaks the next message on its way. More are in
 /// `shelf.blood`, for the settings.
@@ -168,6 +169,10 @@ priv fn obey(mut w: World, wires: Wires, at: u64, move order: client.Order) {
             hand(mut w, wires, at, .Connected)
         } else { hand(mut w, wires, at, .Closed) }
         .Disconnect => open_line(mut w.server, at)
+        .MeasureFiles => hand(mut w, wires, at, .FilesMeasured { bytes: 7 })
+        .ClearFiles { but } => {
+            w.out.push("  - deletes all files but [${std.text.join(but, " ")}]\n")
+        }
         .Send { bytes } => hear(mut w.server, at, bytes)
         .GetFace { who, id, url } => {
             hand(mut w, wires, at, .FaceCame { who, id, photo: std.bytes.of_str("photo at $url") })
@@ -209,7 +214,7 @@ priv fn begin(mut s: Server, words: Vec<str>) -> bool {
         }
         "hide" => {
             let phone = owner(s, words[1])
-            s.phones[phone].hides_reads = true
+            s.phones[phone].privacy = [("readreceipts", "none")]
         }
         "face" => set_face(mut s, chat_named(s, words[1]), words[2])
         "group" => {
@@ -256,6 +261,12 @@ priv fn act(mut w: World, wires: Wires, words: Vec<str>, line: str) -> bool {
             let effect: core.state.Effect = .MarkRead { chat, until: words[3].clone() }
             hand(mut w, wires, at, .Asked { effect })
         }
+        "privacy" => {
+            let (what, reach) = trait_named(words[2], words[3])
+            hand(mut w, wires, at, .Asked { effect: .SetPrivacy { what, reach } })
+        }
+        "clear" => hand(mut w, wires, at, .Asked { effect: .ClearFiles })
+        "unlink" => hand(mut w, wires, at, .Asked { effect: .Unlink })
         "meet" => {
             let who = chat_named(w.server, words[2])
             hand(mut w, wires, at, .Asked { effect: .Meet { who } })
@@ -350,6 +361,15 @@ priv fn show_news(news: core.state.News) -> str {
         .Removed { chat, ids } => {
             "loses in ${chat.text()}: ${std.text.join(ids, " ")}"
         }
+        .Account { account } => {
+            let .Some(ours) = account else { return "is nobody" }
+            let out = "is ${ours.address.text()} (${ours.name})"
+            if ours.privacy is .Some(p) {
+                out.push(", known: ${p.reads.name()} ${p.last_seen.name()} ${p.online.name()}")
+            }
+            out
+        }
+        .Space { bytes } => "keeps $bytes bytes of files"
         .Face { face } => {
             let photo = std.text.from_utf8_lossy(face.photo)
             if photo.is_empty() { "sees no photo of ${face.who.text()}" } else {

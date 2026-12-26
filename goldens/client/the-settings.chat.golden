@@ -10,15 +10,19 @@
   1 is Connection.Linking { code: FFLEBPAL }
   1 is Connection.Connecting
   1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
   1 is Connection.Online
   1 chats: 700@g.us/Rowing/0
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
 > link 2 bo
   2 is Connection.Unlinked
   2 is Connection.Linking { code: 9AAEC6J6 }
   2 is Connection.Connecting
   2 is Connection.Connecting
+  2 is 4912340000002@s.whatsapp.net ()
   2 is Connection.Online
   2 chats: 700@g.us/Rowing/0
+  2 is 4912340000002@s.whatsapp.net (), known: everyone everyone everyone
 > keys 1
   - all of critical_unblock_low
   - all of regular_low
@@ -46,8 +50,10 @@
   4 is Connection.Linking { code: 3EEG9R4W }
   4 is Connection.Connecting
   4 is Connection.Connecting
+  4 is 4912340000003@s.whatsapp.net ()
   4 is Connection.Online
   4 chats: 700@g.us/Rowing/0
+  4 is 4912340000003@s.whatsapp.net (), known: everyone everyone everyone
 > write 4 ada C1 Hi
   - C1 to 94912340000001@lid: pkmsg pkmsg pkmsg
   4 C1 to 4912340000001@s.whatsapp.net is sent
@@ -59,6 +65,7 @@
   1 chats: 4912340000002@s.whatsapp.net/bo of the book/2/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/muted/archived
 > change ada setting_pushName ada
   - all of critical_block
+  1 is 4912340000001@s.whatsapp.net (Ada L.), known: everyone everyone everyone
   1 chats: 4912340000002@s.whatsapp.net/bo of the book/2/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/muted/archived
   - Ada L. is unavailable
 > chats 1
@@ -80,14 +87,17 @@
   3 is Connection.Linking { code: ZV6NZ9F3 }
   3 is Connection.Connecting
   3 is Connection.Connecting
+  3 is 4912340000001@s.whatsapp.net ()
   3 is Connection.Online
   3 chats: 700@g.us/Rowing/0
+  3 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
 > keys 3
   - all of critical_block
   - all of critical_unblock_low
   - all of regular_high
   - all of regular_low
   - receipt peer_msg keys to 94912340000001@lid
+  3 is 4912340000001@s.whatsapp.net (Ada L.), known: everyone everyone everyone
   - Ada L. is unavailable
   3 chats: 700@g.us/Rowing/0/archived
 > mark 1 bo muted pinned
@@ -117,9 +127,11 @@
 > online 1
 > wait 2
   1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net (Ada L.)
   1 is Connection.Online
   - Ada L. is unavailable
   - 1 new in regular_low
+  1 is 4912340000001@s.whatsapp.net (Ada L.), known: everyone everyone everyone
   1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/archived 700@g.us/Rowing/0/pinned/archived
   - 0 shares mute 4912340000002@s.whatsapp.net: true, true
   - 0 shares pin_v1 4912340000002@s.whatsapp.net, archive 4912340000002@s.whatsapp.net: true, true

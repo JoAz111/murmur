@@ -26,6 +26,8 @@ pub fn receive(mut s: State, move news: News) {
         .Found { visit, hits } => take_hits(mut s, visit, hits)
         .Typing { chat, name, is_typing } => take_typist(mut s, chat, name, is_typing)
         .Removed { chat, ids } => remove(mut s, chat, ids)
+        .Account { account } => s.account = account
+        .Space { bytes } => s.files_bytes = .Some(bytes)
         .Face { face } => take_face(mut s, face)
         .FileFailed { chat, id } => { let _ = set_file_state(mut s, chat, id, .Failed) }
     }

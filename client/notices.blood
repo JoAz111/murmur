@@ -76,6 +76,9 @@ priv fn take_query(mut c: Client, node: wire.Node) needs {
         }
         .Devices { accounts } => if is_answer { take_devices(mut c, node, accounts)? }
         .Privacy => take_privacy(mut c, node)?
+        // Whether it worked or not, WhatsApp knows best how it is now.
+        .SetPrivacy => ask_privacy(mut c)
+        .Leave => forget_account(mut c)?
         .Face { who } => take_face(mut c, node, who)?
         .Reads { reads } => {
             if is_answer { store.remove_reads(reads)? }

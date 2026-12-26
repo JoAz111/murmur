@@ -19,6 +19,7 @@ priv fn seen(mut stage: Stage) -> Vec<Sight> {
         if !is_text && !(decl.kind[i] is .Icon) { continue }
         let place = shown.presented[i]
         let middle = place.y + place.h / 2.0
+        if middle < 0.0 || middle > stage.desk.height { continue }
         let clip = shown.clip[i]
         // Scrolled out of sight.
         if clip.h > 0.0 && (middle < clip.y || middle > clip.y + clip.h) { continue }

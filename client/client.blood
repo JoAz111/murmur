@@ -39,6 +39,10 @@ pub enum Order {
     Upload { transfer: Transfer, path: str, kind: wire.FileKind, hosts: wire.MediaHosts }
     /// Get a photo of somebody. Nothing about it is secret. `FaceCame` brings it.
     GetFace { who: wire.Address, id: str, url: str }
+    /// Find out how much the files here take. `FilesMeasured` tells.
+    MeasureFiles
+    /// Delete the files here, but not these.
+    ClearFiles { but: Vec<str> }
 }
 
 /// Something that we asked WhatsApp, and wait for an answer to.
@@ -56,6 +60,9 @@ priv enum Topic {
     Bundles { devices: Vec<wire.Address> }
     /// What others may know of us.
     Privacy
+    SetPrivacy
+    /// To be let go.
+    Leave
     Face { who: wire.Address }
     /// Whether everything before it was heard, these receipts too.
     Reads { reads: Vec<store.Read> }
@@ -91,8 +98,10 @@ pub struct Client {
     priv inbox: wire.Inbox
     /// Whether WhatsApp knows who we are, and we may ask and send.
     priv is_online: bool = false
-    /// Whether WhatsApp told on this connection what others may know of us.
-    priv knows_privacy: bool = false
+    /// What others may know of us, once WhatsApp told on this connection.
+    priv privacy: Option<core.state.Privacy> = .None
+    /// Until when we wait for WhatsApp to let our account go.
+    priv leave_at: Option<u64> = .None
     /// When to try again to connect.
     priv connect_at: Option<u64> = .None
     priv failures_count: u64 = 0
@@ -148,6 +157,7 @@ pub fn open(
         let logins_count = std.num.min(std.num.parse_u64(count) ?? 0, wire.LOGINS_MAX.to_u64())
         c.account = .Some(wire.Account { logins_count: logins_count.to_u32(), ..ours.clone() })
         store.set_us(ours.address)?
+        tell_account(mut c)?
         connect(mut c)
     } else {
         tell(mut c, .Connection { connection: .Unlinked })
@@ -186,6 +196,7 @@ pub enum Event {
     TransferFailed { transfer: Transfer }
     /// Empty when it could not be had.
     FaceCame { who: wire.Address, id: str, photo: Vec<u8> }
+    FilesMeasured { bytes: u64 }
     /// There was no safe place for our account.
     AccountLost
     /// The window wants something.
@@ -203,12 +214,13 @@ pub fn Client.take(mut c: Client, move event: Event) needs { sql.Db, std.sys.Ran
                 .Tick { now } => tick(mut c, now)?
                 .Connected => greet(mut c)
                 .Received { bytes } => receive(mut c, bytes)?
-                .Closed => lose(mut c)
+                .Closed => if c.leave_at.is_some() { forget_account(mut c)? } else { lose(mut c) }
                 .Downloaded { transfer, path } => take_file(mut c, transfer, path)?
                 .PieceCame { transfer, piece } => take_piece_file(mut c, transfer, piece)?
                 .Uploaded { transfer, file } => take_upload(mut c, transfer, file)?
                 .TransferFailed { transfer } => fail_transfer(mut c, transfer)?
                 .FaceCame { who, id, photo } => keep_face(mut c, who, id, photo)?
+                .FilesMeasured { bytes } => tell(mut c, .Space { bytes })
                 .AccountLost => lose_account(mut c)?
                 .Asked { effect } => take_effect(mut c, effect)?
             }
@@ -238,7 +250,7 @@ priv fn forget_line(mut c: Client) {
     c.handshake = .None
     c.channel = .None
     c.is_online = false
-    c.knows_privacy = false
+    c.privacy = .None
     for q in std.mem.take(mut c.questions) {
         if q.topic is .Face { who } { c.strangers.push(who.clone()) }
     }
@@ -354,32 +366,6 @@ priv fn question(
 }
 
 priv fn whatsapp() -> wire.Address { wire.Address { user: "", server: .Phone } }
-
-priv fn tick(mut c: Client, now: u64) needs { sql.Db, std.sys.Random } fails { sql.Error } {
-    c.now = std.num.max(now, c.now)
-    if c.connect_at is .Some(at) && c.now >= at { connect(mut c) }
-    let is_expected = c.connect_at.is_none() && (c.account.is_some() || c.linking.is_some())
-    // While somebody types the code, there is nothing to hear.
-    let is_typing = c.linking is .Some(linking) && linking.code.is_some()
-    let silence = c.now - c.heard_at
-    if is_expected && !is_typing && silence >= SILENCE_SECONDS_MAX { return hang_up(mut c) }
-    if !c.is_online { return }
-    let is_pinging = c.questions.view_of().any { q => q.topic is .Ping }
-    if silence >= PING_SECONDS && !is_pinging {
-        question(mut c, "w:p", "get", whatsapp(), [], .Ping)
-    }
-    let oldest = c.now - std.num.min(c.now, ANSWER_SECONDS_MAX)
-    c.questions.retain { q => q.asked_at >= oldest }
-    c.flying.retain { f => f.sent_at >= oldest }
-    fetch_piece(mut c)?
-    ask_settings(mut c)?
-    send_reads(mut c)?
-    ask_faces(mut c)?
-    // Those that never heard where the servers are.
-    let is_waiting = c.transfers.view_of().any { t => !t.is_ordered }
-    if is_waiting { order_transfers(mut c)? }
-    send_waiting(mut c)?
-}
 
 /// 32 random bytes from the system. Without them there is no secret, and no way on.
 priv fn random_32() -> [u8; 32] needs { std.sys.Random } {

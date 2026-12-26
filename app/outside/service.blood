@@ -1,5 +1,5 @@
-/// Everything outside the window, as two services: storage and WhatsApp, and sound. The demo is one
-/// layer for them, and the real ones are another. The window cannot tell which one it has.
+/// Everything outside the window, as services: storage and WhatsApp, notifications, and sound. The
+/// demo has layers for them, and the real ones are others. The window cannot tell which one it has.
 /// `now_ns` is the time on the clock of the window.
 namespace app
 
@@ -27,15 +27,34 @@ pub enum Job {
     Pack { visit: u64, source: Source }
     /// Shows a video in the player of the system.
     Watch { path: str }
+    /// Asks whether the system wants dark windows.
+    AskTheme
+    Keep { choices: Choices }
 }
 
 pub enum Done {
     /// Nothing if it is no picture, or a broken one.
     Painted { key: str, picture: Option<image.Image> }
     Packed { visit: u64, file: core.chat.File }
-    Watched
+    Theme { is_dark: bool }
+    /// For work that nobody waits for.
+    Nothing
     Refused { visit: u64, why: str }
 }
+
+/// A notification about a chat. It takes the place of the one before it.
+pub struct Note {
+    pub chat: str
+    pub title: str
+    pub body: str
+    /// A JPEG, or nothing.
+    pub photo: Vec<u8> = []
+    pub has_sound: bool = true
+    /// Whether the system was never asked if we may.
+    pub is_first: bool = false
+}
+
+pub service Notes { fn show(note: Note) }
 
 /// Plays one file at a time.
 pub service Sound {

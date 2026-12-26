@@ -62,6 +62,13 @@ pub enum Msg {
     Search { query: str }
     ShowArchived { is_shown: bool }
     ShowOnly { filter: Filter }
+    SetPrivacy { what: Trait, reach: Reach }
+    /// Finds out how much the files take.
+    Measure
+    /// Deletes the files on this computer. The messages stay.
+    ClearFiles
+    /// Leaves the account, and deletes everything here.
+    Unlink
     /// Asks for a code to link with, for this phone number.
     Link { phone: str }
     /// Back from the code, or from a failure, to the phone number.
@@ -105,6 +112,10 @@ pub enum Effect {
     /// Stores the chat as it is now, and tells our other devices.
     Store { chat: core.chat.Chat }
     Search { visit: u64, query: str }
+    SetPrivacy { what: Trait, reach: Reach }
+    Measure
+    ClearFiles
+    Unlink
     Link { phone: str }
     StopLinking
 }
@@ -174,6 +185,10 @@ pub enum News {
     FileFailed { chat: wire.Address, id: str }
     /// What somebody looks like. An empty photo means that they have none.
     Face { face: Face }
+    /// Who we are, or nobody any more.
+    Account { account: Option<Account> }
+    /// How much the files on this computer take.
+    Space { bytes: u64 }
 }
 
 @derive(Copy, Eq, Show) pub enum Load { Waiting, Ready, Failed }
@@ -232,6 +247,8 @@ pub struct State {
     /// Pinned ones first, and then the newest.
     pub chats: Vec<core.chat.Chat> = []
     pub open: Option<Conversation> = .None
+    pub account: Option<Account> = .None
+    pub files_bytes: Option<u64> = .None
     /// Of those that were in sight.
     pub faces: Vec<Face> = []
     pub search: Option<Search> = .None

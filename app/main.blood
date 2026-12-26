@@ -18,20 +18,31 @@ priv struct Options {
 /// Waits this long for a key or a click before it asks the outside again.
 priv const IDLE_WAIT_MS: u64 = 40
 
-priv fn look_for(o: Options) -> app.look.Palette needs { std.sys.Process } {
-    if o.light { return app.look.LIGHT }
-    if o.dark || app.platform.is_dark() { app.look.DARK } else { app.look.LIGHT }
+/// What was asked for at the start counts more than what was chosen before.
+priv fn choices_for(o: Options, before: Choices) -> Choices {
+    if o.light { return Choices { theme: .Light, ..before } }
+    if o.dark { Choices { theme: .Dark, ..before } } else { before }
+}
+
+priv fn look_for(choices: Choices) -> app.look.Palette needs { std.sys.Process } {
+    let is_dark = match choices.theme {
+        .System => app.platform.is_dark()
+        .Light => false
+        .Dark => true
+    }
+    if is_dark { app.look.DARK } else { app.look.LIGHT }
 }
 
 /// Shows the window until it is closed.
-priv fn show(look: app.look.Palette, start: core.chat.Second) needs {
-    app.Outside, app.Sound, std.sys.Clock, std.sys.Random, std.sys.Stdio, ui.WindowHost,
-    ui.desktop.Host,
+priv fn show(choices: Choices, start: core.chat.Second) needs {
+    app.Notes, app.Outside, app.Sound, std.sys.Clock, std.sys.Random, std.sys.Stdio, ui.WindowHost,
+    ui.desktop.Host, std.sys.Process,
 } {
     let r = ui.app.Runner.open<ui.app.Main, app.view.Msg>()
     defer r.close()
     r.set_idle_wait_ms(IDLE_WAIT_MS)
-    let desk = app.view.Desk { state: core.state.State.start(start), look: look.clone() }
+    let state = core.state.State.start(start)
+    let desk = app.view.Desk { state, look: look_for(choices), choices }
     // Ends: when the window closes.
     while app.window.turn(mut desk, mut r) {}
     if r.has_open_error(ui.app.MAIN) {
@@ -45,12 +56,14 @@ pub fn main() -> u8 {
         ui.desktop.CredentialHost.Live, http.DnsLookup, http.ClientFetch(.{}),
     } {
         let o = try { cli.parse<Options>(std.os.args())? } catch { u => return cli.report(u) }
-        let look = look_for(o)
         if o.demo {
             let store = app.demo.open(!o.unlinked, std.sys.Clock.now())
             defer Shared.release_mutex(move store)
-            provide { app.Outside.Demo(store), app.Sound.Silent(app.demo.VOICE_SECONDS.to_u64()) } {
-                show(look, core.chat.Second(app.demo.START))
+            provide {
+                app.Outside.Demo(store), app.Notes.Plain,
+                app.Sound.Silent(app.demo.VOICE_SECONDS.to_u64()),
+            } {
+                show(choices_for(o, Choices {}), core.chat.Second(app.demo.START))
             }
             return 0
         }
@@ -58,6 +71,7 @@ pub fn main() -> u8 {
             std.sys.Stdio.eprintln("murmur: HOME is not set, so there is no place for your chats")
             return 1
         }
+        let choices = choices_for(o, read_choices(folder))
         let who = app.outside.read_identity()
         let wires = app.outside.Wires.new()
         defer app.outside.Wires.release(move wires)
@@ -67,8 +81,11 @@ pub fn main() -> u8 {
             let line = fork { app.outside.hold_line(wires.line, wires.events, route) }
             let files = fork { app.outside.move_files(wires.files, wires.events, folder) }
             let studio = fork { app.studio.run(wires.jobs, wires.results, folder) }
-            provide { app.Outside.Real(wires), app.platform.Audio, app.Sound.Mac } {
-                show(look, app.outside.now())
+            provide {
+                app.Outside.Real(wires), app.platform.Audio, app.Sound.Mac,
+                app.platform.NoteCenter, app.Notes.Mac(folder),
+            } {
+                show(choices, app.outside.now())
             }
             wires.close()
             // The engine finishes what it is storing. The others may be waiting for the network.

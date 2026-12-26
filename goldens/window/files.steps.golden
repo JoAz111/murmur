@@ -2,7 +2,7 @@ wait 1000
 click Theo Marchetti
 wait 2500
 look
-    Chats
+    Chats | gearshape
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -28,10 +28,6 @@ look
     🎉🎉
     Amira Haddad | Yesterday
     Draft: | see you at the station then?
-        Theo Marchetti
-        The harbour last night
-        arrow.down
-        0:42
         Theo Marchetti | Hut plan and packing list.pdf | ellipsis
         arrow.down
         PDF · 284 KB
@@ -45,7 +41,7 @@ picture files-end
 scroll -900
 wait 1500
 look
-    Chats
+    Chats | gearshape
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -100,7 +96,7 @@ wait 300
 click Hut plan and packing list.pdf
 wait 1500
 look
-    Chats
+    Chats | gearshape
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2

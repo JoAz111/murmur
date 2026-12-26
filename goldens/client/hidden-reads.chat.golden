@@ -7,22 +7,28 @@
   1 is Connection.Linking { code: FFLEBPAL }
   1 is Connection.Connecting
   1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
   1 is Connection.Online
   1 chats: 700@g.us/Rowing/0
+  1 is 4912340000001@s.whatsapp.net (), known: nobody everyone everyone
 > link 2 bo
   2 is Connection.Unlinked
   2 is Connection.Linking { code: 9AAEC6J6 }
   2 is Connection.Connecting
   2 is Connection.Connecting
+  2 is 4912340000002@s.whatsapp.net ()
   2 is Connection.Online
   2 chats: 700@g.us/Rowing/0
+  2 is 4912340000002@s.whatsapp.net (), known: everyone everyone everyone
 > link 3 ada
   3 is Connection.Unlinked
   3 is Connection.Linking { code: ZV6NZ9F3 }
   3 is Connection.Connecting
   3 is Connection.Connecting
+  3 is 4912340000001@s.whatsapp.net ()
   3 is Connection.Online
   3 chats: 700@g.us/Rowing/0
+  3 is 4912340000001@s.whatsapp.net (), known: nobody everyone everyone
 > write 2 ada B1 Nobody told me whether you read this
   - B1 to 94912340000001@lid: pkmsg pkmsg pkmsg pkmsg
   2 B1 to 4912340000001@s.whatsapp.net is sent
@@ -77,17 +83,21 @@
 > wait 2
   1 is Connection.Connecting
   4 is Connection.Unlinked
+  1 is 4912340000001@s.whatsapp.net ()
   1 is Connection.Online
   1 gets in 4912340000002@s.whatsapp.net (bo): B2/1797638400/-/And this?
   1 gets in 4912340000002@s.whatsapp.net (bo): B3/1797638400/-/And that?
   - receipt inactive B2 to 94912340000002:1@lid
   - receipt inactive B3 to 94912340000002:1@lid
+  1 is 4912340000001@s.whatsapp.net (), known: nobody everyone everyone
 > offline 1
   1 is Connection.Offline
 > read 1 bo B3
 > online 1
 > wait 3
   1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
   1 is Connection.Online
+  1 is 4912340000001@s.whatsapp.net (), known: nobody everyone everyone
   - receipt read-self B3 to 94912340000002@lid
   3 read 4912340000002@s.whatsapp.net elsewhere

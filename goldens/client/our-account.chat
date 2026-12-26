@@ -1,0 +1,24 @@
+account ada 4912340000001
+account bo 4912340000002
+link 1 ada
+link 2 bo
+privacy 1 reads none
+privacy 1 last contacts
+privacy 1 online none
+write 2 ada B1 Do you see this?
+read 1 bo B1
+file 1 bo F1 plan.pdf
+file 2 ada F2 map.pdf
+fetch 1 bo F2
+offline 1
+file 1 bo F3 later.pdf
+privacy 1 reads all
+clear 1
+open 1 bo
+online 1
+wait 2
+unlink 1
+offline 2
+unlink 2
+online 2
+wait 8

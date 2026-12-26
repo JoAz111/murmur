@@ -1,0 +1,294 @@
+/// The page with everything that can be chosen. It covers the whole window.
+namespace app.view
+
+/// What cannot be undone, and so takes a second click.
+@derive(Copy, Eq, Show)
+pub enum Doubt { Unlink, ClearFiles }
+
+/// One of several things to choose from.
+priv struct Pick { label: str, is_on: bool, msg: Msg }
+
+priv const PAGE_PAD: f32 = 24.0
+
+priv fn settings_page(mut v: ui.View<Msg>, desk: Desk) {
+    let look = desk.look
+    v.key(.Escape, ui.Mods {}, .CloseSettings)
+    let ground = fill(mut v, look.sidebar)
+    v.col("settings", ui.Box { h: .Fill, style: ground }) { mut v =>
+        v.row("head", ui.Box {
+            h: .Fixed(app.look.HEAD_HEIGHT), align: .Center, gap: 4.0,
+            pad: spread(app.look.LIGHTS_WIDTH, 0.0, app.look.PAD, 0.0),
+        }) { mut v =>
+            let back = Face { symbol: "chevron.left", label: "Back", color: look.text_second }
+            icon_button(mut v, look, "back", back, .CloseSettings)
+            let style = ink(mut v, app.look.TITLE, look.text)
+            v.text("title", "Settings", style)
+            v.describe_heading()
+        }
+        v.scroll("scroll", ui.Box { h: .Fill }) { mut v =>
+            v.row("middle", ui.Box { justify: .Center }) { mut v =>
+                let width = std.num.min(desk.width - 2.0 * PAGE_PAD, app.look.SETTINGS_WIDTH)
+                v.col("column", ui.Box {
+                    w: .Fixed(width), gap: PAGE_PAD, pad: spread(0.0, 8.0, 0.0, 48.0),
+                }) { mut v =>
+                    account_part(mut v, desk)
+                    notice_part(mut v, desk)
+                    look_part(mut v, desk)
+                    privacy_part(mut v, desk)
+                    files_part(mut v, desk)
+                }
+            }
+        }
+    }
+}
+
+/// Rows that belong together, below a heading.
+priv fn group(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    name: str,
+    rows: |mut ui.View<Msg>| -> (),
+) {
+    v.col(name, ui.Box { gap: app.look.GAP }) { mut v =>
+        let style = ink(mut v, app.look.SMALL_STRONG, look.text_muted)
+        v.row("name", ui.Box { pad: ui.Insets.xy(app.look.SETTING_PAD, 0.0) }) { mut v =>
+            v.text("text", name, style)
+            v.describe_heading()
+        }
+        let card = v.style(ui.Style {
+            bg: .Some(look.raised.color()), radius: app.look.CARD_RADIUS, clip_children: true,
+        })
+        v.col("card", ui.Box { style: card }) { mut v => rows(mut v) }
+    }
+}
+
+/// The words at the start of a row. `about` is one more line, and may be empty.
+priv fn setting_words(mut v: ui.View<Msg>, look: app.look.Palette, name: str, about: str) {
+    v.col("words", ui.Box { w: .Fill, justify: .Center }) { mut v =>
+        let style = ink(mut v, app.look.NAME, look.text)
+        v.text("name", name, style)
+        if about.is_empty() { return }
+        let small = ink(mut v, app.look.SMALL, look.text_muted)
+        v.text_box("about", about, .Fill, .Hug, small)
+    }
+}
+
+priv fn setting_box() -> ui.Box {
+    ui.Box {
+        align: .Center, gap: app.look.PAD,
+        pad: ui.Insets.xy(app.look.SETTING_PAD, app.look.PAD),
+    }
+}
+
+/// Something that is on or off. A click anywhere in the row changes it.
+priv fn switch_row(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    name: str,
+    about: str,
+    is_on: bool,
+    move msg: Msg,
+) {
+    v.row(name, setting_box()) { mut v =>
+        v.on_click(msg)
+        setting_words(mut v, look, name, about)
+        let back = if is_on { look.green } else { look.selected }
+        let track = v.style(ui.Style { corners: .Capsule, bg: .Some(back.color()) })
+        let (width, height) = (app.look.SWITCH_WIDTH, app.look.SWITCH_HEIGHT)
+        v.stack("switch", ui.Box { w: .Fixed(width), h: .Fixed(height) }) { mut v =>
+            v.rect("track", ui.Box { w: .Fill, h: .Fill, style: track })
+            v.row("rail", ui.Box {
+                h: .Fill, justify: if is_on { .End } else { .Start }, pad: ui.Insets.all(2.0),
+            }) { mut v =>
+                v.decorative()
+                let knob = v.style(ui.Style { corners: .Circle, bg: .Some(look.on_shade.color()) })
+                let side = height - 4.0
+                v.rect("knob", ui.Box { w: .Fixed(side), h: .Fixed(side), style: knob })
+            }
+        }
+        v.describe_switch(is_on)
+    }
+}
+
+/// One of a few things.
+priv fn pick_row(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    name: str,
+    about: str,
+    picks: Vec<Pick>,
+) {
+    v.row(name, setting_box()) { mut v =>
+        setting_words(mut v, look, name, about)
+        for pick in picks {
+            let is_on = pick.is_on
+            let rest = (if is_on { look.mine } else { look.search }).color()
+            let style = v.style(ui.Style {
+                font: ui.Font { align: .Center, ..app.look.SMALL_MEDIUM },
+                color: .Some((if is_on { look.text_mine } else { look.text_second }).color()),
+                corners: .Capsule, bg: .Some(rest), hover_bg: .Some(rest),
+                pressed_bg: .Some(look.selected.color()),
+            })
+            let width = v.measure_text(pick.label, app.look.SMALL_MEDIUM) + 22.0
+            let size = (ui.Sizing.Fixed(width), ui.Sizing.Fixed(app.look.CHIP_HEIGHT))
+            v.button_box(pick.label, pick.label, size.0, size.1, style, pick.msg.clone())
+        }
+    }
+}
+
+priv fn choose(change: app.Choices) -> Msg { .Choose(change) }
+
+priv fn account_part(mut v: ui.View<Msg>, desk: Desk) {
+    let look = desk.look
+    group(mut v, look, "Account") { mut v =>
+        if desk.state.account is .Some(ours) {
+            v.row("ours", setting_box()) { mut v =>
+                let number = "+${ours.address.user}"
+                let name = if ours.name.is_empty() { number } else { ours.name }
+                avatar(mut v, desk, name, ours.address, app.look.AVATAR_LARGE)
+                setting_words(mut v, look, name, number)
+            }
+            rule(mut v, "rule", look.line)
+        }
+        let about = "Your chats and files go from this computer. They stay on your phone."
+        doubt_row(mut v, desk, .Unlink, "Unlink this computer", about, "Unlink…")
+    }
+}
+
+/// Something that cannot be undone.
+priv fn doubt_row(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    what: Doubt,
+    name: str,
+    about: str,
+    label: str,
+) {
+    let look = desk.look
+    let font = app.look.NAME_NEW
+    v.row(name, setting_box()) { mut v =>
+        setting_words(mut v, look, name, about)
+        if desk.doubt != .Some(what) {
+            return text_button(mut v, "ask", label, font, look.error, .Doubt(.Some(what)))
+        }
+        text_button(mut v, "keep", "Cancel", font, look.text_second, .Doubt(.None))
+        text_button(mut v, "sure", "Yes, do it", font, look.error, .Certain(what))
+    }
+}
+
+priv fn notice_part(mut v: ui.View<Msg>, desk: Desk) {
+    let look = desk.look
+    let now = desk.choices
+    group(mut v, look, "Notifications") { mut v =>
+        let next = choose(app.Choices { notifies: !now.notifies, ..now })
+        switch_row(mut v, look, "Show notifications", "", now.notifies, next)
+        if !now.notifies { return }
+        rule(mut v, "rule1", look.line)
+        let text = choose(app.Choices { shows_text: !now.shows_text, ..now })
+        let about = "Without this, they only say who wrote."
+        switch_row(mut v, look, "Show the message", about, now.shows_text, text)
+        rule(mut v, "rule2", look.line)
+        let sound = choose(app.Choices { has_sound: !now.has_sound, ..now })
+        switch_row(mut v, look, "Play a sound", "", now.has_sound, sound)
+    }
+}
+
+priv fn look_part(mut v: ui.View<Msg>, desk: Desk) {
+    let look = desk.look
+    let now = desk.choices
+    group(mut v, look, "Appearance") { mut v =>
+        let themes: [(app.Theme, str); 3] = [
+            (.System, "System"), (.Light, "Light"), (.Dark, "Dark"),
+        ]
+        pick_row(mut v, look, "Theme", "", [
+            Pick {
+                label: row.1.clone(), is_on: now.theme == row.0,
+                msg: choose(app.Choices { theme: row.0, ..now }),
+            } for row in themes
+        ])
+        rule(mut v, "rule1", look.line)
+        pick_row(mut v, look, "Size", "", [
+            Pick {
+                label: "${scale_milli / 10}%", is_on: now.scale_milli == scale_milli,
+                msg: choose(app.Choices { scale_milli, ..now }),
+            } for scale_milli in app.look.SCALES_MILLI
+        ])
+        rule(mut v, "rule2", look.line)
+        let next = choose(app.Choices { has_pattern: !now.has_pattern, ..now })
+        switch_row(mut v, look, "Pattern behind chats", "", now.has_pattern, next)
+    }
+}
+
+/// What a kind of reach is called in a button.
+priv fn reach_label(reach: core.state.Reach) -> str {
+    match reach {
+        .Everyone => "Everyone"
+        .Contacts => "Contacts"
+        .Except => "Contacts except…"
+        .Nobody => "Nobody"
+        .AsLastSeen => "Like last seen"
+    }
+}
+
+priv fn reach_picks(
+    what: core.state.Trait,
+    now: core.state.Reach,
+    move offered: Vec<core.state.Reach>,
+) -> Vec<Pick> {
+    // Only the phone can choose the people that are left out, but it shows here.
+    if now is .Except { offered.push(.Except) }
+    [
+        Pick {
+            label: reach_label(reach), is_on: reach == now,
+            msg: .State(.SetPrivacy { what, reach }),
+        } for reach in offered
+    ]
+}
+
+priv fn privacy_part(mut v: ui.View<Msg>, desk: Desk) {
+    let look = desk.look
+    group(mut v, look, "Privacy, on your phone too") { mut v =>
+        let privacy: Option<core.state.Privacy> = if desk.state.connection is .Online &&
+            desk.state.account is .Some(ours) { ours.privacy } else { .None }
+        let .Some(now) = privacy else {
+            v.row("wait", setting_box()) { mut v =>
+                setting_words(mut v, look, "Not known yet", "This needs a connection to WhatsApp.")
+            }
+            return
+        }
+        let is_open = now.reads is .Everyone
+        let next: core.state.Reach = if is_open { .Nobody } else { .Everyone }
+        let about = "Without them, you do not see those of others either. Groups always have them."
+        let msg: Msg = .State(.SetPrivacy { what: .Reads, reach: next })
+        switch_row(mut v, look, "Read receipts", about, is_open, msg)
+        rule(mut v, "rule1", look.line)
+        let seen = reach_picks(.LastSeen, now.last_seen, [.Everyone, .Contacts, .Nobody])
+        pick_row(mut v, look, "Last seen", "", seen)
+        rule(mut v, "rule2", look.line)
+        let online = reach_picks(.Online, now.online, [.Everyone, .AsLastSeen])
+        pick_row(mut v, look, "Online", "", online)
+    }
+}
+
+priv fn files_part(mut v: ui.View<Msg>, desk: Desk) {
+    let look = desk.look
+    let now = desk.choices
+    group(mut v, look, "Files") { mut v =>
+        let rows: [(str, bool, app.Choices); 4] = [
+            ("photos and stickers", now.loads_photos,
+                app.Choices { loads_photos: !now.loads_photos, ..now }),
+            ("voice messages", now.loads_voice,
+                app.Choices { loads_voice: !now.loads_voice, ..now }),
+            ("videos", now.loads_videos, app.Choices { loads_videos: !now.loads_videos, ..now }),
+            ("documents", now.loads_documents,
+                app.Choices { loads_documents: !now.loads_documents, ..now }),
+        ]
+        for row in rows {
+            switch_row(mut v, look, "Load ${row.0} by themselves", "", row.1, choose(row.2))
+            rule(mut v, "rule ${row.0}", look.line)
+        }
+        let size = if desk.state.files_bytes is .Some(bytes) { size_label(bytes) } else { "…" }
+        let about = "$size. Old files may not be on WhatsApp’s servers any more."
+        doubt_row(mut v, desk, .ClearFiles, "Files on this computer", about, "Delete…")
+    }
+}

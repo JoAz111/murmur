@@ -131,6 +131,7 @@ priv fn take_success(mut c: Client, node: wire.Node) needs { sql.Db, std.sys.Ran
     c.account = .Some(account)
     c.is_online = true
     c.failures_count = 0
+    tell_account(mut c)?
     c.piece_at = .Some(c.now)
     question(mut c, "encrypt", "get", whatsapp(), [wire.parent_node("count", [], [])], .CountKeys)
     question(mut c, "passive", "set", whatsapp(), [wire.parent_node("active", [], [])], .Activate)
@@ -173,8 +174,13 @@ priv fn take_end(mut c: Client, node: wire.Node) needs { sql.Db } fails { sql.Er
 priv fn forget_account(mut c: Client) needs { sql.Db } fails { sql.Error } {
     store.clear()?
     c.account = .None
+    c.leave_at = .None
+    c.transfers = []
+    c.strangers = []
     c.orders.push(.ForgetAccount)
+    c.orders.push(.ClearFiles { but: [] })
     drop_line(mut c)
+    tell(mut c, .Account { account: .None })
     tell(mut c, .Connection { connection: .Unlinked })
     tell(mut c, .Chats { chats: [] })
 }

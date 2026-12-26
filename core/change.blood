@@ -31,6 +31,10 @@ pub fn update(mut s: State, move msg: Msg) {
         .Search { query } => search(mut s, query)
         .ShowArchived { is_shown } => s.shows_archived = is_shown
         .ShowOnly { filter } => s.filter = filter
+        .SetPrivacy { what, reach } => set_privacy(mut s, what, reach)
+        .Measure => send(mut s, .Measure)
+        .ClearFiles => send(mut s, .ClearFiles)
+        .Unlink => send(mut s, .Unlink)
         .Link { phone } => {
             s.connection = .AskingForCode
             send(mut s, .Link { phone })

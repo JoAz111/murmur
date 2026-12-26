@@ -37,6 +37,7 @@ priv fn play(path: str, script: str, pictures: str) -> str needs { ui.WindowHost
         desk: app.view.Desk {
             state: core.state.State.start(core.chat.Second(app.demo.START)),
             look: if is_dark { app.look.DARK } else { app.look.LIGHT },
+            choices: app.Choices { theme: if is_dark { .Dark } else { .Light } },
         },
         runner: ui.app.Runner.open_headless<ui.app.Main, app.view.Msg>(.Retina2x),
     }
@@ -47,6 +48,7 @@ priv fn play(path: str, script: str, pictures: str) -> str needs { ui.WindowHost
     defer Shared.release_mutex(move store)
     provide {
         std.sys.Clock.Test, goldens.Seeded(1), ui.desktop.Host.Memory, app.Outside.Demo(store),
+        Noted,
         app.Sound.Silent(app.demo.VOICE_SECONDS.to_u64())
     } {
         settle(mut stage)
@@ -69,7 +71,7 @@ priv fn play(path: str, script: str, pictures: str) -> str needs { ui.WindowHost
 }
 
 priv fn settle(mut stage: Stage) needs {
-    app.Outside, app.Sound, std.sys.Clock, std.sys.Random, ui.WindowHost, ui.desktop.Host
+    app.Notes, app.Outside, app.Sound, std.sys.Clock, std.sys.Random, ui.WindowHost, ui.desktop.Host
 } {
     for _ in 0..TURNS_COUNT {
         stage.runner.wake_now()
@@ -83,17 +85,32 @@ priv fn picture(mut stage: Stage, path: str) needs { ui.WindowHost } fails { Wro
     if !is_saved { fail Wrong { why: "cannot save a picture to $path" } }
 }
 
+/// Notes in the second line of a notification whether it came with a photo.
+priv layer Noted: app.Notes needs { ui.desktop.Host } {
+    fn show(note: app.Note) {
+        let _shown: Option<()> = try {
+            ui.desktop.notify(ui.desktop.Notification {
+                title: note.title.clone(), body: note.body.clone(),
+                subtitle: if note.photo.is_empty() { .None } else { .Some("photo") },
+                identifier: .Some(note.chat.clone()),
+            })?
+        }
+    }
+}
+
 /// The notifications that the system shows, one a line.
 priv fn notes() -> str needs { ui.desktop.MemoryDesktopCtrl } {
     let out = ""
     for note in ui.desktop.MemoryDesktopCtrl.notifications() {
-        out.push("    ${note.title} | ${note.body}\n")
+        let photo = if note.subtitle.is_some() { " | with a photo" } else { "" }
+        out.push("    ${note.title} | ${note.body}$photo\n")
     }
     out
 }
 
 /// Does one step the way a person or the system does.
 priv fn act(mut stage: Stage, path: str, step: str) needs {
+    app.Notes,
     app.Outside,
     app.Sound,
     std.sys.Clock,

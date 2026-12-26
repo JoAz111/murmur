@@ -32,6 +32,10 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
             c.is_here = is_here
             show_presence(mut c)?
         }
+        .SetPrivacy { what, reach } => change_privacy(mut c, what, reach)?
+        .Measure => c.orders.push(.MeasureFiles)
+        .ClearFiles => clear_files(mut c)?
+        .Unlink => leave(mut c)?
         .Link { phone } => link(mut c, phone)
         .StopLinking => stop_linking(mut c)
     }

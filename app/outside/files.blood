@@ -21,6 +21,7 @@ pub fn move_files(
     events: std.sync.Channel<Event>,
     folder: str,
 ) needs { std.sys.Fs, std.sys.Random, http.Client } {
+    let own = std.path.join(folder, "files")
     // Ends: the engine closes the channel when the window is gone.
     while (try orders.recv()).ok() is .Some(order) {
         let what: client.Event = match order {
@@ -32,7 +33,7 @@ pub fn move_files(
                 }
             }
             .Download { transfer, file, name, hosts } => {
-                let got: Option<str> = try fetch(file, hosts, std.path.join(folder, "files"), name)
+                let got: Option<str> = try fetch(file, hosts, own, name)
                 match got {
                     .Some(path) => .Downloaded { transfer: transfer.clone(), path }
                     .None => .TransferFailed { transfer: transfer.clone() }
@@ -47,6 +48,11 @@ pub fn move_files(
             }
             .GetFace { who, id, url } => {
                 .FaceCame { who: who.clone(), id: id.clone(), photo: get_face(url) }
+            }
+            .MeasureFiles => .FilesMeasured { bytes: measure(own) }
+            .ClearFiles { but } => {
+                clear(own, but)
+                continue
             }
             _ => continue
         }
@@ -85,6 +91,35 @@ priv fn get(file: wire.Locked, hosts: wire.MediaHosts) -> Vec<u8> needs { http.C
         return file.unlock(answer.body)?
     }
     fail NoServer {}
+}
+
+/// How much the files take. What cannot be read counts as nothing.
+priv fn measure(folder: str) -> u64 needs { std.sys.Fs } {
+    let sum: u64 = 0
+    for entry in entries_in(folder) {
+        let own = std.path.join(folder, entry)
+        let whole = (try std.sys.Fs.stat(own)).ok()
+        if whole is .Some(s) && s.kind is .File { sum += s.len }
+        for file in entries_in(own) {
+            let part = (try std.sys.Fs.stat(std.path.join(own, file))).ok()
+            if part is .Some(s) { sum += s.len }
+        }
+    }
+    sum
+}
+
+priv fn entries_in(folder: str) -> Vec<str> needs { std.sys.Fs } {
+    let found: Option<Vec<std.sys.DirEntry>> = try { std.sys.Fs.list(folder)? }
+    [entry.name.clone() for entry in found ?? []]
+}
+
+priv fn clear(folder: str, but: Vec<str>) needs { std.sys.Fs } {
+    for entry in entries_in(folder) {
+        let own = std.path.join(folder, entry)
+        let is_needed = but.any({ path => path == own || path.starts_with("$own/") })
+        // What stays now goes the next time.
+        if !is_needed { let _ = (try std.sys.Fs.remove_tree(own)).ok() }
+    }
 }
 
 /// Empty if it cannot be had.

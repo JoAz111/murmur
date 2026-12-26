@@ -1,0 +1,10 @@
+light
+wait 1000
+press cmd+,
+wait 200
+click Unlink…
+click Cancel
+click Unlink…
+click Yes, do it
+wait 500
+look

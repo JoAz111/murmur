@@ -1,5 +1,4 @@
-/// What the window asks of the desktop around it: choosing files, showing them,
-/// notifications, and the Dock.
+/// What the window asks of the desktop around it: choosing files, showing them, and the Dock.
 namespace app.system
 
 /// As many files go with one message.
@@ -43,53 +42,6 @@ pub fn paste_files(mut desk: app.view.Desk) needs { app.Outside, ui.desktop.Host
 pub fn reveal(path: str) -> bool needs { ui.desktop.Host } {
     let shown: Option<()> = try { ui.desktop.reveal_file(path)? }
     shown.is_some()
-}
-
-/// As much of a message as fits in a notification.
-priv const NOTE_BYTES_MAX: u64 = 300
-
-/// Tells of a new message that nobody can see, since the window is behind another one. A chat has
-/// one notification at most, so many messages at once are no flood.
-pub fn announce(mut desk: app.view.Desk, news: core.state.News) needs { ui.desktop.Host } {
-    let .Arrived { chat, message, is_new: true, .. } = news else { return }
-    let .Other { name, .. } = message.author else { return }
-    let .Some(at) = desk.state.find(chat) else { return }
-    let row = desk.state.chats[at]
-    if desk.state.is_focused || row.is_muted || row.is_archived { return }
-    let whole = message.summary()
-    let text = whole[0..whole.floor_char_boundary(std.num.min(whole.len(), NOTE_BYTES_MAX))]
-    let is_shown: Option<()> = try {
-        ui.desktop.notify(ui.desktop.Notification {
-            title: row.name.clone(),
-            body: if row.is_group() { "$name: $text" } else { text.clone() },
-            identifier: .Some(chat.text()),
-        })?
-    }
-    if is_shown.is_some() && !desk.announced.contains(chat) { desk.announced.push(chat.clone()) }
-}
-
-/// Opens the chat whose notification was clicked, and takes back those that were read meanwhile.
-/// Returns whether a chat was opened.
-pub fn follow_notes(mut desk: app.view.Desk) -> bool needs { ui.desktop.Host } {
-    if desk.announced.is_empty() { return false }
-    let clicked: Option<Option<str>> = try { ui.desktop.poll_notification_click()? }
-    let has_opened = false
-    if clicked is .Some(.Some(name)) {
-        if desk.announced.find({ chat => chat.text() == name }) is .Some(chat) {
-            core.state.update(mut desk.state, .Open { chat })
-            has_opened = true
-        }
-    }
-    let left: Vec<wire.Address> = []
-    for chat in desk.announced {
-        let is_unread = desk.state.find(chat) is .Some(at) && desk.state.chats[at].is_unread()
-        if is_unread { left.push(chat.clone()) } else {
-            // One that is gone already is no loss.
-            let _gone: Option<()> = try { ui.desktop.dismiss_notification(chat.text())? }
-        }
-    }
-    desk.announced = left
-    has_opened
 }
 
 /// How many chats have something new, on the icon in the Dock.

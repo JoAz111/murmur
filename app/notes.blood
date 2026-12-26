@@ -1,0 +1,74 @@
+/// Tells of new messages that nobody can see, since the window is behind another one.
+namespace app.system
+
+/// As much of a message as fits in a notification.
+priv const NOTE_BYTES_MAX: u64 = 300
+/// So long a notification waits for the photo of whoever wrote.
+priv const PHOTO_WAIT_NS: u64 = 1_500_000_000
+
+/// A chat has one notification at most, so many messages at once are no flood.
+pub fn announce(mut desk: app.view.Desk, news: core.state.News, now_ns: u64) {
+    let .Arrived { chat, message, is_new: true, .. } = news else { return }
+    let .Other { name, address } = message.author else { return }
+    let .Some(at) = desk.state.find(chat) else { return }
+    let row = desk.state.chats[at]
+    let choices = desk.choices
+    if desk.state.is_focused || row.is_muted || row.is_archived || !choices.notifies { return }
+    let whole = if choices.shows_text { message.summary() } else { "New message" }
+    let text = whole[0..whole.floor_char_boundary(std.num.min(whole.len(), NOTE_BYTES_MAX))]
+    let note = app.Note {
+        chat: chat.text(), title: row.name.clone(),
+        body: if row.is_group() { "$name: $text" } else { text.clone() },
+        has_sound: choices.has_sound,
+    }
+    desk.notes.retain { n => n.chat != chat }
+    let due_ns = now_ns + PHOTO_WAIT_NS
+    desk.notes.push(app.view.Waiting { chat: chat.clone(), who: address.clone(), note, due_ns })
+    core.state.update(mut desk.state, .Meet { who: address.clone() })
+}
+
+/// Shows what waited, once the photo is there or takes too long.
+pub fn show_notes(mut desk: app.view.Desk, now_ns: u64) needs { app.Notes } {
+    for waiting in move std.mem.take(mut desk.notes) {
+        // They came back, and see it themselves.
+        if desk.state.is_focused { continue }
+        let face = desk.state.face(waiting.who)
+        let is_ready = now_ns >= waiting.due_ns || face is .Some(f) && f.is_known
+        if !is_ready {
+            desk.notes.push(waiting)
+            continue
+        }
+        let photo = if face is .Some(f) { f.photo.clone() } else { [] }
+        app.Notes.show(app.Note { photo, is_first: !desk.choices.was_asked, ..waiting.note })
+        if !desk.announced.contains(waiting.chat) { desk.announced.push(waiting.chat.clone()) }
+        if !desk.choices.was_asked {
+            desk.choices.was_asked = true
+            desk.errand = .Settle
+        }
+    }
+}
+
+/// Opens the chat whose notification was clicked, and takes back those that were read meanwhile.
+/// Returns whether a chat was opened.
+pub fn follow_notes(mut desk: app.view.Desk) -> bool needs { ui.desktop.Host } {
+    if desk.announced.is_empty() { return false }
+    let clicked: Option<Option<str>> = try { ui.desktop.poll_notification_click()? }
+    let has_opened = false
+    if clicked is .Some(.Some(name)) {
+        if desk.announced.find({ chat => chat.text() == name }) is .Some(chat) {
+            desk.shows_settings = false
+            core.state.update(mut desk.state, .Open { chat })
+            has_opened = true
+        }
+    }
+    let left: Vec<wire.Address> = []
+    for chat in desk.announced {
+        let is_unread = desk.state.find(chat) is .Some(at) && desk.state.chats[at].is_unread()
+        if is_unread { left.push(chat.clone()) } else {
+            // One that is gone already is no loss.
+            let _gone: Option<()> = try { ui.desktop.dismiss_notification(chat.text())? }
+        }
+    }
+    desk.announced = left
+    has_opened
+}

@@ -37,6 +37,7 @@ pub fn pattern_picture(color: app.look.Ink) -> Option<svg.Surface> {
 
 /// Covers `width` by `height` points with tiles. It never moves, so messages pass over it.
 priv fn pattern_part(mut v: ui.View<Msg>, desk: Desk, width: f32, height: f32) {
+    if !desk.choices.has_pattern { return }
     let .Some(tile) = desk.pattern else { return }
     let side = app.look.PATTERN_SIDE
     v.col("pattern", ui.Box { w: .Fixed(width), h: .Fixed(height) }) { mut v =>

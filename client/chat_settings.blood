@@ -22,6 +22,7 @@ priv fn apply_setting(mut c: Client, s: wire.Setting) needs { sql.Db } fails { s
     if kind == "setting_pushName" {
         let .Some(setting) = s.value.our_name else { return }
         store.keep(OUR_NAME, std.bytes.of_str(setting.name.clone() ?? ""))?
+        tell_account(mut c)?
         return show_presence(mut c)?
     }
     let whose = (s.index.get_view(1) ?? return).to_owned()

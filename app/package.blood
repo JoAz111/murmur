@@ -28,13 +28,18 @@ Package {
         Dep { name: "ui.desktop", source: .Blood, allow_ffi: true }
         Dep { name: "ui.tokens", source: .Blood }
     ]
-    // What plays voice messages on a Mac.
+    // What plays voice messages on a Mac, and shows notifications.
     ffi: Ffi {
         symbols: [
-            "AVAudioPlayer", "NSString", "NSURL", "alloc", "currentTime", "fileURLWithPath:",
-            "initWithContentsOfURL:error:", "isPlaying", "pause", "play", "release",
-            "stringWithUTF8String:",
+            "AVAudioPlayer", "NSArray", "NSString", "NSURL", "UNMutableNotificationContent",
+            "UNNotificationAttachment", "UNNotificationRequest", "UNNotificationSound",
+            "UNUserNotificationCenter", "addNotificationRequest:withCompletionHandler:", "alloc",
+            "arrayWithObject:", "attachmentWithIdentifier:URL:options:error:",
+            "currentNotificationCenter", "currentTime", "defaultSound", "fileURLWithPath:",
+            "initWithContentsOfURL:error:", "isPlaying", "new", "pause", "play", "release",
+            "requestWithIdentifier:content:trigger:", "setAttachments:", "setBody:", "setSound:",
+            "setTitle:", "stringWithUTF8String:",
         ]
-        macos: Link { frameworks: ["AVFAudio", "Foundation"] }
+        macos: Link { frameworks: ["AVFAudio", "Foundation", "UserNotifications"] }
     }
 }

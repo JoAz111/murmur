@@ -5,6 +5,13 @@ namespace client
 priv const TRANSFERS_COUNT_MAX: u64 = 64
 priv const NAME_BYTES_MAX: u64 = 120
 
+/// Deletes the files that WhatsApp has too. Those that never left have to stay.
+priv fn clear_files(mut c: Client) needs { sql.Db } fails { sql.Error } {
+    c.orders.push(.ClearFiles { but: store.forget_files()? })
+    c.orders.push(.MeasureFiles)
+    tell(mut c, .Chats { chats: store.load_chats(c.now)? })
+}
+
 /// Whether a message has to wait for its file. If so, that is on its way to the server now.
 priv fn needs_upload(mut c: Client, parcel: store.Parcel) -> bool needs { sql.Db } fails {
     sql.Error

@@ -26,7 +26,13 @@ priv fn work(job: app.Job, folder: str) -> app.Done needs {
         }
         .Watch { path } => {
             let _ = app.platform.watch(path)
-            .Watched
+            .Nothing
+        }
+        .AskTheme => .Theme { is_dark: app.platform.is_dark() }
+        .Keep { choices } => {
+            // Without the file, the usual ones come back the next time.
+            let _ = (try app.write_choices(folder, choices)).ok()
+            .Nothing
         }
         .Pack { visit, source } => {
             match try pack(source, std.path.join(folder, "files")) {

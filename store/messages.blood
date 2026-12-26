@@ -272,3 +272,15 @@ pub fn search(query: str) -> Vec<core.state.Hit> needs { sql.Db } fails { sql.Er
     }
     hits
 }
+
+@derive(sql.Row)
+priv struct PathRow { path: str }
+
+/// The files are about to go. Returns the paths of those that have to stay.
+pub fn forget_files() -> Vec<str> needs { sql.Db } fails { sql.Error } {
+    // Nobody but us has the files of messages that are waiting or that did not leave.
+    let (is_file, is_sent) = (sql"path IS NOT NULL", sql"author IS NOT NULL OR delivery > 1")
+    let _ = sql"UPDATE messages SET path = NULL WHERE $is_file AND ($is_sent)".exec()?
+    let rows = sql"SELECT path FROM messages WHERE path IS NOT NULL".query_as<PathRow>()?
+    [r.path.clone() for r in rows]
+}

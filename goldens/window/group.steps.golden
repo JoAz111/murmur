@@ -1,6 +1,6 @@
 wait 1000
 look
-    Chats
+    Chats | gearshape
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -30,7 +30,7 @@ look
 click Sunday climbers
 wait 500
 look
-    Chats
+    Chats | gearshape
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2

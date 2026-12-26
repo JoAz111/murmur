@@ -1,0 +1,40 @@
+/// What the accounts of the invented WhatsApp tell others.
+namespace goldens
+
+priv fn take_privacy(mut s: Server, line: u64, node: wire.Node) -> Vec<wire.Node> {
+    let .Some(at) = s.lines[line].phone else { return [] }
+    if node.attribute("type") == .Some("set") {
+        let .Some(wanted) = node.child("privacy") else { return [] }
+        for category in wanted.children() {
+            let (name, value) = (
+                category.attribute("name") ?? "", category.attribute("value") ?? "",
+            )
+            s.log.push("${s.phones[at].name}: $name for $value")
+            // Nobody may hide this one, so the window has to hear that it did not work.
+            if name == "online" { continue }
+            s.phones[at].privacy.retain { row => row.0 != name }
+            s.phones[at].privacy.push((name, value))
+        }
+        return []
+    }
+    [wire.parent_node("privacy", [], [
+        wire.parent_node("category", [
+            wire.text_attribute("name", row.0), wire.text_attribute("value", row.1),
+        ], []) for row in s.phones[at].privacy
+    ])]
+}
+
+/// `reads`, `last` or `online`, and `all`, `contacts` or `none`.
+priv fn trait_named(what: str, reach: str) -> (core.state.Trait, core.state.Reach) {
+    let which: core.state.Trait = match what {
+        "reads" => .Reads
+        "last" => .LastSeen
+        _ => .Online
+    }
+    let how: core.state.Reach = match reach {
+        "all" => .Everyone
+        "contacts" => .Contacts
+        _ => .Nobody
+    }
+    (which, how)
+}

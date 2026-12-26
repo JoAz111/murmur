@@ -1,0 +1,78 @@
+/// Our own account: what others may know of it, and how to leave it. After
+/// `wacore/src/iq/{privacy,devices}.rs` in whatsapp-rust v0.9.0.
+namespace client
+
+/// How WhatsApp calls what there is to know of us, and who may.
+priv const TRAITS: [(core.state.Trait, str); 3] = [
+    (.Reads, "readreceipts"), (.LastSeen, "last"), (.Online, "online"),
+]
+priv const REACHES: [(core.state.Reach, str); 5] = [
+    (.Everyone, "all"), (.Contacts, "contacts"), (.Except, "contact_blacklist"), (.Nobody, "none"),
+    (.AsLastSeen, "match_last_seen"),
+]
+/// If WhatsApp does not answer by then, we go anyway.
+priv const LEAVE_SECONDS_MAX: u64 = 5
+
+priv fn tell_account(mut c: Client) needs { sql.Db } fails { sql.Error } {
+    let .Some(ours) = c.account else { return }
+    let name = std.text.from_utf8_lossy(store.kept(OUR_NAME)? ?? [])
+    let account = core.state.Account { address: ours.address.account(), name, privacy: c.privacy }
+    tell(mut c, .Account { account: .Some(account) })
+}
+
+priv fn ask_privacy(mut c: Client) {
+    question(mut c, "privacy", "get", whatsapp(), [wire.parent_node("privacy", [], [])], .Privacy)
+}
+
+priv fn take_privacy(mut c: Client, answer: wire.Node) needs { sql.Db } fails { sql.Error } {
+    let privacy = c.privacy ?? core.state.Privacy {}
+    let all = if answer.child("privacy") is .Some(node) { node.children() } else { [] }
+    for category in all {
+        let (name, value) = (category.attribute("name") ?? "", category.attribute("value") ?? "")
+        for row in TRAITS {
+            // Whatever we do not know is for nobody, to be safe.
+            if row.1 == name { privacy = privacy.with(row.0, reach_of(value)) }
+        }
+        if name == "readreceipts" {
+            store.keep(HIDES_READS, [if value == "all" { 0 } else { 1 }])?
+        }
+    }
+    c.privacy = .Some(privacy)
+    tell_account(mut c)?
+    send_reads(mut c)?
+}
+
+priv fn reach_of(value: str) -> core.state.Reach {
+    for row in REACHES { if row.1 == value { return row.0 } }
+    .Nobody
+}
+
+/// Changes it for all our devices. If that cannot be, the window hears how it still is.
+priv fn change_privacy(
+    mut c: Client,
+    what: core.state.Trait,
+    reach: core.state.Reach,
+) needs { sql.Db } fails { sql.Error } {
+    if !c.is_online { return tell_account(mut c)? }
+    let (name, value) = ("", "")
+    for row in TRAITS { if row.0 == what { name = row.1.clone() } }
+    for row in REACHES { if row.0 == reach { value = row.1.clone() } }
+    let category = wire.parent_node("category", [
+        wire.text_attribute("name", name), wire.text_attribute("value", value),
+    ], [])
+    let wanted = wire.parent_node("privacy", [], [category])
+    question(mut c, "privacy", "set", whatsapp(), [wanted], .SetPrivacy)
+}
+
+/// Leaves the account. Without a connection, the phone still shows this computer until the person
+/// removes it there.
+priv fn leave(mut c: Client) needs { sql.Db } fails { sql.Error } {
+    let .Some(account) = c.account else { return }
+    if !c.is_online { return forget_account(mut c)? }
+    let goodbye = wire.parent_node("remove-companion-device", [
+        wire.address_attribute("jid", account.address),
+        wire.text_attribute("reason", "user_initiated"),
+    ], [])
+    question(mut c, "md", "set", whatsapp(), [goodbye], .Leave)
+    c.leave_at = .Some(c.now + LEAVE_SECONDS_MAX)
+}

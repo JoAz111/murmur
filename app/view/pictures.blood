@@ -97,6 +97,7 @@ pub fn Desk.people_in_sight(desk: Desk) -> Vec<wire.Address> {
             _ => {}
         }
     }
+    if desk.shows_settings && s.account is .Some(ours) { out.push(ours.address.clone()) }
     let .Some(c) = s.open else { return out }
     out.push(c.chat.clone())
     if c.chat.server != .Group { return out }
@@ -160,12 +161,22 @@ priv fn ask_preview(
     jobs.push(.Paint { key, source, side: PREVIEW_SIDE })
 }
 
-/// Files that should come by themselves, since they are small and in sight.
+priv fn loads_itself(choices: app.Choices, kind: wire.FileKind) -> bool {
+    match kind {
+        .Photo | .Sticker => choices.loads_photos
+        .Voice => choices.loads_voice
+        .Video | .Gif => choices.loads_videos
+        .Document | .Audio => choices.loads_documents
+        .History | .Settings => false
+    }
+}
+
+/// Files that should come by themselves, since they are in sight and the person wants it so.
 pub fn Desk.missing(desk: Desk) -> Vec<str> {
     if !(desk.state.connection is .Online) { return [] }
     [
         row.0.clone() for row in desk.files_in_sight()
-        if row.1.state is .Away && row.1.kind is .Photo | .Sticker | .Voice
+        if row.1.state is .Away && loads_itself(desk.choices, row.1.kind)
     ]
 }
 

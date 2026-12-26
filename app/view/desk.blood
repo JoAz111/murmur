@@ -35,6 +35,12 @@ pub enum Msg {
     Unfold { id: str }
     /// Makes everything larger or smaller. None is the normal size.
     Scale { step: Option<bool> }
+    OpenSettings
+    CloseSettings
+    Choose(app.Choices)
+    /// Asks whether the person is sure, or not any more.
+    Doubt(Option<Doubt>)
+    Certain(Doubt)
 }
 
 @derive(Copy, Eq, Show)
@@ -86,10 +92,15 @@ pub struct Desk {
     pub archived: Option<wire.Address> = .None
     /// The chats that a notification of ours tells about.
     pub announced: Vec<wire.Address> = []
-    /// The size of the window in points, after [[Desk.scale_milli]].
+    pub notes: Vec<Waiting> = []
+    /// The size of the window in points, after [[app.Choices.scale_milli]].
     pub width: f32 = app.look.WINDOW_WIDTH
     pub height: f32 = app.look.WINDOW_HEIGHT
+    pub choices: app.Choices = app.Choices {}
+    /// How large the window is drawn now.
     pub scale_milli: u64 = 1_000
+    pub shows_settings: bool = false
+    pub doubt: Option<Doubt> = .None
     /// What should get the keys as soon as it is drawn.
     pub focus: Option<ui.Id> = .None
     pub errand: Errand = .None
@@ -108,10 +119,27 @@ pub enum Errand {
     Watch { path: str }
     Play { path: str }
     Pause
+    /// Does what the choices say now, and keeps them.
+    Settle
+}
+
+/// A notification that waits for the photo of `who` until `due_ns`.
+pub struct Waiting {
+    pub chat: wire.Address
+    pub who: wire.Address
+    pub note: app.Note
+    pub due_ns: u64
 }
 
 /// The voice message that is played, or was paused.
 pub struct Voice { pub id: str, pub at_ms: u64 = 0, pub is_playing: bool = true }
+
+/// Changes between light and dark. The pattern has to be drawn again in the other colors.
+pub fn Desk.wear(mut desk: Desk, is_dark: bool) {
+    if desk.look.is_dark == is_dark { return }
+    desk.look = if is_dark { app.look.DARK } else { app.look.LIGHT }
+    desk.is_pattern_tried = false
+}
 
 /// Lines the rows up with the state. To be called whenever the state changed.
 pub fn Desk.refresh(mut desk: Desk) needs { std.sys.Clock } {

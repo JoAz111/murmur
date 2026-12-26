@@ -64,7 +64,7 @@ priv fn take_face(mut c: Client, answer: wire.Node, who: wire.Address) needs { s
         .Nothing => {
             let face = store.Face { id: "", photo: [], asked_at: now }
             store.set_face(who, face)?
-            if !known.photo.is_empty() { tell_face(mut c, who, face) }
+            tell_face(mut c, who, face)
         }
         .Found { id, url } => c.orders.push(.GetFace { who: who.clone(), id, url })
         .Unclear => {}

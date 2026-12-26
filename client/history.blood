@@ -53,6 +53,7 @@ priv fn take_piece(mut c: Client, id: str, piece: [u8]) needs { sql.Db } fails {
         if name.is_empty() || name == wire.NO_NAME { continue }
         if !is_us(c, who) { store.learn_name(who, name, false)? } else {
             store.keep(OUR_NAME, std.bytes.of_str(name))?
+            tell_account(mut c)?
             show_presence(mut c)?
         }
     }

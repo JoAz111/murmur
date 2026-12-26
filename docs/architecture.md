@@ -118,6 +118,11 @@ writes these, and whoever works on a part asks before changing them.
 - A chat counts as read once its newest message has been in sight for a second, with the window in
   front. Going past a chat tells nobody anything.
 - Randomness and time are passed in, as arguments.
+- What the person chose for this computer, such as the theme, lies in `choices.json` beside the
+  database: the window needs it before it opens, and it stays when the account goes. What others may
+  know of us belongs to the whole account, so WhatsApp keeps that, and tells us at each login.
+- Unlinking deletes the messages, keys and files here. WhatsApp is told first if it can be reached,
+  and gets five seconds to answer.
 - The photo of a person or a group is asked for when they are in sight, and again after a day or when
   WhatsApp says that it changed. It is a few thousand bytes, so it lies in the database and is
   forgotten with the rest.

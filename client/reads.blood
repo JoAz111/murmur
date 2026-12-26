@@ -15,28 +15,11 @@ priv fn tell_read(mut c: Client, chat: wire.Address, until: str) needs { sql.Db 
     send_reads(mut c)?
 }
 
-priv fn ask_privacy(mut c: Client) {
-    let what = wire.parent_node("privacy", [], [])
-    question(mut c, "privacy", "get", whatsapp(), [what], .Privacy)
-}
-
-priv fn take_privacy(mut c: Client, answer: wire.Node) needs { sql.Db } fails { sql.Error } {
-    if answer.child("privacy") is .Some(all) {
-        for category in all.children() {
-            if category.attribute("name") != .Some("readreceipts") { continue }
-            let is_open = category.attribute("value") == .Some("all")
-            store.keep(HIDES_READS, [if is_open { 0 } else { 1 }])?
-        }
-    }
-    c.knows_privacy = true
-    send_reads(mut c)?
-}
-
 /// Sends the oldest receipt. WhatsApp does not say that it got one, so we ask it something right
 /// after it. Its answer means that it heard everything before.
 priv fn send_reads(mut c: Client) needs { sql.Db } fails { sql.Error } {
     let is_waiting = waits_for(c) { topic => topic is .Reads { .. } }
-    if !c.is_online || !c.knows_privacy || is_waiting { return }
+    if !c.is_online || c.privacy.is_none() || is_waiting { return }
     let reads = store.load_reads(READ_COUNT_MAX)?
     if reads.is_empty() { return }
     let chat = wire.parse_address(reads[0].chat) ?? return store.remove_reads(reads)?

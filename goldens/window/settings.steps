@@ -1,0 +1,29 @@
+dark
+wait 1000
+click Theo Marchetti
+wait 500
+click gearshape
+wait 200
+look
+picture settings-dark
+click Light
+click Show notifications
+scroll 900
+wait 100
+click Read receipts
+wait 300
+click Nobody
+wait 300
+click Load videos by themselves
+click Delete…
+click Yes, do it
+wait 200
+look
+picture settings-end
+click 115%
+wait 200
+picture settings-large
+press escape
+wait 200
+look
+picture talk-large

@@ -36,6 +36,8 @@ pub struct Store {
     failed_ids: Vec<str> = []
     done: Vec<app.Done> = []
     replies_count: u64 = 0
+    privacy: core.state.Privacy = core.state.Privacy {}
+    files_bytes: u64 = 214_600_000
     /// The last second that was told.
     second: u64 = 0
 }
@@ -136,6 +138,14 @@ pub fn Store.later(mut s: Store, at_ms: u64, move news: core.state.News) {
     s.due.push(Due { at_ms, news })
 }
 
+priv const OUR_NUMBER: str = "447700900999"
+
+pub fn Store.tell_account(mut s: Store, at_ms: u64) {
+    let address = wire.Address { user: OUR_NUMBER, server: .Phone }
+    let account = core.state.Account { address, name: "Ada Morgen", privacy: .Some(s.privacy) }
+    s.later(at_ms, .Account { account: .Some(account) })
+}
+
 pub fn Store.connect(mut s: Store, now_ms: u64) {
     s.later(now_ms + 50, .Connection { connection: .Connecting })
     s.later(now_ms + 600, .Connection { connection: .Online })
@@ -150,6 +160,7 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
                 return
             }
             s.later(now_ms + 100, .Chats { chats: [shelf.chat.clone() for shelf in s.shelves] })
+            s.tell_account(now_ms)
             s.connect(now_ms)
         }
         .LoadMessages { chat, visit, page } => s.load(now_ms, chat, visit, page)
@@ -195,6 +206,29 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
         .Type { .. } | .Appear { .. } => {}
         .Link { phone } => s.link(now_ms, phone)
         .StopLinking => s.due = []
+        other => s.ask_for_account(now_ms, other)
+    }
+}
+
+/// What is about our account and this computer, and not about a chat.
+pub fn Store.ask_for_account(mut s: Store, now_ms: u64, effect: core.state.Effect) {
+    match effect {
+        .SetPrivacy { what, reach } => {
+            s.privacy = s.privacy.with(what, reach)
+            s.tell_account(now_ms + 200)
+        }
+        .Measure => s.later(now_ms + 50, .Space { bytes: s.files_bytes })
+        .ClearFiles => {
+            s.files_bytes = 0
+            s.later(now_ms + 50, .Space { bytes: 0 })
+        }
+        .Unlink => {
+            s.is_linked = false
+            s.later(now_ms + 200, .Account { account: .None })
+            s.later(now_ms + 200, .Chats { chats: [] })
+            s.later(now_ms + 200, .Connection { connection: .Unlinked })
+        }
+        _ => {}
     }
 }
 
@@ -312,6 +346,7 @@ pub fn Store.link(mut s: Store, now_ms: u64, phone: str) {
         return
     }
     s.is_linked = true
+    s.tell_account(now_ms + 8_000)
     s.later(now_ms + 8_000, .Chats { chats: [shelf.chat.clone() for shelf in s.shelves] })
     s.connect(now_ms + 8_000)
 }

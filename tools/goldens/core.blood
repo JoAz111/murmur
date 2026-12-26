@@ -178,6 +178,10 @@ priv fn show_effect(effect: core.state.Effect) -> str {
         .Search { visit, query } => "to search $query, visit $visit"
         .Link { phone } => "to link $phone"
         .Meet { who } => "for the photo of ${who.text()}"
+        .SetPrivacy { what, reach } => "that ${reach.name()} may know ${what.name()}"
+        .Measure => "how much the files take"
+        .ClearFiles => "to delete the files"
+        .Unlink => "to leave"
         .StopLinking => "to stop linking"
     }
 }

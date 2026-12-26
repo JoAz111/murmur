@@ -164,15 +164,7 @@ priv fn Server.take_query(mut s: Server, line: u64, node: wire.Node) {
             wire.text_attribute("auth", "word"), wire.text_attribute("ttl", "300"),
         ], [wire.parent_node("host", [wire.text_attribute("hostname", "media.invalid")], [])])]
         "w:profile:picture" => [find_face(mut s, node)]
-        "privacy" => {
-            let hides = if s.lines[line].phone is .Some(at) {
-                s.phones[at].hides_reads
-            } else { false }
-            [wire.parent_node("privacy", [], [wire.parent_node("category", [
-                wire.text_attribute("name", "readreceipts"),
-                wire.text_attribute("value", if hides { "none" } else { "all" }),
-            ], [])])]
-        }
+        "privacy" => take_privacy(mut s, line, node)
         "passive" | "w:p" | "urn:xmpp:whatsapp:dirty" => []
         _ => {
             s.log.push("? iq $space")
@@ -183,6 +175,10 @@ priv fn Server.take_query(mut s: Server, line: u64, node: wire.Node) {
 }
 
 priv fn Server.take_link(mut s: Server, line: u64, node: wire.Node) -> Vec<wire.Node> {
+    if node.child("remove-companion-device") is .Some(leaving) {
+        s.log.push("lets go of ${leaving.attribute("jid") ?? "nobody"}")
+        return []
+    }
     let .Some(link) = node.child("link_code_companion_reg") else { return [] }
     let number = if link.address("jid") is .Some(a) { a.user } else { "" }
     let at = s.phones.find_index { p => p.number == number } ?? return []

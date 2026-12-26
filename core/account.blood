@@ -1,0 +1,65 @@
+/// Our own account, and what others may know of us.
+namespace core.state
+
+@derive(Copy, Eq, Show, std.Name)
+pub enum Reach {
+    Everyone
+    Contacts
+    /// All contacts but some. Only the phone can say which.
+    Except
+    Nobody
+    /// Whoever may see when we were last there.
+    AsLastSeen
+}
+
+/// What there is to know. WhatsApp keeps this for all devices of the account.
+@derive(Copy, Eq, Show, std.Name)
+pub enum Trait { Reads, LastSeen, Online }
+
+@derive(Copy, Eq, Show)
+pub struct Privacy {
+    pub reads: Reach = .Everyone
+    pub last_seen: Reach = .Everyone
+    pub online: Reach = .Everyone
+}
+
+@derive(Eq, Show)
+pub struct Account {
+    pub address: wire.Address
+    pub name: str
+    /// Known once we are connected.
+    pub privacy: Option<Privacy> = .None
+}
+
+pub fn Privacy.of(p: Privacy, what: Trait) -> Reach {
+    match what {
+        .Reads => p.reads
+        .LastSeen => p.last_seen
+        .Online => p.online
+    }
+}
+
+/// The same, but for one thing.
+pub fn Privacy.with(p: Privacy, what: Trait, reach: Reach) -> Privacy ensures {
+    r => r.of(what) == reach
+} {
+    match what {
+        .Reads => Privacy { reads: reach, ..p }
+        .LastSeen => Privacy { last_seen: reach, ..p }
+        .Online => Privacy { online: reach, ..p }
+    }
+}
+
+/// Shows it as done at once. WhatsApp tells us afterwards how it really is. Without a connection,
+/// nothing changes.
+priv fn set_privacy(mut s: State, what: Trait, reach: Reach) {
+    let .Some(account) = s.account else { return }
+    let .Some(privacy) = account.privacy else { return }
+    if !(s.connection is .Online) { return }
+    assert s.is_sound()
+    let next = privacy.with(what, reach)
+    assert next.of(what) == reach
+    s.account = .Some(Account { privacy: .Some(next), ..account.clone() })
+    send(mut s, .SetPrivacy { what, reach })
+    assert s.account.is_some()
+}

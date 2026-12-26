@@ -21,6 +21,10 @@ pub fn draw(desk: Desk, mut v: ui.View<Msg>) needs { std.sys.Clock } {
             link_page(mut v, desk)
             return
         }
+        if desk.shows_settings {
+            settings_page(mut v, desk)
+            return
+        }
         keys(mut v, desk)
         v.row("panes", ui.Box { h: .Fill }) { mut v =>
             let wide = side_width(desk.width)
@@ -44,6 +48,7 @@ priv const SHIFT_COMMAND: ui.Mods = ui.Mods { cmd: true, shift: true }
 priv fn keys(mut v: ui.View<Msg>, desk: Desk) {
     let s = desk.state
     v.key(.Char { ch: 'k' }, COMMAND, .FocusSearch)
+    v.key(.Char { ch: ',' }, COMMAND, .OpenSettings)
     v.key(.Char { ch: 'f' }, COMMAND, .FocusSearch)
     let (down, up): (core.state.Msg, core.state.Msg) = (
         .Step { is_down: true },

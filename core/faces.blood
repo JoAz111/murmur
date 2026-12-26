@@ -7,9 +7,14 @@ pub const FACES_COUNT_MAX: u64 = 512
 pub const FACE_BYTES_MAX: u64 = 262_144
 
 /// `photo` is a JPEG. It is empty when there is none, or when we do not know yet. Every photo has
-/// another `id`.
+/// another `id`. `is_known` once anybody has told us.
 @derive(Eq, Show)
-pub struct Face { pub who: wire.Address, pub id: str = "", pub photo: Vec<u8> = [] }
+pub struct Face {
+    pub who: wire.Address
+    pub id: str = ""
+    pub photo: Vec<u8> = []
+    pub is_known: bool = false
+}
 
 pub fn State.face(s: State, who: wire.Address) -> Option<Face> {
     assert s.faces.len() <= FACES_COUNT_MAX
@@ -18,8 +23,9 @@ pub fn State.face(s: State, who: wire.Address) -> Option<Face> {
     .Some(s.faces[at].clone())
 }
 
-/// Somebody came into sight. Asks for their photo, once.
+/// Somebody came into sight. Asks for their photo, once. A device has none of its own.
 priv fn meet(mut s: State, who: wire.Address) {
+    assert who == who.account()
     if s.faces.any({ face => face.who == who }) { return }
     if s.faces.len() == FACES_COUNT_MAX { let _ = s.faces.try_remove(0) }
     s.faces.push(Face { who: who.clone() })
@@ -33,6 +39,7 @@ priv fn take_face(mut s: State, move face: Face) {
     if face.photo.len() > FACE_BYTES_MAX { return }
     let at = s.faces.find_index({ known => known.who == face.who }) ?? return
     assert at < s.faces.len()
-    s.faces[at] = face
+    s.faces[at] = Face { is_known: true, ..face }
+    assert s.faces[at].is_known
     assert s.faces.len() <= FACES_COUNT_MAX
 }

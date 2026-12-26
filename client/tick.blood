@@ -1,0 +1,30 @@
+/// What has to be done again and again: connecting, asking whether WhatsApp is still there, and
+/// everything that waits for its turn.
+namespace client
+
+priv fn tick(mut c: Client, now: u64) needs { sql.Db, std.sys.Random } fails { sql.Error } {
+    c.now = std.num.max(now, c.now)
+    if c.leave_at is .Some(at) && c.now >= at { return forget_account(mut c)? }
+    if c.connect_at is .Some(at) && c.now >= at { connect(mut c) }
+    let is_expected = c.connect_at.is_none() && (c.account.is_some() || c.linking.is_some())
+    // While somebody types the code, there is nothing to hear.
+    let is_typing = c.linking is .Some(linking) && linking.code.is_some()
+    let silence = c.now - c.heard_at
+    if is_expected && !is_typing && silence >= SILENCE_SECONDS_MAX { return hang_up(mut c) }
+    if !c.is_online { return }
+    let is_pinging = c.questions.view_of().any { q => q.topic is .Ping }
+    if silence >= PING_SECONDS && !is_pinging {
+        question(mut c, "w:p", "get", whatsapp(), [], .Ping)
+    }
+    let oldest = c.now - std.num.min(c.now, ANSWER_SECONDS_MAX)
+    c.questions.retain { q => q.asked_at >= oldest }
+    c.flying.retain { f => f.sent_at >= oldest }
+    fetch_piece(mut c)?
+    ask_settings(mut c)?
+    send_reads(mut c)?
+    ask_faces(mut c)?
+    // Those that never heard where the servers are.
+    let is_waiting = c.transfers.view_of().any { t => !t.is_ordered }
+    if is_waiting { order_transfers(mut c)? }
+    send_waiting(mut c)?
+}

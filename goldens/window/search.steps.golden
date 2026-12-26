@@ -3,7 +3,7 @@ press cmd+f
 type tent
 wait 800
 look
-    Chats
+    Chats | gearshape
     tent | magnifyingglass
     Chats
     Tent rental | 3 December

@@ -166,7 +166,8 @@ priv fn carry(mut c: client.Client, w: Wires, mut who: Identity, mut number: u64
                 let _ = w.line.send(.Disconnect)
             }
             .Send { bytes } => { let _ = w.line.send(.Send { bytes: bytes.clone() }) }
-            .Download { .. } | .Upload { .. } | .GetFace { .. } => {
+            .Download { .. } | .Upload { .. } | .GetFace { .. } | .MeasureFiles |
+                .ClearFiles { .. } => {
                 let _ = w.files.send(order.clone())
             }
         }

@@ -1,0 +1,14 @@
+wait 1000
+press cmd+,
+wait 200
+click Unlink…
+click Cancel
+click Unlink…
+click Yes, do it
+wait 500
+look
+        Link your phone
+        Murmur shows the WhatsApp chats of your phone. Type its number to get a code.
+        Phone number
+        +44 7700 900123
+        Get a code
