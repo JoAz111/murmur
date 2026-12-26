@@ -32,16 +32,20 @@
 > write 1 muse A2 How are you?
   - A2 to 1807055946647697@bot: msg pkmsg pkmsg
   - Muse reads "How are you?", with root-1
-  1 gets in 1807055946647697@bot (Muse): MA2/1797638400/-/You
-  1 sees changed in 1807055946647697@bot (Muse): MA2/1797638400/-/You said
+  1 gets in 1807055946647697@bot (Muse): MA2/1797638400/-/?
   1 sees changed in 1807055946647697@bot (Muse): MA2/1797638400/-/You said How are you?.
+
+```let a = 1```
+  1 sees changed in 1807055946647697@bot (Muse): MA2/1797638400/-/See Pears https://example.com.
 
 ```let a = 1```
   1 A2 to 1807055946647697@bot is sent
   2 gets in 1807055946647697@bot (Muse): A2/1797638400/sent/How are you?
-  2 gets in 1807055946647697@bot (Muse): MA2/1797638400/-/You
-  2 sees changed in 1807055946647697@bot (Muse): MA2/1797638400/-/You said
+  2 gets in 1807055946647697@bot (Muse): MA2/1797638400/-/?
   2 sees changed in 1807055946647697@bot (Muse): MA2/1797638400/-/You said How are you?.
+
+```let a = 1```
+  2 sees changed in 1807055946647697@bot (Muse): MA2/1797638400/-/See Pears https://example.com.
 
 ```let a = 1```
   - receipt inactive MA2 to 1807055946647697@bot
@@ -54,16 +58,20 @@
 > write 2 muse B1 Good night
   - B1 to 1807055946647697@bot: msg msg pkmsg
   - Muse reads "Good night", with root-1
-  2 gets in 1807055946647697@bot (Muse): MB1/1797638400/-/You
-  2 sees changed in 1807055946647697@bot (Muse): MB1/1797638400/-/You said
+  2 gets in 1807055946647697@bot (Muse): MB1/1797638400/-/?
   2 sees changed in 1807055946647697@bot (Muse): MB1/1797638400/-/You said Good night.
+
+```let a = 1```
+  2 sees changed in 1807055946647697@bot (Muse): MB1/1797638400/-/See Pears https://example.com.
 
 ```let a = 1```
   2 B1 to 1807055946647697@bot is sent
   1 gets in 1807055946647697@bot (Muse): B1/1797638400/sent/Good night
-  1 gets in 1807055946647697@bot (Muse): MB1/1797638400/-/You
-  1 sees changed in 1807055946647697@bot (Muse): MB1/1797638400/-/You said
+  1 gets in 1807055946647697@bot (Muse): MB1/1797638400/-/?
   1 sees changed in 1807055946647697@bot (Muse): MB1/1797638400/-/You said Good night.
+
+```let a = 1```
+  1 sees changed in 1807055946647697@bot (Muse): MB1/1797638400/-/See Pears https://example.com.
 
 ```let a = 1```
   - receipt inactive MB1 to 1807055946647697@bot
@@ -81,16 +89,20 @@
 > write 1 muse A3 With a new secret
   - A3 to 1807055946647697@bot: msg msg pkmsg
   - Muse reads "With a new secret", with root-2
-  1 gets in 1807055946647697@bot (Muse): MA3/1797638400/-/You
-  1 sees changed in 1807055946647697@bot (Muse): MA3/1797638400/-/You said
+  1 gets in 1807055946647697@bot (Muse): MA3/1797638400/-/?
   1 sees changed in 1807055946647697@bot (Muse): MA3/1797638400/-/You said With a new secret.
+
+```let a = 1```
+  1 sees changed in 1807055946647697@bot (Muse): MA3/1797638400/-/See Pears https://example.com.
 
 ```let a = 1```
   1 A3 to 1807055946647697@bot is sent
   2 gets in 1807055946647697@bot (Muse): A3/1797638400/sent/With a new secret
-  2 gets in 1807055946647697@bot (Muse): MA3/1797638400/-/You
-  2 sees changed in 1807055946647697@bot (Muse): MA3/1797638400/-/You said
+  2 gets in 1807055946647697@bot (Muse): MA3/1797638400/-/?
   2 sees changed in 1807055946647697@bot (Muse): MA3/1797638400/-/You said With a new secret.
+
+```let a = 1```
+  2 sees changed in 1807055946647697@bot (Muse): MA3/1797638400/-/See Pears https://example.com.
 
 ```let a = 1```
   - receipt inactive MA3 to 1807055946647697@bot
@@ -105,19 +117,19 @@
 > chats 2
   2 chats: 1807055946647697@bot/Muse/3
 > open 1 muse
-  1 messages: A1/1797638400/failed/Too early A2/1797638400/sent/How are you? A3/1797638400/sent/With a new secret B1/1797638400/sent/Good night MA2/1797638400/-/You said How are you?.
+  1 messages: A1/1797638400/failed/Too early A2/1797638400/sent/How are you? A3/1797638400/sent/With a new secret B1/1797638400/sent/Good night MA2/1797638400/-/See Pears https://example.com.
 
-```let a = 1``` MA3/1797638400/-/You said With a new secret.
+```let a = 1``` MA3/1797638400/-/See Pears https://example.com.
 
-```let a = 1``` MB1/1797638400/-/You said Good night.
+```let a = 1``` MB1/1797638400/-/See Pears https://example.com.
 
 ```let a = 1```
 > open 2 muse
-  2 messages: A2/1797638400/sent/How are you? A3/1797638400/sent/With a new secret B1/1797638400/sent/Good night MA2/1797638400/-/You said How are you?.
+  2 messages: A2/1797638400/sent/How are you? A3/1797638400/sent/With a new secret B1/1797638400/sent/Good night MA2/1797638400/-/See Pears https://example.com.
 
-```let a = 1``` MA3/1797638400/-/You said With a new secret.
+```let a = 1``` MA3/1797638400/-/See Pears https://example.com.
 
-```let a = 1``` MB1/1797638400/-/You said Good night.
+```let a = 1``` MB1/1797638400/-/See Pears https://example.com.
 
 ```let a = 1```
 > link 3 ada
@@ -132,22 +144,28 @@
 > write 1 muse A4 Whoever comes later has the secret as well
   - A4 to 1807055946647697@bot: msg msg pkmsg pkmsg
   - Muse reads "Whoever comes later has the secret as well", with root-2
-  1 gets in 1807055946647697@bot (Muse): MA4/1797638400/-/You
-  1 sees changed in 1807055946647697@bot (Muse): MA4/1797638400/-/You said
+  1 gets in 1807055946647697@bot (Muse): MA4/1797638400/-/?
   1 sees changed in 1807055946647697@bot (Muse): MA4/1797638400/-/You said Whoever comes later has the secret as well.
+
+```let a = 1```
+  1 sees changed in 1807055946647697@bot (Muse): MA4/1797638400/-/See Pears https://example.com.
 
 ```let a = 1```
   1 A4 to 1807055946647697@bot is sent
   2 gets in 1807055946647697@bot (Muse): A4/1797638400/sent/Whoever comes later has the secret as well
-  2 gets in 1807055946647697@bot (Muse): MA4/1797638400/-/You
-  2 sees changed in 1807055946647697@bot (Muse): MA4/1797638400/-/You said
+  2 gets in 1807055946647697@bot (Muse): MA4/1797638400/-/?
   2 sees changed in 1807055946647697@bot (Muse): MA4/1797638400/-/You said Whoever comes later has the secret as well.
 
 ```let a = 1```
+  2 sees changed in 1807055946647697@bot (Muse): MA4/1797638400/-/See Pears https://example.com.
+
+```let a = 1```
   3 gets in 1807055946647697@bot (Muse): A4/1797638400/sent/Whoever comes later has the secret as well
-  3 gets in 1807055946647697@bot (Muse): MA4/1797638400/-/You
-  3 sees changed in 1807055946647697@bot (Muse): MA4/1797638400/-/You said
+  3 gets in 1807055946647697@bot (Muse): MA4/1797638400/-/?
   3 sees changed in 1807055946647697@bot (Muse): MA4/1797638400/-/You said Whoever comes later has the secret as well.
+
+```let a = 1```
+  3 sees changed in 1807055946647697@bot (Muse): MA4/1797638400/-/See Pears https://example.com.
 
 ```let a = 1```
   - receipt inactive MA4 to 1807055946647697@bot

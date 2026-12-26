@@ -45,3 +45,17 @@ priv fn show_bytes(bytes: [u8]) -> str {
     if bytes.len <= SHOWN_BYTES_MAX { return std.enc.hex_str(bytes) }
     "${std.enc.hex_str(bytes[0..8])}.. ${bytes.len} bytes"
 }
+
+/// `NAME BYTES`: a decrypted message, and what is shown of it.
+priv fn describe_said(line: str) -> str fails { std.Malformed } {
+    let parts = line.split(" ")
+    let said = match try wire.read_said(std.enc.hex_decode_vec(parts[1])?) {
+        .Ok(.Text { text, .. }) => text.clone()
+        .Ok(.File { file, .. }) => "a file ${file.caption}"
+        .Ok(.Nothing) => "nothing to show"
+        .Ok(.Unknown) => "unknown"
+        .Ok(_) => "something else"
+        .Err(_) => "refused"
+    }
+    "${parts[0]}: ${said.replace("\n", "\n    ")}"
+}

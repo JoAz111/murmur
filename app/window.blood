@@ -111,7 +111,8 @@ priv fn resize(
     desk.scale_milli = scale_milli
 }
 
-/// Hands the pattern to the window, once. Without it the ground is plain.
+/// Hands the pattern to the window, once, and the slanted letters. Without them the ground is plain
+/// and the letters are upright.
 priv fn hang_pattern(
     mut desk: app.view.Desk,
     mut r: ui.app.Runner<ui.app.Main, app.view.Msg>,
@@ -122,6 +123,8 @@ priv fn hang_pattern(
     let id = ui.ImageId.none()
     let before = std.mem.replace(mut desk.pattern, .None)
     let _ = r.with_window(ui.app.MAIN) { mut w =>
+        let _ = w.font(app.look.SLANTED.face, app.look.SLANTED_NAMES[0], 0)
+        let _ = w.font(app.look.SLANTED_STRONG.face, app.look.SLANTED_NAMES[1], 0)
         if before is .Some(old) { w.release_image(old) }
         id = w.upload_image(picture.pixels, picture.width, picture.height)
     }
@@ -237,6 +240,10 @@ priv fn run_errand(
         .Attach => app.system.choose_files(mut desk)
         .Reveal { path } => {
             if !app.system.reveal(path) { desk.writing.notice = "The file is not there any more." }
+        }
+        .Browse { link } => {
+            let opened: Option<()> = try { ui.desktop.open_url(link)? }
+            if opened.is_none() { desk.writing.notice = "The system did not open that link." }
         }
         .Watch { path } => app.Outside.give(.Watch { path })
         .Play { path } => if !app.Sound.play(path, std.sys.Clock.now()) {

@@ -236,3 +236,26 @@ priv fn describe_address(line: str) -> str {
     let .Some(address) = wire.parse_address(line) else { return "none" }
     "${address.text()} of ${address.account().text()}"
 }
+
+/// Every stretch of a text with how it looks. A line of `---` separates the samples.
+priv fn show_prose(text: str) -> str {
+    let out = ""
+    for sample in text.split("\n---\n") {
+        for line in core.prose.read(sample.trim_end()) {
+            out.push(match line.kind { .Plain => "line", .Point => "point", .Quote => "quote" })
+            for span in line.spans {
+                let (s, marks) = (span.style, "")
+                if s.is_bold { marks.push("b") }
+                if s.is_italic { marks.push("i") }
+                if s.is_struck { marks.push("s") }
+                if s.is_code { marks.push("c") }
+                if s.is_name { marks.push("n") }
+                if !span.link.is_empty() { marks.push(" ${span.link}") }
+                out.push("\n  $marks[${span.text}]")
+            }
+            out.push("\n")
+        }
+        out.push("---\n")
+    }
+    out
+}

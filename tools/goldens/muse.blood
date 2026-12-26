@@ -2,6 +2,16 @@
 /// while it writes. Its other sample compares the seals with those of Python and OpenSSL.
 namespace goldens
 
+/// An answer in the newer form, with a link, code, and what we leave out.
+priv const UNIFIED: str = r##"{"response_id":"r1","sections":[
+{"view_model":{"__typename":"GenAISingleLayoutViewModel",
+"primitive":{"text":"See {{L_0}}x{{/L_0}}.",
+"inline_entities":[{"key":"L_0","metadata":{"display_name":"Pears","url":"https://example.com"}}],
+"__typename":"GenAIMarkdownTextUXPrimitive"}}},
+{"view_model":{"primitives":[{"code_blocks":[{"content":"let a","type":"KEYWORD"},
+{"content":" = 1"}]},{"text":null,"strange":[1,{"a":[]}]}]}},{"other":7},
+{"view_model":{"primitive":{"text":"May be wrong","__typename":"GenAIMetadataTextPrimitive"}}}]}"##
+
 priv const MUSE_ROOT: [u8; 32] = [21; 32]
 
 /// `seal|open SECRET ID US BOT START BYTES`. We write the first, and the bot the second.
@@ -70,15 +80,18 @@ priv fn take_question(mut s: Server, line: u64, node: wire.Node) {
     let .Some(secret) = wire.secret_of(whole) else { return s.log.push("without a secret") }
     let lock = wire.BotLock { secret, id: "M$id", us: us.clone(), bot: to.clone() }
     answer_question(mut s, line, lock, id, [
-        ("first", wire.Letter { text: .Some("You") }),
-        ("inner", wire.Letter { text: .Some("You said") }),
-        ("last", wire.Letter { rich: .Some(wire.RichLetter { parts: [
+        // Before the first word, there is only a sign that it thinks.
+        ("first", wire.Letter { rich: .Some(wire.RichLetter {}) }),
+        ("inner", wire.Letter { rich: .Some(wire.RichLetter { parts: [
             wire.RichPart { text: .Some("You said $text.") },
             wire.RichPart { code: .Some(wire.RichCode { pieces: [
                 wire.RichCodePiece { text: .Some("let a") },
                 wire.RichCodePiece { text: .Some(" = 1") },
             ] }) },
         ] }) }),
+        ("last", wire.Letter { rich: .Some(wire.RichLetter {
+            unified: .Some(wire.UnifiedAnswer { data: .Some(std.bytes.of_str(UNIFIED)) }),
+        }) }),
     ])
 }
 

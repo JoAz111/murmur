@@ -13,9 +13,10 @@ priv const LETTER_LIMITS: proto.Options = proto.Options {
     max_message_bytes: LETTER_BYTES_MAX, max_depth: 8, max_fields: 4_096,
 }
 /// The fields of a message that nobody is meant to see: keys, notes, copies, context, reactions,
-/// votes, pins and the like.
-priv const SILENT_FIELDS: [u32; 14] = [
-    2, 12, 15, 31, 35, 46, 50, 51, 56, 63, 71, 76, 80, 82,
+/// votes, pins, the number of photos that come together, a better copy of a photo that is there
+/// already, and the like.
+priv const SILENT_FIELDS: [u32; 22] = [
+    2, 12, 15, 31, 35, 46, 47, 50, 51, 56, 63, 65, 71, 76, 80, 82, 83, 91, 102, 121, 123, 127,
 ]
 
 /// What somebody did with a message.
@@ -150,6 +151,7 @@ pub fn read_said(bytes: [u8]) -> Said fails { BadLetter } {
         if letter.contact is .Some(p) {
             return .Text { text: p.text(), quote: to_quote(p.context) }
         }
+        if words_of(inner)? is .Some(text) { return .Text { text, quote: .None } }
         let .Some(next) = unwrap(letter) else {
             return if is_silent(inner)? { .Nothing } else { .Unknown }
         }
@@ -190,7 +192,8 @@ priv fn ContactLetter.text(p: ContactLetter) -> str ensures { r => !r.is_empty()
 priv fn unwrap(letter: Letter) -> Option<Vec<u8>> {
     let wrapped = letter.once.clone() ?? letter.vanishing.clone() ?? letter.once_newer.clone()
         ?? letter.edited.clone() ?? letter.captioned.clone() ?? letter.moving_sticker.clone()
-        ?? letter.to_bot.clone() ?? letter.from_bot.clone() ?? return .None
+        ?? letter.to_bot.clone() ?? letter.from_bot.clone() ?? letter.naming_group.clone()
+        ?? letter.poll.clone() ?? letter.hidden.clone() ?? return .None
     let bytes = wrapped.letter ?? return .None
     assert bytes.len() <= LETTER_BYTES_MAX
     .Some(bytes)
@@ -212,6 +215,29 @@ priv fn read_note(note: Note) -> Said fails { BadLetter } {
     let .Some(text) = text_of(read_letter(bytes)?) else { return .Nothing }
     assert !text.is_empty()
     .Edited { id, text }
+}
+
+/// The numbers of the fields in a message, and of what it wraps. It says nothing of what they hold,
+/// so it can stand in a trace.
+pub fn shape_of(bytes: [u8]) -> str {
+    let (layers, inner): (Vec<str>, Vec<u8>) = ([], bytes.to_vec())
+    for _ in 0..WRAPS_COUNT_MAX {
+        layers.push((try numbers_of(inner)).ok() ?? "bytes that are no message")
+        let .Ok(letter) = try read_letter(inner) else { break }
+        inner = unwrap(letter) ?? break
+    }
+    assert !layers.is_empty()
+    assert layers.len() <= WRAPS_COUNT_MAX
+    std.text.join(layers, " with ")
+}
+
+priv fn numbers_of(bytes: [u8]) -> str fails { proto.Error } {
+    let numbers: Vec<str> = []
+    let reader = proto.Reader.new(bytes, LETTER_LIMITS)?
+    // Ends: each round takes a field out of the bytes that are left.
+    while reader.next(bytes)? is .Some(field) { numbers.push("${field.number()}") }
+    assert numbers.len() <= bytes.len
+    std.text.join(numbers, ",")
 }
 
 /// Whether there is nothing in it but [[SILENT_FIELDS]].

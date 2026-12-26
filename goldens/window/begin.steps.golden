@@ -87,7 +87,7 @@ look
     And the stove, if there’s room | pin.fill | 2
     Muse | 14:41
     M
-    I can **look things up**, write and *ex…
+    I can look things up, write, draw and sl…
     טיול לגליל ⛺️ | 14:40
     ט
     דפנה: מתי אתם מגיעים? | 4
@@ -109,8 +109,12 @@ look
         M | Muse | ellipsis
         Today
         What can you do? | 14:41 | checkmark | checkmark
-        I can **look things up**, write and *explain*. For example: /  / - Plan a walk in the hills / - Check a sentence /  / Or a bit of code: /  / ``` / let tents = people / 2 / ```
-        14:41
+        I can | look things up | , | write | , | draw | and | sleep | explain, as on
+        example.com/a/way | . For example:
+        Plan a walk with a rest on every second hill
+        Check a sentence
+        Or a bit of code:
+        let tents = people / 2 | 14:41
         plus | Message | paperplane.fill
 picture muse
 press cmd+n
@@ -132,6 +136,10 @@ look
         M | Muse | ellipsis
         Today
         What can you do? | 14:41 | checkmark | checkmark
-        I can **look things up**, write and *explain*. For example: /  / - Plan a walk in the hills / - Check a sentence /  / Or a bit of code: /  / ``` / let tents = people / 2 / ```
-        14:41
+        I can | look things up | , | write | , | draw | and | sleep | explain, as on
+        example.com/a/way | . For example:
+        Plan a walk with a rest on every second hill
+        Check a sentence
+        Or a bit of code:
+        let tents = people / 2 | 14:41
         plus | Message | paperplane.fill

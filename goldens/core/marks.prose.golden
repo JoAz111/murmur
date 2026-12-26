@@ -1,0 +1,103 @@
+line
+  [Plain words, nothing else.]
+---
+line
+  [This is ]
+  b[bold]
+  [, ]
+  i[slanted]
+  [, ]
+  s[gone]
+  [ and ]
+  c[code]
+  [.]
+---
+line
+  bi[both]
+  [ and ]
+  i[half ]
+  bi[whole]
+  i[ half]
+---
+line
+  b[Doubled]
+  [ as agents do, ]
+  i[too]
+  [ and ]
+  s[so]
+  [.]
+---
+line
+  [snake_case_name, 2*3*4, a * b * c, * alone, *no end]
+---
+line
+  [(]
+  b[in brackets]
+  [) "]
+  i[quoted]
+  [" ]
+  b[a b c]
+  [, ]
+  b[x*y]
+---
+line
+  c[one]
+line
+  c[*not bold* `tick`]
+line
+  c[two]
+  [ after]
+---
+line
+  c[let a = 1]
+line
+line
+  c[let b]
+---
+line
+  [``` never closed ]
+  b[bold]
+---
+line
+  c[*as it is*]
+  [ and ` alone]
+---
+point
+  [one]
+point
+  b[two]
+point
+  [three]
+point
+  [four]
+quote
+  [what they said]
+line
+  [- ]
+line
+  b[Heading]
+line
+  [# one hash is no heading]
+---
+line
+  [**]
+---
+line
+  [****]
+---
+line
+  [👍]
+  b[yes]
+  [ é]
+  i[ja]
+  [ שלום ]
+  b[עולם]
+---
+line
+  [Hi ]
+  n[@Noa Lind_q_vist]
+  [, ]
+  b[see ]
+  bn[@You]
+  [ ⁨ alone]
+---

@@ -139,6 +139,8 @@ priv struct Measure {
     is_over: bool = false
     /// Blanks that keep the last line away from the time.
     blank: str = ""
+    /// The lines of a text in more than one kind of letters, and else nothing.
+    strips: Vec<Strip> = []
 }
 
 priv fn measure(
@@ -163,13 +165,19 @@ priv fn measure(
     }
     if is_beside { m.blank = blank_of(mut v, room, shape.font) }
     let extra = if is_beside { room } else { 0.0 }
-    if has_text {
+    let prose = core.prose.read(shape.text)
+    if has_text && !core.prose.is_plain(prose) {
+        m.strips = strips_of(mut v, prose, inner)
+        let beside = strips_width(m.strips, extra)
+        if beside > inner { m.is_beside = false }
+        m.width = std.num.max(m.width, std.num.min(beside, inner))
+    } else if has_text {
         m.width = std.num.max(m.width, widest_line(mut v, shape.text, inner, shape.font, extra))
     }
     let author = v.measure_text(shape.author, app.look.SMALL_STRONG)
     let quote = if shape.quote is .Some(q) { quote_width(mut v, q) } else { 0.0 }
     m.width = std.num.max(m.width, std.num.min(std.num.max(author, quote), inner))
-    if !is_beside && !m.is_over { m.width = std.num.max(m.width, room) }
+    if !m.is_beside && !m.is_over { m.width = std.num.max(m.width, room) }
     m
 }
 
@@ -258,6 +266,9 @@ priv fn inside(
     if !shape.text.is_empty() {
         let above: f32 = if shape.file.is_some() { 5.0 } else { 0.0 }
         v.row("words", ui.Box { pad: spread(pad, above, pad, 0.0) }) { mut v =>
+            if !m.strips.is_empty() {
+                return strips_part(mut v, look, m.strips, width, shape.color)
+            }
             let words = ink(mut v, shape.font, shape.color)
             v.text_box("text", "${shape.text}${m.blank}", .Fixed(width), .Hug, words)
         }

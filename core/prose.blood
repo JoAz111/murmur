@@ -1,0 +1,272 @@
+/// How a text is written: what is bold, struck out or code in it, and where its links lead. The
+/// marks are those of WhatsApp, and also the doubled ones and the headings that agents use.
+namespace core.prose
+
+@derive(Copy, Eq, Show)
+pub struct Style {
+    pub is_bold: bool = false
+    pub is_italic: bool = false
+    pub is_struck: bool = false
+    pub is_code: bool = false
+    /// Somebody who is mentioned.
+    pub is_name: bool = false
+}
+
+/// A stretch of text that looks the same all along.
+@derive(Eq, Show)
+pub struct Span {
+    pub text: str
+    pub style: Style = Style {}
+    /// Where a click leads, or empty.
+    pub link: str = ""
+}
+
+@derive(Copy, Eq, Show)
+pub enum Kind { Plain, Point, Quote }
+
+@derive(Eq, Show)
+pub struct Line { pub kind: Kind = .Plain, pub spans: Vec<Span> = [] }
+
+/// No browser takes much longer ones.
+priv const LINK_BYTES_MAX: u64 = 2_048
+/// Between two of these, everything is code, also over several lines.
+priv const FENCE: str = "```"
+/// Storage puts these around the name of somebody who is mentioned.
+priv const NAME_START: str = "\u{2068}"
+priv const NAME_END: str = "\u{2069}"
+/// What a name without `https://` has to end with to be a link. Endings that are also words are
+/// left out, or a forgotten blank after a full stop would make one.
+priv const ENDINGS: [str; 38] = [
+    "com", "org", "net", "edu", "gov", "io", "ai", "app", "dev", "co", "info", "biz", "tv", "gg",
+    "ly", "de", "ch", "eu", "uk", "us", "ca", "fr", "es", "nl", "pl", "se", "dk", "fi", "ie", "il",
+    "au", "jp", "br", "nz", "shop", "blog", "page", "wiki",
+]
+
+/// Whether code goes on from the line before, and how many fences are still to come.
+@derive(Copy)
+priv struct Fence { is_open: bool = false, left_count: u64 }
+
+pub fn read(text: str) -> Vec<Line> {
+    let fence = Fence { left_count: text.count(FENCE) }
+    let lines: Vec<Line> = []
+    for whole in text.split("\n") {
+        let (kind, rest, style) = if fence.is_open {
+            (Kind.Plain, whole.clone(), Style {})
+        } else { start_of(whole) }
+        let spans = spans_of(rest, style, mut fence)
+        // A fence that has a line of its own is nothing to read.
+        if spans.is_empty() && rest.trim() == FENCE { continue }
+        lines.push(Line { kind, spans })
+    }
+    assert lines.len() <= text.count("\n") + 1
+    assert fence.left_count == 0
+    lines
+}
+
+/// The text as it is read, without its marks.
+pub fn plain(text: str) -> str ensures { r => r.len() <= 2 * text.len() } {
+    let out = ""
+    for line in read(text) {
+        if !out.is_empty() { out.push("\n") }
+        if line.kind is .Point { out.push("• ") }
+        for span in line.spans { out.push(span.text) }
+    }
+    out
+}
+
+/// Whether nothing in it needs more than one kind of letters.
+pub fn is_plain(lines: Vec<Line>) -> bool {
+    for line in lines {
+        if !(line.kind is .Plain) { return false }
+        for span in line.spans {
+            if span.style != (Style {}) || !span.link.is_empty() { return false }
+        }
+    }
+    true
+}
+
+/// What the first letters of a line make of it, and what is left of it.
+priv fn start_of(whole: str) -> (Kind, str, Style) {
+    let line = whole.trim_start()
+    for mark in ["- ", "* ", "• "] {
+        if line.starts_with(mark) && line.len() > mark.len() {
+            return (.Point, line[mark.len()..line.len()].clone(), Style {})
+        }
+    }
+    if line.starts_with("> ") { return (.Quote, line[2..line.len()].clone(), Style {}) }
+    for mark in ["## ", "### ", "#### "] {
+        if line.starts_with(mark) {
+            return (.Plain, line[mark.len()..line.len()].clone(), Style { is_bold: true })
+        }
+    }
+    (.Plain, whole.clone(), Style {})
+}
+
+priv fn spans_of(line: str, first: Style, mut fence: Fence) -> Vec<Span> {
+    assert !line.contains("\n")
+    let spans: Vec<Span> = []
+    let style = Style { is_code: fence.is_open, ..first }
+    let (from, at): (u64, u64) = (0, 0)
+    // Ends: `at` grows in every round.
+    while at < line.len() {
+        if !style.is_code && link_at(line, at) is .Some((end, link)) {
+            add(mut spans, line[from..at].clone(), style, "")
+            add(mut spans, line[at..end].clone(), style, link)
+            from = end
+            at = end
+            continue
+        }
+        if name_at(line, at) is .Some(end) {
+            add(mut spans, line[from..at].clone(), style, "")
+            let name = line[at + NAME_START.len()..end].clone()
+            add(mut spans, name, Style { is_name: true, ..style }, "")
+            at = end + NAME_END.len()
+            from = at
+            continue
+        }
+        let (size, next) = mark_at(line, at, style, mut fence)
+        if next != style {
+            add(mut spans, line[from..at].clone(), style, "")
+            from = at + size
+            style = next
+        }
+        assert size > 0
+        at += size
+    }
+    add(mut spans, line[from..line.len()].clone(), style, "")
+    spans
+}
+
+priv fn add(mut spans: Vec<Span>, move text: str, style: Style, move link: str) {
+    assert link.is_empty() || !style.is_code
+    assert link.len() <= LINK_BYTES_MAX + 8
+    if !text.is_empty() { spans.push(Span { text, style, link }) }
+}
+
+/// Where the name that starts at `at` ends.
+priv fn name_at(line: str, at: u64) -> Option<u64> {
+    if !line.matches_at(at, NAME_START) { return .None }
+    let end = line.find_from(NAME_END, at) ?? return .None
+    assert end >= at + NAME_START.len()
+    // Within a name there is no other, and no fence that somebody would wait for.
+    if line[at..end].contains(FENCE) { .None } else { .Some(end) }
+}
+
+/// How many bytes to go on from `at`, and how the text looks after them. A mark that begins or
+/// ends nothing is ordinary text.
+priv fn mark_at(line: str, at: u64, style: Style, mut fence: Fence) -> (u64, Style) {
+    assert at < line.len()
+    if line.matches_at(at, FENCE) {
+        assert fence.left_count > 0
+        fence.left_count -= 1
+        let is_open = !fence.is_open && fence.left_count > 0 && !style.is_code
+        if is_open == fence.is_open { return (FENCE.len(), style) }
+        fence.is_open = is_open
+        return (FENCE.len(), Style { is_code: is_open, ..style })
+    }
+    let mark = line.byte(at)
+    if mark == '`' && !fence.is_open {
+        let is_whole = style.is_code || closes_later(line, at + 1, "`")
+        return (1, Style { is_code: is_whole && !style.is_code, ..style })
+    }
+    let is_mark = mark == '*' || mark == '_' || mark == '~'
+    if !is_mark || style.is_code { return (1, style) }
+    let size: u64 = if at + 1 < line.len() && line.byte(at + 1) == mark { 2 } else { 1 }
+    let is_on = match mark { '*' => style.is_bold, '_' => style.is_italic, _ => style.is_struck }
+    let is_real = if is_on { is_end(line, at, size) } else {
+        is_start(line, at, size) && closes_later(line, at + size, line[at..at + size])
+    }
+    if !is_real { return (size, style) }
+    (size, match mark {
+        '*' => Style { is_bold: !is_on, ..style }
+        '_' => Style { is_italic: !is_on, ..style }
+        _ => Style { is_struck: !is_on, ..style }
+    })
+}
+
+priv fn is_blank(b: u8) -> bool { b <= ' ' }
+
+priv fn ends_link(b: u8) -> bool { b == '<' || b == '>' || b == '"' || b == '`' }
+
+/// Marks stand at the edges of words, so that `snake_case` and `2*3*4` stay as they are.
+priv fn is_start(line: str, at: u64, size: u64) -> bool {
+    assert size == 1 || size == 2
+    if at > 0 && std.text.is_ascii_alnum(line.byte(at - 1)) { return false }
+    at + size < line.len() && !is_blank(line.byte(at + size))
+}
+
+priv fn is_end(line: str, at: u64, size: u64) -> bool {
+    assert at + size <= line.len()
+    if at == 0 || is_blank(line.byte(at - 1)) { return false }
+    at + size == line.len() || !std.text.is_ascii_alnum(line.byte(at + size))
+}
+
+/// Whether `mark` ends something after `from`, with at least one letter before it.
+priv fn closes_later(line: str, from: u64, mark: str) -> bool {
+    assert !mark.is_empty()
+    assert from <= line.len()
+    let at = line.find_from(mark, from + 1) ?? return false
+    // Ends: `at` grows in every round.
+    while at < line.len() {
+        if mark == "`" || is_end(line, at, mark.len()) { return true }
+        at = line.find_from(mark, at + 1) ?? return false
+    }
+    false
+}
+
+/// The link that starts at `at`: where it ends, and where it leads.
+priv fn link_at(line: str, at: u64) -> Option<(u64, str)> {
+    assert at < line.len()
+    if !std.text.is_ascii_alnum(line.byte(at)) { return .None }
+    if at > 0 {
+        let before = line.byte(at - 1)
+        let is_within = std.text.is_ascii_alnum(before) || before == '@' || before == '.'
+        if is_within || before == '/' { return .None }
+    }
+    let end = trimmed(line, at, line.skip_bytes(at) { b => !is_blank(b) && !ends_link(b) })
+    if end - at > LINK_BYTES_MAX { return .None }
+    let word = line[at..end]
+    let lower = word.lower()
+    for scheme in ["https://", "http://", "mailto:"] {
+        if lower.starts_with(scheme) {
+            return if word.len() > scheme.len() { .Some((end, word.clone())) } else { .None }
+        }
+    }
+    let name = lower.find("@") ?? 0
+    if name > 0 {
+        let is_mail = is_host(lower[name + 1..lower.len()])
+        return if is_mail { .Some((end, "mailto:$word")) } else { .None }
+    }
+    let host_end = lower.skip_bytes(0) { b => b != '/' && b != '?' && b != '#' && b != ':' }
+    if is_host(lower[0..host_end]) { .Some((end, "https://$word")) } else { .None }
+}
+
+/// Without what belongs to the sentence around a link and not to the link.
+priv fn trimmed(line: str, from: u64, to: u64) -> u64 ensures { r => r >= from && r <= to } {
+    let end = to
+    // Ends: `end` shrinks in every round but the last.
+    while end > from {
+        let last = line.byte(end - 1)
+        let is_open = line[from..end].count(")") <= line[from..end].count("(")
+        let is_part = if last == ')' { is_open } else {
+            !".,;:!?'\"*_~]".contains(std.text.from_scalar(last.to_u32()))
+        }
+        if is_part { break }
+        end -= 1
+    }
+    end
+}
+
+/// Whether it is the name of a computer on the internet, like `example.com`.
+priv fn is_host(name: str) -> bool {
+    assert !name.contains(" ")
+    let parts = name.split(".")
+    if parts.len() < 2 { return false }
+    for part in parts {
+        let end = part.skip_bytes(0) { b => std.text.is_ascii_alnum(b) || b == '-' }
+        if part.is_empty() || end < part.len() { return false }
+    }
+    if name.starts_with("www.") { return true }
+    for ending in ENDINGS { if parts[parts.len() - 1] == ending { return true } }
+    false
+}

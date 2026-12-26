@@ -142,8 +142,10 @@ pub fn File.label(file: File) -> str ensures { r => !r.is_empty() } {
 pub fn Message.summary(message: Message) -> str {
     assert !message.id.is_empty()
     match message.content {
-        .Text { text } => text.clone()
-        .File { file } => if file.caption.is_empty() { file.label() } else { file.caption.clone() }
+        .Text { text } => core.prose.plain(text)
+        .File { file } => if file.caption.is_empty() { file.label() } else {
+            core.prose.plain(file.caption)
+        }
         .Deleted => "Message deleted"
         .Unknown => "Can’t be shown yet"
     }

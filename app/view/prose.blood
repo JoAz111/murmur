@@ -1,0 +1,252 @@
+/// Text in more than one kind of letters. Blood lays out text of one kind by itself, so only a text
+/// with marks or links in it comes here, and gets its lines from us.
+namespace app.view
+
+/// What stands in one line and looks the same.
+priv struct Stretch { text: str, width: f32, style: core.prose.Style, link: str }
+
+/// One line as it is drawn.
+priv struct Strip {
+    pieces: Vec<Stretch> = []
+    width: f32 = 0.0
+    kind: core.prose.Kind
+    /// Whether it starts a line of the text, and does not just go on with one.
+    is_first: bool
+    is_right: bool
+}
+
+priv const POINT_INDENT: f32 = 16.0
+priv const QUOTE_INDENT: f32 = 11.0
+
+priv fn indent_of(kind: core.prose.Kind) -> f32 {
+    match kind { .Plain => 0.0, .Point => POINT_INDENT, .Quote => QUOTE_INDENT }
+}
+
+priv fn font_of(style: core.prose.Style) -> ui.Font {
+    if style.is_code { return app.look.CODE }
+    if style.is_bold && style.is_italic { return app.look.SLANTED_STRONG }
+    if style.is_bold { return app.look.NAME_NEW }
+    if style.is_name { return app.look.NAME }
+    if style.is_italic { app.look.SLANTED } else { app.look.BODY }
+}
+
+/// Breaks a text into lines of at most `most` points.
+priv fn strips_of(mut v: ui.View<Msg>, lines: Vec<core.prose.Line>, most: f32) -> Vec<Strip> {
+    let out: Vec<Strip> = []
+    for line in lines {
+        let whole = std.text.join([span.text.clone() for span in line.spans], "")
+        let is_right = starts_right(whole)
+        let strip = Strip { kind: line.kind, is_first: true, is_right }
+        let room = most - indent_of(line.kind)
+        // What has no blank in it stays together, even if it is written in several ways.
+        let word: Vec<Stretch> = []
+        for span in line.spans {
+            for part in move parts_of(span.text) {
+                let width = v.measure_text(part, font_of(span.style))
+                let is_end = part.ends_with(" ")
+                word.push(Stretch { text: part, width, style: span.style, link: span.link.clone() })
+                if is_end { place(mut v, mut out, mut strip, std.mem.take(mut word), room) }
+            }
+        }
+        place(mut v, mut out, mut strip, move word, room)
+        out.push(strip)
+    }
+    out
+}
+
+/// The words of a text, each with the blanks behind it.
+priv fn parts_of(text: str) -> Vec<str> {
+    let parts: Vec<str> = []
+    let from: u64 = 0
+    // Ends: `from` grows in every round.
+    while from < text.len() {
+        let word_end = text.skip_bytes(from) { b => b != ' ' }
+        let end = text.skip_bytes(word_end) { b => b == ' ' }
+        parts.push(text[from..end].clone())
+        from = end
+    }
+    parts
+}
+
+/// Puts a word at the end of `strip`, or on a new one if there is no room. A word that is too long
+/// for any line is cut.
+priv fn place(
+    mut v: ui.View<Msg>,
+    mut out: Vec<Strip>,
+    mut strip: Strip,
+    move word: Vec<Stretch>,
+    room: f32,
+) {
+    if word.is_empty() { return }
+    let last = word[word.len() - 1]
+    let blank = last.width - v.measure_text(last.text.trim_end(), font_of(last.style))
+    let width: f32 = 0.0
+    for piece in word { width += piece.width }
+    if strip.width + width - blank > room && !strip.pieces.is_empty() { wrap(mut out, mut strip) }
+    if width - blank <= room {
+        for piece in move word { join(mut strip, piece) }
+        return
+    }
+    for piece in move word {
+        let (font, left) = (font_of(piece.style), piece.text.clone())
+        // Ends: `left` gets shorter in every round, by one letter at least.
+        while !left.is_empty() {
+            let end = cut_at(mut v, left, room - strip.width, font)
+            if end == 0 && !strip.pieces.is_empty() {
+                wrap(mut out, mut strip)
+                continue
+            }
+            let bytes = std.bytes.of_str(left)
+            let cut = if end > 0 { end } else {
+                ui.next_utf8_cluster(bytes.view_of(), 0, left.len())
+            }
+            let text = left[0..cut].clone()
+            let part_width = v.measure_text(text, font)
+            join(mut strip, Stretch { text, width: part_width, ..piece.clone() })
+            left = left[cut..left.len()].clone()
+            if !left.is_empty() { wrap(mut out, mut strip) }
+        }
+    }
+}
+
+priv fn wrap(mut out: Vec<Strip>, mut strip: Strip) {
+    let next = Strip { kind: strip.kind, is_first: false, is_right: strip.is_right }
+    out.push(std.mem.replace(mut strip, next))
+}
+
+/// Words that look the same become one piece, so that few things have to be drawn.
+priv fn join(mut strip: Strip, move piece: Stretch) {
+    strip.width += piece.width
+    let count = strip.pieces.len()
+    if count > 0 {
+        let last = strip.pieces[count - 1]
+        if last.style == piece.style && last.link == piece.link {
+            strip.pieces[count - 1].text.push(piece.text)
+            strip.pieces[count - 1].width += piece.width
+            return
+        }
+    }
+    strip.pieces.push(piece)
+}
+
+/// How wide the lines are together. The last one has `extra` beside it.
+priv fn strips_width(strips: Vec<Strip>, extra: f32) -> f32 {
+    let widest: f32 = 0.0
+    for i in 0..strips.len() {
+        let more = if i + 1 == strips.len() { extra } else { 0.0 }
+        let width = strips[i].width + indent_of(strips[i].kind) + more + 1.0
+        widest = std.num.max(widest, width)
+    }
+    widest
+}
+
+priv fn strips_part(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    strips: Vec<Strip>,
+    width: f32,
+    color: app.look.Ink,
+) {
+    v.col("text", ui.Box { w: .Fixed(width) }) { mut v =>
+        for i in 0..strips.len() {
+            let strip = strips[i]
+            let indent = indent_of(strip.kind)
+            v.row("line$i", ui.Box {
+                w: .Fixed(width),
+                h: .Fixed(app.look.LINE_HEIGHT),
+                justify: if strip.is_right { .End } else { .Start },
+                pad: if strip.is_right { spread(0.0, 0.0, indent, 0.0) } else {
+                    spread(indent, 0.0, 0.0, 0.0)
+                },
+            }) { mut v =>
+                marks_part(mut v, look, strip, width, color)
+                let count = strip.pieces.len()
+                for at in 0..count {
+                    if !strip.is_right {
+                        stretch_part(mut v, look, strip.pieces[at], at, color)
+                        continue
+                    }
+                    let index = count - 1 - at
+                    from_right(mut v, look, strip.pieces[index], index, color)
+                }
+            }
+        }
+    }
+}
+
+/// The same in a line that starts from the right. Alone, a text puts all its blanks on one side,
+/// so they are drawn as the room that they take.
+priv fn from_right(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    piece: Stretch,
+    index: u64,
+    color: app.look.Ink,
+) {
+    let font = font_of(piece.style)
+    let without_end = v.measure_text(piece.text.trim_end(), font)
+    let words = piece.text.trim()
+    let width = v.measure_text(words, font)
+    v.spacer("after$index", .Fixed(piece.width - without_end), .Fixed(1.0))
+    if !words.is_empty() {
+        stretch_part(mut v, look, Stretch { text: words, width, ..piece.clone() }, index, color)
+    }
+    v.spacer("before$index", .Fixed(without_end - width), .Fixed(1.0))
+}
+
+/// What stands beside or behind the letters of a line.
+priv fn marks_part(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    strip: Strip,
+    width: f32,
+    color: app.look.Ink,
+) {
+    let height = app.look.LINE_HEIGHT
+    if strip.kind is .Quote {
+        let x = if strip.is_right { width - 3.0 } else { 0.0 }
+        let _ = v.paint_rect(ui.PaintRect {
+            at: ui.Rect.new(x, 0.0, 3.0, height), fill: look.accent.color(),
+        })
+    }
+    if strip.kind is .Point && strip.is_first {
+        let x = if strip.is_right { width - 9.0 } else { 4.0 }
+        let _ = v.paint_rect(ui.PaintRect {
+            at: ui.Rect.new(x, height / 2.0 - 2.0, 5.0, 5.0), fill: color.color(), radius: 2.5,
+        })
+    }
+    let indent = indent_of(strip.kind)
+    let x = if strip.is_right { width - indent } else { indent }
+    for piece in strip.pieces {
+        if strip.is_right { x -= piece.width }
+        if piece.style.is_code {
+            let _ = v.paint_rect(ui.PaintRect {
+                at: ui.Rect.new(x - 2.0, 1.0, piece.width + 4.0, height - 2.0),
+                fill: look.veil.color(),
+                radius: 4.0,
+            })
+        }
+        if piece.style.is_struck {
+            let _ = v.paint_rect(ui.PaintRect {
+                at: ui.Rect.new(x, height / 2.0 + 1.0, piece.width, 1.0), fill: color.color(),
+            })
+        }
+        if !strip.is_right { x += piece.width }
+    }
+}
+
+priv fn stretch_part(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    piece: Stretch,
+    index: u64,
+    color: app.look.Ink,
+) {
+    let font = font_of(piece.style)
+    if !piece.link.is_empty() {
+        let opens: Msg = .Browse { link: piece.link.clone() }
+        return text_button(mut v, "link$index", piece.text, font, look.read, opens)
+    }
+    let style = ink(mut v, font, if piece.style.is_name { look.read } else { color })
+    v.text_box("piece$index", piece.text, .Fixed(piece.width), .Hug, style)
+}

@@ -12,11 +12,9 @@ pub fn keep_secret(chat: wire.Address, id: str, secret: [u8]) needs { sql.Db } f
         .exec()?
 }
 
-pub fn secret_for(chat: wire.Address, id: str) -> Option<Vec<u8>> needs { sql.Db } fails {
-    sql.Error
-} {
-    let address = chat.text()
-    sql"SELECT secret FROM secrets WHERE chat = $address AND id = $id".scalar_opt<Vec<u8>>()?
+/// The id is enough. An account can have several addresses, and an answer may name another one.
+pub fn secret_for(id: str) -> Option<Vec<u8>> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT secret FROM secrets WHERE id = $id LIMIT 1".scalar_opt<Vec<u8>>()?
 }
 
 /// Our devices agreed on these secrets, and only use one that has an `epoch`. Those from before

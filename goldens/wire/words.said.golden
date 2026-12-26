@@ -1,0 +1,48 @@
+text: Hello
+poll: 📊 Which hill?
+    ○ The high one
+    ○ The low one
+poll-3: 📊 Tea?
+    ○ Yes
+poll-4: 📊 Wrapped?
+    ○ Yes
+    ○ No
+event: 📅 Picnic
+    Bring a blanket
+    https://example.com/call
+invite: 👥 Invitation to Walkers
+    Come along
+live: 📍 Live location. It is on your phone.
+    On my way
+live-bare: 📍 Live location. It is on your phone.
+contacts: 👤 2 contacts
+    • Bo
+    • Cy
+buttons: Your table is ready
+    The Pear
+    › Coming
+    › Not today
+list: Menu
+    Choose something
+    Until ten
+list-answer: Soup
+button-answer: Coming
+template: *Your parcel*
+    It comes at *nine*
+    Pear Post
+    › Follow it
+template-new: Only a body
+interactive: Code
+    Your code is 000000
+    Tell nobody
+product: 🛍 Pear
+    Green
+payment: 💸 Asks for a payment. It is on your phone.
+album: nothing to show
+better-copy: nothing to show
+spoiler: The end
+group-mention: Look @Walkers
+bad-letters: ○ Yes
+blank-poll: unknown
+number-for-a-name: refused
+new: unknown

@@ -1,0 +1,23 @@
+See https://example.com/a_b_c?x=1&y=*z*, then go.
+---
+(https://example.com/wiki/Pear_(fruit)) and (example.com).
+---
+*https://example.com* _www.example.org/a_ HTTP://EXAMPLE.COM/A
+---
+mail someone@example.com. not a@b, not @example.com, not me@example.com@
+---
+ראו https://example.com/א ו👍example.com…שלום 日本語example.com。é
+---
+done.it was no link, nor 3.14, v1.2.3, file.txt, .com, a..com, -.com
+---
+https:// alone, javascript:alert(1), file:///etc/passwd, ftp://example.com
+---
+example.com:8080/path#part example.co.uk xhttps://example.com
+---
+`https://example.com` ```example.com```
+---
+www. www.x https://example.com"quoted" <https://example.com>
+---
+İİİ@example.com xİİ@ aİ@a.com
+---
+ב-https://example.com/a, link:https://example.com mailto:a@example.com my-example.com a/example.com

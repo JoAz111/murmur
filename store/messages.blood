@@ -47,10 +47,12 @@ priv fn to_message(move row: MessageRow) -> core.chat.Message needs { sql.Db } f
         _ => .None
     }
     let content: core.chat.Content = match row.kind {
-        KIND_TEXT => .Text { text: row.text }
+        KIND_TEXT => .Text { text: with_names(row.text)? }
         KIND_DELETED => .Deleted
         KIND_FILE => match said {
-            .File { file, .. } => .File { file: to_file(file, row.path) }
+            .File { file, .. } => .File { file: core.chat.File {
+                caption: with_names(file.caption)?, ..to_file(file, row.path)
+            } }
             _ => .Unknown
         }
         _ => .Unknown
@@ -69,7 +71,7 @@ priv fn to_message(move row: MessageRow) -> core.chat.Message needs { sql.Db } f
 
 priv fn to_quote(quote: wire.Quote) -> core.chat.Quote needs { sql.Db } fails { sql.Error } {
     let author = if quote.author is .Some(who) && !is_us(who)? { name_of(who)? } else { "" }
-    core.chat.Quote { id: quote.id.clone(), author, text: quote.text.clone() }
+    core.chat.Quote { id: quote.id.clone(), author, text: with_names(quote.text)? }
 }
 
 priv fn to_file(a: wire.Attachment, path: Option<str>) -> core.chat.File {
@@ -155,8 +157,9 @@ pub fn edit_message(
     if text.len() > core.chat.TEXT_BYTES_MAX { return false }
     // Bots write in front of us, and that is no change of mind.
     let is_edited = !(author is .Some(by) && by.server is .Bot)
-    let count = sql"UPDATE messages SET text = $text, is_edited = $is_edited
-        WHERE chat = $address AND id = $id AND author IS $who AND kind = $KIND_TEXT".exec()?
+    let count = sql"UPDATE messages SET text = $text, is_edited = $is_edited, kind = $KIND_TEXT
+        WHERE chat = $address AND id = $id AND author IS $who
+        AND kind IN ($KIND_TEXT, $KIND_UNKNOWN)".exec()?
     count > 0
 }
 

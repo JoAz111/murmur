@@ -53,8 +53,8 @@ priv const SEEDS: [Seed; 30] = [
 ]
 
 priv const MUSE_PIECES: [str; 3] = [
-    "I can **look things up**, write and *explain*. ",
-    "For example:\n\n- Plan a walk in the hills\n- Check a sentence\n\n",
+    "I can **look things up**, _write_, *_draw_* and ~sleep~ explain, as on example.com/a/way. ",
+    "For example:\n\n- Plan a walk with a rest on every second hill\n- Check a sentence\n\n",
     "Or a bit of code:\n\n```\nlet tents = people / 2\n```",
 ]
 

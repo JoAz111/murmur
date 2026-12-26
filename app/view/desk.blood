@@ -28,6 +28,8 @@ pub enum Msg {
     /// To the next photo of the conversation, or the one before.
     StepFile { is_newer: bool }
     Reveal { path: str }
+    /// Opens a link of a message in the browser.
+    Browse { link: str }
     /// Lets the person choose files for the next message.
     Attach
     Detach { index: u64 }
@@ -122,6 +124,7 @@ pub enum Errand {
     Paste
     Attach
     Reveal { path: str }
+    Browse { link: str }
     Watch { path: str }
     Play { path: str }
     Pause

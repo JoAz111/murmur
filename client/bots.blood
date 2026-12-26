@@ -9,25 +9,53 @@ priv fn us_for_bots(c: Client) -> Option<wire.Address> {
 }
 
 /// Decrypts an answer. It says which message it is about, and that one had the secret.
-priv fn open_answer(c: Client, envelope: Envelope, node: wire.Node, part: wire.Node) -> Option<
+priv fn open_answer(mut c: Client, envelope: Envelope, node: wire.Node, part: wire.Node) -> Option<
     Vec<u8>,
 > needs { sql.Db } fails { sql.Error } {
     let .Bytes { bytes } = part.content else { return .None }
     let .Ok(answer) = try wire.read_answer(bytes) else { return .None }
-    let .Some(meta) = node.child("meta") else { return .None }
-    let about = meta.attribute("target_id") ?? return .None
-    let chat = meta.address("target_chat_jid") ?? envelope.chat.clone()
-    let known = store.secret_for(store.chat_address(chat)?, about)?
-    let .Some(secret) = wire.to_32(known) else { return .None }
-    let us = (meta.address("target_sender_jid") ?? us_for_bots(c) ?? return .None).account()
     let bot = envelope.sender.account()
-    // While it still writes, the first piece gives the key to all of them.
-    for id in [envelope.id.clone(), envelope.rewrites.clone() ?? envelope.id.clone()] {
-        let lock = wire.BotLock { secret, id: id.clone(), us: us.clone(), bot: bot.clone() }
+    let meta = node.child("meta") ?? wire.parent_node("meta", [], [])
+    let secrets: Vec<[u8; 32]> = []
+    if meta.attribute("target_id") is .Some(about) {
+        if wire.to_32(store.secret_for(about)?) is .Some(secret) { secrets.push(secret) }
+    }
+    if store.root_of(bot)? is .Some(root) && wire.to_32(.Some(root.secret)) is .Some(secret) {
+        secrets.push(secret)
+    }
+    if secrets.is_empty() { trace(mut c, "an answer of a bot, but not the secret for it") }
+    // While it still writes, the first piece gives the key to all of them. Some bots know us by our
+    // number, and some by our hidden address.
+    let ids = [envelope.id.clone(), envelope.rewrites.clone() ?? envelope.id.clone()]
+    let names = names_of_us(c, meta.address("target_sender_jid"))
+    let locks: Vec<wire.BotLock> = []
+    for secret in secrets {
+        for us in names {
+            for id in ids {
+                let lock = wire.BotLock { secret, id: id.clone(), us: us.clone(), bot: bot.clone() }
+                locks.push(lock)
+            }
+        }
+    }
+    assert locks.len() <= 8
+    for lock in locks {
         let opened = try lock.open(bot, answer.start ?? [], answer.sealed ?? [])
         if move opened is .Ok(plain) { return .Some(plain) }
     }
+    if !secrets.is_empty() { trace(mut c, "an answer of a bot that our secret does not open") }
     .None
+}
+
+/// What a bot may call us, the likely one first.
+priv fn names_of_us(c: Client, told: Option<wire.Address>) -> Vec<wire.Address> {
+    let names: Vec<wire.Address> = []
+    if told is .Some(us) && is_us(c, us) { names.push(us.account()) }
+    if us_for_bots(c) is .Some(hidden) && !names.contains(hidden) { names.push(hidden) }
+    if c.account is .Some(account) && !names.contains(account.address.account()) {
+        names.push(account.address.account())
+    }
+    assert names.len() <= 2
+    names
 }
 
 /// What the other side of a chat gets, or nothing if we lack the secret for it.
@@ -47,12 +75,14 @@ priv fn letter_to(c: Client, chat: wire.Address, id: str, letter: Vec<u8>) -> Op
     .Some(wire.sealed_letter(lock, root.id, start, letter))
 }
 
-/// Keeps the secret of a message that a bot may answer, whoever of us wrote it.
-priv fn note_secret(chat: wire.Address, id: str, letter: wire.Letter) needs { sql.Db } fails {
-    sql.Error
-} {
-    if !(chat.server is .Bot) && letter.to_bot.is_none() { return }
-    if wire.secret_of(letter) is .Some(secret) { store.keep_secret(chat, id, secret)? }
+/// Keeps the secret of a message that a bot may answer, whoever of us wrote it. The oldest bot of
+/// WhatsApp has a phone number like everybody else, so all that we write to one other counts.
+priv fn note_secret(envelope: Envelope, chat: wire.Address, letter: wire.Letter) needs {
+    sql.Db
+} fails { sql.Error } {
+    let is_asked = envelope.is_ours && !(chat.server is .Group)
+    if !is_asked && !(chat.server is .Bot) && letter.to_bot.is_none() { return }
+    if wire.secret_of(letter) is .Some(secret) { store.keep_secret(chat, envelope.id, secret)? }
 }
 
 /// Our devices share new secrets for a bot.
@@ -74,5 +104,6 @@ priv fn take_roots(bot: wire.Address, setting: wire.RootsSetting) needs { sql.Db
 priv fn rewritten_by(node: wire.Node) -> Option<str> {
     let bot = node.child("bot")?
     if !(bot.attribute("edit")? == "inner" || bot.attribute("edit")? == "last") { return .None }
-    bot.attribute("edit_target_id")
+    let first = bot.attribute("edit_target_id")?
+    if first.is_empty() { .None } else { .Some(first) }
 }

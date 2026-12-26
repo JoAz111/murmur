@@ -139,6 +139,14 @@ pub const BODY: ui.Font = type_of(TEXT_SIZE, REGULAR, LINE_HEIGHT)
 pub const NAME: ui.Font = type_of(TEXT_SIZE, MEDIUM, LINE_HEIGHT)
 pub const NAME_NEW: ui.Font = type_of(TEXT_SIZE, SEMIBOLD, LINE_HEIGHT)
 pub const TITLE: ui.Font = type_of(17.0, SEMIBOLD, 22.0)
+/// Blood's own faces all stand upright, so these come from the system, by the names it has for
+/// them. The window asks for them when it opens.
+pub const SLANTED: ui.Font = type_of(TEXT_SIZE, ui.FACE_USER, LINE_HEIGHT)
+pub const SLANTED_STRONG: ui.Font = type_of(TEXT_SIZE, ui.FACE_USER + 1, LINE_HEIGHT)
+pub const SLANTED_NAMES: [str; 2] = [
+    ".AppleSystemUIFontItalic", ".AppleSystemUIFontEmphasizedItalic",
+]
+pub const CODE: ui.Font = type_of(12.5, ui.FACE_MONO, LINE_HEIGHT)
 pub const HEAD: ui.Font = type_of(15.0, SEMIBOLD, LINE_HEIGHT)
 pub const PREVIEW: ui.Font = type_of(PREVIEW_SIZE, REGULAR, LINE_HEIGHT)
 pub const DRAFT: ui.Font = type_of(PREVIEW_SIZE, MEDIUM, LINE_HEIGHT)

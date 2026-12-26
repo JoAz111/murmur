@@ -18,17 +18,21 @@ priv fn fit(mut v: ui.View<Msg>, text: str, width: f32, f: ui.Font) -> str {
     // Line breaks and the like would make it taller than one line.
     let whole = std.text.join(text[0..end].split_whitespace(), " ")
     if end == text.len() && v.measure_text(whole, f) <= width { return whole }
-    let bytes = std.bytes.of_str(whole)
-    let room = width - v.measure_text("…", f)
-    let (low, high): (u64, u64) = (0, whole.len())
+    let cut = cut_at(mut v, whole, width - v.measure_text("…", f), f)
+    "${whole[0..cut].trim_end()}…"
+}
+
+/// How many bytes of `text` fit into `room` points, without cutting a letter.
+priv fn cut_at(mut v: ui.View<Msg>, text: str, room: f32, f: ui.Font) -> u64 {
+    let bytes = std.bytes.of_str(text)
+    let (low, high): (u64, u64) = (0, std.num.min(text.len(), LINE_BYTES_MAX))
     // Ends: the distance between `low` and `high` halves in every round.
     while low < high {
         let middle = (low + high + 1) / 2
-        let cut = ui.snap_utf8_cluster(bytes.view_of(), 0, whole.len(), middle)
-        if v.measure_text(whole[0..cut], f) <= room { low = middle } else { high = middle - 1 }
+        let cut = ui.snap_utf8_cluster(bytes.view_of(), 0, text.len(), middle)
+        if v.measure_text(text[0..cut], f) <= room { low = middle } else { high = middle - 1 }
     }
-    let cut = ui.snap_utf8_cluster(bytes.view_of(), 0, whole.len(), low)
-    "${whole[0..cut].trim_end()}…"
+    ui.snap_utf8_cluster(bytes.view_of(), 0, text.len(), low)
 }
 
 /// One line of text, cut where it does not fit.

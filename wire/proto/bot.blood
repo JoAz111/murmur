@@ -36,7 +36,14 @@ pub struct SealedAnswer {
 
 /// `AIRichResponseMessage`: an answer with more than text in it.
 @derive(Default, Eq, wire.proto.Protobuf)
-pub struct RichLetter { @wire.proto.Protobuf(number: 2) pub parts: Vec<RichPart> = [] }
+pub struct RichLetter {
+    @wire.proto.Protobuf(number: 2) pub parts: Vec<RichPart> = []
+    @wire.proto.Protobuf(number: 3) pub unified: Option<UnifiedAnswer> = .None
+}
+
+/// `AIRichResponseUnifiedResponse`: the same once more, or alone, as JSON.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct UnifiedAnswer { @wire.proto.Protobuf(number: 1) pub data: Option<Vec<u8>> = .None }
 
 /// `AIRichResponseSubMessage`.
 @derive(Default, Eq, wire.proto.Protobuf)

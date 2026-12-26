@@ -77,7 +77,7 @@ priv fn take_message(mut c: Client, node: wire.Node) needs {
         if part.tag != "enc" { continue }
         sealed_count += 1
         if part.attribute("type") == .Some("msmsg") {
-            match open_answer(c, envelope, node, part)? {
+            match open_answer(mut c, envelope, node, part)? {
                 .Some(plain) => take_plain(mut c, envelope, plain)?
                 // The secret came to another device. Nobody would send this again.
                 .None => arrive(mut c, envelope, .Unknown)?
@@ -178,7 +178,7 @@ priv fn take_plain(mut c: Client, envelope: Envelope, plain: [u8]) needs {
             }
         }
     }
-    note_secret(envelope.chat, envelope.id, letter)?
+    note_secret(envelope, envelope.chat, letter)?
     if envelope.is_ours && letter.note is .Some(note) && envelope.is_peer {
         take_peer_note(mut c, envelope, note)?
     }
@@ -188,106 +188,19 @@ priv fn take_plain(mut c: Client, envelope: Envelope, plain: [u8]) needs {
         let to = wire.parse_address(copy.to.clone() ?? "") ?? return
         let bytes = copy.letter.clone() ?? []
         if (try wire.read_letter(bytes)) is .Ok(inner) {
-            note_secret(to.account(), envelope.id, inner)?
+            note_secret(envelope, to.account(), inner)?
         }
         let said = (try wire.read_said(bytes)).ok() ?? wire.Said.Unknown
         return arrive(mut c, envelope.to(to.account()), said)?
     }
     if envelope.is_peer { return }
-    arrive(mut c, envelope, (try wire.read_said(plain)).ok() ?? wire.Said.Unknown)?
+    let said = (try wire.read_said(plain)).ok() ?? wire.Said.Unknown
+    if said is .Unknown { trace(mut c, "a message made of ${wire.shape_of(plain)}") }
+    arrive(mut c, envelope, said)?
 }
 
 priv fn Envelope.to(e: Envelope, move chat: wire.Address) -> Envelope {
     Envelope { chat, ..e.clone() }
-}
-
-/// Stores what somebody said, and tells the window.
-priv fn arrive(mut c: Client, envelope: Envelope, move said: wire.Said) needs {
-    sql.Db
-} fails { sql.Error } {
-    let .Some((id, is_new)) = apply(mut c, envelope, said)? else { return }
-    let chat = store.chat_address(envelope.chat)?
-    if is_new && !envelope.is_ours { store.count_unread(chat)? }
-    tell_message(mut c, chat, id, is_new)?
-}
-
-/// Stores what somebody said. Gives the message that this changed, and whether it is new.
-priv fn apply(mut c: Client, envelope: Envelope, move said: wire.Said) -> Option<(
-    str, bool,
-)> needs { sql.Db } fails { sql.Error } {
-    let chat = store.chat_address(envelope.chat)?
-    let author: Option<wire.Address> = if envelope.is_ours { .None } else {
-        .Some(store.chat_address(envelope.sender)?)
-    }
-    .Some(match move said {
-        .Nothing => return .None
-        .Edited { id, text } => {
-            if !store.edit_message(chat, id, author, text)? { return .None }
-            (id, false)
-        }
-        .Deleted { id, author: named } => {
-            let whose = author
-            if envelope.is_by_admin && named is .Some(other) {
-                whose = if is_us(c, other) { .None } else { .Some(store.chat_address(other)?) }
-            }
-            if !store.delete_message(chat, id, whose)? { return .None }
-            (id, false)
-        }
-        .Reacted { id, emoji } => {
-            if !store.react(chat, id, author, emoji)? { return .None }
-            (id, false)
-        }
-        .Text { text, quote } => {
-            if envelope.rewrites is .Some(first) && store.edit_message(chat, first, author, text)? {
-                return .Some((first.clone(), false))
-            }
-            let letter = if quote.is_some() { wire.text_letter(text, quote) } else { [] }
-            // Whoever comes late only sees what is written from now on.
-            let id = envelope.rewrites.clone() ?? envelope.id.clone()
-            let first = Envelope { id: id.clone(), ..envelope.clone() }
-            (id, add(mut c, first, chat, .Text { text }, letter)?)
-        }
-        .File { file, quote } => {
-            // Without a path nobody can get it.
-            let is_there = !file.locked.path.is_empty()
-            let letter = if is_there { wire.attachment_letter(file, quote) } else { [] }
-            let content: core.chat.Content = if is_there {
-                .File { file: core.chat.File { kind: file.locked.kind, name: file.name.clone(),
-                    caption: file.caption.clone() } }
-            } else { .Unknown }
-            (envelope.id.clone(), add(mut c, envelope, chat, content, letter)?)
-        }
-        .Unknown => (envelope.id.clone(), add(mut c, envelope, chat, .Unknown, [])?)
-    })
-}
-
-/// Shows the window a message as storage has it now.
-priv fn tell_message(mut c: Client, chat: wire.Address, id: str, is_new: bool) needs {
-    sql.Db
-} fails { sql.Error } {
-    let .Some(message) = store.message_of(chat, id)? else { return }
-    let name = store.chat_name(chat)?
-    tell(mut c, .Arrived { name, chat: chat.clone(), message, is_new })
-}
-
-/// Returns whether the message is new.
-priv fn add(
-    mut c: Client,
-    envelope: Envelope,
-    chat: wire.Address,
-    move content: core.chat.Content,
-    letter: [u8],
-) -> bool needs { sql.Db } fails { sql.Error } {
-    let delivery = envelope.delivery
-    let author: core.chat.Author = if envelope.is_ours { .Me { delivery } } else {
-        .Other { name: "", address: store.chat_address(envelope.sender)? }
-    }
-    let is_new = store.add_message(chat, core.chat.Message {
-        id: envelope.id.clone(), author, content, sent_at: store.to_second(envelope.sent_at),
-    }, letter)?
-    // What we could not decrypt before is here now.
-    c.missed.retain { m => m.id != envelope.id }
-    is_new
 }
 
 /// Says that a message arrived.

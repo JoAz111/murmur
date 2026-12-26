@@ -27,13 +27,18 @@ pub struct Letter {
     @wire.proto.Protobuf(number: 53) pub captioned: Option<Wrapped> = .None
     @wire.proto.Protobuf(number: 55) pub once_newer: Option<Wrapped> = .None
     @wire.proto.Protobuf(number: 58) pub edited: Option<Wrapped> = .None
+    /// It mentions a whole group.
+    @wire.proto.Protobuf(number: 62) pub naming_group: Option<Wrapped> = .None
     @wire.proto.Protobuf(number: 66) pub round_video: Option<VideoLetter> = .None
     /// To a bot in a group, and what it said, passed on.
     @wire.proto.Protobuf(number: 67) pub to_bot: Option<Wrapped> = .None
     @wire.proto.Protobuf(number: 74) pub moving_sticker: Option<Wrapped> = .None
     @wire.proto.Protobuf(number: 82) pub sealed: Option<SealedLetter> = .None
+    @wire.proto.Protobuf(number: 93) pub poll: Option<Wrapped> = .None
     @wire.proto.Protobuf(number: 97) pub rich: Option<RichLetter> = .None
     @wire.proto.Protobuf(number: 104) pub from_bot: Option<Wrapped> = .None
+    /// WhatsApp covers it until somebody clicks.
+    @wire.proto.Protobuf(number: 118) pub hidden: Option<Wrapped> = .None
 }
 
 /// `SenderKeyDistributionMessage`: what we need to decrypt a device's messages to a group.

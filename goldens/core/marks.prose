@@ -1,0 +1,42 @@
+Plain words, nothing else.
+---
+This is *bold*, _slanted_, ~gone~ and `code`.
+---
+*_both_* and _half *whole* half_
+---
+**Doubled** as agents do, __too__ and ~~so~~.
+---
+snake_case_name, 2*3*4, a * b * c, * alone, *no end
+---
+(*in brackets*) "_quoted_" *a b c*, *x*y*
+---
+```one
+*not bold* `tick`
+two``` after
+---
+```
+let a = 1
+
+let b
+```
+---
+``` never closed *bold*
+---
+`*as it is*` and ` alone
+---
+- one
+- *two*
+* three
+  • four
+> what they said
+- 
+## Heading
+# one hash is no heading
+---
+**
+---
+****
+---
+👍*yes* é_ja_ שלום *עולם*
+---
+Hi ⁨@Noa Lind_q_vist⁩, *see ⁨@You⁩* ⁨ alone

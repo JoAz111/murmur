@@ -54,6 +54,14 @@
   - receipt inactive C1 to 94912340000003:1@lid
   - receipt inactive C1 to 94912340000003:1@lid
   3 C1 to 120363000000000001@g.us is delivered
+> write 1 120363000000000001 A4 Ask @94912340000002 and @4912340000003, not @12 or @999999999 or me@94912340000002
+  - A4 to 120363000000000001@g.us: skmsg
+  1 A4 to 120363000000000001@g.us is sent
+  2 gets in 120363000000000001@g.us (Walkers): A4/1797638400/-/Ask ⁨@You⁩ and ⁨@cy⁩, not @12 or @999999999 or me@94912340000002
+  3 gets in 120363000000000001@g.us (Walkers): A4/1797638400/-/Ask ⁨@bo⁩ and ⁨@You⁩, not @12 or @999999999 or me@94912340000002
+  - receipt inactive A4 to 94912340000001:1@lid
+  - receipt inactive A4 to 94912340000001:1@lid
+  1 A4 to 120363000000000001@g.us is delivered
 > read 2 120363000000000001 A1
   - receipt read A1 to 94912340000001@lid
   - is asked whether it still hears
@@ -87,4 +95,4 @@
   - receipt inactive A3 to 94912340000001:1@lid
   1 A3 to 120363000000000001@g.us is delivered
 > chats 3
-  3 chats: 120363000000000001@g.us/Walkers/2 120363000000000002@g.us/Bakers/0
+  3 chats: 120363000000000001@g.us/Walkers/3 120363000000000002@g.us/Bakers/0

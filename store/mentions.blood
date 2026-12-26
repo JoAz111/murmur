@@ -1,0 +1,44 @@
+/// Whoever is mentioned in a text goes by the digits of their address there. We keep the text as it
+/// came, and put the name in when somebody reads it, since we may only learn it later.
+namespace store
+
+/// These two are not seen. They keep a name in one piece when it is written the other way round.
+priv const NAME_START: str = "\u{2068}"
+priv const NAME_END: str = "\u{2069}"
+/// More than anybody reads.
+priv const MENTIONS_COUNT_MAX: u64 = 64
+priv const DIGITS_COUNT_MIN: u64 = 6
+priv const DIGITS_COUNT_MAX: u64 = 20
+
+priv fn with_names(text: str) -> str needs { sql.Db } fails { sql.Error } {
+    let (out, from): (str, u64) = ("", 0)
+    for _ in 0..MENTIONS_COUNT_MAX {
+        let at = text.find_from("@", from) ?? break
+        let end = text.skip_bytes(at + 1) { b => std.text.is_ascii_digit(b) }
+        assert at >= from
+        assert end > at
+        out.push(text[from..at])
+        // Behind a letter, it is the address of a mailbox.
+        let is_apart = at == 0 || !std.text.is_ascii_alnum(text.byte(at - 1))
+        let digits = if is_apart { text[at + 1..end].clone() } else { "" }
+        if mentioned(digits)? is .Some(name) {
+            out.push("$NAME_START@$name$NAME_END")
+        } else { out.push(text[at..end]) }
+        from = end
+    }
+    out.push(text[from..text.len()])
+    out
+}
+
+/// What we call the account with these digits, if we know it.
+priv fn mentioned(digits: str) -> Option<str> needs { sql.Db } fails { sql.Error } {
+    if digits.len() < DIGITS_COUNT_MIN || digits.len() > DIGITS_COUNT_MAX { return .None }
+    for server in [wire.Server.Hidden, wire.Server.Phone] {
+        let who = wire.Address { user: digits.clone(), server }
+        if is_us(who)? { return .Some("You") }
+        let account = chat_address(who)?.text()
+        let name = sql"SELECT name FROM names WHERE account = $account".scalar_opt<str>()?
+        if name.is_some() { return name }
+    }
+    .None
+}

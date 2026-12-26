@@ -15,8 +15,7 @@ pub struct BotLock { pub secret: [u8; 32], pub id: str, pub us: Address, pub bot
 
 priv fn BotLock.key(l: BotLock) -> [u8; 32] {
     assert !l.id.is_empty()
-    assert l.bot.server is .Bot
-    assert !(l.us.server is .Bot)
+    assert l.bot.account() != l.us.account()
     let about = "${l.id}${l.us.account().text()}${l.bot.account().text()}"
     derived(derived(l.secret, b"Bot Message"), std.bytes.of_str(about))
 }
@@ -34,7 +33,7 @@ priv fn derived(secret: [u8], purpose: [u8]) -> [u8; 32] {
 
 /// Who wrote it is sealed in too, so that nobody can send our own words back to us.
 priv fn BotLock.known(l: BotLock, author: Address) -> Vec<u8> {
-    assert author.server is .Bot || author == l.us
+    assert author.account() == l.bot.account() || author.account() == l.us.account()
     assert !l.id.contains("\0")
     std.bytes.of_str("${l.id}\0${author.account().text()}")
 }
@@ -53,7 +52,7 @@ pub fn BotLock.open(l: BotLock, author: Address, start: [u8], sealed: [u8]) -> V
     let number: [u8; 12] = [0; 12]
     let count = std.slice.copy_bytes(mut number, start)
     assert count == START_BYTES
-    assert author.server is .Bot || author.account() == l.us.account()
+    assert !l.id.is_empty()
     try { open_with(l.key(), number, l.known(author), sealed)? } catch {
         ChannelFault.BadTag | ChannelFault.UsedUp => fail BadLetter {}
     }
@@ -109,5 +108,64 @@ priv fn rich_text(r: RichLetter) -> str {
     }
     // Each part gives a text of its own, a table too.
     assert parts.len() <= r.parts.len() * 4
+    if parts.is_empty() && r.unified is .Some(unified) {
+        return (try unified_text(unified.data.clone() ?? [])).ok() ?? ""
+    }
     std.text.join(parts, "\n\n")
+}
+
+/// The newer form of an answer: JSON with sections, and one or more things in each.
+priv fn unified_text(data: [u8]) -> str fails { std.json.Bad } {
+    let parts: Vec<str> = []
+    let sections = std.json.Cursor.new(data).field("sections")?
+    assert data.len > 0
+    // Ends: each round takes a section out of the bytes that are left.
+    while sections.next_elem()? is .Some(section) {
+        let .Some(model) = section.opt_field("view_model")? else { continue }
+        if model.opt_field("primitive")? is .Some(one) { parts.push(primitive_text(one)?) }
+        let .Some(found) = model.opt_field("primitives")? else { continue }
+        let several = found
+        // Ends: as above.
+        while several.next_elem()? is .Some(one) { parts.push(primitive_text(one)?) }
+    }
+    parts.retain { p => !p.trim().is_empty() }
+    assert parts.len() <= data.len
+    std.text.join(parts, "\n\n")
+}
+
+/// Words, code or a formula. Of anything else there is nothing to read.
+priv fn primitive_text(one: std.json.Cursor) -> str fails { std.json.Bad } {
+    assert !one.at_end()
+    // What stands below the answer, such as that it may be wrong.
+    if (one.opt_str("__typename")? ?? "").contains("Metadata") { return "" }
+    if one.opt_field("code_blocks")? is .Some(found) {
+        let (blocks, code) = (found, "")
+        // Ends: each round takes a block out of the bytes that are left.
+        while blocks.next_elem()? is .Some(block) { code.push(block.opt_str("content")? ?? "") }
+        return "```$code```"
+    }
+    let text = one.opt_str("text")? ?? one.opt_str("latex_expression")? ?? ""
+    let .Some(found) = one.opt_field("inline_entities")? else { return text }
+    let entities = found
+    // Ends: each round takes an entity out of the bytes that are left.
+    while entities.next_elem()? is .Some(entity) {
+        let .Some(about) = entity.opt_field("metadata")? else { continue }
+        let key = entity.opt_str("key")? ?? continue
+        let name = about.opt_str("display_name")? ?? about.opt_str("latex_expression")? ?? ""
+        let words = [name, about.opt_str("url")? ?? ""]
+        let filled = [w.clone() for w in words if !w.is_empty()]
+        text = with_entity(text, key, std.text.join(filled, " "))
+    }
+    text
+}
+
+/// Puts `words` where `text` has `{{key}}...{{/key}}`.
+priv fn with_entity(text: str, key: str, words: str) -> str {
+    let (first, last) = ("{{$key}}", "{{/$key}}")
+    assert last.len() == first.len() + 1
+    let from = text.find(first) ?? return text.clone()
+    let to = text.find_from(last, from) ?? return text.clone()
+    assert to >= from
+    assert to + last.len() <= text.len()
+    "${text[0..from]}$words${text[to + last.len()..text.len()]}"
 }

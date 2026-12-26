@@ -1,0 +1,70 @@
+line
+  [See ]
+   https://example.com/a_b_c?x=1&y=*z[https://example.com/a_b_c?x=1&y=*z]
+  [*, then go.]
+---
+line
+  [(]
+   https://example.com/wiki/Pear_(fruit)[https://example.com/wiki/Pear_(fruit)]
+  [) and (]
+   https://example.com[example.com]
+  [).]
+---
+line
+  b https://example.com[https://example.com]
+  [ ]
+  i https://www.example.org/a[www.example.org/a]
+  [ ]
+   HTTP://EXAMPLE.COM/A[HTTP://EXAMPLE.COM/A]
+---
+line
+  [mail ]
+   mailto:someone@example.com[someone@example.com]
+  [. not a@b, not @example.com, not me@example.com@]
+---
+line
+  [ראו ]
+   https://example.com/א[https://example.com/א]
+  [ ו👍example.com…שלום 日本語example.com。é]
+---
+line
+  [done.it was no link, nor 3.14, v1.2.3, file.txt, .com, a..com, -.com]
+---
+line
+  [https:// alone, javascript:alert(1), file:///etc/passwd, ftp://example.com]
+---
+line
+   https://example.com:8080/path#part[example.com:8080/path#part]
+  [ ]
+   https://example.co.uk[example.co.uk]
+  [ xhttps://example.com]
+---
+line
+  c[https://example.com]
+  [ ]
+  c[example.com]
+---
+line
+  [www. ]
+   https://www.x[www.x]
+  [ ]
+   https://example.com[https://example.com]
+  ["quoted" <]
+   https://example.com[https://example.com]
+  [>]
+---
+line
+  [İİİ@example.com xİİ@ ]
+   mailto:aİ@a.com[aİ@a.com]
+---
+line
+  [ב-]
+   https://example.com/a[https://example.com/a]
+  [, link:]
+   https://example.com[https://example.com]
+  [ ]
+   mailto:a@example.com[mailto:a@example.com]
+  [ ]
+   https://my-example.com[my-example.com]
+  [ a/example.com]
+---

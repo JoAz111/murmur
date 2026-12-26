@@ -39,3 +39,10 @@ picture rtl-light
 click كريم الحداد
 wait 500
 picture emoji-light
+type קראו את *זה* עכשיו, _כן_ ב-https://example.com/a
+press enter
+wait 300
+type - ראשון ל⁨@נועה לינדקוויסט⁩
+press enter
+wait 300
+picture rtl-marks
