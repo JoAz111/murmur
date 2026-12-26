@@ -61,6 +61,7 @@ crypt/            keys, sessions, groups
 cipher/           AES in CBC mode, Signal's signatures: what Blood lacks
 goldens/          samples and their known answers, a folder for each package
 tools/
+  bundle/         makes Murmur.app
   check/          our rules and the budget
   goldens/        compares the samples, with an invented WhatsApp for `client`
   models/         tries every order in which things can happen

@@ -1,0 +1,7 @@
+/// Makes the app that a Mac can open.
+Package {
+    name: "bundle"
+    version: "0.0.1"
+    entry: "bundle.main"
+    caps: [.Fs, .Stdio, .Env, .Process]
+}

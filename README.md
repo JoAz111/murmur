@@ -8,7 +8,9 @@ that the heart makes.
 
 **The bet:** messages, voice and video calls in under 30,000 lines of code. The check counts them.
 
-**Status:** the groundwork, and the first piece of the protocol. There is no app yet. See
+**Status:** early, and Mac only. Chats, groups, photos, files, voice messages to listen to, search,
+notifications and settings are written. They have only met an invented WhatsApp in our tests so far,
+never the real one. Calls and recording voice messages are still missing. See
 [the architecture](docs/architecture.md).
 
 ## Before you use it
@@ -16,9 +18,17 @@ that the heart makes.
 - **Your account can be banned.** WhatsApp does not allow unofficial clients. Use a spare number.
 - **Do not trust it with secrets.** Neither Blood's cryptography nor ours has been audited.
 
-## Work on it
+## Build it
 
-[Install Blood](https://github.com/anomalyco/blood#get-started), then:
+This needs a Mac with macOS 15, Xcode 26 and
+[Blood](https://github.com/anomalyco/blood#get-started).
+
+```sh
+blood run bundle.main                 # makes out/Murmur.app, in a few minutes
+open out/Murmur.app --args --demo     # invented chats, without WhatsApp
+```
+
+## Work on it
 
 ```sh
 git config core.hooksPath .githooks   # once per clone

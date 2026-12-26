@@ -1,0 +1,151 @@
+/// `blood run bundle.main` builds `out/Murmur.app`: the program, its icon, and the signature by
+/// which macOS knows it again. Without a bundle there are no notifications.
+namespace bundle
+
+/// Builds out/Murmur.app, signed with the first identity in your keychain that fits.
+@derive(cli.Command, Copy)
+@cli.Command(name: "bundle")
+priv struct Options {
+    @cli.Command(help: "Use the icon that is published, even if there is one for this computer")
+    published: bool,
+}
+
+/// The oldest macOS that it runs on.
+priv const SYSTEM_MIN: str = "15.0"
+priv const IDENTIFIER: str = "io.github.joaz111.murmur"
+priv const APP: str = "out/Murmur.app"
+/// Here it grows. It takes the place of the old one only when it is whole.
+priv const DRAFT: str = "out/draft/Murmur.app"
+priv const ICON: str = "assets/icon/Murmur.icon"
+priv const ICON_LOCAL: str = "assets/local/Murmur.icon"
+priv const STEP_NS_MAX: u64 = 1_200_000_000_000
+
+priv struct Unfit { found: str, advice: str }
+
+priv fn run(program: str, arguments: Vec<str>) -> str needs { std.sys.Process } fails {
+    std.sys.IoError, std.sys.Nonzero
+} {
+    let command = std.sys.command(program)
+    command.args = arguments.clone()
+    std.sys.timeout(mut command, STEP_NS_MAX)
+    std.sys.Process.run(command)?.stdout
+}
+
+/// The version stands in the package of the app, and nowhere else.
+priv fn version() -> str needs { std.sys.Fs } fails {
+    std.sys.IoError, std.Malformed, Unfit
+} {
+    for line in std.sys.Fs.read_text("app/package.blood")?.lines() {
+        let words = line.split("\"")
+        if words.len() == 3 && words[0].trim() == "version:" { return words[1].clone() }
+    }
+    fail Unfit { found: "no version in app/package.blood", advice: "Run this from the repository" }
+}
+
+/// What macOS wants to know before it starts the program.
+priv fn about(version: str) -> str {
+    let facts: [(str, str); 10] = [
+        ("CFBundleDevelopmentRegion", "en"),
+        ("CFBundleExecutable", "murmur"),
+        ("CFBundleIconFile", "Murmur"),
+        ("CFBundleIconName", "Murmur"),
+        ("CFBundleIdentifier", IDENTIFIER),
+        ("CFBundleName", "Murmur"),
+        ("CFBundlePackageType", "APPL"),
+        ("CFBundleShortVersionString", version.clone()),
+        ("CFBundleVersion", version.clone()),
+        ("LSMinimumSystemVersion", SYSTEM_MIN),
+    ]
+    let rows = [
+        "    <key>${fact.0}</key><string>${fact.1}</string>" for fact in facts
+    ]
+    let kind = "<string>public.app-category.social-networking</string>"
+    let lines: Vec<str> = [
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
+        "<plist version=\"1.0\">",
+        "<dict>",
+        std.text.join(rows, "\n"),
+        "    <key>LSApplicationCategoryType</key>$kind",
+        "    <key>NSHighResolutionCapable</key><true/>",
+        "</dict>",
+        "</plist>\n",
+    ]
+    std.text.join(lines, "\n")
+}
+
+/// The hash of an identity to sign with. One that stays the same lets macOS remember that this app
+/// may read its keys, so an identity for giving apps to others comes first.
+priv fn identity() -> Option<str> needs { std.sys.Process } fails {
+    std.sys.IoError, std.sys.Nonzero
+} {
+    let known = run("/usr/bin/security", ["find-identity", "-v", "-p", "codesigning"])?
+    for kind in ["Developer ID Application:", "Apple Development:"] {
+        for line in known.lines() {
+            if !line.contains(kind) { continue }
+            let words = line.split_whitespace()
+            if words.len() > 1 { return .Some(words[1].clone()) }
+        }
+    }
+    .None
+}
+
+priv fn draw_icon(icon: str, resources: str) needs { std.sys.Fs, std.sys.Process } fails {
+    std.sys.IoError, std.sys.Nonzero, Unfit
+} {
+    let _ = run("/usr/bin/xcrun", [
+        "actool", icon.clone(), "--compile", resources.clone(), "--app-icon", "Murmur",
+        "--target-device", "mac", "--platform", "macosx",
+        "--minimum-deployment-target", SYSTEM_MIN, "--output-partial-info-plist",
+        "out/draft/icon.plist",
+    ])?
+    if std.sys.Fs.exists("$resources/Assets.car")? { return }
+    fail Unfit { found: "no icon came out of $icon", advice: "This needs Xcode 26 or newer" }
+}
+
+priv fn build(o: Options) -> str needs { std.sys.Fs, std.sys.Process } fails {
+    std.sys.IoError, std.sys.Nonzero, std.Malformed, Unfit
+} {
+    let version = version()?
+    let _ = run("/bin/rm", ["-rf", "out/draft"])?
+    let resources = "$DRAFT/Contents/Resources"
+    let _ = run("/bin/mkdir", ["-p", resources.clone(), "$DRAFT/Contents/MacOS"])?
+    std.sys.write_text("$DRAFT/Contents/Info.plist", about(version))?
+    let is_local = !o.published && std.sys.Fs.exists(ICON_LOCAL)?
+    draw_icon(if is_local { ICON_LOCAL } else { ICON }, resources)?
+    let _ = run("/usr/bin/env", [
+        "MACOSX_DEPLOYMENT_TARGET=$SYSTEM_MIN", "blood", "build", "app.main", "--release", "-o",
+        "$DRAFT/Contents/MacOS/murmur",
+    ])?
+    let signer = identity()?
+    let _ = run("/usr/bin/codesign", [
+        "--force", "--options", "runtime", "--timestamp=none", "--identifier", IDENTIFIER,
+        "--sign", signer.clone() ?? "-", DRAFT,
+    ])?
+    let _ = run("/usr/bin/codesign", ["--verify", "--strict", DRAFT])?
+    let _ = run("/bin/rm", ["-rf", APP])?
+    std.sys.Fs.rename(DRAFT, APP)?
+    let _ = run("/bin/rm", ["-rf", "out/draft"])?
+    if signer.is_some() { return "$APP $version, signed" }
+    "$APP $version, without an identity: macOS will ask for its keys again after each build"
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let o = try { cli.parse<Options>(std.os.args())? } catch { u => return cli.report(u) }
+        try {
+            let made = build(o)?
+            std.sys.Stdio.eprintln(made)
+            0
+        } catch {
+            Unfit { found, advice } => stop("$found. $advice.")
+            std.sys.IoError { path, .. } => stop("cannot use $path")
+            std.sys.Nonzero { output } => stop("a step failed.\n${output.stdout}${output.stderr}")
+            std.Malformed { .. } => stop("app/package.blood is not UTF-8 text")
+        }
+    }
+}
+
+priv fn stop(why: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("bundle: $why")
+    1
+}

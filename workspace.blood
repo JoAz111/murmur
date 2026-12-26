@@ -1,7 +1,7 @@
 /// A chat client, and the tools that hold it to our rules, its size and its known answers.
 Workspace {
     members: [
-        "app", "cipher", "client", "core", "crypt", "store", "wire", "tools/check",
+        "app", "cipher", "client", "core", "crypt", "store", "wire", "tools/bundle", "tools/check",
         "tools/goldens", "tools/models", "tools/scenarios",
     ]
     grants: [
