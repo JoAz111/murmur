@@ -11,6 +11,7 @@ Package {
             allow_ffi: true
         }
         Dep { name: "core", caps: [] }
+        Dep { name: "image", source: .Blood, caps: [] }
         Dep {
             name: "ui"
             source: .Blood

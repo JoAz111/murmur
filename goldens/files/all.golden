@@ -1,0 +1,40 @@
+clip.mov: video, video/mp4, 240x320, 3 seconds, named ''
+    preview
+    ....
+    ....
+    ....
+    ....
+cut.jpg: document, application/octet-stream, 0x0, 0 seconds, named 'cut.jpg'
+    says where it was made
+empty.txt: That file is empty.
+list.txt: document, text/plain, 0x0, 0 seconds, named 'list.txt'
+plain.png: photo, image/jpeg, 64x32, 0 seconds, named ''
+    wwww
+    rrbb
+    rrbb
+    rrbb
+    preview
+    wwww
+    rrbb
+    rrbb
+    rrbb
+turned.heic: photo, image/jpeg, 32x64, 0 seconds, named ''
+    rrrw
+    rrrw
+    bbbw
+    bbbw
+    preview
+    rrrw
+    rrrw
+    bbbw
+    bbbw
+turned.jpg: photo, image/jpeg, 32x64, 0 seconds, named ''
+    rrrw
+    rrrw
+    bbbw
+    bbbw
+    preview
+    rrrw
+    rrrw
+    bbbw
+    bbbw

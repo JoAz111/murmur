@@ -1,6 +1,7 @@
 /// `blood run scenarios.main` drives the real window through every script in `goldens/window/`, off
 /// screen and against invented chats, and compares what can be read on it with the `.golden` file
-/// beside the script. `-- --update` writes the answers down instead, to be read in the diff.
+/// beside the script. It also makes the files in `goldens/files/` ready to be sent. `-- --update`
+/// writes the answers down instead, to be read in the diff.
 namespace scenarios
 
 /// Drives the real window off screen and compares what it shows with what is known to be right.
@@ -17,30 +18,50 @@ priv struct Options {
 
 priv const FOLDER: str = "goldens/window"
 
-priv fn run_all(o: Options) -> u8 needs { std.sys.Fs, std.sys.Stdio, ui.WindowHost } fails {
-    std.sys.IoError, std.Malformed, Wrong
-} {
+priv const FILES: str = "goldens/files"
+
+@derive(Copy)
+priv struct Tally { count: u64 = 0, wrong_count: u64 = 0 }
+
+priv fn run_all(o: Options) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Stdio, ui.WindowHost
+} fails { std.sys.IoError, std.Malformed, Wrong } {
     let names = [e.name.clone() for e in std.sys.Fs.list(FOLDER)?]
     names.sort()
-    let (scripts_count, wrong_count): (u64, u64) = (0, 0)
+    let tally = Tally {}
     for name in names {
         if !name.ends_with(".steps") || !name.contains(o.only) { continue }
         let path = "$FOLDER/$name"
         let got = play(path, std.sys.Fs.read_text(path)?, o.pictures)?
-        scripts_count += 1
-        let golden = "$path.golden"
-        if o.update {
-            std.sys.write_text(golden, got)?
-            continue
-        }
-        let want = if std.sys.Fs.exists(golden)? { std.sys.Fs.read_text(golden)? } else { "" }
-        if got == want { continue }
-        wrong_count += 1
-        let line = goldens.first_difference(want, got)
-        std.sys.Stdio.write_out("$path: line $line of the answer differs\n$got\n")?
+        compare(mut tally, path, got, o.update)?
     }
-    std.sys.Stdio.write_out("$scripts_count scenarios, $wrong_count wrong\n")?
-    if wrong_count == 0 && scripts_count > 0 { 0 } else { 1 }
+    if "files".contains(o.only) {
+        let files = [e.name.clone() for e in std.sys.Fs.list(FILES)?
+            if !e.name.ends_with(".golden")]
+        files.sort()
+        // Git does not look in here.
+        let folder = "out/files"
+        defer { let _gone: Option<()> = try { std.sys.Fs.remove_tree(folder)? } }
+        let got = ""
+        for name in files { got.push(describe_file("$FILES/$name", folder)) }
+        compare(mut tally, "$FILES/all", got, o.update)?
+    }
+    std.sys.Stdio.write_out("${tally.count} scenarios, ${tally.wrong_count} wrong\n")?
+    if tally.wrong_count == 0 && tally.count > 0 { 0 } else { 1 }
+}
+
+/// Holds an answer against the known one, or writes it down as that.
+priv fn compare(mut tally: Tally, path: str, got: str, is_update: bool) needs {
+    std.sys.Fs, std.sys.Stdio
+} fails { std.sys.IoError, std.Malformed } {
+    tally.count += 1
+    let golden = "$path.golden"
+    if is_update { return std.sys.write_text(golden, got)? }
+    let want = if std.sys.Fs.exists(golden)? { std.sys.Fs.read_text(golden)? } else { "" }
+    if got == want { return }
+    tally.wrong_count += 1
+    let line = goldens.first_difference(want, got)
+    std.sys.Stdio.write_out("$path: line $line of the answer differs\n$got\n")?
 }
 
 pub fn main() -> u8 {

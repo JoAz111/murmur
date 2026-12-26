@@ -1,0 +1,47 @@
+/// Makes the files in `goldens/files/` ready to be sent, as the window does, and says what came
+/// out.
+/// They are drawn by hand: the left half is red, the right half blue, and a white band is on top.
+/// All that can say so also say where they were made, which nobody else should learn.
+namespace scenarios
+
+/// So many places across and down tell which way up a picture is.
+priv const PLACES_COUNT: u64 = 4
+
+priv fn describe_file(path: str, folder: str) -> str needs {
+    std.sys.Fs, std.sys.Process, std.sys.Random
+} {
+    let name = (try std.path.file_name(path)).ok() ?? path
+    let file = match try app.studio.pack(.File { path: path.clone() }, folder) {
+        .Ok(packed) => packed
+        .Err(why) => return "$name: ${why.words()}\n"
+    }
+    let size = "${file.width}x${file.height}, ${file.seconds} seconds"
+    let out = "$name: ${file.kind.name()}, ${file.mime}, $size, named '${file.name}'\n"
+    let .Here { path: made } = file.state else { return out }
+    let bytes = (try std.sys.Fs.read(made)).ok() ?? []
+    if bytes.len() != file.size { out.push("    the size is wrong\n") }
+    let has_place = std.text.from_utf8_lossy(bytes).contains("Exif")
+    if has_place { out.push("    says where it was made\n") }
+    out.push(describe_picture(bytes))
+    if !file.preview.is_empty() { out.push("    preview\n${describe_picture(file.preview)}") }
+    out
+}
+
+/// The colours of a picture, as letters. Nothing for a file that is none.
+priv fn describe_picture(bytes: [u8]) -> str {
+    let seen: Option<image.Image> = try { app.studio.paint(bytes, 64)? }
+    let picture = seen ?? return ""
+    let out = ""
+    for row in 0..PLACES_COUNT {
+        let y = (2 * row + 1) * picture.h.to_u64() / (2 * PLACES_COUNT)
+        out.push("    ")
+        for column in 0..PLACES_COUNT {
+            let x = (2 * column + 1) * picture.w.to_u64() / (2 * PLACES_COUNT)
+            let at = (y * picture.w.to_u64() + x) * 4
+            let (red, blue) = (picture.pixels[at] > 127, picture.pixels[at + 2] > 127)
+            out.push(if red && blue { "w" } else if red { "r" } else if blue { "b" } else { "." })
+        }
+        out.push("\n")
+    }
+    out
+}
