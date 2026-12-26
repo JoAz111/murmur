@@ -54,6 +54,7 @@ priv fn vouch(mut p: Phone, guest: [u8; 32], secret: [u8; 32]) -> wire.Node {
 }
 
 priv fn device_at(p: Phone, device: u16, is_hidden: bool) -> wire.Address {
+    if p.number == wire.MUSE { return wire.Address { user: p.number.clone(), server: .Bot } }
     if is_hidden { wire.Address { user: p.hidden.clone(), server: .Hidden, device } } else {
         wire.Address { user: p.number.clone(), server: .Phone, device }
     }

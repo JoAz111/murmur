@@ -1,0 +1,135 @@
+/// The invented Muse. It reads what is meant for it, and answers in pieces, as the real one does
+/// while it writes. Its other sample compares the seals with those of Python and OpenSSL.
+namespace goldens
+
+priv const MUSE_ROOT: [u8; 32] = [21; 32]
+
+/// `seal|open SECRET ID US BOT START BYTES`. We write the first, and the bot the second.
+priv fn describe_bot(line: str) -> str fails { std.Malformed } {
+    let parts = line.split(" ")
+    let us = wire.parse_address(parts[3]) ?? fail std.Malformed { at: 0 }
+    let bot = wire.parse_address(parts[4]) ?? fail std.Malformed { at: 0 }
+    let start = part(parts[5])?
+    let lock = wire.BotLock {
+        secret: bytes32(parts[1])?, id: parts[2].clone(), us: us.clone(), bot: bot.clone(),
+    }
+    if parts[0] == "seal" {
+        let number: [u8; 12] = [0; 12]
+        let count = std.slice.copy_bytes(mut number, start)
+        assert count == number.len
+        return std.enc.hex_str(lock.seal(us, number, part(parts[6])?))
+    }
+    match try lock.open(bot, start, part(parts[6])?) {
+        .Ok(plain) => std.enc.hex_str(plain)
+        .Err(_) => "refused"
+    }
+}
+
+/// What the phone tells its devices about Muse.
+priv fn muse_roots(name: str) -> wire.RootsSetting {
+    wire.RootsSetting { roots: [
+        wire.RootSetting {
+            id: .Some("old"), secret: .Some([3u8; 32].to_vec()), epoch: .Some(9),
+            is_active: .Some(false),
+        },
+        wire.RootSetting {
+            id: .Some(name.clone()), secret: .Some(MUSE_ROOT.to_vec()), epoch: .Some(2),
+            is_active: .Some(true),
+        },
+    ] }
+}
+
+/// A message came for Muse, on whatever keys it has.
+priv fn take_question(mut s: Server, line: u64, node: wire.Node) {
+    let .Some(to) = node.address("to") else { return }
+    let .Some(at) = phone_of(s, to) else { return }
+    let sealed = [sealed.clone() for (a, sealed) in targets_of(node, to) if a == to]
+    if sealed.is_empty() { return }
+    let .Bytes { bytes } = sealed[0].content else { return }
+    let keys = s.phones[at].keys
+    let from = s.phones[s.lines[line].phone ?? 0]
+    let us = device_at(from, 0, true)
+    let is_introduction = sealed[0].attribute("type") == .Some("pkmsg")
+    let opened = try s.bot_sessions[line].decrypt(
+        crypt.Sealed { is_introduction, bytes: bytes.clone() },
+        crypt.OwnKeys {
+            account: crypt.Account { identity: keys.identity, registration: 1 },
+            signed: .Some(crypt.PreKey { id: 1, pair: keys.signed_key }),
+        }, [5; 32])
+    let .Ok(result) = move opened else { return s.log.push("Muse cannot decrypt that") }
+    let plain = (try wire.unpad(result.plain)).ok() ?? []
+    let id = node.attribute("id") ?? ""
+    let .Some((name, letter)) = unseal_question(plain, id, us, to) else {
+        return s.log.push("Muse does not know what that is")
+    }
+    let .Ok(.Text { text, .. }) = try wire.read_said(letter) else {
+        return s.log.push("Muse got something else, with $name")
+    }
+    s.log.push("Muse reads \"$text\", with $name")
+    let .Ok(whole) = try wire.read_letter(letter) else { return }
+    let .Some(secret) = wire.secret_of(whole) else { return s.log.push("without a secret") }
+    let lock = wire.BotLock { secret, id: "M$id", us: us.clone(), bot: to.clone() }
+    answer_question(mut s, line, lock, id, [
+        ("first", wire.Letter { text: .Some("You") }),
+        ("inner", wire.Letter { text: .Some("You said") }),
+        ("last", wire.Letter { rich: .Some(wire.RichLetter { parts: [
+            wire.RichPart { text: .Some("You said $text.") },
+            wire.RichPart { code: .Some(wire.RichCode { pieces: [
+                wire.RichCodePiece { text: .Some("let a") },
+                wire.RichCodePiece { text: .Some(" = 1") },
+            ] }) },
+        ] }) }),
+    ])
+}
+
+/// Opens what is sealed twice.
+priv fn unseal_question(plain: [u8], id: str, us: wire.Address, muse: wire.Address) -> Option<
+    (str, Vec<u8>),
+> {
+    let .Ok(outer) = try wire.read_letter(plain) else { return .None }
+    let sealed = outer.sealed?
+    let start: [u8; 12] = [0; 12]
+    let count = std.slice.copy_bytes(mut start, sealed.start ?? [])
+    assert count == start.len
+    let lock = wire.BotLock { secret: MUSE_ROOT, id: id.clone(), us: us.clone(), bot: muse.clone() }
+    let opened = try lock.open(us, start, sealed.sealed ?? [])
+    let .Ok(letter) = move opened else { return .None }
+    .Some((sealed.about?.id ?? "?", letter))
+}
+
+/// Each piece is a message of its own, sealed as if it was the first.
+priv fn answer_question(
+    mut s: Server,
+    line: u64,
+    lock: wire.BotLock,
+    question: str,
+    pieces: Vec<(str, wire.Letter)>,
+) {
+    for (way, letter) in pieces {
+        let start: [u8; 12] = [way.len().to_u8(); 12]
+        let sealed = wire.proto.encode(wire.SealedAnswer {
+            start: .Some(start.to_vec()),
+            sealed: .Some(lock.seal(lock.bot, start, wire.proto.encode(letter))),
+        })
+        let body = wire.bytes_node("enc", sealed)
+        body.attributes = [wire.text_attribute("v", "2"), wire.text_attribute("type", "msmsg")]
+        let writing = wire.parent_node("bot", [wire.text_attribute("edit", way)], [])
+        let id = lock.id.clone()
+        if way != "first" {
+            writing.attributes.push(wire.text_attribute("edit_target_id", lock.id))
+            id.push("-$way")
+        }
+        for other in 0..s.lines.len() {
+            if s.lines[other].phone != s.lines[line].phone { continue }
+            send_to(mut s, other, wire.parent_node("message", [
+                wire.text_attribute("id", id), wire.text_attribute("t", "$POST_START"),
+                wire.address_attribute("from", lock.bot), wire.text_attribute("type", "text"),
+            ], [
+                wire.parent_node("meta", [
+                    wire.text_attribute("target_id", question),
+                    wire.address_attribute("target_sender_jid", lock.us),
+                ], []), writing.clone(), body.clone(),
+            ]))
+        }
+    }
+}

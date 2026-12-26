@@ -103,6 +103,7 @@ priv fn plain_name(address: wire.Address) -> str {
     match address.server {
         .Phone => "+${address.user}"
         .Group => "Group"
+        .Bot => if address.user == wire.MUSE { "Muse" } else { "Bot" }
         _ => "Hidden number"
     }
 }

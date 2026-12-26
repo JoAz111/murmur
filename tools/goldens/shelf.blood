@@ -170,6 +170,10 @@ priv fn change_shelf(mut s: Server, words: Vec<str>) {
             value.mute = .Some(wire.MuteSetting { is_on: .Some(true), until_milliseconds: until })
             "regular_high"
         }
+        "wasa_root_secret" => {
+            value.roots = .Some(muse_roots(way))
+            "regular_high"
+        }
         "clearChat" => {
             value.clear = .Some(wire.RangeSetting { range })
             index.push("1")
@@ -193,6 +197,13 @@ priv fn change_shelf(mut s: Server, words: Vec<str>) {
         }
     }
     let at = shelf_at(mut s, phone, name)
+    patch_shelf(mut s, at, name, index, value, way)
+}
+
+/// Seals the change, and tells the devices of it.
+priv fn patch_shelf(
+    mut s: Server, at: u64, name: str, index: Vec<str>, value: wire.SettingValue, way: str,
+) {
     let lock = wire.settings_lock(SHELF_SECRET)
     let start: [u8; 16] = [s.shelves[at].version.to_u8(); 16]
     let sealed = lock.seal(SHELF_KEY, start, index, value, 1)

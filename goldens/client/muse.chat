@@ -1,0 +1,18 @@
+account ada 4912340000001
+account muse 1807055946647697
+link 1 ada
+link 2 ada
+write 1 muse A1 Too early
+keys 1
+keys 2
+change ada wasa_root_secret muse root-1
+write 1 muse A2 How are you?
+write 2 muse B1 Good night
+change ada wasa_root_secret muse root-2
+write 1 muse A3 With a new secret
+chats 1
+chats 2
+open 1 muse
+open 2 muse
+link 3 ada
+write 1 muse A4 Whoever comes later has the secret as well

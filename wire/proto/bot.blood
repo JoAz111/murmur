@@ -1,0 +1,66 @@
+/// What only bots send, and what only they need. The numbers come from
+/// `waproto/src/whatsapp.proto` in whatsapp-rust v0.9.0. None of these has a `Show`, so that nobody
+/// logs what a message says.
+namespace wire
+
+/// `MessageContextInfo`: what goes along with a message, without being a part of it.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct LetterContext {
+    /// `messageSecret`. Whoever has it can say something about this message.
+    @wire.proto.Protobuf(number: 3) pub secret: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 7) pub bot: Option<BotInfo> = .None
+}
+
+/// `BotMetadata`.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct BotInfo {
+    @wire.proto.Protobuf(number: 2) pub persona: Option<str> = .None
+    /// What we could show, such as its progress. Empty, but it has to be there.
+    @wire.proto.Protobuf(number: 13) pub abilities: Option<Vec<u8>> = .None
+}
+
+/// `SecretEncryptedMessage`: a message that is sealed once more. `about` names the secret.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct SealedLetter {
+    @wire.proto.Protobuf(number: 1) pub about: Option<Which> = .None
+    @wire.proto.Protobuf(number: 2) pub sealed: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 3) pub start: Option<Vec<u8>> = .None
+}
+
+/// `MessageSecretMessage`: an answer, sealed.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct SealedAnswer {
+    @wire.proto.Protobuf(number: 2) pub start: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 3) pub sealed: Option<Vec<u8>> = .None
+}
+
+/// `AIRichResponseMessage`: an answer with more than text in it.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct RichLetter { @wire.proto.Protobuf(number: 2) pub parts: Vec<RichPart> = [] }
+
+/// `AIRichResponseSubMessage`.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct RichPart {
+    @wire.proto.Protobuf(number: 3) pub text: Option<str> = .None
+    @wire.proto.Protobuf(number: 5) pub code: Option<RichCode> = .None
+    @wire.proto.Protobuf(number: 6) pub table: Option<RichTable> = .None
+    @wire.proto.Protobuf(number: 8) pub formula: Option<RichFormula> = .None
+}
+
+/// `AIRichResponseCodeMetadata`, in pieces of one color.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct RichCode { @wire.proto.Protobuf(number: 2) pub pieces: Vec<RichCodePiece> = [] }
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct RichCodePiece { @wire.proto.Protobuf(number: 2) pub text: Option<str> = .None }
+
+/// `AIRichResponseTableMetadata`.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct RichTable { @wire.proto.Protobuf(number: 1) pub rows: Vec<RichRow> = [] }
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct RichRow { @wire.proto.Protobuf(number: 1) pub cells: Vec<str> = [] }
+
+/// `AIRichResponseLatexMetadata`.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct RichFormula { @wire.proto.Protobuf(number: 1) pub text: Option<str> = .None }

@@ -43,6 +43,8 @@ priv struct Server {
     is_spoiling: bool = false
     /// Whether the next message arrives without the word that an admin sent it.
     is_doubting: bool = false
+    /// What Muse shares with the device on each line.
+    bot_sessions: Vec<crypt.Session> = []
 }
 
 priv fn send_to(mut s: Server, to: u64, node: wire.Node) {

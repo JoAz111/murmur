@@ -77,15 +77,15 @@ priv fn learn_texts(one: Option<str>, other: Option<str>) needs { sql.Db } fails
 priv fn take_past_chat(mut c: Client, past: wire.PastChat) needs { sql.Db } fails { sql.Error } {
     let .Some(named) = wire.parse_address(past.chat.clone() ?? "") else { return }
     let account = named.account()
-    if !(account.server is .Phone | .Hidden | .Group) || account.user.is_empty() { return }
+    if !(account.server is .Phone | .Hidden | .Group | .Bot) || account.user.is_empty() { return }
     learn_texts(past.chat, past.phone)?
     learn_texts(past.chat, past.hidden)?
     let chat = store.chat_address(account)?
     let is_group = chat.server is .Group
-    if past.token is .Some(token) && !is_group {
+    if past.token is .Some(token) && is_person(chat) {
         keep_token(mut c, account, token, past.token_at ?? 0)?
     }
-    if past.our_token_at is .Some(at) && !is_group {
+    if past.our_token_at is .Some(at) && is_person(chat) {
         store.note_trusted(account, std.num.min(at, c.now))?
     }
     if past.name is .Some(name) && !name.is_empty() {

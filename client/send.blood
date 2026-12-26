@@ -152,10 +152,16 @@ priv fn direct_message(mut c: Client, parcel: store.Parcel) -> Option<wire.Node>
     let .Some(ready) = reachable(mut c, devices)? else { return .None }
     let to = store.key_address(chat)?
     let copy = wire.copy_letter(letter, to)
+    let .Some(theirs) = letter_to(c, chat, parcel.id, letter)? else {
+        // It would not understand us.
+        store.mark_sent(parcel.id)?
+        deliver(mut c, chat, parcel.id, .Failed)?
+        return .None
+    }
     let (parts, has_introduction): (Vec<wire.Node>, bool) = ([], false)
     for device in ready {
         let is_ours = is_us(c, device)
-        let plain = if is_ours && device.account() != to { copy } else { letter }.clone()
+        let plain = if is_ours && device.account() != to { copy } else { theirs }.clone()
         let .Some(sealed) = seal_for(device, plain)? else { continue }
         if sealed.is_introduction { has_introduction = true }
         parts.push(part_for(device, sealed, shape))
@@ -284,7 +290,7 @@ priv fn send_again(mut c: Client, receipt: wire.Node, chat: wire.Address, device
     if reachable(mut c, [device.clone()])?.is_none() { return }
     let plain = if is_us(c, device) && !is_us(c, chat) && chat.server != .Group {
         wire.copy_letter(letter, chat)
-    } else { letter }
+    } else { letter_to(c, chat, id, letter)? ?? return }
     let .Some(sealed) = seal_for(device, plain)? else { return }
     let body = sealed_node(sealed, shape)
     body.attributes.push(wire.text_attribute("count", "$count"))

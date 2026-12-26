@@ -29,6 +29,9 @@ priv fn apply_setting(mut c: Client, s: wire.Setting) needs { sql.Db } fails { s
     let .Some(named) = wire.parse_address(whose) else { return }
     if kind == "contact" || kind == "lid_contact" { return apply_contact(named, s)? }
     if s.is_removed { return }
+    if kind == "wasa_root_secret" && named.server is .Bot && s.value.roots is .Some(roots) {
+        return take_roots(named, roots)?
+    }
     let chat = store.chat_address(named)?
     for row in CHAT_SETTINGS {
         if row.1 != kind { continue }

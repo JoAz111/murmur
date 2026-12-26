@@ -42,7 +42,7 @@ priv fn to_locked(
     .Some(locked)
 }
 
-priv fn to_32(bytes: Option<Vec<u8>>) -> Option<[u8; 32]> {
+pub fn to_32(bytes: Option<Vec<u8>>) -> Option<[u8; 32]> {
     let .Some(some) = bytes else { return .None }
     let key = to_key(some)
     assert key.is_some() == (some.len() == 32)

@@ -86,6 +86,19 @@ pub struct SettingValue {
     @wire.proto.Protobuf(number: 22) pub delete: Option<RangeSetting> = .None
     /// For contacts whose number we do not know.
     @wire.proto.Protobuf(number: 61) pub hidden_contact: Option<NameSetting> = .None
+    @wire.proto.Protobuf(number: 89) pub roots: Option<RootsSetting> = .None
+}
+
+/// `WASARootSecretAction`: what our messages to a bot are sealed with.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct RootsSetting { @wire.proto.Protobuf(number: 1) pub roots: Vec<RootSetting> = [] }
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct RootSetting {
+    @wire.proto.Protobuf(number: 1) pub id: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub secret: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 3) pub epoch: Option<i64> = .None
+    @wire.proto.Protobuf(number: 4) pub is_active: Option<bool> = .None
 }
 
 /// `ContactAction`.

@@ -13,6 +13,11 @@ priv fn write(mut c: Client, chat: wire.Address, message: core.chat.Message) nee
         .File { file } => wire.attachment_letter(new_attachment(file), quote)
         .Deleted | .Unknown => return
     }
+    if to.server is .Bot {
+        let secret = random_32()
+        store.keep_secret(to, message.id, secret)?
+        letter = wire.letter_with_secret(letter, secret, to)
+    }
     let is_plain = quote.is_none() && message.content is .Text { .. }
     let more: Vec<u8> = if is_plain { [] } else { letter.clone() }
     if !store.add_message(to, message, more)? {

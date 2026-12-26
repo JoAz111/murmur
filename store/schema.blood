@@ -9,6 +9,7 @@ pub fn migrations() -> Vec<sql.Migration> { [
     sql.Migration { version: 1, name: "start", up: TABLES },
     sql.Migration { version: 2, name: "by account", up: BY_ACCOUNT },
     sql.Migration { version: 3, name: "trust", up: TRUST },
+    sql.Migration { version: 4, name: "secrets", up: SECRETS },
 ] }
 
 priv const TABLES: str = "
@@ -100,11 +101,18 @@ CREATE TABLE trust(
 ALTER TABLE chats ADD COLUMN is_led INTEGER NOT NULL DEFAULT 0;
 "
 
-priv const TABLE_NAMES: [str; 23] = [
+priv const SECRETS: str = "
+CREATE TABLE secrets(
+    chat TEXT NOT NULL, id TEXT NOT NULL, secret BLOB NOT NULL, epoch INTEGER,
+    PRIMARY KEY(chat, id)
+) WITHOUT ROWID;
+"
+
+priv const TABLE_NAMES: [str; 24] = [
     "kept", "pre_keys", "sessions", "group_keys", "key_holders", "devices", "pairs", "names",
     "members", "groups", "chats", "messages", "marks", "reactions", "outbox", "pieces",
     "settings_keys", "collections", "settings_proofs", "wishes", "reads", "faces",
-    "trust",
+    "trust", "secrets",
 ]
 
 /// Forgets everything. For when the phone unlinked us: another account may come next.

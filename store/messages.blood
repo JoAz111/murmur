@@ -153,7 +153,9 @@ pub fn edit_message(
 ) -> bool needs { sql.Db } fails { sql.Error } {
     let (address, who) = (chat.text(), text_of(author))
     if text.len() > core.chat.TEXT_BYTES_MAX { return false }
-    let count = sql"UPDATE messages SET text = $text, is_edited = 1
+    // Bots write in front of us, and that is no change of mind.
+    let is_edited = !(author is .Some(by) && by.server is .Bot)
+    let count = sql"UPDATE messages SET text = $text, is_edited = $is_edited
         WHERE chat = $address AND id = $id AND author IS $who AND kind = $KIND_TEXT".exec()?
     count > 0
 }

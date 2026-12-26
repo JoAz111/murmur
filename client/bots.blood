@@ -1,0 +1,78 @@
+/// Muse and the other bots of WhatsApp. They write their answers in front of us, so one comes in
+/// many pieces, and each has all that was said before. After `src/message/msg_secret.rs` and
+/// `encrypt_wasa_message` in `src/send/mod.rs` in whatsapp-rust v0.9.0.
+namespace client
+
+/// Our hidden address, which bots know us by.
+priv fn us_for_bots(c: Client) -> Option<wire.Address> {
+    .Some(c.account.clone()?.hidden?.account())
+}
+
+/// Decrypts an answer. It says which message it is about, and that one had the secret.
+priv fn open_answer(c: Client, envelope: Envelope, node: wire.Node, part: wire.Node) -> Option<
+    Vec<u8>,
+> needs { sql.Db } fails { sql.Error } {
+    let .Bytes { bytes } = part.content else { return .None }
+    let .Ok(answer) = try wire.read_answer(bytes) else { return .None }
+    let .Some(meta) = node.child("meta") else { return .None }
+    let about = meta.attribute("target_id") ?? return .None
+    let chat = meta.address("target_chat_jid") ?? envelope.chat.clone()
+    let known = store.secret_for(store.chat_address(chat)?, about)?
+    let .Some(secret) = wire.to_32(known) else { return .None }
+    let us = (meta.address("target_sender_jid") ?? us_for_bots(c) ?? return .None).account()
+    let bot = envelope.sender.account()
+    // While it still writes, the first piece gives the key to all of them.
+    for id in [envelope.id.clone(), envelope.rewrites.clone() ?? envelope.id.clone()] {
+        let lock = wire.BotLock { secret, id: id.clone(), us: us.clone(), bot: bot.clone() }
+        let opened = try lock.open(bot, answer.start ?? [], answer.sealed ?? [])
+        if move opened is .Ok(plain) { return .Some(plain) }
+    }
+    .None
+}
+
+/// What the other side of a chat gets, or nothing if we lack the secret for it.
+priv fn letter_to(c: Client, chat: wire.Address, id: str, letter: Vec<u8>) -> Option<
+    Vec<u8>,
+> needs { sql.Db, std.sys.Random } fails { sql.Error } {
+    if !(chat.server is .Bot) { return .Some(letter.clone()) }
+    let .Some(root) = store.root_of(chat)? else {
+        return if chat.user == wire.MUSE { .None } else { .Some(letter.clone()) }
+    }
+    let us = us_for_bots(c) ?? return .None
+    let .Some(secret) = wire.to_32(.Some(root.secret)) else { return .None }
+    let lock = wire.BotLock { secret, id: id.clone(), us, bot: chat.account() }
+    let start: [u8; 12] = [0; 12]
+    let count = std.slice.copy_bytes(mut start, random_32()[0..12])
+    assert count == start.len
+    .Some(wire.sealed_letter(lock, root.id, start, letter))
+}
+
+/// Keeps the secret of a message that a bot may answer, whoever of us wrote it.
+priv fn note_secret(chat: wire.Address, id: str, letter: wire.Letter) needs { sql.Db } fails {
+    sql.Error
+} {
+    if !(chat.server is .Bot) && letter.to_bot.is_none() { return }
+    if wire.secret_of(letter) is .Some(secret) { store.keep_secret(chat, id, secret)? }
+}
+
+/// Our devices share new secrets for a bot.
+priv fn take_roots(bot: wire.Address, setting: wire.RootsSetting) needs { sql.Db } fails {
+    sql.Error
+} {
+    let roots: Vec<(store.BotRoot, Option<u64>)> = []
+    for root in setting.roots {
+        let (id, secret) = (root.id.clone() ?? "", root.secret.clone() ?? [])
+        if id.is_empty() || secret.len() != wire.SECRET_BYTES { continue }
+        let epoch: Option<u64> = if root.is_active ?? false {
+            .Some(std.num.max(root.epoch ?? 0, 0).to_u64())
+        } else { .None }
+        roots.push((store.BotRoot { id, secret }, epoch))
+    }
+    store.set_roots(bot, roots)?
+}
+
+priv fn rewritten_by(node: wire.Node) -> Option<str> {
+    let bot = node.child("bot")?
+    if !(bot.attribute("edit")? == "inner" || bot.attribute("edit")? == "last") { return .None }
+    bot.attribute("edit_target_id")
+}

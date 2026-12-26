@@ -10,8 +10,8 @@
 /// `privacy M reads|last|online REACH`, `clear M`, `unlink M`,
 /// `face CHAT ID|none|secret|friends|busy|far`, what the photo is, `meet M CHAT`, who shows it,
 /// `trace M`, what happened since the last time, `wait SECONDS`, `sleep DAYS`, `doubt`, after which
-/// the next message says nothing about an admin, and `spoil`, which breaks the
-/// next message on its way. More are in `shelf.blood`, for the settings.
+/// the next message says nothing about an admin, and `spoil`, which breaks the next message on its
+/// way. The account with the number of Muse is Muse. More are in `shelf.blood`, for the settings.
 namespace goldens
 
 priv const MURMURS_COUNT: u64 = 4
@@ -100,6 +100,7 @@ priv fn converse(text: str, cut: Option<(u64, u64)> = .None) -> (str, bool) need
     }
     for _ in 0..MURMURS_COUNT {
         w.server.lines.push(Line { phone: .None, inbox: wire.Inbox.new() })
+        w.server.bot_sessions.push(crypt.Session.new())
     }
     scope {
         let murmurs: Vec<std.tasks.Task<(), std.tasks.NoError>> = []

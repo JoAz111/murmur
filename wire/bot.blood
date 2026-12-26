@@ -1,0 +1,113 @@
+/// How Muse and WhatsApp's other bots talk. A message to one carries a secret along, and the answer
+/// is sealed with a key made from it. Muse wants the message itself sealed too, with a secret that
+/// all devices of an account share. After `wacore/src/bot_message.rs` in whatsapp-rust v0.9.0.
+namespace wire
+
+pub const MUSE: str = "1807055946647697"
+/// Which face of Muse we talk to. It has only one.
+priv const MUSE_PERSONA: str = "1807055946647697$$1"
+pub const SECRET_BYTES: u64 = 32
+priv const START_BYTES: u64 = 12
+
+/// What seals one message between us and a bot. For an answer, `id` is its own, or that of the
+/// message that it rewrites.
+pub struct BotLock { pub secret: [u8; 32], pub id: str, pub us: Address, pub bot: Address }
+
+priv fn BotLock.key(l: BotLock) -> [u8; 32] {
+    assert !l.id.is_empty()
+    assert l.bot.server is .Bot
+    assert !(l.us.server is .Bot)
+    let about = "${l.id}${l.us.account().text()}${l.bot.account().text()}"
+    derived(derived(l.secret, b"Bot Message"), std.bytes.of_str(about))
+}
+
+/// Another secret for one purpose alone.
+priv fn derived(secret: [u8], purpose: [u8]) -> [u8; 32] {
+    assert secret.len == SECRET_BYTES
+    let key: [u8; 32] = [0; 32]
+    let seed = std.crypto.hkdf_sha256_extract(b"", secret)
+    assert !purpose.is_empty()
+    let done = try std.crypto.hkdf_sha256_expand_into(seed, purpose, mut key)
+    assert done is .Ok(_)
+    key
+}
+
+/// Who wrote it is sealed in too, so that nobody can send our own words back to us.
+priv fn BotLock.known(l: BotLock, author: Address) -> Vec<u8> {
+    assert author.server is .Bot || author == l.us
+    assert !l.id.contains("\0")
+    std.bytes.of_str("${l.id}\0${author.account().text()}")
+}
+
+pub fn BotLock.seal(l: BotLock, author: Address, start: [u8; 12], plain: [u8]) -> Vec<u8> ensures {
+    r => r.len() > plain.len
+} {
+    assert plain.len <= LETTER_BYTES_MAX
+    seal_with(l.key(), start, l.known(author), plain)
+}
+
+pub fn BotLock.open(l: BotLock, author: Address, start: [u8], sealed: [u8]) -> Vec<u8> fails {
+    BadLetter
+} {
+    if start.len != START_BYTES || sealed.len > LETTER_BYTES_MAX { fail BadLetter {} }
+    let number: [u8; 12] = [0; 12]
+    let count = std.slice.copy_bytes(mut number, start)
+    assert count == START_BYTES
+    assert author.server is .Bot || author.account() == l.us.account()
+    try { open_with(l.key(), number, l.known(author), sealed)? } catch {
+        ChannelFault.BadTag | ChannelFault.UsedUp => fail BadLetter {}
+    }
+}
+
+/// Adds to a message what `bot` needs to answer it. In Protobuf, one after the other is both.
+pub fn letter_with_secret(letter: [u8], secret: [u8; 32], bot: Address) -> Vec<u8> ensures {
+    r => r.len() > letter.len + SECRET_BYTES
+} {
+    assert bot.server is .Bot
+    let info: Option<BotInfo> = if bot.user == MUSE {
+        .Some(BotInfo { persona: .Some(MUSE_PERSONA), abilities: .Some([]) })
+    } else { .None }
+    assert bot.user != MUSE || info.is_some()
+    let context = LetterContext { secret: .Some(secret.to_vec()), bot: info }
+    let both = letter.to_vec()
+    both.push_bytes(wire.proto.encode(Letter { context: .Some(context) }))
+    both
+}
+
+/// A message that only the bot can read, sealed with the shared secret that is called `name`.
+pub fn sealed_letter(l: BotLock, name: str, start: [u8; 12], letter: [u8]) -> Vec<u8> ensures {
+    r => r.len() > letter.len
+} {
+    assert !name.is_empty()
+    assert !letter.is_empty()
+    assert letter.len <= LETTER_BYTES_MAX
+    let about = Which { chat: .Some(l.bot.text()), is_ours: .Some(true), id: .Some(name.clone()) }
+    wire.proto.encode(Letter { sealed: .Some(SealedLetter {
+        about: .Some(about), sealed: .Some(l.seal(l.us, start, letter)),
+        start: .Some(start.to_vec()),
+    }) })
+}
+
+/// The secret in a message, if there is one for the answer of a bot.
+pub fn secret_of(letter: Letter) -> Option<[u8; 32]> { to_32(letter.context.clone()?.secret) }
+
+/// All parts of a long answer as one text.
+priv fn rich_text(r: RichLetter) -> str {
+    let parts: Vec<str> = []
+    for part in r.parts {
+        if filled(part.text.clone() ?? "") is .Some(text) { parts.push(text) }
+        if part.code is .Some(code) {
+            parts.push("```${std.text.join([p.text.clone() ?? "" for p in code.pieces], "")}```")
+        }
+        if part.formula is .Some(formula) && filled(formula.text.clone() ?? "") is .Some(text) {
+            parts.push(text)
+        }
+        if part.table is .Some(table) {
+            let rows = [std.text.join(row.cells, " | ") for row in table.rows]
+            parts.push(std.text.join(rows, "\n"))
+        }
+    }
+    // Each part gives a text of its own, a table too.
+    assert parts.len() <= r.parts.len() * 4
+    std.text.join(parts, "\n\n")
+}

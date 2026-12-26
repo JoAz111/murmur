@@ -83,9 +83,15 @@ priv fn seal_with(key: [u8; 32], number: [u8; 12], known: [u8], plain: [u8]) -> 
 priv fn CountedKey.open(mut k: CountedKey, known: [u8], sealed: [u8]) -> Vec<u8> fails {
     ChannelFault
 } {
-    let plain = std.bytes.Bytes.with_capacity(sealed.len)
     let number = k.next()?
-    try { std.crypto.aes_gcm_open(k.key, number, known, sealed, mut plain)? } catch {
+    open_with(k.key, number, known, sealed)?
+}
+
+priv fn open_with(key: [u8; 32], number: [u8; 12], known: [u8], sealed: [u8]) -> Vec<u8> fails {
+    ChannelFault
+} {
+    let plain = std.bytes.Bytes.with_capacity(sealed.len)
+    try { std.crypto.aes_gcm_open(key, number, known, sealed, mut plain)? } catch {
         std.crypto.AeadError.BadTag | std.crypto.AeadError.InputTooLong => fail .BadTag
         std.crypto.AeadError.InvalidKeyLength => assert false
         std.crypto.AeadError.InvalidNonceLength => assert false

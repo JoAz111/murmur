@@ -28,6 +28,7 @@ priv fn pass_message(mut s: Server, line: u64, node: wire.Node) {
         if node.child("device-identity") is .Some(proof) { parts.push(proof) }
         send_to(mut s, other, wire.parent_node("message", outside(s, line, other, node, to), parts))
     }
+    if to.server is .Bot { take_question(mut s, line, node) }
     s.is_doubting = false
     send_to(mut s, line, wire.parent_node("ack", [
         wire.text_attribute("class", "message"), wire.text_attribute("id", id),

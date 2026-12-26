@@ -18,6 +18,8 @@ priv struct Envelope {
     is_group: bool
     /// Whether WhatsApp says that an admin deletes something in it.
     is_by_admin: bool = false
+    /// The message that a bot goes on writing with this one.
+    rewrites: Option<str> = .None
     /// Whether it is from our phone to this device, and not a message at all.
     is_peer: bool
     /// Whom another device of ours wrote to.
@@ -31,7 +33,7 @@ priv struct Envelope {
 priv fn read_envelope(c: Client, node: wire.Node) -> Option<Envelope> {
     let id = node.attribute("id")?
     let from = node.address("from")?
-    if id.is_empty() || from.server is .Broadcast | .Channel | .Bot { return .None }
+    if id.is_empty() || from.server is .Broadcast | .Channel { return .None }
     let is_group = from.server is .Group
     let sender = if is_group { node.address("participant")? } else { from.clone() }
     let is_ours = is_us(c, sender)
@@ -41,6 +43,7 @@ priv fn read_envelope(c: Client, node: wire.Node) -> Option<Envelope> {
     } else { sender.account() }
     .Some(Envelope {
         id, chat, sender, is_ours, is_group, recipient,
+        rewrites: rewritten_by(node),
         is_by_admin: is_group && (node.attribute("edit") ?? "") == "8",
         is_peer: (node.attribute("category") ?? "") == "peer",
         sent_at: std.num.parse_u64(node.attribute("t") ?? "") ?? c.now,
@@ -73,6 +76,14 @@ priv fn take_message(mut c: Client, node: wire.Node) needs {
     for part in node.children() {
         if part.tag != "enc" { continue }
         sealed_count += 1
+        if part.attribute("type") == .Some("msmsg") {
+            match open_answer(c, envelope, node, part)? {
+                .Some(plain) => take_plain(mut c, envelope, plain)?
+                // The secret came to another device. Nobody would send this again.
+                .None => arrive(mut c, envelope, .Unknown)?
+            }
+            continue
+        }
         match open_part(mut c, envelope, node, part)? {
             .Ok(plain) => take_plain(mut c, envelope, plain)?
             // The other part may still work, and then this one was not needed.
@@ -167,6 +178,7 @@ priv fn take_plain(mut c: Client, envelope: Envelope, plain: [u8]) needs {
             }
         }
     }
+    note_secret(envelope.chat, envelope.id, letter)?
     if envelope.is_ours && letter.note is .Some(note) && envelope.is_peer {
         take_peer_note(mut c, envelope, note)?
     }
@@ -174,7 +186,11 @@ priv fn take_plain(mut c: Client, envelope: Envelope, plain: [u8]) needs {
         // Only our own devices can say what we wrote.
         if !envelope.is_ours { return }
         let to = wire.parse_address(copy.to.clone() ?? "") ?? return
-        let said = (try wire.read_said(copy.letter.clone() ?? [])).ok() ?? wire.Said.Unknown
+        let bytes = copy.letter.clone() ?? []
+        if (try wire.read_letter(bytes)) is .Ok(inner) {
+            note_secret(to.account(), envelope.id, inner)?
+        }
+        let said = (try wire.read_said(bytes)).ok() ?? wire.Said.Unknown
         return arrive(mut c, envelope.to(to.account()), said)?
     }
     if envelope.is_peer { return }
@@ -182,12 +198,7 @@ priv fn take_plain(mut c: Client, envelope: Envelope, plain: [u8]) needs {
 }
 
 priv fn Envelope.to(e: Envelope, move chat: wire.Address) -> Envelope {
-    Envelope {
-        id: e.id.clone(), chat, sender: e.sender.clone(), is_ours: e.is_ours,
-        is_group: e.is_group, is_by_admin: e.is_by_admin, is_peer: e.is_peer,
-        recipient: e.recipient.clone(),
-        sent_at: e.sent_at, delivery: e.delivery,
-    }
+    Envelope { chat, ..e.clone() }
 }
 
 /// Stores what somebody said, and tells the window.
@@ -227,8 +238,14 @@ priv fn apply(mut c: Client, envelope: Envelope, move said: wire.Said) -> Option
             (id, false)
         }
         .Text { text, quote } => {
+            if envelope.rewrites is .Some(first) && store.edit_message(chat, first, author, text)? {
+                return .Some((first.clone(), false))
+            }
             let letter = if quote.is_some() { wire.text_letter(text, quote) } else { [] }
-            (envelope.id.clone(), add(mut c, envelope, chat, .Text { text }, letter)?)
+            // Whoever comes late only sees what is written from now on.
+            let id = envelope.rewrites.clone() ?? envelope.id.clone()
+            let first = Envelope { id: id.clone(), ..envelope.clone() }
+            (id, add(mut c, first, chat, .Text { text }, letter)?)
         }
         .File { file, quote } => {
             // Without a path nobody can get it.

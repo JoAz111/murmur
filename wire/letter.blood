@@ -47,6 +47,17 @@ pub fn read_letter(bytes: [u8]) -> Letter fails { BadLetter } {
     letter
 }
 
+/// What a bot sent, before it is opened.
+pub fn read_answer(bytes: [u8]) -> SealedAnswer fails { BadLetter } {
+    if bytes.len > LETTER_BYTES_MAX { fail BadLetter {} }
+    let answer: SealedAnswer = try { wire.proto.decode(bytes, LETTER_LIMITS)? } catch {
+        proto.Error { .. } => fail BadLetter {}
+    }
+    assert (answer.start ?? []).len() <= bytes.len
+    assert (answer.sealed ?? []).len() <= bytes.len
+    answer
+}
+
 /// Takes the padding off, which is as many bytes as each of them says.
 pub fn unpad(padded: [u8]) -> [u8] from { padded } fails { BadLetter } {
     if padded.len == 0 { fail BadLetter {} }
@@ -150,6 +161,7 @@ pub fn read_said(bytes: [u8]) -> Said fails { BadLetter } {
 
 priv fn text_of(letter: Letter) -> Option<str> {
     let text = if letter.long_text is .Some(long) { long.text.clone() } else { letter.text.clone() }
+    if letter.rich is .Some(rich) { text = .Some(rich_text(rich)) }
     let found = text ?? return .None
     assert found.len() <= LETTER_BYTES_MAX
     if found.is_empty() { .None } else { .Some(found) }
@@ -178,7 +190,7 @@ priv fn ContactLetter.text(p: ContactLetter) -> str ensures { r => !r.is_empty()
 priv fn unwrap(letter: Letter) -> Option<Vec<u8>> {
     let wrapped = letter.once.clone() ?? letter.vanishing.clone() ?? letter.once_newer.clone()
         ?? letter.edited.clone() ?? letter.captioned.clone() ?? letter.moving_sticker.clone()
-        ?? return .None
+        ?? letter.to_bot.clone() ?? letter.from_bot.clone() ?? return .None
     let bytes = wrapped.letter ?? return .None
     assert bytes.len() <= LETTER_BYTES_MAX
     .Some(bytes)

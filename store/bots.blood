@@ -1,0 +1,42 @@
+/// The secrets that bots answer with. Each goes by the id of the message that it came with, or by a
+/// name, if all devices of the account share it.
+namespace store
+
+/// What messages to a bot are sealed with.
+@derive(sql.Row)
+pub struct BotRoot { pub id: str, pub secret: Vec<u8> }
+
+pub fn keep_secret(chat: wire.Address, id: str, secret: [u8]) needs { sql.Db } fails { sql.Error } {
+    let (address, bytes) = (chat.text(), secret.to_vec())
+    let _ = sql"INSERT OR IGNORE INTO secrets(chat, id, secret) VALUES($address, $id, $bytes)"
+        .exec()?
+}
+
+pub fn secret_for(chat: wire.Address, id: str) -> Option<Vec<u8>> needs { sql.Db } fails {
+    sql.Error
+} {
+    let address = chat.text()
+    sql"SELECT secret FROM secrets WHERE chat = $address AND id = $id".scalar_opt<Vec<u8>>()?
+}
+
+/// Our devices agreed on these secrets, and only use one that has an `epoch`. Those from before
+/// stay, for answers that are still on their way.
+pub fn set_roots(bot: wire.Address, roots: Vec<(BotRoot, Option<u64>)>) needs { sql.Db } fails {
+    sql.Error
+} {
+    let address = bot.text()
+    let _ = sql"UPDATE secrets SET epoch = NULL WHERE chat = $address".exec()?
+    for (root, epoch) in roots {
+        let _ = sql"INSERT INTO secrets(chat, id, secret, epoch)
+            VALUES($address, ${root.id}, ${root.secret}, $epoch)
+            ON CONFLICT(chat, id) DO UPDATE SET secret = excluded.secret, epoch = excluded.epoch"
+            .exec()?
+    }
+}
+
+/// The newest one in use.
+pub fn root_of(bot: wire.Address) -> Option<BotRoot> needs { sql.Db } fails { sql.Error } {
+    let address = bot.text()
+    sql"SELECT id, secret FROM secrets WHERE chat = $address AND epoch IS NOT NULL
+        ORDER BY epoch DESC LIMIT 1".query_opt<BotRoot>()?
+}

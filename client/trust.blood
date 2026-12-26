@@ -8,6 +8,9 @@ priv const TRUST_SECONDS: u64 = 604_800
 priv const TRUST_WEEKS_COUNT: u64 = 4
 priv const TOKEN_BYTES_MAX: u64 = 4_096
 
+/// Groups and bots do not trust anybody.
+priv fn is_person(who: wire.Address) -> bool { who.server is .Phone | .Hidden }
+
 /// When the week began that was `weeks_count` weeks ago. The clock may be wrong, even by decades.
 priv fn week_start(now: u64, weeks_count: u64) -> u64 {
     let start = (now / TRUST_SECONDS).saturating_sub(weeks_count) * TRUST_SECONDS
@@ -19,7 +22,7 @@ priv fn week_start(now: u64, weeks_count: u64) -> u64 {
 priv fn trust_node(c: Client, who: wire.Address) -> Option<wire.Node> needs { sql.Db } fails {
     sql.Error
 } {
-    if who.server is .Group || is_us(c, who) { return .None }
+    if !is_person(who) || is_us(c, who) { return .None }
     let .Some(token) = store.token_of(who, week_start(c.now, TRUST_WEEKS_COUNT - 1))? else {
         return .None
     }
@@ -28,7 +31,7 @@ priv fn trust_node(c: Client, who: wire.Address) -> Option<wire.Node> needs { sq
 
 /// Gives them ours, once a week.
 priv fn give_trust(mut c: Client, who: wire.Address) needs { sql.Db } fails { sql.Error } {
-    if who.server is .Group || is_us(c, who) { return }
+    if !is_person(who) || is_us(c, who) { return }
     if store.trusted_at(who, week_start(c.now, 0))?.is_some() { return }
     let is_waiting = waits_for(c) { topic => topic is .Trust { who: other, .. } && other == who }
     if !is_waiting { send_trust(mut c, who, c.now)? }

@@ -20,6 +20,7 @@ pub struct Letter {
     @wire.proto.Protobuf(number: 12) pub note: Option<Note> = .None
     @wire.proto.Protobuf(number: 26) pub sticker: Option<StickerLetter> = .None
     @wire.proto.Protobuf(number: 31) pub copy: Option<Copied> = .None
+    @wire.proto.Protobuf(number: 35) pub context: Option<LetterContext> = .None
     @wire.proto.Protobuf(number: 37) pub once: Option<Wrapped> = .None
     @wire.proto.Protobuf(number: 40) pub vanishing: Option<Wrapped> = .None
     @wire.proto.Protobuf(number: 46) pub reaction: Option<ReactionLetter> = .None
@@ -27,7 +28,12 @@ pub struct Letter {
     @wire.proto.Protobuf(number: 55) pub once_newer: Option<Wrapped> = .None
     @wire.proto.Protobuf(number: 58) pub edited: Option<Wrapped> = .None
     @wire.proto.Protobuf(number: 66) pub round_video: Option<VideoLetter> = .None
+    /// To a bot in a group, and what it said, passed on.
+    @wire.proto.Protobuf(number: 67) pub to_bot: Option<Wrapped> = .None
     @wire.proto.Protobuf(number: 74) pub moving_sticker: Option<Wrapped> = .None
+    @wire.proto.Protobuf(number: 82) pub sealed: Option<SealedLetter> = .None
+    @wire.proto.Protobuf(number: 97) pub rich: Option<RichLetter> = .None
+    @wire.proto.Protobuf(number: 104) pub from_bot: Option<Wrapped> = .None
 }
 
 /// `SenderKeyDistributionMessage`: what we need to decrypt a device's messages to a group.
