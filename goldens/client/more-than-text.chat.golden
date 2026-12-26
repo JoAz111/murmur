@@ -3,7 +3,7 @@
 > group 120363000000000001 hidden Walkers ada bo
 > link 1 ada
   1 is Connection.Unlinked
-  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,9 }
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
   1 is Connection.Connecting
   1 is Connection.Connecting
   1 is 4912340000001@s.whatsapp.net ()
@@ -12,7 +12,7 @@
   1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
 > link 2 bo
   2 is Connection.Unlinked
-  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,9 }
+  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
   2 is Connection.Connecting
   2 is Connection.Connecting
   2 is 4912340000002@s.whatsapp.net ()

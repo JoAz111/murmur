@@ -1,15 +1,15 @@
 > account ada 4912340000001
 > show 1
   1 is Connection.Unlinked
-  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,9 }
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
 > wait 59
   2 is Connection.Unlinked
   3 is Connection.Unlinked
   4 is Connection.Unlinked
 > wait 1
-  1 is Connection.Scanning { text: 2@def,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,9 }
+  1 is Connection.Scanning { text: 2@def,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
 > wait 20
-  1 is Connection.Scanning { text: 2@ghi,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,9 }
+  1 is Connection.Scanning { text: 2@ghi,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
 > scan 1 ada
   1 is Connection.Connecting
   1 is Connection.Connecting
@@ -18,13 +18,13 @@
   1 chats:
   1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
 > show 2
-  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,9 }
+  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
 > wait 101
-  2 is Connection.Scanning { text: 2@def,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,9 }
-  2 is Connection.Scanning { text: 2@ghi,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,9 }
+  2 is Connection.Scanning { text: 2@def,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
+  2 is Connection.Scanning { text: 2@ghi,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
   2 is Connection.LinkFailed { why: LinkFailure.Expired }
 > show 2
-  2 is Connection.Scanning { text: 2@abc,HJ2Ef7OM/y76KMdyxbDp/typqKzMf4PsrnMzfcDBsVU=,+Of51dUMdvtHwZ1sXoaYiowulShD6WRu+/AW11ZnBg8=,0o3HNnLi46bIDGDZCUuZqeXhap/KdITRCzgYHEBs8Hc=,9 }
+  2 is Connection.Scanning { text: 2@abc,HJ2Ef7OM/y76KMdyxbDp/typqKzMf4PsrnMzfcDBsVU=,+Of51dUMdvtHwZ1sXoaYiowulShD6WRu+/AW11ZnBg8=,0o3HNnLi46bIDGDZCUuZqeXhap/KdITRCzgYHEBs8Hc=,7 }
 > scan 2 ada
   2 is Connection.Connecting
   2 is Connection.Connecting

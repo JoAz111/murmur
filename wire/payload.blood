@@ -10,8 +10,11 @@ pub const VERSION: [u32; 3] = [2, 3000, 1_054_751_086]
 priv const NAME: str = "Murmur"
 /// Our own version, which the phone gets too.
 priv const NAME_VERSION: [u32; 3] = [0, 1, 0]
-/// The kind of client when linking: one in the browser that is none of the known ones.
-priv const PLATFORM_MARK: str = "9"
+/// `PlatformType.DESKTOP`. The phone then lists us under our own name. Under a browser it would add
+/// that name, and under an unknown kind it says "Other device".
+priv const KIND_DESKTOP: i32 = 7
+/// The same in the QR code, which has marks of its own.
+priv const PLATFORM_MARK: str = "7"
 
 /// `Platform.WEB` in WhatsApp's list.
 priv const PLATFORM_WEB: i32 = 14
@@ -102,7 +105,7 @@ priv fn encode_properties() -> Vec<u8> ensures { r => r.len() > NAME.len() } {
     let w = proto.Writer.new()
     w.present_string(1, NAME)
     w.message(2, encode_version(NAME_VERSION))
-    w.present_enum_i32(3, 0)
+    w.present_enum_i32(3, KIND_DESKTOP)
     // The last months, and not everything there ever was.
     w.present_bool(4, false)
     w.message(5, history.finish())

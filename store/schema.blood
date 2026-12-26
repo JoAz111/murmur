@@ -6,7 +6,8 @@ namespace store
 
 /// Give this to the database when it is opened.
 pub fn migrations() -> Vec<sql.Migration> { [
-    sql.Migration { version: 1, name: "start", up: TABLES }
+    sql.Migration { version: 1, name: "start", up: TABLES },
+    sql.Migration { version: 2, name: "by account", up: BY_ACCOUNT },
 ] }
 
 priv const TABLES: str = "
@@ -78,6 +79,16 @@ CREATE TABLE faces(
 );
 CREATE INDEX messages_by_time ON messages(chat, sent_at, id);
 CREATE INDEX messages_by_author ON messages(author);
+"
+
+/// For `learn_pair`, which looks for one account in all of them. Without these it reads every table
+/// to its end for each member of each group, which took 13 seconds for 80 groups of 100.
+priv const BY_ACCOUNT: str = "
+CREATE INDEX group_keys_by_account ON group_keys(account);
+CREATE INDEX key_holders_by_account ON key_holders(account);
+CREATE INDEX members_by_account ON members(account);
+CREATE INDEX reactions_by_account ON reactions(account);
+CREATE INDEX marks_by_account ON marks(account);
 "
 
 priv const TABLE_NAMES: [str; 22] = [
