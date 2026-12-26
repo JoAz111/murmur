@@ -1,0 +1,118 @@
+/// `blood run check.main` holds the repository to our rules, then to Blood's own.
+namespace check
+
+/// Holds the repository to our rules, then to Blood's own.
+@derive(cli.Command)
+@cli.Command(name: "check")
+priv struct Options {
+    @cli.Command(help: "Stop after our rules, which takes no time")
+    quick: bool,
+    @cli.Command(help: "Read a commit message instead of the repository")
+    message: Option<str>,
+}
+
+priv const EXCEPTIONS: str = "tools/check/exceptions.txt"
+/// One lowercase word per line. In Git's own folder, so that it is never published.
+priv const PRIVATE_WORDS: str = "info/private-words"
+priv const STEP_LIMIT_NS: u64 = 1_200_000_000_000
+
+priv fn git(args: Vec<str>) -> str needs { std.sys.Process } fails {
+    std.sys.IoError, std.sys.Nonzero
+} {
+    let command = std.sys.command("git")
+    command.args = args.clone()
+    std.sys.Process.run(command)?.stdout
+}
+
+priv fn private_words() -> Vec<str> needs { std.sys.Fs, std.sys.Process } fails {
+    std.sys.IoError, std.sys.Nonzero, std.Malformed
+} {
+    let folder = git(["rev-parse", "--git-common-dir"])?.trim()
+    let path = "$folder/$PRIVATE_WORDS"
+    if !std.sys.Fs.exists(path)? { return [] }
+    std.text.ascii_lower_str(std.sys.Fs.read_text(path)?).split_whitespace()
+}
+
+/// Checks every file that Git tracks or would add.
+pub fn inspect_all(paths: Vec<str>, words: Vec<str>) -> Vec<Finding> needs {
+    std.sys.Fs, std.sys.Stdio
+} fails { std.sys.IoError } {
+    let found: Vec<Finding> = []
+    let sources: Vec<Source> = []
+    for path in paths {
+        // Git still lists a file that was just deleted.
+        if path.is_empty() || !std.sys.Fs.exists(path)? { continue }
+        found.append_move(inspect_path(path))
+        let text = std.text.from_utf8_lossy(std.sys.Fs.read(path)?)
+        found.append_move(inspect(path, text, words))
+        if path.ends_with(".blood") { sources.push(source(path, text)) }
+    }
+    found.append_move(inspect_together(sources))
+    let used = code_lines(sources)
+    std.sys.Stdio.write_out("$used of $CODE_LINES_MAX lines of code\n")?
+    found.append_move(inspect_budget(used))
+    let excuses = if std.sys.Fs.exists(EXCEPTIONS)? {
+        std.text.from_utf8_lossy(std.sys.Fs.read(EXCEPTIONS)?)
+    } else { "" }
+    excuse(move found, EXCEPTIONS, excuses)
+}
+
+/// Runs `blood` and shows what it says. Returns whether it was content.
+priv fn blood_passes(args: Vec<str>) -> bool needs { std.sys.Process, std.sys.Stdio } fails {
+    std.sys.IoError
+} {
+    std.sys.Stdio.write_out("\n== blood ${std.text.join(args, " ")}\n")?
+    let command = std.sys.command("blood")
+    command.args = args.clone()
+    command.timeout_ns = STEP_LIMIT_NS
+    let output = std.sys.Process.run_status(command)?
+    std.sys.Stdio.write_out(output.stdout)?
+    std.sys.Stdio.write_out(output.stderr)?
+    // The linter only fails on warnings. Here its advice counts too.
+    let clean = args[0] != "lint" || output.stdout.starts_with("ok: 0 lint findings")
+    output.status == std.sys.Exit.Code { code: 0 } && clean
+}
+
+priv fn run(o: Options) -> bool needs {
+    std.sys.Fs, std.sys.Process, std.sys.Stdio
+} fails { std.sys.IoError, std.sys.Nonzero, std.Malformed } {
+    let words = private_words()?
+    let found = match o.message {
+        .Some(file) => inspect(COMMIT_MESSAGE, std.sys.Fs.read_text(file)?, words)
+        .None => {
+            let listed = git(["ls-files", "-z", "-co", "--exclude-standard"])?
+            inspect_all(listed.split("\0"), words)?
+        }
+    }
+    for f in found {
+        std.sys.Stdio.write_out("${f.path}:${f.line}: ${f.rule.name()}: ${f.rule.advice()}\n")?
+    }
+    if !found.is_empty() {
+        std.sys.Stdio.write_out("${found.len()} to fix\n")?
+        return false
+    }
+    if o.message.is_some() { return true }
+    std.sys.Stdio.write_out("our rules: ok\n")?
+    if o.quick { return true }
+    if !blood_passes(["check"])? || !blood_passes(["lint"])? { return false }
+    blood_passes(["test"])?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try {
+            if run(cli.parse<Options>(std.os.args())?)? { 0 } else { 1 }
+        } catch {
+            std.sys.IoError { path, .. } => stop("cannot use $path")
+            std.sys.Nonzero { output } => stop("git says: ${output.stderr}")
+            std.Malformed { .. } => stop("a file is not UTF-8 text")
+            u => cli.report(u)
+        }
+    }
+}
+
+/// Says why nothing could be checked. That is not the same as finding something.
+priv fn stop(why: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("check: $why")
+    2
+}

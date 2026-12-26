@@ -1,0 +1,24 @@
+/// How much of the line budget is used. The whole client has to fit in [[CODE_LINES_MAX]].
+namespace check
+
+/// Lines of code in the client itself. `code` has its comments and strings blanked out already, so
+/// a line with nothing left on it is empty, a comment, or the inside of a long string.
+pub fn code_lines(sources: Vec<Source>) -> u64 {
+    let count: u64 = 0
+    for source in sources {
+        if !is_client(source.path) { continue }
+        for line in source.code.lines() { if !line.trim().is_empty() { count += 1 } }
+    }
+    count
+}
+
+/// Generated code counts too: whoever reads the client has to trust it all the same.
+priv fn is_client(path: str) -> bool {
+    !path.starts_with("tools/") && !path.ends_with("_tests.blood")
+        && !path.ends_with("package.blood") && !path.ends_with("workspace.blood")
+}
+
+pub fn inspect_budget(lines_count: u64) -> Vec<Finding> {
+    if lines_count <= CODE_LINES_MAX { return [] }
+    [Finding { rule: .OverBudget, path: "the client" }]
+}

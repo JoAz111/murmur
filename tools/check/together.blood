@@ -1,0 +1,152 @@
+/// The rules that need more than one line: who calls whom, and how much is asserted.
+namespace check
+
+/// A source file, with its strings and comments blanked out.
+pub struct Source {
+    pub path: str
+    pub code: str
+}
+
+/// The source file `path`, ready to be looked at.
+pub fn source(path: str, text: str) -> Source { Source { path: path.clone(), code: mask(text) } }
+
+priv struct Function {
+    package: str
+    path: str
+    name: str
+    line: u64
+    body: str
+}
+
+/// What is wrong with the packages as a whole.
+pub fn inspect_together(sources: Vec<Source>) -> Vec<Finding> {
+    let functions: Vec<Function> = []
+    for source in sources { functions.append_move(functions_of(source)) }
+    let found = find_recursion(functions)
+    for package in LOGIC {
+        found.append_move(find_few_asserts(package, functions))
+    }
+    found
+}
+
+priv fn functions_of(source: Source) -> Vec<Function> {
+    let package = source.path.split("/")[0].clone()
+    let functions: Vec<Function> = []
+    let is_open = false
+    let lines = source.code.lines()
+    for i in 0..lines.len() {
+        let line = lines[i]
+        if function_name(line) is .Some(name) {
+            // The name itself stays out of the body, or everything would call itself.
+            let from = line.find("(") ?? line.len()
+            functions.push(Function {
+                package: package.clone(),
+                path: source.path.clone(),
+                name,
+                line: i + 1,
+                body: line[from..line.len()].clone(),
+            })
+            is_open = !line.trim_end().ends_with("}")
+        } else {
+            if is_open {
+                let last = functions.len() - 1
+                functions[last].body.push("\n")
+                functions[last].body.push(line)
+            }
+            if line.starts_with("}") { is_open = false }
+        }
+    }
+    functions
+}
+
+/// `f` in `pub fn f<T>(x: T)`, and `T.f` in `pub fn T.f(x: T)`.
+priv fn function_name(line: str) -> Option<str> {
+    for start in ["pub fn ", "priv fn ", "fn "] {
+        if !line.starts_with(start) { continue }
+        for at in start.len()..line.len() {
+            let b = line.byte(at)
+            if b == '(' || b == '<' { return .Some(line[start.len()..at].clone()) }
+        }
+    }
+    .None
+}
+
+/// Functions that can reach themselves. Whoever calls nobody is taken away, until only circles
+/// and what leads to them are left, and then the same from the other end.
+/// It sees `f()`, `package.f()` and `T.f()`. It cannot tell whose method `x.f()` is.
+priv fn find_recursion(functions: Vec<Function>) -> Vec<Finding> {
+    let count = functions.len()
+    let calls: Vec<Vec<u64>> = []
+    for f in functions {
+        calls.push([k for k in 0..count if is_called(f.body, functions[k], f.package)])
+    }
+    let left: Vec<bool> = Vec.filled(count, true)
+    for _ in 0..count {
+        let changed = false
+        for i in 0..count {
+            if !left[i] { continue }
+            let calls_any = false
+            let called_by_any = false
+            for k in calls[i] { if left[k] { calls_any = true } }
+            for k in 0..count { if left[k] && calls[k].contains(i) { called_by_any = true } }
+            if !calls_any || !called_by_any {
+                left[i] = false
+                changed = true
+            }
+        }
+        if !changed { break }
+    }
+    let found: Vec<Finding> = []
+    for i in 0..count {
+        if left[i] { report(mut found, .Recursion, functions[i].path, functions[i].line) }
+    }
+    found
+}
+
+priv fn is_called(body: str, target: Function, from_package: str) -> bool {
+    if contains_call(body, "${target.package}.${target.name}") { return true }
+    from_package == target.package && contains_call(body, target.name)
+}
+
+/// Whether `name(` or `name<` stands in `body` as a whole word.
+priv fn contains_call(body: str, name: str) -> bool {
+    let at: u64 = 0
+    // Ends: each round starts after the place that the last one found.
+    while at < body.len() {
+        let found = body.find_from(name, at) ?? body.len()
+        let end = found + name.len()
+        if end >= body.len() { return false }
+        let is_start = found == 0 || !is_name_byte(body.byte(found - 1))
+        if is_start && (body.byte(end) == '(' || body.byte(end) == '<') { return true }
+        at = end
+    }
+    false
+}
+
+priv fn is_name_byte(b: u8) -> bool {
+    b == '_' || b == '.' || (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z')
+        || (b >= 'A' && b <= 'Z')
+}
+
+/// `is_letter` and the like are what assertions are made of, and have nothing to assert themselves.
+priv fn answers_yes_or_no(f: Function) -> bool { f.body.lines()[0].contains(" -> bool") }
+
+/// Contracts count: `requires` and `ensures` are assertions that callers can read.
+priv fn find_few_asserts(package: str, functions: Vec<Function>) -> Vec<Finding> {
+    let functions_count: u64 = 0
+    let asserts_count: u64 = 0
+    for f in functions {
+        if f.package != package { continue }
+        if !answers_yes_or_no(f) { functions_count += 1 }
+        for line in f.body.lines() {
+            for word in ["assert ", "requires ", "ensures "] {
+                if line.trim().starts_with(word) || line.contains(" $word") { asserts_count += 1 }
+            }
+        }
+    }
+    let found: Vec<Finding> = []
+    if asserts_count < functions_count * ASSERTS_PER_FUNCTION_MIN {
+        report(mut found, .FewAsserts, package, 0)
+    }
+    found
+}

@@ -1,0 +1,20 @@
+/// The budget counts what it should, and holds at its edge.
+namespace check
+
+priv fn lines_of(path: str, text: str) -> u64 { code_lines([source(path, text)]) }
+
+test "comments and empty lines are free" {
+    let text = "/// What it is.\nnamespace core\n\n// Why.\npub fn f() {}\n"
+    assert lines_of("core/a.blood", text) == 2
+}
+
+test "tests, tools and manifests are free" {
+    assert lines_of("core/a_tests.blood", "namespace core\n") == 0
+    assert lines_of("tools/check/a.blood", "namespace check\n") == 0
+    assert lines_of("core/package.blood", "Package {}\n") == 0
+}
+
+test "the last line that fits is allowed, and the next is not" {
+    assert inspect_budget(CODE_LINES_MAX).is_empty()
+    assert inspect_budget(CODE_LINES_MAX + 1)[0].rule == .OverBudget
+}

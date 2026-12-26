@@ -1,0 +1,5 @@
+/// A chat client, and the tool that holds it to our rules and its size.
+Workspace {
+    members: ["tools/check"]
+    toolchain: "0.0.23"
+}

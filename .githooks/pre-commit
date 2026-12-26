@@ -1,0 +1,6 @@
+#!/bin/sh
+# Our own rules, on the files as they are on disk. The full check is `blood run check.main`.
+set -eu
+PATH="$HOME/.blood/bin:$PATH"
+cd "$(git rev-parse --show-toplevel)"
+exec blood run check.main -- --quick

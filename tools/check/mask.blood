@@ -1,0 +1,76 @@
+/// Blanks out strings and comments, so that rules about code only see code.
+namespace check
+
+@derive(Copy, Eq)
+priv enum Inside { Code, Comment, Text, RawText }
+
+/// `text` with a space for every byte of a string or comment. Lines stay where they are.
+pub fn mask(text: str) -> str {
+    let bytes = std.bytes.of_str(text)
+    let out = std.text.Builder.with_capacity(bytes.len())
+    let inside: Inside = .Code
+    let i: u64 = 0
+    // Ends: each round moves `i` ahead by at least one byte.
+    while i < bytes.len() {
+        let b = bytes[i]
+        let next: u8 = if i + 1 < bytes.len() { bytes[i + 1] } else { 0 }
+        let step: u64 = 1
+        let hidden = true
+        match inside {
+            .Code => {
+                if b == '/' && next == '/' {
+                    inside = .Comment
+                } else if text.matches_at(i, "r#\"") {
+                    inside = .RawText
+                    step = 3
+                } else if b == '"' {
+                    inside = .Text
+                } else if b == '\'' {
+                    step = character_length(bytes, i)
+                } else { hidden = false }
+            }
+            .Comment => if b == '\n' { inside = .Code }
+            .Text => if b == '\\' {
+                step = 2
+            } else if b == '$' && next == '{' {
+                step = hole_length(bytes, i)
+            } else if b == '"' { inside = .Code }
+            .RawText => if b == '"' && next == '#' {
+                inside = .Code
+                step = 2
+            }
+        }
+        let end = std.num.min(i + step, bytes.len())
+        for k in i..end {
+            let byte = bytes[k]
+            if byte == '\n' || (!hidden && byte < 128) {
+                out.push_byte(byte & 127)
+            } else { out.push_byte(' ') }
+        }
+        i = end
+    }
+    out.finish()
+}
+
+/// Bytes in the character literal that starts at `at`, with its quotes.
+priv fn character_length(bytes: [u8], at: u64) -> u64 {
+    let from = if at + 1 < bytes.len() && bytes[at + 1] == '\\' { at + 3 } else { at + 2 }
+    for k in from..std.num.min(from + 8, bytes.len()) {
+        if bytes[k] == '\'' { return k - at + 1 }
+    }
+    1
+}
+
+/// Bytes in the `${ }` that starts at `at`. It may hold strings and braces, but not a brace
+/// inside a string.
+priv fn hole_length(bytes: [u8], at: u64) -> u64 {
+    let depth: u64 = 0
+    for k in at..bytes.len() {
+        if bytes[k] == '{' { depth += 1 }
+        if bytes[k] == '}' {
+            depth -= 1
+            if depth == 0 { return k - at + 1 }
+        }
+    }
+    bytes.len() - at
+}

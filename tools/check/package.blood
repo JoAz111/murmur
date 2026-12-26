@@ -1,0 +1,7 @@
+/// Holds the repository to the rules that `AGENTS.md` lists.
+Package {
+    name: "check"
+    version: "0.0.1"
+    entry: "check.main"
+    caps: [.Fs, .Stdio, .Env, .Process]
+}
