@@ -130,6 +130,9 @@ pub struct Client {
     priv faces_at: u64 = 0
     /// Whether somebody looks at the window.
     priv is_here: bool = false
+    /// Whether to keep `traces`, of what came, what left, and what went wrong.
+    pub is_traced: bool = false
+    pub traces: Vec<str> = []
     pub orders: Vec<Order> = []
     pub news: Vec<core.state.News> = []
 }
@@ -301,7 +304,11 @@ priv fn receive(mut c: Client, chunk: [u8]) needs { sql.Db, std.sys.Random } fai
         c.channel = .Some(channel)
         let node = (try wire.decode_node(opened.ok() ?? [])).ok()
         // What cannot be read once cannot be read at all: the count of frames is off.
-        let .Some(known) = node else { return hang_up(mut c) }
+        let .Some(known) = node else {
+            trace(mut c, "cannot read a frame")
+            return hang_up(mut c)
+        }
+        trace_node(mut c, "<", known)
         take_node(mut c, known)?
     }
 }
@@ -312,25 +319,26 @@ priv fn finish_handshake(
     move handshake: wire.Handshake,
     answer: [u8],
 ) -> bool {
-    let finished: Option<(Vec<u8>, wire.Channel)> = try handshake.receive(answer)
-    match move finished {
-        .Some((bytes, channel)) => {
-            c.channel = .Some(channel)
-            c.orders.push(.Send { bytes })
-            true
-        }
-        // Not WhatsApp, or not in order. There is nothing to say to it.
-        .None => {
-            hang_up(mut c)
-            false
-        }
+    let why = try {
+        let (bytes, channel) = handshake.receive(answer)?
+        c.channel = .Some(channel)
+        c.orders.push(.Send { bytes })
+        return true
+    } catch {
+        wire.TooLong { .. } => "too long"
+        fault => "$fault"
     }
+    // Not WhatsApp, or not in order. There is nothing to say to it.
+    trace(mut c, "handshake: $why")
+    hang_up(mut c)
+    false
 }
 
 /// Seals a node, and orders to send it. Without a connection it is lost, as it would be if the
 /// connection broke a moment later.
 priv fn send(mut c: Client, node: wire.Node) {
     let .Some(channel) = Option.take(mut c.channel) else { return }
+    trace_node(mut c, ">", node)
     let framed: Option<Vec<u8>> = try { wire.to_frame(channel.seal(wire.encode_node(node))?)? }
     c.channel = .Some(channel)
     let .Some(bytes) = framed else { return hang_up(mut c) }

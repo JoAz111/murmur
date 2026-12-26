@@ -1,0 +1,20 @@
+/// A trace of what happens between us and WhatsApp, for finding out what went wrong. Nobody gets it
+/// without asking, and it is safe to show to others: see `client/traces.blood`.
+namespace app
+
+pub service Trace {
+    fn is_wanted() -> bool
+    /// Never call this with a name, a number, an address or what somebody wrote.
+    fn say(text: str)
+}
+
+priv const TRACE_MS: u64 = 1_000_000
+
+/// Writes to the terminal, with the milliseconds since `start_ns` in front.
+pub layer Trace.Terminal(is_on: bool, start_ns: u64): Trace needs { std.sys.Stdio, std.sys.Clock } {
+    fn is_wanted() -> bool { is_on }
+    fn say(text: str) {
+        if !is_on { return }
+        std.sys.Stdio.eprintln("${(std.sys.Clock.now() - start_ns) / TRACE_MS} $text")
+    }
+}

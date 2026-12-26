@@ -291,6 +291,7 @@ priv fn confirm(mut c: Client, envelope: Envelope) {
 priv fn ask_again(mut c: Client, envelope: Envelope, why: crypt.Failure) needs {
     sql.Db, std.sys.Random
 } fails { sql.Error } {
+    trace(mut c, "cannot decrypt a message: $why")
     let .Some(account) = c.account else { return }
     let at = c.missed.find_index { m => m.id == envelope.id } ?? c.missed.len()
     if at == c.missed.len() {

@@ -28,6 +28,10 @@ blood run bundle.main                 # makes out/Murmur.app, in a few minutes
 open out/Murmur.app --args --demo     # invented chats, without WhatsApp
 ```
 
+When something goes wrong, `out/Murmur.app/Contents/MacOS/murmur --trace` says in the terminal what
+happened, step by step. Names, numbers, messages and keys are never in it, so it is fit for a bug
+report.
+
 ## Work on it
 
 ```sh

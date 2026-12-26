@@ -39,7 +39,7 @@ pub fn hold_line(
     orders: std.sync.Channel<LineOrder>,
     events: std.sync.Channel<Event>,
     route: Route,
-) needs { Internet } {
+) needs { app.Trace, Internet } {
     // Ends: the engine closes the channel when the window is gone.
     while (try orders.recv()).ok() is .Some(order) {
         // Whatever was meant for a connection that broke has nowhere to go.
@@ -55,7 +55,7 @@ pub fn hold_line(
     }
 }
 
-priv fn dial(route: Route) -> Option<http.WsConn> needs { Internet } {
+priv fn dial(route: Route) -> Option<http.WsConn> needs { app.Trace, Internet } {
     let config = http.WsDialConfig {
         connect_timeout_ms: DIAL_MS_MAX,
         allow_insecure: route.is_local, allow_private_ips: route.is_local,
@@ -65,7 +65,13 @@ priv fn dial(route: Route) -> Option<http.WsConn> needs { Internet } {
     }
     for address in route.addresses {
         let line = try http.WsConn.connect(address, [("Origin", ORIGIN)], .None, config)
-        if move line is .Ok(there) { return .Some(there) }
+        match move line {
+            .Ok(there) => {
+                app.Trace.say("connected")
+                return .Some(there)
+            }
+            .Err(why) => app.Trace.say("no connection: $why")
+        }
     }
     .None
 }
@@ -76,7 +82,7 @@ priv fn talk(
     number: u64,
     orders: std.sync.Channel<LineOrder>,
     events: std.sync.Channel<Event>,
-) -> bool needs { Internet } {
+) -> bool needs { app.Trace, Internet } {
     // Ends: the line breaks, or the engine hangs up. It does when it hears nothing for long.
     loop {
         // Ends: the channel holds only so many.
@@ -102,11 +108,13 @@ priv fn talk(
                 let _ = events.send(Event { number, what: .Received { bytes } })
             }
             .Ok(.Some(.Closed(_))) | .Ok(.None) => {
+                app.Trace.say("WhatsApp closed the connection")
                 http.WsConn.abort(move line)
                 return true
             }
             .Ok(.Some(_)) | .Err(.Transport(.Timeout {})) => {}
-            .Err(_) => {
+            .Err(why) => {
+                app.Trace.say("the connection broke: $why")
                 http.WsConn.abort(move line)
                 return true
             }

@@ -1,0 +1,46 @@
+/// Some of the steps in a sample of `murmurs.blood`: what somebody writes, and what happens to the
+/// connection.
+namespace goldens
+
+/// `write M CHAT ID TEXT`, `answer M CHAT ID QUOTED TEXT` or `file M CHAT ID NAME`.
+priv fn message_from(words: Vec<str>, line: str, now: u64) -> core.chat.Message {
+    let start = words[0].len() + words[1].len() + words[2].len() + words[3].len() + 4
+    let quote: Option<core.chat.Quote> = if words[0] == "answer" {
+        .Some(core.chat.Quote { id: words[4].clone(), author: "", text: "quoted" })
+    } else { .None }
+    let content: core.chat.Content = if words[0] == "file" {
+        .File { file: core.chat.File {
+            kind: .Document, name: words[4].clone(), state: .Here { path: words[4].clone() },
+        } }
+    } else { .Text { text: line[start..].clone() } }
+    core.chat.Message {
+        id: words[3].clone(), author: .Me { delivery: .Waiting }, sent_at: store.to_second(now),
+        content, quote,
+    }
+}
+
+/// What happens to the connection, and with time.
+priv fn act_on_line(mut w: World, wires: Wires, at: u64, words: Vec<str>) -> bool {
+    match words[0] {
+        "offline" => {
+            w.has_network[at] = false
+            open_line(mut w.server, at)
+            hand(mut w, wires, at, .Closed)
+        }
+        "online" => w.has_network[at] = true
+        "trace" => {
+            for text in move std.mem.take(mut w.traces[at]) { w.out.push("  $text\n") }
+        }
+        "spoil" => w.server.is_spoiling = true
+        "wait" => {
+            let seconds = std.num.parse_u64(words.get_view(1) ?? "") ?? 0
+            for _ in 0..seconds {
+                w.now += 1
+                for i in 0..MURMURS_COUNT { hand(mut w, wires, i, .Tick { now: w.now }) }
+                settle(mut w, wires)
+            }
+        }
+        _ => return false
+    }
+    true
+}

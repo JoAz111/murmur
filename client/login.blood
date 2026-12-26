@@ -64,7 +64,10 @@ priv fn take_code(mut c: Client, answer: wire.Node) {
     match confirmed {
         .Ok(()) => tell(mut c, .Connection { connection: .Linking { code: shown } })
         .Err(.Refused { code: 400 }) => fail_linking(mut c, .BadNumber)
-        .Err(_) => fail_linking(mut c, .Refused)
+        .Err(why) => {
+            trace(mut c, "asking for a code: $why")
+            fail_linking(mut c, .Refused)
+        }
     }
 }
 
@@ -85,7 +88,10 @@ priv fn take_typed(mut c: Client, notice: wire.Node) needs { std.sys.Random } {
         }
         .Err(.OtherCode) => c.linking = .Some(linking)
         .Err(.Expired) | .Err(.Replaced) => fail_linking(mut c, .Expired)
-        .Err(_) => fail_linking(mut c, .Refused)
+        .Err(why) => {
+            trace(mut c, "the typed code: $why")
+            fail_linking(mut c, .Refused)
+        }
     }
 }
 
@@ -111,6 +117,7 @@ priv fn take_pairing(mut c: Client, request: wire.Node) needs {
             tell(mut c, .Connection { connection: .Connecting })
         }
         .Err(fault) => {
+            trace(mut c, "pairing: $fault")
             if wire.refuse_pairing(request, fault) is .Some(answer) { send(mut c, answer) }
             fail_linking(mut c, .Refused)
         }

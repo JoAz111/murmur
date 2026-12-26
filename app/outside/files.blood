@@ -20,7 +20,7 @@ pub fn move_files(
     orders: std.sync.Channel<client.Order>,
     events: std.sync.Channel<Event>,
     folder: str,
-) needs { std.sys.Fs, std.sys.Random, http.Client } {
+) needs { app.Trace, std.sys.Fs, std.sys.Random, http.Client } {
     let own = std.path.join(folder, "files")
     // Ends: the engine closes the channel when the window is gone.
     while (try orders.recv()).ok() is .Some(order) {
@@ -66,7 +66,7 @@ priv struct NoServer {}
 
 /// Each file gets a folder of its own, so that two of the same name can both be here.
 priv fn fetch(file: wire.Locked, hosts: wire.MediaHosts, folder: str, name: str) -> str needs {
-    std.sys.Fs, http.Client
+    app.Trace, std.sys.Fs, http.Client
 } fails { NoServer, wire.FileFault, std.sys.IoError } {
     let own = std.path.join(folder, std.enc.hex_str(file.sealed_hash[0..16]))
     let path = std.path.join(own, name)
@@ -78,16 +78,22 @@ priv fn fetch(file: wire.Locked, hosts: wire.MediaHosts, folder: str, name: str)
 }
 
 /// Gets a file from the first server that has it, and decrypts it.
-priv fn get(file: wire.Locked, hosts: wire.MediaHosts) -> Vec<u8> needs { http.Client } fails {
-    NoServer, wire.FileFault
-} {
+priv fn get(file: wire.Locked, hosts: wire.MediaHosts) -> Vec<u8> needs {
+    app.Trace, http.Client
+} fails { NoServer, wire.FileFault } {
     if file.size > TRANSFER_BYTES_MAX { fail NoServer {} }
     for host in hosts.names {
         let url = file.download_url(host) ?? fail NoServer {}
         let request = http.ClientRequest.get(url).with_timeout(PATIENCE)
             .with_max_response_bytes(TRANSFER_BYTES_MAX + SEAL_BYTES_MAX)
-        let .Ok(answer) = try http.Client.execute(request) else { continue }
-        if !answer.is_ok() { continue }
+        let .Ok(answer) = try http.Client.execute(request) else {
+            app.Trace.say("a media server cannot be reached")
+            continue
+        }
+        if !answer.is_ok() {
+            app.Trace.say("a media server says ${answer.status}")
+            continue
+        }
         return file.unlock(answer.body)?
     }
     fail NoServer {}
@@ -132,7 +138,7 @@ priv fn get_face(url: str) -> Vec<u8> needs { http.Client } {
 
 /// Encrypts a file, and gives it to the first server that takes it.
 priv fn give(path: str, kind: wire.FileKind, hosts: wire.MediaHosts) -> wire.Locked needs {
-    std.sys.Fs, std.sys.Random, http.Client
+    app.Trace, std.sys.Fs, std.sys.Random, http.Client
 } fails { NoServer, std.sys.IoError, std.os.Errno } {
     if std.sys.Fs.stat(path)?.len > TRANSFER_BYTES_MAX { fail NoServer {} }
     let key: [u8; 32] = [0; 32]
@@ -148,7 +154,10 @@ priv fn give(path: str, kind: wire.FileKind, hosts: wire.MediaHosts) -> wire.Loc
                 .with_header("Content-Type", "application/octet-stream")?
             http.Client.execute(ready)?.filter_status_ok()?.json<Stored>()?
         }
-        let .Some(answer) = stored else { continue }
+        let .Some(answer) = stored else {
+            app.Trace.say("a media server does not take a file")
+            continue
+        }
         file.path = answer.direct_path.clone()
         // A path that we could not fetch from is of no use to the others either.
         if file.download_url(host).is_some() { return file }

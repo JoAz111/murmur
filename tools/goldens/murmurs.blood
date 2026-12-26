@@ -8,15 +8,20 @@
 /// `read M CHAT ID`, `open M CHAT`, `chats M`, `past M WHAT WAY`, `offline M`, `online M`,
 /// `privacy M reads|last|online REACH`, `clear M`, `unlink M`,
 /// `face CHAT ID|none|secret|busy|far`, what the photo is, `meet M CHAT`, who shows it,
-/// `wait SECONDS`, and `spoil`, which breaks the next message on its way. More are in
-/// `shelf.blood`, for the settings.
+/// `trace M`, what happened since the last time, `wait SECONDS`, and `spoil`, which breaks the
+/// next message on its way. More are in `shelf.blood`, for the settings.
 namespace goldens
 
 priv const MURMURS_COUNT: u64 = 4
 /// Far more than any step needs. Reaching it means that two of them never stop answering.
 priv const ROUNDS_COUNT_MAX: u64 = 400
 
-priv struct Reply { orders: Vec<client.Order>, news: Vec<core.state.News>, fault: str }
+priv struct Reply {
+    orders: Vec<client.Order>
+    news: Vec<core.state.News>
+    traces: Vec<str>
+    fault: str
+}
 
 /// Random bytes that are the same in every run, and others for each Murmur.
 pub layer Seeded(seed: u64): std.sys.Random {
@@ -35,11 +40,13 @@ priv fn live(
     let done = try { provide { sql.sqlite.Memory, Seeded(seed) } {
         sql.migrate(store.migrations())?
         let c = client.open(POST_START, .None, server_keys().root.public)?
+        c.is_traced = true
         // Ends: the channel is closed after the last step.
         while (try events.recv()).ok() is .Some(event) {
             c.take(event)?
             let reply = Reply {
-                orders: std.mem.take(mut c.orders), news: std.mem.take(mut c.news), fault: "",
+                orders: std.mem.take(mut c.orders), news: std.mem.take(mut c.news),
+                traces: std.mem.take(mut c.traces), fault: "",
             }
             if replies.send(reply) is .Err(_) { return }
         }
@@ -49,7 +56,9 @@ priv fn live(
     // Whoever asks a dead one has to hear that.
     // Ends: the channel is closed after the last step.
     loop {
-        let is_heard = replies.send(Reply { orders: [], news: [], fault: fault.clone() })
+        let is_heard = replies.send(Reply {
+            orders: [], news: [], traces: [], fault: fault.clone(),
+        })
         if is_heard is .Err(_) || (try events.recv()) is .Err(_) { return }
     }
 }
@@ -64,6 +73,7 @@ priv struct World {
     /// What each Murmur wants from the network, and has not got yet.
     orders: Vec<Vec<client.Order>>
     has_network: Vec<bool>
+    traces: Vec<Vec<str>>
     /// What the last one that wants to be linked shows.
     code: str = ""
     /// Which connection breaks, and after how many more frames.
@@ -84,7 +94,7 @@ priv fn converse(text: str, cut: Option<(u64, u64)> = .None) -> (str, bool) need
     }
     let w = World {
         server: Server {}, orders: [[] for _ in 0..MURMURS_COUNT],
-        has_network: [true for _ in 0..MURMURS_COUNT],
+        has_network: [true for _ in 0..MURMURS_COUNT], traces: [[] for _ in 0..MURMURS_COUNT],
     }
     for _ in 0..MURMURS_COUNT {
         w.server.lines.push(Line { phone: .None, inbox: wire.Inbox.new() })
@@ -123,6 +133,7 @@ priv fn hand(mut w: World, wires: Wires, at: u64, move event: client.Event) {
     assert sent is .Ok(_)
     if !reply.fault.is_empty() { w.out.push("  ${at + 1} failed: ${reply.fault}\n") }
     for order in move reply.orders { w.orders[at].push(order) }
+    for text in move reply.traces { w.traces[at].push(text) }
     for news in move reply.news {
         if news is .Connection { connection: .Linking { code } } { w.code = code.clone() }
         w.out.push("  ${at + 1} ${show_news(news)}\n")
@@ -279,41 +290,10 @@ priv fn act(mut w: World, wires: Wires, words: Vec<str>, line: str) -> bool {
         }
         "past" => send_past(mut w, at, words[2], words[3])
         "chats" => hand(mut w, wires, at, .Asked { effect: .LoadChats })
-        "offline" => {
-            w.has_network[at] = false
-            open_line(mut w.server, at)
-            hand(mut w, wires, at, .Closed)
-        }
-        "online" => w.has_network[at] = true
-        "spoil" => w.server.is_spoiling = true
-        "wait" => {
-            let seconds = std.num.parse_u64(words.get_view(1) ?? "") ?? 0
-            for _ in 0..seconds {
-                w.now += 1
-                for i in 0..MURMURS_COUNT { hand(mut w, wires, i, .Tick { now: w.now }) }
-                settle(mut w, wires)
-            }
-        }
-        _ => return begin(mut w.server, words) || act_on_shelf(mut w, wires, at, words)
+        _ => return begin(mut w.server, words) || act_on_shelf(mut w, wires, at, words) ||
+            act_on_line(mut w, wires, at, words)
     }
     true
-}
-
-/// `write M CHAT ID TEXT`, `answer M CHAT ID QUOTED TEXT` or `file M CHAT ID NAME`.
-priv fn message_from(words: Vec<str>, line: str, now: u64) -> core.chat.Message {
-    let start = words[0].len() + words[1].len() + words[2].len() + words[3].len() + 4
-    let quote: Option<core.chat.Quote> = if words[0] == "answer" {
-        .Some(core.chat.Quote { id: words[4].clone(), author: "", text: "quoted" })
-    } else { .None }
-    let content: core.chat.Content = if words[0] == "file" {
-        .File { file: core.chat.File {
-            kind: .Document, name: words[4].clone(), state: .Here { path: words[4].clone() },
-        } }
-    } else { .Text { text: line[start..].clone() } }
-    core.chat.Message {
-        id: words[3].clone(), author: .Me { delivery: .Waiting }, sent_at: store.to_second(now),
-        content, quote,
-    }
 }
 
 /// Which account has this name.

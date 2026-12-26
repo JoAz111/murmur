@@ -9,6 +9,8 @@ priv struct Options {
     demo: bool,
     @cli.Command(help: "With --demo, start before a phone is linked")
     unlinked: bool,
+    @cli.Command(help: "Say here what happens, without names, numbers or messages")
+    trace: bool,
     @cli.Command(help: "Dark, whatever the system says")
     dark: bool,
     @cli.Command(help: "Light, whatever the system says")
@@ -76,7 +78,7 @@ pub fn main() -> u8 {
         let wires = app.outside.Wires.new()
         defer app.outside.Wires.release(move wires)
         let route = app.outside.whatsapp_route()
-        scope {
+        provide { app.Trace.Terminal(o.trace, std.sys.Clock.now()) } { scope {
             let engine = fork { app.outside.run(wires, folder, who) }
             let line = fork { app.outside.hold_line(wires.line, wires.events, route) }
             let files = fork { app.outside.move_files(wires.files, wires.events, folder) }
@@ -93,7 +95,7 @@ pub fn main() -> u8 {
             std.tasks.Task.cancel(move line)
             std.tasks.Task.cancel(move files)
             std.tasks.Task.cancel(move studio)
-        }
+        } }
         0
     }
 }

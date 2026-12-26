@@ -68,12 +68,12 @@ pub fn Wires.release(move w: Wires) {
 
 /// Works until the window is gone.
 pub fn run(w: Wires, folder: str, start: Identity) needs {
-    std.sys.Fs, std.sys.Clock, std.sys.Random
+    app.Trace, std.sys.Fs, std.sys.Clock, std.sys.Random
 } {
     let path = std.path.join(folder, "murmur.db")
     let who = start.clone()
     for _ in 0..FAILURES_COUNT_MAX {
-        let served: Option<()> = try {
+        let why = try {
             // Nobody else on this computer may read it.
             if !std.sys.Fs.exists(folder)? { std.sys.Fs.create_dir_mode(folder, 0o700)? }
             provide { sql.sqlite.Open(path, .{}) } {
@@ -82,8 +82,12 @@ pub fn run(w: Wires, folder: str, start: Identity) needs {
                 sql.migrate(store.migrations())?
                 serve(w, mut who)?
             }
+            return
+        } catch {
+            std.sys.IoError { kind, .. } => "$kind"
+            fault => "$fault"
         }
-        if served.is_some() { return }
+        app.Trace.say("storage: $why")
         // The client is not worth anything any more, and neither is its connection.
         let _ = w.line.send(.Disconnect)
     }
@@ -102,9 +106,10 @@ pub fn now() -> core.chat.Second needs { std.sys.Clock } { store.to_second(now_s
 
 /// Returns when the window is gone.
 priv fn serve(w: Wires, mut who: Identity) needs {
-    sql.Db, std.sys.Clock, std.sys.Random
+    app.Trace, sql.Db, std.sys.Clock, std.sys.Random
 } fails { sql.Error } {
     let c = client.open(now_seconds(), who.account)?
+    c.is_traced = app.Trace.is_wanted()
     // Without the Keychain we do not know whether a phone is linked, so we must not say that none
     // is. The chats are still there to read.
     if who.is_locked {
@@ -136,8 +141,9 @@ priv fn serve(w: Wires, mut who: Identity) needs {
 
 /// Hands on what the client wants, now that all of it is stored.
 priv fn carry(mut c: client.Client, w: Wires, mut who: Identity, mut number: u64) needs {
-    sql.Db, std.sys.Random
+    app.Trace, sql.Db, std.sys.Random
 } fails { sql.Error } {
+    for text in move std.mem.take(mut c.traces) { app.Trace.say(text) }
     // Once the window is gone, the channels are closed, and nobody needs any of this.
     for order in move std.mem.take(mut c.orders) {
         match order {

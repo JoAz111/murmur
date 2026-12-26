@@ -1,0 +1,59 @@
+/// What happened, in words that are safe to show to others: which kind of thing came or left, and
+/// what went wrong. Never who, never what they said, and no key. Only kept if somebody wants it.
+namespace client
+
+/// Attributes that only ever hold a word or a small number of WhatsApp's own.
+priv const TRACED_KEYS: [str; 7] = [
+    "type", "xmlns", "code", "reason", "error", "count", "stage",
+]
+priv const TRACED_BYTES_MAX: u64 = 40
+/// A longer number may be of a phone, or an address.
+priv const TRACED_DIGITS_MAX: u64 = 4
+priv const TRACED_NODES_COUNT_MAX: u64 = 6
+priv const TRACES_COUNT_MAX: u64 = 1_024
+
+priv fn trace(mut c: Client, text: str) {
+    assert !text.is_empty()
+    assert c.traces.len() <= TRACES_COUNT_MAX
+    if c.is_traced && c.traces.len() < TRACES_COUNT_MAX { c.traces.push(text.clone()) }
+}
+
+priv fn trace_node(mut c: Client, way: str, node: wire.Node) {
+    if c.is_traced { trace(mut c, "$way ${outline(node)}") }
+}
+
+/// A node and what is right inside it.
+priv fn outline(node: wire.Node) -> str {
+    assert !node.tag.is_empty()
+    let out = outline_one(node)
+    let .Nodes { nodes } = node.content else { return out }
+    for i in 0..std.num.min(nodes.len(), TRACED_NODES_COUNT_MAX) {
+        out.push(if i == 0 { ": " } else { ", " })
+        out.push(outline_one(nodes[i]))
+    }
+    if nodes.len() > TRACED_NODES_COUNT_MAX { out.push(", and more") }
+    out
+}
+
+priv fn outline_one(node: wire.Node) -> str {
+    let out = harmless(node.tag)
+    for a in node.attributes {
+        // An address is somebody, whatever it is called.
+        let .Text { text } = a.value else { continue }
+        for key in TRACED_KEYS { if a.key == key { out.push(" $key=${harmless(text)}") } }
+    }
+    assert !out.is_empty()
+    out
+}
+
+/// The text if it looks like a word of a protocol, and a mark otherwise.
+priv fn harmless(text: str) -> str {
+    if text.is_empty() || text.len() > TRACED_BYTES_MAX { return "?" }
+    let digits_count: u64 = 0
+    for byte in std.bytes.of_str(text) {
+        if std.text.is_ascii_digit(byte) { digits_count += 1 }
+        let is_plain = std.text.is_ascii_alnum(byte) || byte == '-' || byte == '_' || byte == ':'
+        if !is_plain { return "?" }
+    }
+    if digits_count > TRACED_DIGITS_MAX { "?" } else { text.clone() }
+}

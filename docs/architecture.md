@@ -80,6 +80,8 @@ docs/             this file
 | Studio | Nothing | Pictures to paint, and files to make ready |
 
 - The engine takes each event in one transaction, and hands on the orders only after it was stored.
+- `--trace` tells the terminal which kinds of nodes come and leave, and every error. The client only
+  lets words of the protocol through: `client/traces.blood` decides, and `traces.chat` shows it.
 - Connections have numbers. What came over an earlier one is dropped.
 - Photos and videos are made anew before they are sent, which leaves out where they were taken. The
   system's own programs do what Blood cannot: `sips`, `avconvert` and `qlmanage`. A video plays in

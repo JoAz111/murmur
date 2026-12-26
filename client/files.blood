@@ -128,6 +128,7 @@ priv fn take_upload(mut c: Client, transfer: Transfer, move locked: wire.Locked)
 priv fn fail_transfer(mut c: Client, transfer: Transfer) needs {
     sql.Db, std.sys.Random
 } fails { sql.Error } {
+    trace(mut c, "a file did not move: ${transfer.what}")
     forget_transfer(mut c, transfer)
     // The word that lets us in may be old.
     c.hosts = .None

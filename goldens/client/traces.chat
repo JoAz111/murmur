@@ -1,0 +1,16 @@
+account ada 4912340000001
+account bo 4912340000002
+link 1 ada
+trace 1
+link 2 bo
+write 1 bo A1 This must not show up
+write 2 ada B1 And neither must this
+react 1 bo B1 👍
+face bo secret
+meet 1 bo
+trace 1
+spoil
+write 2 ada B2 Broken on its way
+trace 1
+file 1 bo F1 private.pdf
+trace 1
