@@ -63,6 +63,7 @@ goldens/          samples and their known answers, a folder for each package
 tools/
   check/          our rules and the budget
   goldens/        compares the samples, with an invented WhatsApp for `client`
+  models/         tries every order in which things can happen
   scenarios/      drives the real window off screen
 docs/             this file
 ```

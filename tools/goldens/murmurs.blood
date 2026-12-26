@@ -1,7 +1,8 @@
 /// Lets several Murmurs talk to each other through the invented WhatsApp. Each has a thread of its
 /// own, since each needs a database of its own, but only one of them works at a time.
 ///
-/// `account NAME NUMBER`, `group ID hidden|open NAME MEMBER...`, `link M ACCOUNT`,
+/// `account NAME NUMBER`, `hide NAME`, who does not tell what they read,
+/// `group ID hidden|open NAME MEMBER...`, `link M ACCOUNT`,
 /// `write M CHAT ID TEXT`, `answer M CHAT ID QUOTED TEXT`, `file M CHAT ID NAME`,
 /// `react M CHAT ID EMOJI`, `edit M CHAT ID WORD`, `delete M CHAT ID`, `fetch M CHAT ID`,
 /// `read M CHAT ID`, `open M CHAT`, `chats M`, `past M WHAT WAY`, `offline M`, `online M`,
@@ -63,11 +64,17 @@ priv struct World {
     has_network: Vec<bool>
     /// What the last one that wants to be linked shows.
     code: str = ""
+    /// Which connection breaks, and after how many more frames.
+    cut: Option<(u64, u64)> = .None
     now: u64 = POST_START
     out: str = ""
 }
 
-priv fn converse(text: str) -> str needs { std.sys.Clock, std.tasks.Tasks } {
+/// `cut` starts to count at the first `---`. At the next one, whatever was said is forgotten.
+/// Returns whether it came to the cut as well.
+priv fn converse(text: str, cut: Option<(u64, u64)> = .None) -> (str, bool) needs {
+    std.sys.Clock, std.tasks.Tasks
+} {
     let wires = Wires { events: [], replies: [] }
     for _ in 0..MURMURS_COUNT {
         wires.events.push(std.sync.Channel.new(1))
@@ -85,7 +92,13 @@ priv fn converse(text: str) -> str needs { std.sys.Clock, std.tasks.Tasks } {
         for i in 0..MURMURS_COUNT {
             murmurs.push(fork { live(wires.events[i], wires.replies[i], i + 1) })
         }
+        let is_armed = false
         for line in text.lines() {
+            if line == "---" {
+                if is_armed { w.out = "" } else { w.cut = cut }
+                is_armed = true
+                continue
+            }
             w.out.push("> $line\n")
             if !act(mut w, wires, line.split(" "), line) { w.out.push("  what is that?\n") }
             settle(mut w, wires)
@@ -95,7 +108,7 @@ priv fn converse(text: str) -> str needs { std.sys.Clock, std.tasks.Tasks } {
     }
     for events in move wires.events { events.release() }
     for replies in move wires.replies { replies.release() }
-    w.out
+    (w.out, cut.is_some() && w.cut.is_none())
 }
 
 /// Tells a Murmur something, and notes what it says and wants.
@@ -119,9 +132,19 @@ priv fn settle(mut w: World, wires: Wires) {
     for _ in 0..ROUNDS_COUNT_MAX {
         let is_quiet = true
         for at in 0..MURMURS_COUNT {
+            let is_broken = false
             for order in move std.mem.take(mut w.orders[at]) {
                 is_quiet = false
+                if order is .Send { .. } && (is_broken || is_cut_now(mut w, at)) {
+                    is_broken = true
+                    continue
+                }
                 obey(mut w, wires, at, order)
+            }
+            if is_broken { break_line(mut w, wires, at) }
+            if w.cut is .Some((who, _)) && who == at {
+                if hand_slowly(mut w, wires, at) { is_quiet = false }
+                continue
             }
             let bytes: Vec<u8> = []
             for part in move std.mem.take(mut w.server.lines[at].sent) { bytes.push_bytes(part) }
@@ -173,21 +196,33 @@ priv fn obey(mut w: World, wires: Wires, at: u64, move order: client.Order) {
     }
 }
 
+/// Who there is, before anybody says anything.
+priv fn begin(mut s: Server, words: Vec<str>) -> bool {
+    match words[0] {
+        "account" => {
+            let seed = 70 + s.phones.len()
+            s.phones.push(new_phone(words[1], words[2], seed))
+        }
+        "hide" => {
+            let phone = owner(s, words[1])
+            s.phones[phone].hides_reads = true
+        }
+        "group" => {
+            let address = wire.Address { user: words[1].clone(), server: .Group }
+            let members = [owner(s, words[i]) for i in 4..words.len()]
+            s.circles.push(Circle {
+                address, is_hidden: words[2] == "hidden", name: words[3].clone(), members,
+            })
+        }
+        _ => return false
+    }
+    true
+}
+
 /// Does what one line of the sample says. Returns whether it means anything.
 priv fn act(mut w: World, wires: Wires, words: Vec<str>, line: str) -> bool {
     let at = (std.num.parse_u64(words.get_view(1) ?? "") ?? 1) - 1
     match words[0] {
-        "account" => {
-            let seed = 70 + w.server.phones.len()
-            w.server.phones.push(new_phone(words[1], words[2], seed))
-        }
-        "group" => {
-            let address = wire.Address { user: words[1].clone(), server: .Group }
-            let members = [owner(w.server, words[i]) for i in 4..words.len()]
-            w.server.circles.push(Circle {
-                address, is_hidden: words[2] == "hidden", name: words[3].clone(), members,
-            })
-        }
         "link" => {
             let phone = owner(w.server, words[2])
             let number = w.server.phones[phone].number.clone()
@@ -239,7 +274,7 @@ priv fn act(mut w: World, wires: Wires, words: Vec<str>, line: str) -> bool {
                 settle(mut w, wires)
             }
         }
-        _ => return act_on_shelf(mut w, wires, at, words)
+        _ => return begin(mut w.server, words) || act_on_shelf(mut w, wires, at, words)
     }
     true
 }

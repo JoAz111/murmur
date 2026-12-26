@@ -17,6 +17,8 @@ priv struct Line {
     one_time: Vec<wire.Node> = []
     /// Not delivered yet.
     waiting: Vec<wire.Node> = []
+    /// Delivered, but it has not said so yet.
+    unconfirmed: Vec<wire.Node> = []
     /// Bytes for it.
     sent: Vec<Vec<u8>> = []
 }
@@ -45,14 +47,30 @@ priv fn send_to(mut s: Server, to: u64, node: wire.Node) {
         s.lines[to].waiting.push(node.clone())
         return
     }
+    if node.tag == "message" || node.tag == "receipt" || node.tag == "notification" {
+        s.lines[to].unconfirmed.push(node.clone())
+    }
     let .Some(channel) = Option.take(mut s.lines[to].channel) else { return }
     let framed: Option<Vec<u8>> = try { wire.to_frame(channel.seal(wire.encode_node(node))?)? }
     s.lines[to].channel = .Some(channel)
     s.lines[to].sent.push(framed ?? [])
 }
 
-/// A connection starts, or starts again.
+/// A device says that something arrived. A receipt counts for the message that it is about.
+priv fn hear_confirmation(mut s: Server, line: u64, node: wire.Node) {
+    let tag = if node.tag == "receipt" { "message" } else { node.attribute("class") ?? "" }
+    let id = node.attribute("id") ?? ""
+    let at = s.lines[line].unconfirmed.find_index { n =>
+        n.tag == tag && n.attribute("id") == .Some(id.clone())
+    }
+    if at is .Some(known) { let _ = s.lines[line].unconfirmed.try_remove(known) }
+}
+
+/// A connection starts, or starts again. What was not confirmed on the last one comes again.
 priv fn open_line(mut s: Server, line: u64) {
+    let waiting = std.mem.take(mut s.lines[line].unconfirmed)
+    waiting.append_move(std.mem.take(mut s.lines[line].waiting))
+    s.lines[line].waiting = waiting
     s.lines[line].inbox = wire.Inbox.new()
     s.lines[line].greeting = .None
     s.lines[line].channel = .None
@@ -110,8 +128,11 @@ priv fn Server.take(mut s: Server, line: u64, node: wire.Node) {
     match node.tag {
         "iq" => s.take_query(line, node)
         "message" => pass_message(mut s, line, node)
-        "receipt" => pass_receipt(mut s, line, node)
-        "ack" => {}
+        "receipt" => {
+            hear_confirmation(mut s, line, node)
+            pass_receipt(mut s, line, node)
+        }
+        "ack" => hear_confirmation(mut s, line, node)
         "presence" => {
             let name = node.attribute("name") ?? ""
             s.log.push("$name is ${node.attribute("type") ?? "?"}")
@@ -141,6 +162,15 @@ priv fn Server.take_query(mut s: Server, line: u64, node: wire.Node) {
         "w:m" => [wire.parent_node("media_conn", [
             wire.text_attribute("auth", "word"), wire.text_attribute("ttl", "300"),
         ], [wire.parent_node("host", [wire.text_attribute("hostname", "media.invalid")], [])])]
+        "privacy" => {
+            let hides = if s.lines[line].phone is .Some(at) {
+                s.phones[at].hides_reads
+            } else { false }
+            [wire.parent_node("privacy", [], [wire.parent_node("category", [
+                wire.text_attribute("name", "readreceipts"),
+                wire.text_attribute("value", if hides { "none" } else { "all" }),
+            ], [])])]
+        }
         "passive" | "w:p" | "urn:xmpp:whatsapp:dirty" => []
         _ => {
             s.log.push("? iq $space")

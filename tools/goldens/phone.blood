@@ -13,6 +13,8 @@ priv struct Phone {
     /// The key of that device, and the number that it gets.
     guest: Vec<u8> = []
     devices_count: u16 = 0
+    /// Whether the person told WhatsApp not to tell what they read.
+    hides_reads: bool = false
 }
 
 priv fn new_phone(name: str, number: str, seed: u64) -> Phone {

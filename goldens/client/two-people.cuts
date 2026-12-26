@@ -1,0 +1,23 @@
+account ada 4912340000001
+account bo 4912340000002
+link 1 ada
+link 2 bo
+---
+write 1 bo A1 Hello Bo
+wait 3
+write 2 ada B1 Hello Ada
+wait 3
+react 1 bo B1 👍
+wait 3
+write 1 bo A2 How are you?
+wait 3
+edit 2 ada B1 Changed
+wait 3
+read 2 ada A2
+wait 3
+wait 90
+---
+open 1 bo
+open 2 ada
+chats 1
+chats 2

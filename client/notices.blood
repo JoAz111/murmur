@@ -2,9 +2,6 @@
 /// groups. After `src/handlers` and `src/receipt.rs` in whatsapp-rust v0.9.0.
 namespace client
 
-/// One receipt names no more messages.
-priv const READ_COUNT_MAX: u64 = 256
-
 priv fn take_node(mut c: Client, node: wire.Node) needs {
     sql.Db, std.sys.Random
 } fails { sql.Error } {
@@ -78,6 +75,11 @@ priv fn take_query(mut c: Client, node: wire.Node) needs {
             send_waiting(mut c)?
         }
         .Devices { accounts } => if is_answer { take_devices(mut c, node, accounts)? }
+        .Privacy => take_privacy(mut c, node)?
+        .Reads { reads } => {
+            if is_answer { store.remove_reads(reads)? }
+            send_reads(mut c)?
+        }
         .Settings { names } => take_settings(mut c, node, names)?
         .Share { name, patch, wishes } => take_share(mut c, node, name, patch, wishes)?
         .Bundles { devices } => if is_answer { take_bundles(mut c, node, devices)? }
@@ -132,47 +134,6 @@ priv fn take_receipt(mut c: Client, node: wire.Node) needs {
     }
 }
 
-/// Tells the others and our own devices that everything up to a message was read.
-priv fn tell_read(mut c: Client, chat: wire.Address, until: str) needs { sql.Db } fails {
-    sql.Error
-} {
-    let unread = store.read_until(chat, until)?
-    // Without a connection nobody hears of it. The phone still knows better than we do then.
-    if !c.is_online || unread.is_empty() { return }
-    let is_group = chat.server is .Group
-    let is_hidden = if store.members_of(chat)? is .Some(m) { m.is_hidden } else { true }
-    let to = if is_group { chat } else { store.key_address(chat)? }
-    let authors: Vec<str> = []
-    for u in unread { if !authors.contains(u.author) { authors.push(u.author.clone()) } }
-    for author in authors {
-        let ids: Vec<str> = [u.id.clone() for u in unread if u.author == author]
-        ids.truncate(READ_COUNT_MAX)
-        let receipt = read_receipt(to, ids, c.now)
-        if is_group && wire.parse_address(author) is .Some(who) {
-            let known = address_in(is_hidden, who)?
-            receipt.attributes.push(wire.address_attribute("participant", known))
-        }
-        send(mut c, receipt)
-    }
-}
-
-/// One receipt for several messages: the first is named outside, and the others in a list.
-priv fn read_receipt(to: wire.Address, ids: Vec<str>, now: u64) -> wire.Node {
-    assert !ids.is_empty()
-    assert ids.len() <= READ_COUNT_MAX
-    let nodes: Vec<wire.Node> = []
-    if ids.len() > 1 {
-        nodes.push(wire.parent_node("list", [], [
-            wire.parent_node("item", [wire.text_attribute("id", ids[i])], [])
-            for i in 1..ids.len()
-        ]))
-    }
-    wire.parent_node("receipt", [
-        wire.address_attribute("to", to), wire.text_attribute("type", "read"),
-        wire.text_attribute("id", ids[0]), wire.text_attribute("t", "$now"),
-    ], nodes)
-}
-
 /// Something changed about a person, a group, or our own account.
 priv fn take_notice(mut c: Client, node: wire.Node) needs {
     sql.Db, std.sys.Random
@@ -184,6 +145,7 @@ priv fn take_notice(mut c: Client, node: wire.Node) needs {
         "link_code_companion_reg" => take_typed(mut c, node)
         // Somebody has another device, or one less. The next message asks which.
         "devices" => store.forget_devices(from)?
+        "account_sync" => if node.child("privacy").is_some() { ask_privacy(mut c) }
         "server_sync" => {
             for part in node.children() {
                 let name = part.attribute("name") ?? ""

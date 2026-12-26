@@ -52,6 +52,10 @@ priv enum Topic {
     Members { chat: wire.Address }
     Devices { accounts: Vec<wire.Address> }
     Bundles { devices: Vec<wire.Address> }
+    /// What others may know of us.
+    Privacy
+    /// Whether everything before it was heard, these receipts too.
+    Reads { reads: Vec<store.Read> }
     /// What is new in these collections of settings.
     Settings { names: Vec<str> }
     /// Whether the server takes what we changed.
@@ -84,6 +88,8 @@ pub struct Client {
     priv inbox: wire.Inbox
     /// Whether WhatsApp knows who we are, and we may ask and send.
     priv is_online: bool = false
+    /// Whether WhatsApp told on this connection what others may know of us.
+    priv knows_privacy: bool = false
     /// When to try again to connect.
     priv connect_at: Option<u64> = .None
     priv failures_count: u64 = 0
@@ -223,6 +229,7 @@ priv fn forget_line(mut c: Client) {
     c.handshake = .None
     c.channel = .None
     c.is_online = false
+    c.knows_privacy = false
     c.questions = []
     c.flying = []
 }
@@ -352,6 +359,7 @@ priv fn tick(mut c: Client, now: u64) needs { sql.Db, std.sys.Random } fails { s
     c.flying.retain { f => f.sent_at >= oldest }
     fetch_piece(mut c)?
     ask_settings(mut c)?
+    send_reads(mut c)?
     // Those that never heard where the servers are.
     let is_waiting = c.transfers.view_of().any { t => !t.is_ordered }
     if is_waiting { order_transfers(mut c)? }

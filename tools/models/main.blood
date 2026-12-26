@@ -1,0 +1,57 @@
+/// `blood run models.main` tries every order in which things can happen, and says how many ways it
+/// went through. Each model also has flaws on purpose, which it has to find.
+namespace models
+
+/// More than any of them needs. Reaching it is no proof, and so counts as a failure.
+priv const STATES_COUNT_MAX: u64 = 2_000_000
+
+/// What came out of it, and whether that is good.
+priv fn describe<M: verify.Named<A>, A>(m: M, proof: verify.Proof<A>) -> (bool, str) {
+    match proof {
+        .Proved { stats: .Graph { states, edges, depth, .. } } => {
+            (true, "holds in all $states states, $edges steps, up to $depth deep")
+        }
+        .Violated { id, witness: .Trace { steps, .. }, .. } => {
+            let names = [m.action_name(s) for s in steps]
+            (false, "${id.text()} after: ${std.text.join(names, ", ")}")
+        }
+        .Bounded { states, .. } => (false, "is too large: stopped after $states states")
+        _ => (false, "ended in a way that proves nothing")
+    }
+}
+
+priv fn try_sessions(m: Sessions) -> (bool, str) {
+    let spec = verify.spec<Sessions, Talk, Step>(m)
+    let options = verify.ExploreOptions { name: "sessions", max_states: .Some(STATES_COUNT_MAX) }
+    describe(m, spec.try_explore(options).verdict)
+}
+
+priv fn say(line: str) needs { std.sys.Stdio } {
+    // Without anybody listening, the exit code still tells.
+    let _gone: Option<()> = try { std.sys.Stdio.write_out("$line\n")? }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let is_good = true
+        // Both at once would take minutes.
+        let sizes: [(u8, u64); 2] = [(1, 4), (2, 2)]
+        for (starts_count_max, letters_count_max) in sizes {
+            let m = Sessions { flaw: .None, starts_count_max, letters_count_max }
+            let (is_sound, what) = try_sessions(m)
+            say("sessions, $starts_count_max starts and $letters_count_max letters: $what")
+            is_good = is_good && is_sound
+        }
+        for (flaw, name) in [
+            (Flaw.ForgetsAfterTaking, "forgets after taking"),
+            (.ForgetsAfterWriting, "forgets after writing"),
+            (.KeepsNoArchive, "keeps no archive"),
+        ] {
+            let m = Sessions { flaw, starts_count_max: 1, letters_count_max: 3 }
+            let (is_missed, what) = try_sessions(m)
+            say("sessions that $name: $what")
+            is_good = is_good && !is_missed
+        }
+        if is_good { 0 } else { 1 }
+    }
+}

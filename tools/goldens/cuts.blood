@@ -1,0 +1,57 @@
+/// Breaks a connection at every place where it can break: before each frame, in either direction.
+/// However unlucky the moment, everybody has to end up with the same as without it.
+///
+/// A sample has three parts with `---` between them: what comes before, what is disturbed, and
+/// what to look at afterwards.
+namespace goldens
+
+/// Far more frames than a sample has.
+priv const CUTS_COUNT_MAX: u64 = 1_000
+/// The first two of them talk.
+priv const VICTIMS_COUNT: u64 = 2
+
+priv fn describe_breaks(text: str) -> str needs { std.sys.Clock, std.tasks.Tasks } {
+    let (want, _) = converse(text)
+    let out = want.clone()
+    for victim in 0..VICTIMS_COUNT {
+        let wrong_count: u64 = 0
+        for count in 0..CUTS_COUNT_MAX {
+            let (got, is_cut) = converse(text, .Some((victim, count)))
+            if !is_cut {
+                out.push("${victim + 1} cut at $count places, $wrong_count wrong\n")
+                break
+            }
+            if got == want { continue }
+            wrong_count += 1
+            out.push("${victim + 1} cut after $count frames:\n$got")
+        }
+    }
+    out
+}
+
+/// Counts one frame of the connection that is to break. Returns whether it breaks before it.
+priv fn is_cut_now(mut w: World, at: u64) -> bool {
+    let .Some((victim, count)) = w.cut else { return false }
+    if victim != at { return false }
+    w.cut = if count == 0 { .None } else { .Some((victim, count - 1)) }
+    count == 0
+}
+
+priv fn break_line(mut w: World, wires: Wires, at: u64) {
+    open_line(mut w.server, at)
+    hand(mut w, wires, at, .Closed)
+}
+
+/// Hands over what the server sent one frame at a time. Returns whether there was anything.
+priv fn hand_slowly(mut w: World, wires: Wires, at: u64) -> bool {
+    let frames = std.mem.take(mut w.server.lines[at].sent)
+    let has_any = !frames.is_empty()
+    for bytes in move frames {
+        if is_cut_now(mut w, at) {
+            break_line(mut w, wires, at)
+            break
+        }
+        hand(mut w, wires, at, .Received { bytes })
+    }
+    has_any
+}

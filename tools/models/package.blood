@@ -1,0 +1,11 @@
+/// Tries every order in which things can happen, with our real code.
+Package {
+    name: "models"
+    version: "0.0.1"
+    entry: "models.main"
+    caps: [.Stdio]
+    deps: [
+        Dep { name: "crypt", caps: [] }
+        Dep { name: "verify", source: .Blood, caps: [] }
+    ]
+}

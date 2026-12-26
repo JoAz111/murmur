@@ -1,0 +1,22 @@
+account ada 4912340000001
+account bo 4912340000002
+hide ada
+group 700 open Rowing ada bo
+link 1 ada
+link 2 bo
+link 3 ada
+write 2 ada B1 Nobody told me whether you read this
+write 2 700 G1 In a group everybody can see it
+read 1 bo B1
+read 1 700 G1
+write 1 bo A1 I did
+read 2 ada A1
+offline 1
+write 2 ada B2 And this?
+write 2 ada B3 And that?
+online 1
+wait 2
+offline 1
+read 1 bo B3
+online 1
+wait 3

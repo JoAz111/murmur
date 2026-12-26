@@ -130,6 +130,7 @@ priv fn outside(
 }
 
 /// Receipts go back to whoever wrote the message, and `read` to our own other devices as well.
+/// Those get `read-self` alone.
 priv fn pass_receipt(mut s: Server, line: u64, node: wire.Node) {
     let .Some(to) = node.address("to") else { return }
     let kind = node.attribute("type") ?? ""
@@ -143,10 +144,10 @@ priv fn pass_receipt(mut s: Server, line: u64, node: wire.Node) {
     for other in 0..s.lines.len() {
         if other == line || s.lines[other].phone.is_none() { continue }
         let is_writer = phone_of(s, writer) == s.lines[other].phone
-        let is_ours = s.lines[other].phone == .Some(at) && kind == "read"
+        let is_ours = s.lines[other].phone == .Some(at) && kind.starts_with("read")
         // A receipt for one device, as when it should send again, goes to that one alone.
         let is_meant = kind != "retry" || writer.device == s.lines[other].device
-        if !is_ours && !(is_writer && is_meant) { continue }
+        if !is_ours && (!is_writer || !is_meant || kind == "read-self") { continue }
         let attributes: Vec<wire.Attribute> = [
             wire.text_attribute("id", node.attribute("id") ?? ""),
             wire.text_attribute("t", "$POST_START"),

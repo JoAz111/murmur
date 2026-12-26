@@ -1,0 +1,166 @@
+/// Two devices that write to each other, both of which may start. The server hands their messages
+/// over in any order, and some of them twice. Whatever happens, each message can be read exactly
+/// once. The sessions are our real ones, and go through storage after every step.
+namespace models
+
+priv const SIGNED_ID: u32 = 1
+
+@derive(Eq, Hash)
+priv struct Side {
+    session: Vec<u8>
+    /// How often it started. Each time takes another one-time pre-key of the other side.
+    starts_count: u8 = 0
+    used_keys: Vec<u32> = []
+}
+
+@derive(Eq, Hash)
+priv struct Letter { by: u64, is_introduction: bool, bytes: Vec<u8>, taken_count: u8 = 0 }
+
+@derive(Eq, Hash)
+priv struct Talk {
+    sides: Vec<Side>
+    letters: Vec<Letter> = []
+    /// What went wrong, if anything did.
+    fault: str = ""
+}
+
+@derive(Copy, Eq)
+priv enum Step { Start { side: u64 }, Write { side: u64 }, Take { letter: u64 } }
+
+/// What to break on purpose, to see that the model notices.
+@derive(Copy, Eq)
+priv enum Flaw { None, ForgetsAfterTaking, ForgetsAfterWriting, KeepsNoArchive }
+
+@derive(Copy)
+priv struct Sessions {
+    flaw: Flaw
+    /// How often each side starts.
+    starts_count_max: u8
+    /// How much both of them write together.
+    letters_count_max: u64
+}
+
+/// Keys that nobody else has, and that are the same in every run.
+priv fn key(side: u64, id: u32) -> crypt.PreKey {
+    crypt.PreKey { id, pair: crypt.key_pair(std.crypto.sha256(std.bytes.of_str("$side $id"))) }
+}
+
+priv fn account(side: u64) -> crypt.Account {
+    crypt.Account { identity: key(side, 0).pair, registration: side.to_u32() + 1 }
+}
+
+/// Random enough, and the same for the same past, so that equal states stay equal.
+priv fn random_after(session: crypt.Session, what: str) -> [u8; 32] {
+    let past = session.encode()
+    past.push_bytes(std.bytes.of_str(what))
+    std.crypto.sha256(past)
+}
+
+priv fn start(mut talk: Talk, side: u64) fails { crypt.Failure } {
+    let other = 1 - side
+    let signed = key(other, SIGNED_ID)
+    let one_time = key(other, SIGNED_ID + 1 + talk.sides[side].starts_count.to_u32())
+    let identity = account(other).identity
+    let bundle = crypt.Bundle {
+        identity: identity.public,
+        signed: crypt.PublicPreKey { id: signed.id, public: signed.pair.public },
+        signature: crypt.sign_pre_key(identity, signed, [7; 64]),
+        one_time: .Some(crypt.PublicPreKey { id: one_time.id, public: one_time.pair.public }),
+    }
+    let session = crypt.Session.decode(talk.sides[side].session)?
+    let random = [random_after(session, "base $side"), random_after(session, "ratchet $side")]
+    session.start(account(side), bundle, random)?
+    talk.sides[side].session = session.encode()
+    talk.sides[side].starts_count += 1
+}
+
+priv fn write(m: Sessions, mut talk: Talk, side: u64) fails { crypt.Failure } {
+    let session = crypt.Session.decode(talk.sides[side].session)?
+    let text = "letter ${talk.letters.len()}"
+    let sealed = session.encrypt(std.bytes.of_str(text))?
+    talk.letters.push(Letter {
+        by: side, is_introduction: sealed.is_introduction, bytes: sealed.bytes,
+    })
+    if m.flaw is .ForgetsAfterWriting { return }
+    talk.sides[side].session = session.encode()
+}
+
+priv fn take(m: Sessions, mut talk: Talk, at: u64) fails { crypt.Failure } {
+    let side = 1 - talk.letters[at].by
+    let is_first = talk.letters[at].taken_count == 0
+    talk.letters[at].taken_count += 1
+    let sealed = crypt.Sealed {
+        is_introduction: talk.letters[at].is_introduction, bytes: talk.letters[at].bytes.clone(),
+    }
+    let keys = crypt.OwnKeys {
+        account: account(side), signed: .Some(key(side, SIGNED_ID)),
+    }
+    if crypt.needed_keys(sealed)? is .Some(needed) && needed.one_time is .Some(id) {
+        if !talk.sides[side].used_keys.contains(id) { keys.one_time = .Some(key(side, id)) }
+    }
+    let session = crypt.Session.decode(talk.sides[side].session)?
+    let opened = try session.decrypt(sealed, keys, random_after(session, "turn $side"))
+    let .Ok(open) = move opened else {
+        if is_first { talk.fault = "letter $at cannot be read" }
+        if session.encode() != talk.sides[side].session { talk.fault = "a failure left a trace" }
+        return
+    }
+    if !is_first { talk.fault = "letter $at can be read twice" }
+    let text = "letter $at"
+    if open.plain != std.bytes.of_str(text) { talk.fault = "letter $at is another" }
+    if m.flaw is .ForgetsAfterTaking { return }
+    if m.flaw is .KeepsNoArchive && open.used_pre_key.is_some() {
+        // Only what this letter began, and nothing of what was before.
+        let alone = crypt.Session.new()
+        let _ = alone.decrypt(sealed, keys, random_after(session, "turn $side"))?
+        session = alone
+    }
+    if open.used_pre_key is .Some(id) { talk.sides[side].used_keys.push(id) }
+    talk.sides[side].session = session.encode()
+}
+
+impl verify.Model<Talk, Step> for Sessions {
+    fn init(_m: Self, mut out: Vec<Talk>) {
+        let empty = crypt.Session.new().encode()
+        out.push(Talk { sides: [Side { session: empty.clone() }, Side { session: empty }] })
+    }
+
+    fn actions(m: Self, s: Talk, mut out: Vec<Step>) {
+        if !s.fault.is_empty() { return }
+        for side in 0..s.sides.len() {
+            if s.sides[side].starts_count < m.starts_count_max { out.push(.Start { side }) }
+            let session = (try crypt.Session.decode(s.sides[side].session)).ok()
+            let can_write = if session is .Some(known) { known.can_encrypt() } else { false }
+            if can_write && s.letters.len() < m.letters_count_max { out.push(.Write { side }) }
+        }
+        for letter in 0..s.letters.len() {
+            if s.letters[letter].taken_count < 2 { out.push(.Take { letter }) }
+        }
+    }
+
+    fn step(m: Self, s: Talk, a: Step) -> Option<Talk> {
+        let next = s.clone()
+        let done = try { match a {
+            .Start { side } => start(mut next, side)?
+            .Write { side } => write(m, mut next, side)?
+            .Take { letter } => take(m, mut next, letter)?
+        } }
+        if done is .Err(why) { next.fault = "$why" }
+        .Some(next)
+    }
+
+    fn check(_m: Self, s: Talk, mut broken: Vec<verify.FailureId>) {
+        if s.fault.is_empty() { return }
+        broken.push(verify.FailureId.invariant("sessions", .Custom(s.fault.clone())))
+    }
+}
+
+impl verify.Named<Step> for Sessions {
+    fn action_name(_m: Self, a: Step) -> str {
+        match a {
+            .Start { side } => "$side starts"
+            .Write { side } => "$side writes"
+            .Take { letter } => "letter $letter arrives"
+        }
+    }
+}

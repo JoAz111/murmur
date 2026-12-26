@@ -2,7 +2,7 @@
 Workspace {
     members: [
         "app", "cipher", "client", "core", "crypt", "store", "wire", "tools/check",
-        "tools/goldens", "tools/scenarios",
+        "tools/goldens", "tools/models", "tools/scenarios",
     ]
     grants: [
         Grant { via: ["sql.sqlite", "bsqlite"], caps: [.Clock, .Fs, .Stdio] }

@@ -16,7 +16,8 @@ priv const ENDING: str = ".golden"
 priv fn answer(name: str, text: str) -> str needs { std.sys.Clock, std.tasks.Tasks } fails {
     std.Malformed
 } {
-    if name.ends_with(".chat") { return converse(text) }
+    if name.ends_with(".chat") { return converse(text).0 }
+    if name.ends_with(".cuts") { return describe_breaks(text) }
     if name.ends_with(".chunks") { return describe_received(text)? }
     if name.ends_with(".payloads") { return describe_sent(text)? }
     if name.starts_with("handshake-") { return describe_handshakes(name, text)? }

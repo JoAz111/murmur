@@ -98,7 +98,9 @@ priv fn run(o: Options) -> bool needs {
     std.sys.Stdio.write_out("our rules: ok\n")?
     if o.quick { return true }
     if !blood_passes(["check"])? || !blood_passes(["lint"])? { return false }
-    if !blood_passes(["run", "goldens.main"])? { return false }
+    // Optimized, since both of these go through thousands of ways.
+    if !blood_passes(["run", "goldens.main", "--release"])? { return false }
+    if !blood_passes(["run", "models.main", "--release"])? { return false }
     blood_passes(["run", "scenarios.main"])?
 }
 

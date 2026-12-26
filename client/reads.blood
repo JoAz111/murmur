@@ -1,0 +1,72 @@
+/// Tells others what was read here. The person may have told WhatsApp to keep that to themselves,
+/// and then only their own devices hear of it. After `src/receipt.rs` in whatsapp-rust v0.9.0.
+namespace client
+
+/// One receipt names no more messages.
+priv const READ_COUNT_MAX: u64 = 256
+/// Whether nobody may know what we read.
+priv const HIDES_READS: str = "hides_reads"
+
+/// Everything up to a message was read.
+priv fn tell_read(mut c: Client, chat: wire.Address, until: str) needs { sql.Db } fails {
+    sql.Error
+} {
+    for u in store.read_until(chat, until)? { store.add_read(chat, u.author, u.id)? }
+    send_reads(mut c)?
+}
+
+priv fn ask_privacy(mut c: Client) {
+    let what = wire.parent_node("privacy", [], [])
+    question(mut c, "privacy", "get", whatsapp(), [what], .Privacy)
+}
+
+priv fn take_privacy(mut c: Client, answer: wire.Node) needs { sql.Db } fails { sql.Error } {
+    if answer.child("privacy") is .Some(all) {
+        for category in all.children() {
+            if category.attribute("name") != .Some("readreceipts") { continue }
+            let is_open = category.attribute("value") == .Some("all")
+            store.keep(HIDES_READS, [if is_open { 0 } else { 1 }])?
+        }
+    }
+    c.knows_privacy = true
+    send_reads(mut c)?
+}
+
+/// Sends the oldest receipt. WhatsApp does not say that it got one, so we ask it something right
+/// after it. Its answer means that it heard everything before.
+priv fn send_reads(mut c: Client) needs { sql.Db } fails { sql.Error } {
+    let is_waiting = waits_for(c) { topic => topic is .Reads { .. } }
+    if !c.is_online || !c.knows_privacy || is_waiting { return }
+    let reads = store.load_reads(READ_COUNT_MAX)?
+    if reads.is_empty() { return }
+    let chat = wire.parse_address(reads[0].chat) ?? return store.remove_reads(reads)?
+    let is_group = chat.server is .Group
+    // Without a word from WhatsApp, we rather say too little.
+    let is_hidden = !is_group && store.kept(HIDES_READS)? != .Some([0])
+    let to = if is_group { chat } else { store.key_address(chat)? }
+    let receipt = read_receipt(to, reads, if is_hidden { "read-self" } else { "read" }, c.now)
+    if is_group && wire.parse_address(reads[0].author) is .Some(who) {
+        let by_hidden = if store.members_of(chat)? is .Some(m) { m.is_hidden } else { true }
+        let known = address_in(by_hidden, who)?
+        receipt.attributes.push(wire.address_attribute("participant", known))
+    }
+    send(mut c, receipt)
+    question(mut c, "w:p", "get", whatsapp(), [], .Reads { reads })
+}
+
+/// One receipt for several messages: the first is named outside, and the others in a list.
+priv fn read_receipt(to: wire.Address, reads: Vec<store.Read>, kind: str, now: u64) -> wire.Node {
+    assert !reads.is_empty()
+    assert reads.len() <= READ_COUNT_MAX
+    let nodes: Vec<wire.Node> = []
+    if reads.len() > 1 {
+        nodes.push(wire.parent_node("list", [], [
+            wire.parent_node("item", [wire.text_attribute("id", reads[i].id)], [])
+            for i in 1..reads.len()
+        ]))
+    }
+    wire.parent_node("receipt", [
+        wire.address_attribute("to", to), wire.text_attribute("type", kind),
+        wire.text_attribute("id", reads[0].id), wire.text_attribute("t", "$now"),
+    ], nodes)
+}
