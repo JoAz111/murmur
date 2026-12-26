@@ -15,9 +15,6 @@ priv struct Options {
     light: bool,
 }
 
-priv const NOT_YET: str =
-    "murmur: it cannot connect to WhatsApp yet. Start it with --demo to see invented chats."
-
 /// Waits this long for a key or a click before it asks the outside again.
 priv const IDLE_WAIT_MS: u64 = 40
 
@@ -26,28 +23,54 @@ priv fn look_for(o: Options) -> app.look.Palette needs { std.sys.Process } {
     if o.dark || app.platform.is_dark() { app.look.DARK } else { app.look.LIGHT }
 }
 
+/// Shows the window until it is closed.
+priv fn show(look: app.look.Palette, start: core.chat.Second) needs {
+    app.Outside, std.sys.Clock, std.sys.Random, std.sys.Stdio, ui.WindowHost, ui.desktop.Host
+} {
+    let r = ui.app.Runner.open<ui.app.Main, app.view.Msg>()
+    defer r.close()
+    r.set_idle_wait_ms(IDLE_WAIT_MS)
+    let desk = app.view.Desk { state: core.state.State.start(start), look: look.clone() }
+    // Ends: when the window closes.
+    while app.window.turn(mut desk, mut r) {}
+    if r.has_open_error(ui.app.MAIN) {
+        std.sys.Stdio.eprintln("murmur: the system did not open a window")
+    }
+}
+
 pub fn main() -> u8 {
-    provide { std.sys.Host, ui.WindowHost } {
+    provide {
+        std.sys.Host, std.tasks.PoolTasks, ui.WindowHost, ui.desktop.Host.Live,
+        ui.desktop.CredentialHost.Live, http.DnsLookup, http.ClientFetch(.{}),
+    } {
         let o = try { cli.parse<Options>(std.os.args())? } catch { u => return cli.report(u) }
-        if !o.demo {
-            std.sys.Stdio.eprintln(NOT_YET)
+        let look = look_for(o)
+        if o.demo {
+            let store = app.demo.open(!o.unlinked, std.sys.Clock.now())
+            defer Shared.release_mutex(move store)
+            provide { app.Outside.Demo(store) } {
+                show(look, core.chat.Second(app.demo.START))
+            }
+            return 0
+        }
+        let .Some(folder) = app.platform.data_folder() else {
+            std.sys.Stdio.eprintln("murmur: HOME is not set, so there is no place for your chats")
             return 1
         }
-        let look = look_for(o)
-        let r = ui.app.Runner.open<ui.app.Main, app.view.Msg>()
-        defer r.close()
-        r.set_idle_wait_ms(IDLE_WAIT_MS)
-        let store = app.demo.open(!o.unlinked, std.sys.Clock.now())
-        defer Shared.release_mutex(move store)
-        provide { app.Outside.Demo(store), ui.desktop.Host.Live } {
-            let state = core.state.State.start(core.chat.Second(app.demo.START))
-            let desk = app.view.Desk { state, look }
-            // Ends: when the window closes.
-            while app.window.turn(mut desk, mut r) {}
-        }
-        if r.has_open_error(ui.app.MAIN) {
-            std.sys.Stdio.eprintln("murmur: the system did not open a window")
-            return 2
+        let who = app.outside.read_identity()
+        let wires = app.outside.Wires.new()
+        defer app.outside.Wires.release(move wires)
+        let route = app.outside.whatsapp_route()
+        scope {
+            let engine = fork { app.outside.run(wires, folder, who) }
+            let line = fork { app.outside.hold_line(wires.line, wires.events, route) }
+            let files = fork { app.outside.move_files(wires.files, wires.events, folder) }
+            provide { app.Outside.Real(wires) } { show(look, app.outside.now()) }
+            wires.close()
+            // The engine finishes what it is storing. The others may be waiting for the network.
+            std.tasks.Task.join_ok(move engine)
+            std.tasks.Task.cancel(move line)
+            std.tasks.Task.cancel(move files)
         }
         0
     }

@@ -1,0 +1,165 @@
+/// The thread that owns the client and the database. Everything that happens reaches it as an
+/// event, one after the other, and it hands on what the client wants.
+namespace app.outside
+
+/// An event, and the number of the connection that it comes from.
+pub struct Event { pub number: u64, pub what: client.Event }
+
+/// For an event that has nothing to do with a connection.
+pub const ALWAYS: u64 = 0
+
+/// What joins the threads.
+pub struct Wires {
+    pub events: std.sync.Channel<Event>
+    pub news: std.sync.Channel<core.state.News>
+    pub line: std.sync.Channel<LineOrder>
+    pub files: std.sync.Channel<client.Order>
+    /// Our account to keep, or nothing to forget it.
+    pub secrets: std.sync.Channel<Option<Vec<u8>>>
+    /// Whether it was kept.
+    pub kept: std.sync.Channel<bool>
+}
+
+/// Who we are, as far as the Keychain told.
+pub struct Identity { pub account: Option<wire.Account>, pub is_locked: bool }
+
+priv const EVENTS_COUNT_MAX: u64 = 4_096
+priv const SECOND_NS: u64 = 1_000_000_000
+/// A database that fails so often will not get better.
+priv const FAILURES_COUNT_MAX: u64 = 3
+pub fn Wires.new() -> Wires {
+    Wires {
+        events: std.sync.Channel.new(EVENTS_COUNT_MAX),
+        news: std.sync.Channel.new(EVENTS_COUNT_MAX),
+        line: std.sync.Channel.new(EVENTS_COUNT_MAX),
+        files: std.sync.Channel.new(EVENTS_COUNT_MAX),
+        secrets: std.sync.Channel.new(1),
+        kept: std.sync.Channel.new(1),
+    }
+}
+
+/// Lets every thread come to its end.
+pub fn Wires.close(w: Wires) {
+    w.events.close()
+    w.news.close()
+    w.line.close()
+    w.files.close()
+    w.secrets.close()
+    w.kept.close()
+}
+
+pub fn Wires.release(move w: Wires) {
+    let Wires { events, news, line, files, secrets, kept } = move w
+    events.release()
+    news.release()
+    line.release()
+    files.release()
+    secrets.release()
+    kept.release()
+}
+
+/// Works until the window is gone.
+pub fn run(w: Wires, folder: str, start: Identity) needs {
+    std.sys.Fs, std.sys.Clock, std.sys.Random
+} {
+    let path = std.path.join(folder, "murmur.db")
+    let who = start.clone()
+    for _ in 0..FAILURES_COUNT_MAX {
+        let served: Option<()> = try {
+            // Nobody else on this computer may read it.
+            if !std.sys.Fs.exists(folder)? { std.sys.Fs.create_dir_mode(folder, 0o700)? }
+            provide { sql.sqlite.Open(path, .{}) } {
+                // A key that was used must stay used, even when the power goes.
+                sql.sqlite.Sqlite.pragma_exec("synchronous = FULL")?
+                sql.migrate(store.migrations())?
+                serve(w, mut who)?
+            }
+        }
+        if served.is_some() { return }
+        // The client is not worth anything any more, and neither is its connection.
+        let _ = w.line.send(.Disconnect)
+    }
+    stop(w, .NoStorage)
+}
+
+priv fn stop(w: Wires, why: core.state.StopReason) {
+    let _ = w.news.send(.Connection { connection: .Stopped { why } })
+}
+
+priv fn now_seconds() -> u64 needs { std.sys.Clock } {
+    (std.num.max(std.sys.Clock.wall().ns, 0).to_u64()) / SECOND_NS
+}
+
+pub fn now() -> core.chat.Second needs { std.sys.Clock } { store.to_second(now_seconds()) }
+
+/// Returns when the window is gone.
+priv fn serve(w: Wires, mut who: Identity) needs {
+    sql.Db, std.sys.Clock, std.sys.Random
+} fails { sql.Error } {
+    let c = client.open(now_seconds(), who.account)?
+    // Without the Keychain we do not know whether a phone is linked, so we must not say that none
+    // is. The chats are still there to read.
+    if who.is_locked {
+        c.news = []
+        stop(w, .NoKeychain)
+    }
+    let number: u64 = ALWAYS
+    let ticked_at: u64 = 0
+    // Ends: the window closes the channel.
+    loop {
+        carry(mut c, w, mut who, mut number)?
+        let now = now_seconds()
+        if now != ticked_at {
+            ticked_at = now
+            c.take(.Tick { now })?
+            c.news.push(.Clock { now: store.to_second(now) })
+            carry(mut c, w, mut who, mut number)?
+        }
+        match w.events.recv_timeout(SECOND_NS) {
+            .Ok(event) => {
+                let is_late = event.number != ALWAYS && event.number != number
+                if !is_late { c.take(event.what)? }
+            }
+            .Err(.Timeout) => {}
+            .Err(.Closed) => return
+        }
+    }
+}
+
+/// Hands on what the client wants, now that all of it is stored.
+priv fn carry(mut c: client.Client, w: Wires, mut who: Identity, mut number: u64) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    // Once the window is gone, the channels are closed, and nobody needs any of this.
+    for order in move std.mem.take(mut c.orders) {
+        match order {
+            .KeepAccount { bytes } => {
+                let _ = w.secrets.send(.Some(bytes.clone()))
+                // Without an answer the window is gone. The phone has not heard from us yet, so
+                // nobody counts us as linked.
+                let is_kept = (try w.kept.recv()).ok() ?? return
+                if !is_kept {
+                    c.news = []
+                    c.take(.AccountLost)?
+                    break
+                }
+                who.account = wire.decode_account(bytes)
+            }
+            .ForgetAccount => {
+                who.account = .None
+                let _ = w.secrets.send(.None)
+            }
+            .Connect => {
+                number += 1
+                let _ = w.line.send(.Connect { number })
+            }
+            .Disconnect => {
+                number += 1
+                let _ = w.line.send(.Disconnect)
+            }
+            .Send { bytes } => { let _ = w.line.send(.Send { bytes: bytes.clone() }) }
+            .Download { .. } | .Upload { .. } => { let _ = w.files.send(order.clone()) }
+        }
+    }
+    for news in move std.mem.take(mut c.news) { let _ = w.news.send(news) }
+}

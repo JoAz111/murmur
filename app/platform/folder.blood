@@ -1,0 +1,12 @@
+/// Where this computer keeps the data of a program.
+namespace app.platform
+
+/// The folder for our database and files, or nothing if the system does not say where the person's
+/// own folder is.
+pub fn data_folder() -> Option<str> needs { std.sys.Env } {
+    let home = std.sys.home_dir()?
+    match std.os.target() {
+        .MacOs => .Some(std.path.join(home, "Library/Application Support/Murmur"))
+        _ => .Some(std.path.join(std.sys.config_dir()?, "murmur"))
+    }
+}

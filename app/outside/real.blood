@@ -1,0 +1,52 @@
+/// The outside, for real: hands wishes to the engine, and brings back what it says. The Keychain is
+/// here too, since Blood only lets the thread of the window use it.
+namespace app.outside
+
+/// How much the window takes in at once.
+priv const NEWS_COUNT_MAX: u64 = 512
+priv const SERVICE: str = "Murmur"
+priv const ACCOUNT: str = "WhatsApp account"
+
+/// Our account, if a phone was linked before.
+pub fn read_identity() -> Identity needs { ui.desktop.CredentialHost } {
+    match try ui.desktop.CredentialHost.get(SERVICE, ACCOUNT) {
+        .Ok(bytes) => Identity { account: wire.decode_account(bytes), is_locked: false }
+        .Err(.NotFound) => Identity { account: .None, is_locked: false }
+        .Err(_) => Identity { account: .None, is_locked: true }
+    }
+}
+
+/// Keeps our account, or forgets it. If the old one stays, WhatsApp refuses it the next time, and
+/// we come back here.
+priv fn keep_secret(wires: Wires, secret: Option<Vec<u8>>) needs {
+    std.sys.Stdio, ui.desktop.CredentialHost
+} {
+    let .Some(bytes) = secret else {
+        match try ui.desktop.CredentialHost.delete(SERVICE, ACCOUNT) {
+            .Ok(_) | .Err(.NotFound) => {}
+            .Err(why) => std.sys.Stdio.eprintln("murmur: the old account stays in Keychain: $why")
+        }
+        return
+    }
+    let kept = try ui.desktop.CredentialHost.set(SERVICE, ACCOUNT, bytes)
+    let _ = wires.kept.send(kept is .Ok(_))
+}
+
+pub layer app.Outside.Real(wires: Wires): app.Outside needs {
+    std.sys.Stdio, ui.desktop.CredentialHost
+} {
+    fn ask(move effect: core.state.Effect, now_ns: u64) {
+        let _ = now_ns
+        let _ = wires.events.send(Event { number: ALWAYS, what: .Asked { effect } })
+    }
+    fn collect(now_ns: u64) -> Vec<core.state.News> {
+        let _ = now_ns
+        if wires.secrets.try_recv() is .Ok(secret) { keep_secret(wires, secret) }
+        let out: Vec<core.state.News> = []
+        for _ in 0..NEWS_COUNT_MAX {
+            let .Ok(news) = wires.news.try_recv() else { break }
+            out.push(news)
+        }
+        out
+    }
+}

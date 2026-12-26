@@ -1,0 +1,115 @@
+/// The line to WhatsApp: a WebSocket that carries whatever the client says, and knows nothing of
+/// what that means. After `transports/tokio-transport` in whatsapp-rust v0.9.0.
+namespace app.outside
+
+/// Where to call. A server on this computer is only for trying things out, and has no certificate.
+pub struct Route { pub addresses: Vec<str>, pub is_local: bool = false }
+
+/// WhatsApp Web tries the usual port first, and this other one where that is closed.
+pub fn whatsapp_route() -> Route {
+    Route {
+        addresses: ["wss://web.whatsapp.com/ws/chat", "wss://web.whatsapp.com:5222/ws/chat"],
+    }
+}
+
+pub const ORIGIN: str = "https://web.whatsapp.com"
+/// How long we listen before we look whether there is something to say.
+priv const LISTEN_MS: u64 = 25
+priv const SEND_MS_MAX: u64 = 15_000
+priv const DIAL_MS_MAX: u64 = 10_000
+priv const GOODBYE_MS_MAX: u64 = 500
+/// Three bytes count the length of a frame, and one more for those three.
+priv const CHUNK_BYTES_MAX: u64 = 1 << 24
+priv const MILLISECOND: u64 = 1_000_000
+
+/// What the engine wants from the line. Each connection has a number, and what came over an earlier
+/// one is of no use any more.
+pub enum LineOrder {
+    Connect { number: u64 }
+    Send { bytes: Vec<u8> }
+    Disconnect
+}
+
+bundle Internet = {
+    std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup,
+}
+
+/// Works until there will be no more orders.
+pub fn hold_line(
+    orders: std.sync.Channel<LineOrder>,
+    events: std.sync.Channel<Event>,
+    route: Route,
+) needs { Internet } {
+    // Ends: the engine closes the channel when the window is gone.
+    while (try orders.recv()).ok() is .Some(order) {
+        // Whatever was meant for a connection that broke has nowhere to go.
+        let .Connect { number } = order else { continue }
+        let .Some(line) = dial(route) else {
+            let _ = events.send(Event { number, what: .Closed })
+            continue
+        }
+        let _ = events.send(Event { number, what: .Connected })
+        if talk(move line, number, orders, events) {
+            let _ = events.send(Event { number, what: .Closed })
+        }
+    }
+}
+
+priv fn dial(route: Route) -> Option<http.WsConn> needs { Internet } {
+    let config = http.WsDialConfig {
+        connect_timeout_ms: DIAL_MS_MAX,
+        allow_insecure: route.is_local, allow_private_ips: route.is_local,
+        client: http.WsClientConfig {
+            max_frame_bytes: CHUNK_BYTES_MAX, max_message_bytes: CHUNK_BYTES_MAX,
+        },
+    }
+    for address in route.addresses {
+        let line = try http.WsConn.connect(address, [("Origin", ORIGIN)], .None, config)
+        if move line is .Ok(there) { return .Some(there) }
+    }
+    .None
+}
+
+/// Carries bytes both ways. Returns whether the line broke, and not because we wanted that.
+priv fn talk(
+    move line: http.WsConn,
+    number: u64,
+    orders: std.sync.Channel<LineOrder>,
+    events: std.sync.Channel<Event>,
+) -> bool needs { Internet } {
+    // Ends: the line breaks, or the engine hangs up. It does when it hears nothing for long.
+    loop {
+        // Ends: the channel holds only so many.
+        while orders.try_recv() is .Ok(order) {
+            let is_sent = match order {
+                .Send { bytes } => {
+                    let until = std.sys.Clock.now() + SEND_MS_MAX * MILLISECOND
+                    (try line.send_binary(bytes, until)) is .Ok(_)
+                }
+                .Connect { .. } | .Disconnect => {
+                    http.WsConn.close(move line, http.WsClose.normal(), GOODBYE_MS_MAX)
+                    return false
+                }
+            }
+            if !is_sent {
+                http.WsConn.abort(move line)
+                return true
+            }
+        }
+        let heard = try line.next_event(std.sys.Clock.now() + LISTEN_MS * MILLISECOND)
+        match move heard {
+            .Ok(.Some(.Message(.Binary(bytes)))) => {
+                let _ = events.send(Event { number, what: .Received { bytes } })
+            }
+            .Ok(.Some(.Closed(_))) | .Ok(.None) => {
+                http.WsConn.abort(move line)
+                return true
+            }
+            .Ok(.Some(_)) | .Err(.Transport(.Timeout {})) => {}
+            .Err(_) => {
+                http.WsConn.abort(move line)
+                return true
+            }
+        }
+    }
+}

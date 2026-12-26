@@ -4,6 +4,11 @@ Workspace {
         "app", "cipher", "client", "core", "crypt", "store", "wire", "tools/check",
         "tools/goldens", "tools/scenarios",
     ]
-    grants: [Grant { via: ["sql.sqlite", "bsqlite"], caps: [.Clock, .Fs, .Stdio] }]
+    grants: [
+        Grant { via: ["sql.sqlite", "bsqlite"], caps: [.Clock, .Fs, .Stdio] }
+        Grant { via: ["http", "schedule"], caps: [.Clock] }
+        Grant { via: ["http", "tls"], caps: [.Fs] }
+        Grant { via: ["http", "tls.io"], caps: [.Fs, .Net] }
+    ]
     toolchain: "0.0.23"
 }

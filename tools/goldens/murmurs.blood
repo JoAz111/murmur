@@ -30,7 +30,7 @@ priv fn live(
 ) needs { std.sys.Clock } {
     let done = try { provide { sql.sqlite.Memory, Seeded(seed) } {
         sql.migrate(store.migrations())?
-        let c = client.open(POST_START, server_keys().root.public)?
+        let c = client.open(POST_START, .None, server_keys().root.public)?
         // Ends: the channel is closed after the last step.
         while (try events.recv()).ok() is .Some(event) {
             c.take(event)?
@@ -138,6 +138,8 @@ priv fn settle(mut w: World, wires: Wires) {
 
 priv fn obey(mut w: World, wires: Wires, at: u64, move order: client.Order) {
     match move order {
+        .KeepAccount { bytes } => assert wire.decode_account(bytes) is .Some(_)
+        .ForgetAccount => {}
         .Connect => if w.has_network[at] {
             open_line(mut w.server, at)
             hand(mut w, wires, at, .Connected)
@@ -152,13 +154,13 @@ priv fn obey(mut w: World, wires: Wires, at: u64, move order: client.Order) {
             w.files.push((file.path.clone(), sealed))
             hand(mut w, wires, at, .Uploaded { transfer, file })
         }
-        .Download { transfer, file, .. } => {
+        .Download { transfer, file, name, .. } => {
             let sealed: Vec<u8> = []
             for f in w.files { if f.0 == file.path { sealed = f.1.clone() } }
             let opened = try file.unlock(sealed)
             match move opened {
                 .Ok(plain) => {
-                    let path = std.text.from_utf8_lossy(plain)
+                    let path = "$name with ${std.text.from_utf8_lossy(plain)}"
                     hand(mut w, wires, at, .Downloaded { transfer, path })
                 }
                 .Err(_) => hand(mut w, wires, at, .TransferFailed { transfer })

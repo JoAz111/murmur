@@ -3,6 +3,7 @@
 namespace client
 
 priv const TRANSFERS_COUNT_MAX: u64 = 64
+priv const NAME_BYTES_MAX: u64 = 120
 
 /// Whether a message has to wait for its file. If so, that is on its way to the server now.
 priv fn needs_upload(mut c: Client, parcel: store.Parcel) -> bool needs { sql.Db } fails {
@@ -41,7 +42,8 @@ priv fn order_transfers(mut c: Client) needs { sql.Db } fails { sql.Error } {
         let .Some(file) = store.attachment_of(t.chat, t.id)? else { continue }
         if !t.is_upload {
             let locked = file.locked.clone()
-            c.orders.push(.Download { transfer: t, file: locked, hosts: hosts.clone() })
+            let name = file_name(file)
+            c.orders.push(.Download { transfer: t, file: locked, name, hosts: hosts.clone() })
             continue
         }
         let .Some(message) = store.message_of(t.chat, t.id)? else { continue }
@@ -49,6 +51,29 @@ priv fn order_transfers(mut c: Client) needs { sql.Db } fails { sql.Error } {
         let .Here { path } = shown.state else { continue }
         let kind = file.locked.kind
         c.orders.push(.Upload { transfer: t, path: path.clone(), kind, hosts: hosts.clone() })
+    }
+}
+
+/// What a file is called here. The sender chose its name, so nothing in it may lead elsewhere.
+priv fn file_name(file: wire.Attachment) -> str {
+    let out = ""
+    for part in file.name.chars() {
+        // A dot at the start would hide the file, or lead to the folder above.
+        let is_dot = part == '.' && out.is_empty()
+        let is_sign = part < ' ' || part == '\u{7f}'
+        let is_path = part == '/' || part == '\\' || part == ':'
+        let is_safe = !is_dot && !is_sign && !is_path
+        if is_safe && out.len() < NAME_BYTES_MAX { out.push_char(part) }
+    }
+    let name = out.trim().clone()
+    if !name.is_empty() { return name }
+    match file.locked.kind {
+        .Photo => "photo.jpg"
+        .Video | .Gif => "video.mp4"
+        .Voice => "voice.ogg"
+        .Audio => "audio.m4a"
+        .Sticker => "sticker.webp"
+        .Document | .History | .Settings => "document"
     }
 }
 

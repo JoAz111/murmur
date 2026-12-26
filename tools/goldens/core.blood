@@ -216,7 +216,7 @@ priv fn show_connection(connection: core.state.Connection) -> str {
         .AskingForCode => "  asking for a code\n"
         .Linking { code } => "  code $code\n"
         .LinkFailed { why } => "  linking failed: ${why.name()}\n"
-        .Starting | .Connecting | .Online | .Offline => ""
+        .Starting | .Connecting | .Online | .Offline | .Stopped { .. } => ""
     }
 }
 

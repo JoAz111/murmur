@@ -1,0 +1,98 @@
+/// Moves files between this computer and WhatsApp's media servers. After `src/{download,upload}.rs`
+/// in whatsapp-rust v0.9.0.
+namespace app.outside
+
+/// A file is in memory twice while it moves, so there has to be an end to it.
+pub const TRANSFER_BYTES_MAX: u64 = 256 << 20
+/// Encrypted, a file is a little longer.
+priv const SEAL_BYTES_MAX: u64 = 64
+priv const ANSWER_BYTES_MAX: u64 = 64 << 10
+priv const PATIENCE: http.ClientTimeout = http.ClientTimeout {
+    connect_ms: 10_000, headers_ms: 60_000, idle_ms: 30_000, total_ms: 900_000,
+}
+
+/// What a media server says once it has a file.
+@derive(std.Json)
+priv struct Stored { direct_path: str }
+
+/// Works until there will be no more orders.
+pub fn move_files(
+    orders: std.sync.Channel<client.Order>,
+    events: std.sync.Channel<Event>,
+    folder: str,
+) needs { std.sys.Fs, std.sys.Random, http.Client } {
+    // Ends: the engine closes the channel when the window is gone.
+    while (try orders.recv()).ok() is .Some(order) {
+        let what: client.Event = match order {
+            .Download { transfer, file, name, hosts } => {
+                let got: Option<str> = try fetch(file, hosts, std.path.join(folder, "files"), name)
+                match got {
+                    .Some(path) => .Downloaded { transfer: transfer.clone(), path }
+                    .None => .TransferFailed { transfer: transfer.clone() }
+                }
+            }
+            .Upload { transfer, path, kind, hosts } => {
+                let given: Option<wire.Locked> = try give(path, kind, hosts)
+                match given {
+                    .Some(file) => .Uploaded { transfer: transfer.clone(), file }
+                    .None => .TransferFailed { transfer: transfer.clone() }
+                }
+            }
+            _ => continue
+        }
+        let _ = events.send(Event { number: ALWAYS, what })
+    }
+}
+
+/// No media server has the file, or takes it.
+@derive(Copy, Eq, Show)
+priv struct NoServer {}
+
+/// Each file gets a folder of its own, so that two of the same name can both be here.
+priv fn fetch(file: wire.Locked, hosts: wire.MediaHosts, folder: str, name: str) -> str needs {
+    std.sys.Fs, http.Client
+} fails { NoServer, wire.FileFault, std.sys.IoError } {
+    if file.size > TRANSFER_BYTES_MAX { fail NoServer {} }
+    let own = std.path.join(folder, std.enc.hex_str(file.sealed_hash[0..16]))
+    let path = std.path.join(own, name)
+    if std.sys.Fs.exists(path)? { return path }
+    for host in hosts.names {
+        let url = file.download_url(host) ?? fail NoServer {}
+        let request = http.ClientRequest.get(url).with_timeout(PATIENCE)
+            .with_max_response_bytes(TRANSFER_BYTES_MAX + SEAL_BYTES_MAX)
+        let .Ok(answer) = try http.Client.execute(request) else { continue }
+        if !answer.is_ok() { continue }
+        let plain = file.unlock(answer.body)?
+        std.sys.Fs.make_dir_all(own)?
+        std.sys.Fs.write_atomic(path, plain)?
+        return path
+    }
+    fail NoServer {}
+}
+
+/// Encrypts a file, and gives it to the first server that takes it.
+priv fn give(path: str, kind: wire.FileKind, hosts: wire.MediaHosts) -> wire.Locked needs {
+    std.sys.Fs, std.sys.Random, http.Client
+} fails { NoServer, std.sys.IoError, std.os.Errno } {
+    if std.sys.Fs.stat(path)?.len > TRANSFER_BYTES_MAX { fail NoServer {} }
+    let key: [u8; 32] = [0; 32]
+    let count = std.slice.copy_bytes(mut key, std.sys.Random.bytes(32)?)
+    assert count == key.len
+    let (file, sealed) = wire.lock_file(kind, key, std.sys.Fs.read(path)?)
+    for host in hosts.names {
+        let request = http.ClientRequest.post(file.upload_url(hosts, host))
+            .with_bytes_body(sealed.clone()).with_timeout(PATIENCE)
+            .with_max_response_bytes(ANSWER_BYTES_MAX)
+        let stored: Option<Stored> = try {
+            let ready = request.with_header("Origin", ORIGIN)?
+                .with_header("Content-Type", "application/octet-stream")?
+            http.Client.execute(ready)?.filter_status_ok()?.json<Stored>()?
+        }
+        let .Some(answer) = stored else { continue }
+        file.path = answer.direct_path.clone()
+        // A path that we could not fetch from is of no use to the others either.
+        if file.download_url(host).is_some() { return file }
+        file.path = ""
+    }
+    fail NoServer {}
+}

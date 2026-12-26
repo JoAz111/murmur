@@ -101,7 +101,7 @@ priv fn take_pairing(mut c: Client, request: wire.Node) needs {
     match move paired {
         .Ok((answer, account)) => {
             store.clear()?
-            store.keep(ACCOUNT_NAME, account.encode())?
+            c.orders.push(.KeepAccount { bytes: account.encode() })
             store.set_us(account.address)?
             if account.hidden is .Some(hidden) { store.learn_pair(account.address, hidden)? }
             c.account = .Some(account)
@@ -127,7 +127,7 @@ priv fn take_success(mut c: Client, node: wire.Node) needs { sql.Db, std.sys.Ran
         account.hidden = .Some(wire.Address { device: account.address.device, ..hidden })
     }
     if account.logins_count < wire.LOGINS_MAX { account.logins_count += 1 }
-    store.keep(ACCOUNT_NAME, account.encode())?
+    store.keep(LOGINS_COUNT, std.bytes.of_str("${account.logins_count}"))?
     c.account = .Some(account)
     c.is_online = true
     c.failures_count = 0
@@ -169,9 +169,18 @@ priv fn take_end(mut c: Client, node: wire.Node) needs { sql.Db } fails { sql.Er
 priv fn forget_account(mut c: Client) needs { sql.Db } fails { sql.Error } {
     store.clear()?
     c.account = .None
+    c.orders.push(.ForgetAccount)
     drop_line(mut c)
     tell(mut c, .Connection { connection: .Unlinked })
     tell(mut c, .Chats { chats: [] })
+}
+
+/// We were linked a moment ago, but nothing here can hold on to that.
+priv fn lose_account(mut c: Client) needs { sql.Db } fails { sql.Error } {
+    store.clear()?
+    c.account = .None
+    fail_linking(mut c, .NoKeychain)
+    assert !c.is_online
 }
 
 priv fn take_key_count(mut c: Client, answer: wire.Node) needs {

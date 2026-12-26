@@ -1,7 +1,7 @@
 # Architecture
 
-Draft 2, 26 December 2026. So far there is the check, the goldens, AES and signatures
-in `cipher`, pairs of keys in `crypt`, frames, addresses and nodes in `wire`, and the state in `core`.
+Draft 3, 26 December 2026. Everything below exists apart from `call`. Nothing has met the real
+WhatsApp yet.
 
 ## Goals
 
@@ -26,9 +26,11 @@ as we learn. Only the total is a goal.
 |---|---|---|
 | `wire` | Handshake, binary message format, the Protobuf messages we use, pairing | 4,000 |
 | `crypt`, `cipher` | Signal sessions and groups, signatures, media and settings encryption | 4,000 |
-| `core` | Chats, sending, receipts, retries, history, search. Decides, does no I/O | 6,000 |
+| `core` | What the window shows, and what it may ask for. Decides, does no I/O | 2,000 |
+| `client` | Logging in, sending, receipts, retries, groups, files, history. No network | 3,000 |
+| `store` | The database: keys, people, chats, messages, what waits to leave | 1,500 |
 | `call` | Call signals, relay, encrypted audio and video, the voice codec | 7,500 |
-| `app` | The window, storage, network, and `app/platform` for the system's parts | 8,500 |
+| `app` | The window, the threads, the network, and `app/platform` for the system's parts | 8,000 |
 | | | **30,000** |
 
 `call` is the likeliest to break the budget. The same parts take about 25,000 lines in
@@ -37,29 +39,46 @@ whatsapp-rust, before anything is left out.
 ## Shape
 
 As in Lubdub and Atrium: the state asks with an `Effect` and hears back with `News`. `core`, `wire`,
-`crypt`, `cipher` and `call` never touch the network, the disk or the clock, so recorded data can test them.
-
-Where things go. Only what is marked with a star exists; the rest appears with its first code.
+`crypt`, `cipher` and `call` never touch the network, the disk or the clock, so recorded data can
+test them. `client` gets its database, time and randomness handed in, so several of them can talk to
+each other in one sample.
 
 ```
 app/              opens the window, joins everything together
-  view/           what is drawn: chat list, conversation, search, settings, call
-  outside/        network, storage and media files, and the invented WhatsApp for demos
-  platform/       the Mac's own parts: microphone, camera, video, notifications, keychain
-core/ *           chats and messages, the state, its Effects and its News
-call/             signals, relay, sound, video
-  voice/          the voice codec
-wire/ *           frames *, addresses *, nodes *, handshake, pairing
+  view/           what is drawn: chat list, conversation, search, linking
+  outside/        the threads: the engine with client and database, the line, and files
+  demo/           the invented WhatsApp behind --demo and the scenarios
+  platform/       each system's own parts
+client/           login, sending, receiving, asking, files, presence
+store/            the tables, and what is read from and written to them
+core/             chats and messages, the state, its Effects and its News
+call/             signals, relay, sound, video. Not there yet
+wire/             frames, addresses, nodes, handshake, pairing, what messages say
   proto/          the Protobuf messages we use
-crypt/ *          keys *, sessions, groups, media, settings
-cipher/ *         AES in CBC mode, Signal's signatures: what Blood lacks
-goldens/ *        samples and their known answers, a folder for each package
+crypt/            keys, sessions, groups
+cipher/           AES in CBC mode, Signal's signatures: what Blood lacks
+goldens/          samples and their known answers, a folder for each package
 tools/
-  check/ *        our rules and the budget
-  goldens/ *      compares the samples
+  check/          our rules and the budget
+  goldens/        compares the samples, with an invented WhatsApp for `client`
   scenarios/      drives the real window off screen
-docs/ *           this file
+docs/             this file
 ```
+
+## The threads
+
+| Thread | Owns | Waits for |
+|---|---|---|
+| Window | The state, what is drawn, the Keychain | The person, and news |
+| Engine | `Client` and the database | Events, one after the other |
+| Line | The WebSocket | Orders from the engine, and WhatsApp |
+| Files | Nothing | Orders to fetch or give away a file |
+
+- The engine takes each event in one transaction, and hands on the orders only after it was stored.
+- Connections have numbers. What came over an earlier one is dropped.
+- Our account lives in the Keychain and nowhere else. The engine waits until it is kept before it
+  tells the phone that we are linked. Messages and sessions are in a database that only the person
+  can read. It is not encrypted.
 
 What may use what. `package.blood` holds everyone to it.
 
@@ -70,6 +89,8 @@ What may use what. `package.blood` holds everyone to it.
 | `wire` | `crypt` |
 | `call` | `wire`, `crypt` |
 | `core` | `wire`, `crypt`, `call` |
+| `store` | `core`, `wire`, `crypt` |
+| `client` | `store`, `core`, `wire`, `crypt` |
 | `app` | all of them, and the system |
 
 ## The seams

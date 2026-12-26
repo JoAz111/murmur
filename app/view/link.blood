@@ -12,6 +12,7 @@ priv fn advice(why: core.state.LinkFailure) -> str {
         .BadNumber => "This number is not complete. Start with + and the country code."
         .Expired => "The code was not typed in time. Get a new one."
         .Refused => "WhatsApp refused. Wait a few minutes, and then get a new code."
+        .NoKeychain => "Murmur could not save the link in your Keychain. Unlock it, and try again."
         .NoNetwork => "WhatsApp could not be reached. Check your connection, and try again."
     }
 }

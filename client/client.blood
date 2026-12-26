@@ -19,11 +19,16 @@ pub struct Transfer {
 /// What the network should do next, in this order.
 @derive(Eq)
 pub enum Order {
+    /// Put our account where secrets are safe, before anything after this. If that is not possible,
+    /// forget the other orders and say `AccountLost`.
+    KeepAccount { bytes: Vec<u8> }
+    ForgetAccount
     Connect
     Disconnect
     Send { bytes: Vec<u8> }
     /// Get a file from a media server. `Downloaded` or `TransferFailed` tells how that went.
-    Download { transfer: Transfer, file: wire.Locked, hosts: wire.MediaHosts }
+    /// `name` is safe as the name of a file here.
+    Download { transfer: Transfer, file: wire.Locked, name: str, hosts: wire.MediaHosts }
     /// Encrypt the file at `path`, and give it to a media server.
     Upload { transfer: Transfer, path: str, kind: wire.FileKind, hosts: wire.MediaHosts }
 }
@@ -96,16 +101,24 @@ priv const PING_SECONDS: u64 = 25
 /// Without a word for so long, the connection is dead.
 priv const SILENCE_SECONDS_MAX: u64 = 70
 priv const WAIT_SECONDS_MAX: u64 = 300
-priv const ACCOUNT_NAME: str = "account"
+priv const LOGINS_COUNT: str = "logins_count"
 
-/// A client with what storage knows. `now` is in seconds since 1970, and `root` is whose word we
-/// take for who the server is. Only an invented WhatsApp has another one.
-pub fn open(now: u64, root: [u8; 32] = wire.WHATSAPP_ROOT) -> Client needs { sql.Db } fails {
-    sql.Error
-} {
+/// A client with what storage knows. `now` is in seconds since 1970, `account` is what
+/// `KeepAccount` gave away, and `root` is whose word we take for who the server is. Only an
+/// invented WhatsApp has another one.
+pub fn open(
+    now: u64,
+    account: Option<wire.Account>,
+    root: [u8; 32] = wire.WHATSAPP_ROOT,
+) -> Client needs { sql.Db } fails { sql.Error } {
     let c = Client { now, root, inbox: wire.Inbox.new() }
-    if store.kept(ACCOUNT_NAME)? is .Some(bytes) { c.account = wire.decode_account(bytes) }
-    if c.account.is_some() { connect(mut c) } else {
+    if account is .Some(ours) {
+        let count = std.text.from_utf8_lossy(store.kept(LOGINS_COUNT)? ?? [])
+        let logins_count = std.num.min(std.num.parse_u64(count) ?? 0, wire.LOGINS_MAX.to_u64())
+        c.account = .Some(wire.Account { logins_count: logins_count.to_u32(), ..ours.clone() })
+        store.set_us(ours.address)?
+        connect(mut c)
+    } else {
         tell(mut c, .Connection { connection: .Unlinked })
     }
     assert !c.is_online
@@ -138,6 +151,8 @@ pub enum Event {
     /// A media server has our file.
     Uploaded { transfer: Transfer, file: wire.Locked }
     TransferFailed { transfer: Transfer }
+    /// There was no safe place for our account.
+    AccountLost
     /// The window wants something.
     Asked { effect: core.state.Effect }
 }
@@ -157,6 +172,7 @@ pub fn Client.take(mut c: Client, move event: Event) needs { sql.Db, std.sys.Ran
                 .Downloaded { transfer, path } => take_file(mut c, transfer, path)?
                 .Uploaded { transfer, file } => take_upload(mut c, transfer, file)?
                 .TransferFailed { transfer } => fail_transfer(mut c, transfer)?
+                .AccountLost => lose_account(mut c)?
                 .Asked { effect } => take_effect(mut c, effect)?
             }
         }
