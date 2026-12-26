@@ -69,10 +69,8 @@ pub enum Msg {
     ClearFiles
     /// Leaves the account, and deletes everything here.
     Unlink
-    /// Asks for a code to link with, for this phone number.
-    Link { phone: str }
-    /// Back from the code, or from a failure, to the phone number.
-    StopLinking
+    /// Asks for a picture that the phone can scan.
+    Link
 }
 
 /// Which messages of a chat are asked for.
@@ -116,8 +114,7 @@ pub enum Effect {
     Measure
     ClearFiles
     Unlink
-    Link { phone: str }
-    StopLinking
+    Link
 }
 
 /// Where we stand with WhatsApp.
@@ -126,10 +123,10 @@ pub enum Connection {
     Starting
     /// No account yet, or our account was unlinked on the phone.
     Unlinked
-    /// We asked for a code. The state says this itself, the outside never does.
-    AskingForCode
-    /// To be typed on the phone.
-    Linking { code: str }
+    /// We asked for a picture. The state says this itself, the outside never does.
+    Asking
+    /// The text of a picture, to be scanned with the phone. A new one comes before it gets too old.
+    Scanning { text: str }
     LinkFailed { why: LinkFailure }
     Connecting
     Online
@@ -148,11 +145,11 @@ pub enum StopReason {
 
 /// Whether a phone has yet to be linked, so that there is nothing else to show.
 pub fn Connection.needs_phone(connection: Connection) -> bool {
-    connection is .Unlinked | .AskingForCode | .Linking { .. } | .LinkFailed { .. }
+    connection is .Unlinked | .Asking | .Scanning { .. } | .LinkFailed { .. }
 }
 
 @derive(Copy, Eq, Show, std.Name)
-pub enum LinkFailure { BadNumber, Expired, Refused, NoNetwork, NoKeychain }
+pub enum LinkFailure { Expired, Refused, NoNetwork, NoKeychain }
 
 @derive(Eq, Show)
 pub struct Hit { pub chat: wire.Address, pub message: core.chat.Message }

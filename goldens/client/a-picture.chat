@@ -1,0 +1,11 @@
+account ada 4912340000001
+show 1
+wait 59
+wait 1
+wait 20
+scan 1 ada
+show 2
+wait 101
+show 2
+scan 2 ada
+trace 2

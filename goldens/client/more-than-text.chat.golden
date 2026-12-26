@@ -3,7 +3,7 @@
 > group 120363000000000001 hidden Walkers ada bo
 > link 1 ada
   1 is Connection.Unlinked
-  1 is Connection.Linking { code: FFLEBPAL }
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,9 }
   1 is Connection.Connecting
   1 is Connection.Connecting
   1 is 4912340000001@s.whatsapp.net ()
@@ -12,7 +12,7 @@
   1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
 > link 2 bo
   2 is Connection.Unlinked
-  2 is Connection.Linking { code: 9AAEC6J6 }
+  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,9 }
   2 is Connection.Connecting
   2 is Connection.Connecting
   2 is 4912340000002@s.whatsapp.net ()
@@ -33,29 +33,29 @@
   2 B1 to 4912340000001@s.whatsapp.net is delivered
 > react 2 ada A1 👋
   2 sees changed in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Hello Bo 👋 ours 👋
-  - 3EB07612B8C417E196EE38 to 94912340000001@lid: msg pkmsg pkmsg
+  - 3EB09A1C3D771FBCAF4F11 to 94912340000001@lid: msg pkmsg pkmsg
   1 sees changed in 4912340000002@s.whatsapp.net (bo): A1/1797638400/delivered/Hello Bo 👋
-  - receipt inactive 3EB07612B8C417E196EE38 to 94912340000002:1@lid
+  - receipt inactive 3EB09A1C3D771FBCAF4F11 to 94912340000002:1@lid
 > react 1 bo B1 ❤️
   1 sees changed in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/A1 And hello to you answers A1 of : quoted ❤️ ours ❤️
-  - 3EB02E4DC581F94759D7C9 to 94912340000002@lid: msg pkmsg pkmsg
+  - 3EB0201F346302428002CD to 94912340000002@lid: msg pkmsg pkmsg
   2 sees changed in 4912340000001@s.whatsapp.net (ada): B1/1797638400/delivered/A1 And hello to you answers A1 of ada: quoted ❤️
-  - receipt inactive 3EB02E4DC581F94759D7C9 to 94912340000001:1@lid
+  - receipt inactive 3EB0201F346302428002CD to 94912340000001:1@lid
 > react 2 ada A1
   2 sees changed in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Hello Bo
-  - 3EB01621E7DCBA86A32A20 to 94912340000001@lid: msg pkmsg pkmsg
+  - 3EB0125DA74C79B76D9AF7 to 94912340000001@lid: msg pkmsg pkmsg
   1 sees changed in 4912340000002@s.whatsapp.net (bo): A1/1797638400/delivered/Hello Bo
-  - receipt inactive 3EB01621E7DCBA86A32A20 to 94912340000002:1@lid
+  - receipt inactive 3EB0125DA74C79B76D9AF7 to 94912340000002:1@lid
 > edit 1 bo A1 Goodbye
   1 sees changed in 4912340000002@s.whatsapp.net (bo): A1/1797638400/delivered/Goodbye edited
-  - 3EB0831ED454B6140EA041 to 94912340000002@lid: msg pkmsg pkmsg
+  - 3EB060180D29C151AE1543 to 94912340000002@lid: msg pkmsg pkmsg
   2 sees changed in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Goodbye edited
-  - receipt inactive 3EB0831ED454B6140EA041 to 94912340000001:1@lid
+  - receipt inactive 3EB060180D29C151AE1543 to 94912340000001:1@lid
 > delete 1 bo A1
   1 sees changed in 4912340000002@s.whatsapp.net (bo): A1/1797638400/delivered/!
-  - 3EB01971CC9F32731C90B1 to 94912340000002@lid: msg pkmsg pkmsg
+  - 3EB039B34E0FD82FCD9256 to 94912340000002@lid: msg pkmsg pkmsg
   2 sees changed in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/!
-  - receipt inactive 3EB01971CC9F32731C90B1 to 94912340000001:1@lid
+  - receipt inactive 3EB039B34E0FD82FCD9256 to 94912340000001:1@lid
 > edit 2 ada A1 Mine
 > file 1 bo A2 map.pdf
   - A2 to 94912340000002@lid: msg/document pkmsg/document pkmsg/document
@@ -75,9 +75,9 @@
   1 sees changed in 120363000000000001@g.us (Walkers): B2/1797638400/-/[plan.pdf FileState.Here { path: plan.pdf with plan.pdf } ]
 > react 1 120363000000000001 B2 👍
   1 sees changed in 120363000000000001@g.us (Walkers): B2/1797638400/-/[plan.pdf FileState.Here { path: plan.pdf with plan.pdf } ] 👍 ours 👍
-  - 3EB04717D0D960B3D5DCB0 to 120363000000000001@g.us: msg pkmsg pkmsg skmsg
+  - 3EB0A5FE733F6779A0A4B0 to 120363000000000001@g.us: msg pkmsg pkmsg skmsg
   2 sees changed in 120363000000000001@g.us (Walkers): B2/1797638400/delivered/[plan.pdf FileState.Here { path: plan.pdf } ] 👍
-  - receipt inactive 3EB04717D0D960B3D5DCB0 to 94912340000001:1@lid
+  - receipt inactive 3EB0A5FE733F6779A0A4B0 to 94912340000001:1@lid
 > fetch 1 120363000000000001 B9
   1 has no file for B9
 > file 1 bo A3 ../../.pro:file

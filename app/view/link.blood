@@ -1,17 +1,20 @@
 /// Links this computer to the account on a phone.
 namespace app.view
 
-pub fn phone_id() -> ui.Id { ui.key("root").child("link").child("card").child("phone") }
-
 priv const ABOUT: str =
-    "Murmur shows the WhatsApp chats of your phone. Type its number to get a code."
+    "Murmur becomes one more linked device, like WhatsApp Web. Your phone stays the main one."
+
+priv const STEPS: [str; 3] = [
+    "Open WhatsApp on your phone.",
+    "Go to Linked devices, and tap Link a device.",
+    "Point your phone at this QR code.",
+]
 
 /// What went wrong, and what to do about it.
 priv fn advice(why: core.state.LinkFailure) -> str {
     match why {
-        .BadNumber => "This number is not complete. Start with + and the country code."
-        .Expired => "The code was not typed in time. Get a new one."
-        .Refused => "WhatsApp refused. Wait a few minutes, and then get a new code."
+        .Expired => "This QR code got too old."
+        .Refused => "WhatsApp refused. Wait a few minutes, and then try again."
         .NoKeychain => "Murmur could not save the link in your Keychain. Unlock it, and try again."
         .NoNetwork => "WhatsApp could not be reached. Check your connection, and try again."
     }
@@ -20,48 +23,53 @@ priv fn advice(why: core.state.LinkFailure) -> str {
 priv fn link_page(mut v: ui.View<Msg>, desk: Desk) {
     v.col("link", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
         v.col("card", ui.Box { w: .Fixed(app.look.LINK_WIDTH), gap: app.look.GAP }) { mut v =>
-            if desk.state.connection is .Linking { code } {
-                code_part(mut v, desk.look, code)
-            } else { number_part(mut v, desk) }
+            scan_part(mut v, desk)
         }
     }
 }
 
-priv fn number_part(mut v: ui.View<Msg>, desk: Desk) {
+priv fn scan_part(mut v: ui.View<Msg>, desk: Desk) {
     let look = desk.look
     title(mut v, look, "Link your phone")
     words(mut v, "about", ABOUT, app.look.BODY, look.text_second)
-    v.spacer("above", .Fill, .Fixed(12.0))
-    words(mut v, "label", "Phone number", app.look.SMALL_STRONG, look.text_second)
-    let style = v.style(ui.Style {
-        font: app.look.PHONE,
-        color: .Some((if desk.phone.is_empty() { look.text_muted } else { look.text }).color()),
-        caret_ink: .Some(look.accent.color()),
-        bg: .Some(look.field.color()),
-        radius: app.look.ROW_RADIUS,
-        border_w: 2.0,
-        border: .Some(look.line.color()),
-        pressed_border: .Some(look.accent.color()),
-        pad: ui.Insets.xy(app.look.BUBBLE_PAD_X, app.look.FIELD_PAD_Y),
-    })
-    let spec = ui.FieldSpec { h: .Fixed(app.look.LINK_FIELD_HEIGHT), style }
-    v.field("phone", "+44 7700 900123", desk.phone, spec) { move text => .Phone(text) }
-    let is_asking = desk.state.connection is .AskingForCode
-    let msg: Msg = .State(.Link { phone: desk.phone.trim().clone() })
-    if desk.state.connection is .LinkFailed { why } {
-        v.row("failed", ui.Box { gap: 6.0 }) { mut v =>
-            let size = app.look.PREVIEW_SIZE
-            symbol(mut v, "symbol", "exclamationmark.circle", 18.0, size, look.error)
-            let style = ink(mut v, app.look.PREVIEW, look.error)
-            v.text_box("text", advice(why), .Fixed(app.look.LINK_WIDTH - 24.0), .Hug, style)
+    v.row("place", ui.Box {
+        h: .Fixed(SCAN_SIDE + 32.0), align: .Center, justify: .Center,
+    }) { mut v =>
+        if desk.state.connection is .Scanning { text } {
+            if desk.scan is .Some(scan) && scan.text == text && scan.image is .Some(id) {
+                let style = v.style(ui.Style {
+                    radius: app.look.CARD_RADIUS, clip_children: true,
+                })
+                v.col("picture", ui.Box {
+                    w: .Fixed(scan.side), h: .Fixed(scan.side), style,
+                }) { mut v => v.image("image", ui.Size { w: scan.side, h: scan.side }, id) }
+                return
+            }
         }
+        if desk.state.connection is .LinkFailed { why } {
+            v.col("again", ui.Box { w: .Fixed(SCAN_SIDE), gap: app.look.PAD }) { mut v =>
+                failure_row(mut v, look, why)
+                main_button(mut v, look, "Show a new QR code", .State(.Link))
+            }
+            return
+        }
+        let style = ink(mut v, app.look.BODY, look.text_muted)
+        v.text("asking", "Getting a QR code…", style)
     }
-    v.spacer("below", .Fill, .Fixed(4.0))
-    if is_asking {
-        return words(mut v, "asking", "Getting a code…", app.look.BODY, look.text_muted)
+    steps(mut v, look)
+}
+
+priv fn failure_row(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    why: core.state.LinkFailure,
+) {
+    v.row("failed", ui.Box { gap: 6.0 }) { mut v =>
+        let size = app.look.PREVIEW_SIZE
+        symbol(mut v, "symbol", "exclamationmark.circle", 18.0, size, look.error)
+        let style = ink(mut v, app.look.PREVIEW, look.error)
+        v.text_box("text", advice(why), .Fixed(SCAN_SIDE - 24.0), .Hug, style)
     }
-    if !desk.phone.trim().is_empty() { v.key(.Enter, ui.Mods {}, msg.clone()) }
-    main_button(mut v, look, "Get a code", msg)
 }
 
 priv fn title(mut v: ui.View<Msg>, look: app.look.Palette, text: str) {
@@ -75,23 +83,8 @@ priv fn words(mut v: ui.View<Msg>, key: str, text: str, font: ui.Font, color: ap
     v.text_box(key, text, .Fixed(app.look.LINK_WIDTH), .Hug, style)
 }
 
-priv const STEPS: [str; 3] = [
-    "Open WhatsApp on your phone and go to Linked devices.",
-    "Tap Link a device, then Link with phone number instead.",
-    "Type the code. Murmur opens by itself.",
-]
-
-priv fn code_part(mut v: ui.View<Msg>, look: app.look.Palette, code: str) {
-    title(mut v, look, "Type this code on your phone")
-    v.row("code", ui.Box { pad: ui.Insets.xy(0.0, 16.0) }) { mut v =>
-        let style = ink(mut v, app.look.CODE, look.text)
-        let half = code.len() / 2
-        // Two halves are easier to type than eight letters.
-        let shown = if code.contains("-") { code.clone() } else {
-            "${code[0..half]}-${code[half..code.len()]}"
-        }
-        v.text("text", shown, style)
-    }
+/// What to do on the phone, one after the other.
+priv fn steps(mut v: ui.View<Msg>, look: app.look.Palette) {
     for i in 0..STEPS.len() {
         v.row("step$i", ui.Box { gap: 10.0 }) { mut v =>
             let shape = v.style(ui.Style { corners: .Circle, bg: .Some(look.field.color()) })
@@ -106,7 +99,4 @@ priv fn code_part(mut v: ui.View<Msg>, look: app.look.Palette, code: str) {
             v.text_box("text", STEPS[i], .Fixed(app.look.LINK_WIDTH - 30.0), .Hug, style)
         }
     }
-    v.spacer("above", .Fill, .Fixed(8.0))
-    let other: Msg = .State(.StopLinking)
-    text_button(mut v, "other", "Use another number", app.look.NAME_NEW, look.accent, other)
 }

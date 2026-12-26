@@ -34,11 +34,14 @@ pub fn receive(mut s: State, move news: News) {
     assert s.is_sound()
 }
 
-/// A code that comes after the person went back to the phone number is not wanted any more.
+/// A picture that nobody asked for any more is not wanted.
 priv fn connect(mut s: State, move connection: Connection) {
-    let is_linking = s.connection is .AskingForCode | .Linking { .. }
-    if connection is .Linking { .. } | .LinkFailed { .. } && !is_linking { return }
-    assert !(connection is .AskingForCode)
+    let is_linking = s.connection is .Asking | .Scanning { .. }
+    let is_answer = connection is .Scanning { .. } | .LinkFailed { .. }
+    if is_answer && !is_linking { return }
+    // That is about the time before we asked.
+    if connection is .Unlinked && s.connection is .Asking { return }
+    assert !(connection is .Asking)
     s.connection = connection
     assert s.chats.len() <= core.chat.CHATS_COUNT_MAX
 }

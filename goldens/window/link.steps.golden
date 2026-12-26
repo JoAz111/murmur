@@ -1,8 +1,56 @@
 wait 1500
 look
         Link your phone
-        Murmur shows the WhatsApp chats of your phone. Type its number to get a code.
-        Phone number
-        +44 7700 900123
-        Get a code
+        Murmur becomes one more linked device, like WhatsApp Web. Your phone stays the main one.
+        1 | Open WhatsApp on your phone.
+        2 | Go to Linked devices, and tap Link a device.
+        3 | Point your phone at this QR code.
 picture link
+wait 125000
+look
+        Link your phone
+        Murmur becomes one more linked device, like WhatsApp Web. Your phone stays the main one.
+        exclamationmark.circle | This QR code got too old.
+        Show a new QR code
+        1 | Open WhatsApp on your phone.
+        2 | Go to Linked devices, and tap Link a device.
+        3 | Point your phone at this QR code.
+picture link-late
+click Show a new QR code
+wait 1000
+look
+        Link your phone
+        Murmur becomes one more linked device, like WhatsApp Web. Your phone stays the main one.
+        1 | Open WhatsApp on your phone.
+        2 | Go to Linked devices, and tap Link a device.
+        3 | Point your phone at this QR code.
+wait 9000
+look
+    Chats | gearshape
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Pick a chat, or press ⌘F to search.
+picture linked

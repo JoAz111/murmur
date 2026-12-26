@@ -103,7 +103,7 @@ pub const AVATAR_LARGE: f32 = 56.0
 pub const SCALES_MILLI: [u64; 5] = [900, 1_000, 1_150, 1_300, 1_500]
 
 pub const LINK_WIDTH: f32 = 360.0
-pub const LINK_FIELD_HEIGHT: f32 = 38.0
+pub const BUTTON_HEIGHT: f32 = 38.0
 pub const CARET_WIDTH: f32 = 1.5
 pub const MENU_WIDTH: f32 = 210.0
 pub const MENU_ROW_HEIGHT: f32 = 28.0
@@ -150,8 +150,6 @@ pub const COUNT: ui.Font = type_of(COUNT_SIZE, SEMIBOLD, 0.0)
 pub const LARGE_EMOJI: ui.Font = type_of(40.0, REGULAR, 48.0)
 pub const REACTION: ui.Font = type_of(20.0, REGULAR, 26.0)
 pub const PAGE_TITLE: ui.Font = type_of(24.0, SEMIBOLD, 30.0)
-pub const PHONE: ui.Font = type_of(15.0, REGULAR, LINE_HEIGHT)
-pub const CODE: ui.Font = ui.Font { letter_spacing: 4.0, ..type_of(34.0, ui.FACE_MONO, 44.0) }
 
 /// `line_height` is for every line, also the first and the last. Without one, the font decides.
 priv fn type_of(size: f32, face: u8, line_height: f32) -> ui.Font {

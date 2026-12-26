@@ -3,9 +3,7 @@
 namespace client
 
 /// Attributes that only ever hold a word or a small number of WhatsApp's own.
-priv const TRACED_KEYS: [str; 7] = [
-    "type", "xmlns", "code", "reason", "error", "count", "stage",
-]
+priv const TRACED_KEYS: [str; 6] = ["type", "xmlns", "code", "reason", "error", "count"]
 priv const TRACED_BYTES_MAX: u64 = 40
 /// A longer number may be of a phone, or an address.
 priv const TRACED_DIGITS_MAX: u64 = 4

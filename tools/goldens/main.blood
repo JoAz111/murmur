@@ -23,12 +23,12 @@ priv fn answer(name: str, text: str) -> str needs { std.sys.Clock, std.tasks.Tas
     if name.starts_with("handshake-") { return describe_handshakes(name, text)? }
     if name.starts_with("pair-") { return describe_pairings(name, text)? }
     if name.ends_with(".cbc") { return line_by_line(text) { line => describe_cbc(line)? }? }
-    if name.ends_with(".ctr") { return line_by_line(text) { line => describe_counter(line)? }? }
     if name.ends_with(".opened") { return line_by_line(text) { line => describe_cbc_open(line)? }? }
     if name.ends_with(".sign") { return line_by_line(text) { line => describe_sign(line)? }? }
     if name.ends_with(".verify") { return line_by_line(text) { line => describe_verify(line)? }? }
     if name.ends_with(".talk") { return talk(text)? }
     if name.ends_with(".play") { return play(text) }
+    if name.ends_with(".qr") { return line_by_line(text) { line => draw_qr(line) } }
     if name.ends_with(".address") { return line_by_line(text) { line => describe_address(line) } }
     if name.ends_with(".written") { return describe_written(text)? }
     if name.ends_with(".read") { return line_by_line(text) { line => describe_read(line)? }? }

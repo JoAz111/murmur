@@ -1,0 +1,277 @@
+/// The square picture that a phone scans, after ISO/IEC 18004. Only what we need of it: text as
+/// bytes, the weakest correction, since a screen has no scratches, and always the same mask. The
+/// standard picks the best of eight masks, but every reader takes any of them.
+namespace core.qr
+
+/// Row by row, whether each module is dark.
+pub struct Code { pub side: u64, pub dark: Vec<bool> }
+
+/// The text does not fit in the largest size that we draw.
+@derive(Copy, Eq, Show)
+pub struct TooLong {}
+
+/// For each version: how many bytes of correction a block has, and how many blocks there are.
+priv const CHECK_BYTES: [u64; 20] = [
+    7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28,
+]
+priv const BLOCKS_COUNT: [u64; 20] = [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8]
+/// The weakest correction and the first mask, protected against misreading as the standard says.
+priv const FORMAT_BITS: u64 = 0x77c4
+/// What fills the room that the text leaves.
+priv const PADDING: [u8; 2] = [0xec, 0x11]
+
+priv struct Grid { side: u64, dark: Vec<bool>, is_taken: Vec<bool> }
+
+priv fn Grid.set(mut g: Grid, x: u64, y: u64, is_dark: bool) {
+    assert x < g.side
+    assert y < g.side
+    g.dark[y * g.side + x] = is_dark
+    g.is_taken[y * g.side + x] = true
+}
+
+pub fn encode(text: str) -> Code fails { TooLong } ensures {
+    r => r.dark.len() == r.side * r.side
+} {
+    let bytes = std.bytes.of_str(text)
+    for version in 1..CHECK_BYTES.len() + 1 {
+        let room = data_bytes(version)
+        // Four bits say that these are bytes, and one or two bytes how many.
+        let head_bytes: u64 = if version < 10 { 2 } else { 3 }
+        if bytes.len() + head_bytes > room { continue }
+        let g = frame(version)
+        fill(mut g, with_checks(version, packed(version, bytes, room)))
+        let Grid { side, dark, .. } = move g
+        return Code { side, dark }
+    }
+    fail TooLong {}
+}
+
+/// Where the small squares are, on both axes.
+priv fn anchors(version: u64) -> Vec<u64> {
+    if version == 1 { return [] }
+    let gaps_count = version / 7 + 1
+    let last = 4 * version + 10
+    // As even as possible, and the first gap takes the rest.
+    let gap = (last - 6 + gaps_count - 1) / gaps_count
+    let step = gap + gap % 2
+    let out: Vec<u64> = [6]
+    for i in 0..gaps_count { out.push(last - (gaps_count - 1 - i) * step) }
+    assert out.len() == gaps_count + 1
+    assert out[gaps_count] == last
+    out
+}
+
+/// How many bytes fit, those for correction too.
+priv fn all_bytes(version: u64) -> u64 {
+    assert version > 0
+    let side = 4 * version + 17
+    let count = anchors(version).len()
+    let bits = side * side
+    // Three corners with their borders, two copies of the format, and the lines between.
+    bits -= 3 * 64 + 31 + 2 * (side - 16)
+    if version > 1 {
+        // The small ones, without the three corners. Some lie on the lines.
+        bits -= 25 * (count * count - 3)
+        bits += 2 * 5 * (count - 2)
+    }
+    if version > 6 { bits -= 2 * 18 }
+    assert bits / 8 > 0
+    bits / 8
+}
+
+priv fn data_bytes(version: u64) -> u64 {
+    let checks = CHECK_BYTES[version - 1] * BLOCKS_COUNT[version - 1]
+    let all = all_bytes(version)
+    assert checks < all
+    all - checks
+}
+
+/// The text with its length in front, padded to `room` bytes.
+priv fn packed(version: u64, bytes: [u8], room: u64) -> Vec<u8> ensures { r => r.len() == room } {
+    let length = bytes.len()
+    assert length < room
+    let whole: Vec<u8> = [4]
+    if version >= 10 { whole.push((length >> 8).to_u8()) }
+    whole.push((length & 0xff).to_u8())
+    whole.push_bytes(bytes)
+    whole.push(0)
+    // The first four bits are not needed, so everything moves up by as much.
+    let out: Vec<u8> = []
+    for i in 0..whole.len() - 1 {
+        out.push(((whole[i].to_u64() << 4 & 0xf0) | whole[i + 1].to_u64() >> 4).to_u8())
+    }
+    let start = out.len()
+    assert start <= room
+    for i in start..room { out.push(PADDING[(i - start) % 2]) }
+    out
+}
+
+/// Multiplies in the field of 256 numbers that the standard uses.
+priv fn times(a: u8, b: u8) -> u8 {
+    let product: u64 = 0
+    for i in 0..8 {
+        product = product << 1 ^ (product >> 7) * 0x11d
+        if b.to_u64() >> 7 - i & 1 == 1 { product = product ^ a.to_u64() }
+    }
+    assert product < 256
+    if a == 0 || b == 0 { assert product == 0 }
+    product.to_u8()
+}
+
+/// The product of `(x - 2^i)` for each byte of correction, without the leading 1.
+priv fn divisor(count: u64) -> Vec<u8> ensures { r => r.len() == count } {
+    assert count > 0
+    let out: Vec<u8> = [if i == count - 1 { 1 } else { 0 } for i in 0..count]
+    let root: u8 = 1
+    for _ in 0..count {
+        for i in 0..count {
+            out[i] = times(out[i], root)
+            if i + 1 < count { out[i] = out[i] ^ out[i + 1] }
+        }
+        root = times(root, 2)
+    }
+    // No root is zero, so neither is their product.
+    assert out[count - 1] != 0
+    out
+}
+
+/// What is left of the block after dividing: its bytes of correction.
+priv fn remainder(block: [u8], by: [u8]) -> Vec<u8> ensures { r => r.len() == by.len() } {
+    assert block.len() > 0
+    let count = by.len()
+    let out: Vec<u8> = [0 for _ in 0..count]
+    for byte in block {
+        let factor = byte ^ out[0]
+        for i in 0..count {
+            let next: u8 = if i + 1 < count { out[i + 1] } else { 0 }
+            out[i] = next ^ times(by[i], factor)
+        }
+    }
+    out
+}
+
+/// Cuts the data into blocks, corrects each, and takes a byte from each in turn.
+priv fn with_checks(version: u64, data: [u8]) -> Vec<u8> {
+    let blocks_count = BLOCKS_COUNT[version - 1]
+    assert data.len() == data_bytes(version)
+    let by = divisor(CHECK_BYTES[version - 1])
+    let short = data.len() / blocks_count
+    // The last blocks have a byte more, if it does not come out even.
+    let shorts_count = blocks_count - data.len() % blocks_count
+    let blocks: Vec<Vec<u8>> = []
+    let from: u64 = 0
+    for i in 0..blocks_count {
+        let size = if i < shorts_count { short } else { short + 1 }
+        blocks.push(data[from..from + size].to_vec())
+        from += size
+    }
+    assert from == data.len()
+    let out: Vec<u8> = []
+    for i in 0..short + 1 {
+        for block in blocks { if i < block.len() { out.push(block[i]) } }
+    }
+    let checks = [remainder(block, by) for block in blocks]
+    for i in 0..by.len() { for check in checks { out.push(check[i]) } }
+    assert out.len() == all_bytes(version)
+    out
+}
+
+/// Everything that is the same for each text of this version.
+priv fn frame(version: u64) -> Grid {
+    let side = 4 * version + 17
+    let g = Grid {
+        side, dark: [false for _ in 0..side * side], is_taken: [false for _ in 0..side * side],
+    }
+    for i in 0..side {
+        g.set(6, i, i % 2 == 0)
+        g.set(i, 6, i % 2 == 0)
+    }
+    let corners: [(u64, u64); 3] = [(3, 3), (side - 4, 3), (3, side - 4)]
+    for corner in corners { square(mut g, corner.0, corner.1, 4) }
+    let places = anchors(version)
+    let last = places.len() - std.num.min(places.len(), 1)
+    for i in 0..places.len() {
+        for j in 0..places.len() {
+            let is_corner = i == 0 && (j == 0 || j == last) || i == last && j == 0
+            if !is_corner { square(mut g, places[i], places[j], 2) }
+        }
+    }
+    put_format(mut g)
+    if version > 6 { put_version(mut g, version) }
+    assert g.dark.len() == g.is_taken.len()
+    g
+}
+
+priv fn distance(a: u64, b: u64) -> u64 ensures { r => a + r == b || b + r == a } {
+    if a > b { a - b } else { b - a }
+}
+
+/// Rings around a dark middle. A corner has a light border that may lie outside.
+priv fn square(mut g: Grid, x: u64, y: u64, reach: u64) {
+    assert reach == 2 || reach == 4
+    for row in 0..2 * reach + 1 {
+        for column in 0..2 * reach + 1 {
+            let (across, down) = (x + column, y + row)
+            if across < reach || down < reach { continue }
+            let (at_x, at_y) = (across - reach, down - reach)
+            if at_x >= g.side || at_y >= g.side { continue }
+            let ring = std.num.max(distance(column, reach), distance(row, reach))
+            g.set(at_x, at_y, if reach == 4 { ring != 2 && ring != 4 } else { ring != 1 })
+        }
+    }
+    assert g.dark[y * g.side + x]
+}
+
+/// Which correction and which mask, twice.
+priv fn put_format(mut g: Grid) {
+    let end = g.side - 1
+    for i in 0..15 {
+        let is_dark = FORMAT_BITS >> i & 1 == 1
+        // Around the first corner, over the lines between the corners.
+        if i < 8 { g.set(8, if i < 6 { i } else { i + 1 }, is_dark) } else {
+            g.set(if i == 8 { 7 } else { 14 - i }, 8, is_dark)
+        }
+        if i < 8 { g.set(end - i, 8, is_dark) } else { g.set(8, end - 14 + i, is_dark) }
+    }
+    g.set(8, end - 7, true)
+    assert g.is_taken[8 * g.side + 8]
+    assert g.dark[(end - 7) * g.side + 8]
+}
+
+/// Large ones say their version too, twice.
+priv fn put_version(mut g: Grid, version: u64) {
+    assert version > 6
+    let rest = version
+    for _ in 0..12 { rest = rest << 1 ^ (rest >> 11) * 0x1f25 }
+    let bits = version << 12 | rest
+    assert bits >> 18 == 0
+    for i in 0..18 {
+        let (long, short) = (g.side - 11 + i % 3, i / 3)
+        g.set(long, short, bits >> i & 1 == 1)
+        g.set(short, long, bits >> i & 1 == 1)
+    }
+}
+
+/// Lays the bytes out in pairs of columns, up and down from the right, and masks them.
+priv fn fill(mut g: Grid, bytes: [u8]) {
+    let bits_count = 8 * bytes.len()
+    let at: u64 = 0
+    for pair in 0..g.side / 2 {
+        // The column of the line between the corners does not count.
+        let right = g.side - 1 - 2 * pair
+        if right <= 6 { right -= 1 }
+        for step in 0..g.side {
+            let y = if pair % 2 == 0 { g.side - 1 - step } else { step }
+            for x in [right, right - 1] {
+                if g.is_taken[y * g.side + x] { continue }
+                let is_one = at < bits_count && bytes[at / 8].to_u64() >> 7 - at % 8 & 1 == 1
+                g.set(x, y, is_one != ((x + y) % 2 == 0))
+                at += 1
+            }
+        }
+    }
+    assert at >= bits_count
+    // A few modules may be left over, but never a whole byte.
+    assert at < bits_count + 8
+    assert !g.is_taken.contains(false)
+}

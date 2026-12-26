@@ -38,6 +38,7 @@ pub fn turn(
     if desk.waits.tick(std.sys.Clock.now()) { has_news = true }
     if desk.scale_milli != desk.choices.scale_milli { resize(mut desk, mut r) }
     if !desk.is_pattern_tried { hang_pattern(mut desk, mut r) }
+    if hang_scan(mut desk, mut r) { has_news = true }
     // First, or a voice message that was just started would count as over.
     run_errand(mut desk, mut r)
     if hear(mut desk) { has_news = true }
@@ -123,6 +124,37 @@ priv fn hang_pattern(
         id = w.upload_image(picture.pixels, picture.width, picture.height)
     }
     if !id.is_none() { desk.pattern = .Some(id) }
+}
+
+/// Gives the window the picture to scan, and takes back the one before. Returns whether it is new.
+priv fn hang_scan(
+    mut desk: app.view.Desk,
+    mut r: ui.app.Runner<ui.app.Main, app.view.Msg>,
+) -> bool needs { ui.WindowHost } {
+    if r.window(ui.app.MAIN).is_none() { return false }
+    let text = if desk.state.connection is .Scanning { text } { text.clone() } else { "" }
+    let shown = if desk.scan is .Some(scan) { scan.text.clone() } else { "" }
+    if text == shown { return false }
+    let before = std.mem.replace(mut desk.scan, .None)
+    if text.is_empty() {
+        if before is .Some(old) && old.image is .Some(id) {
+            let _ = r.with_window(ui.app.MAIN) { mut w => w.release_image(id) }
+        }
+        return true
+    }
+    let image = ui.ImageId.none()
+    let side: f32 = 0.0
+    let drawn = app.view.scan_picture(text)
+    let _ = r.with_window(ui.app.MAIN) { mut w =>
+        if before is .Some(old) && old.image is .Some(id) { w.release_image(id) }
+        if drawn is .Some((picture, points)) {
+            image = w.upload_image(picture.pixels, picture.width, picture.height)
+            side = points
+        }
+    }
+    let kept: Option<ui.ImageId> = if image.is_none() { .None } else { .Some(image) }
+    desk.scan = .Some(app.view.Scan { text, image: kept, side })
+    true
 }
 
 /// Takes in what the other thread has finished, and gives it what is needed next. Returns whether

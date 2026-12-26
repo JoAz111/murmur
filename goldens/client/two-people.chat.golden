@@ -2,7 +2,7 @@
 > account bo 4912340000002
 > link 1 ada
   1 is Connection.Unlinked
-  1 is Connection.Linking { code: FFLEBPAL }
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,9 }
   1 is Connection.Connecting
   1 is Connection.Connecting
   1 is 4912340000001@s.whatsapp.net ()
@@ -11,7 +11,7 @@
   1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
 > link 2 bo
   2 is Connection.Unlinked
-  2 is Connection.Linking { code: 9AAEC6J6 }
+  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,9 }
   2 is Connection.Connecting
   2 is Connection.Connecting
   2 is 4912340000002@s.whatsapp.net ()
@@ -47,7 +47,7 @@
   2 chats: 4912340000001@s.whatsapp.net/ada/0
 > link 3 ada
   3 is Connection.Unlinked
-  3 is Connection.Linking { code: ZV6NZ9F3 }
+  3 is Connection.Scanning { text: 2@abc,VpQlyAVliT6H5CEEednkHRGD3BU/cTUH5B8eF0D3Jnw=,LP5+4yrOk19AmNGIdjYzXSMAX1BUXjrzhRHo7veZ2j0=,Zq+1YlSGz1x+TfxIBUhr+GBgBM0BP8o1zFBED30hjYg=,9 }
   3 is Connection.Connecting
   3 is Connection.Connecting
   3 is 4912340000001@s.whatsapp.net ()

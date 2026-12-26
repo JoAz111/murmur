@@ -27,9 +27,10 @@ priv fn play_line(mut s: core.state.State, line: str) -> bool {
         "open-at" => core.state.update(mut s, .OpenAt {
             chat: person(w[1]), message: w[2].clone(),
         })
-        "link" => core.state.update(mut s, .Link { phone: rest })
-        "stop-linking" => core.state.update(mut s, .StopLinking)
-        "code" => core.state.receive(mut s, .Connection { connection: .Linking { code: rest } })
+        "scan" => core.state.update(mut s, .Link)
+        "scanning" => core.state.receive(mut s, .Connection {
+            connection: .Scanning { text: rest },
+        })
         "expired" => core.state.receive(mut s, .Connection {
             connection: .LinkFailed { why: .Expired },
         })
@@ -176,13 +177,12 @@ priv fn show_effect(effect: core.state.Effect) -> str {
         .MarkRead { chat, until } => "to mark ${chat.user} as read until $until"
         .Store { chat } => "to store ${show_chat(chat)}"
         .Search { visit, query } => "to search $query, visit $visit"
-        .Link { phone } => "to link $phone"
+        .Link => "for a picture to scan"
         .Meet { who } => "for the photo of ${who.text()}"
         .SetPrivacy { what, reach } => "that ${reach.name()} may know ${what.name()}"
         .Measure => "how much the files take"
         .ClearFiles => "to delete the files"
         .Unlink => "to leave"
-        .StopLinking => "to stop linking"
     }
 }
 
@@ -221,8 +221,8 @@ priv fn show_state(s: core.state.State) -> str {
 priv fn show_connection(connection: core.state.Connection) -> str {
     match connection {
         .Unlinked => "  unlinked\n"
-        .AskingForCode => "  asking for a code\n"
-        .Linking { code } => "  code $code\n"
+        .Asking => "  asking for a picture\n"
+        .Scanning { text } => "  to scan: $text\n"
         .LinkFailed { why } => "  linking failed: ${why.name()}\n"
         .Starting | .Connecting | .Online | .Offline | .Stopped { .. } => ""
     }

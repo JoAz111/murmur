@@ -38,6 +38,7 @@ pub fn read_face(answer: Node) -> FaceAnswer {
 }
 
 priv fn parse_seconds(refusal: Node) -> Option<u64> {
+    assert !refusal.tag.is_empty()
     (try std.num.parse_u64(refusal.attribute("backoff")?)).ok()
 }
 

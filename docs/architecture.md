@@ -121,6 +121,10 @@ writes these, and whoever works on a part asks before changing them.
 - A chat counts as read once its newest message has been in sight for a second, with the window in
   front. Going past a chat tells nobody anything.
 - Randomness and time are passed in, as arguments.
+- Murmur is a linked device, as WhatsApp Web is, and never the main one. Without an account it asks
+  WhatsApp for a picture to scan as soon as it opens, and shows the next one before the last gets too
+  old. After the sixth it waits for a click. There is no linking by phone number.
+- `core/qr.blood` draws that picture. macOS's own reader has read back every size in `scan.qr`.
 - What the person chose for this computer, such as the theme, lies in `choices.json` beside the
   database: the window needs it before it opens, and it stays when the account goes. What others may
   know of us belongs to the whole account, so WhatsApp keeps that, and tells us at each login.
@@ -155,7 +159,6 @@ Read in its source at v0.0.23, on 26 December 2026.
 | Window, notifications, Keychain, file dialogs | `ui`, `ui.app`, `ui.desktop` |
 | Changing the rate of sound, hearing whether someone speaks | `audio` |
 | Microphone, speakers, camera, video coding | Nothing. Reach Apple's own through `objc` |
-| QR codes, for linking a phone | Nothing. WhatsApp can also link with an eight-letter code |
 | Opus, WebRTC, WhatsApp's voice codec | Nothing |
 
 ## Risks

@@ -104,7 +104,10 @@ priv fn hear(mut s: Server, line: u64, bytes: [u8]) {
 /// `said` is a login with the phone number in its first field, or the wish to be linked.
 priv fn Server.welcome(mut s: Server, line: u64, said: [u8]) {
     let .Some(number) = number_in(said, 1) else {
-        let offer = wire.parent_node("pair-device", [], [wire.bytes_node("ref", b"2@abc")])
+        let offer = wire.parent_node("pair-device", [], [
+            wire.bytes_node("ref", b"2@abc"), wire.bytes_node("ref", b"2@def"),
+            wire.bytes_node("ref", b"2@ghi"),
+        ])
         return send_to(mut s, line, query_from_server("offer", "set", [offer]))
     }
     let device = number_in(said, 18) ?? 0
@@ -179,17 +182,22 @@ priv fn Server.take_link(mut s: Server, line: u64, node: wire.Node) -> Vec<wire.
         s.log.push("lets go of ${leaving.attribute("jid") ?? "nobody"}")
         return []
     }
-    let .Some(link) = node.child("link_code_companion_reg") else { return [] }
-    let number = if link.address("jid") is .Some(a) { a.user } else { "" }
-    let at = s.phones.find_index { p => p.number == number } ?? return []
-    if link.attribute("stage") == .Some("companion_hello") {
-        let name = "link_code_pairing_wrapped_companion_ephemeral_pub"
-        s.phones[at].offer = wire.child_bytes(link, name) ?? []
-        s.lines[line].phone = .Some(at)
-        let reference = wire.bytes_node("link_code_pairing_ref", b"ref")
-        return [wire.parent_node("link_code_companion_reg", [], [reference])]
-    }
-    let paired = accept_guest(mut s.phones[at], link)
+    s.log.push("? iq md")
+    []
+}
+
+/// The phone reads the picture on that line, and takes the device in.
+priv fn scan(mut s: Server, line: u64, at: u64, picture: str) {
+    let parts = picture.split(",")
+    s.lines[line].phone = .Some(at)
+    pair(mut s, line, at, vouch(mut s.phones[at], key_in(parts[2]), key_in(parts[3])))
+}
+
+priv fn key_in(text: str) -> [u8; 32] {
+    first_32((try std.enc.base64_decode_vec(std.bytes.of_str(text), .Standard)).ok() ?? [])
+}
+
+priv fn pair(mut s: Server, line: u64, at: u64, paired: wire.Node) {
     s.lines[line].device = s.phones[at].devices_count
     // Everybody who knows the account hears that it has another device.
     let who = device_at(s.phones[at], 0, true)
@@ -201,7 +209,6 @@ priv fn Server.take_link(mut s: Server, line: u64, node: wire.Node) -> Vec<wire.
         ], []))
     }
     send_to(mut s, line, paired)
-    []
 }
 
 priv fn Server.take_keys(mut s: Server, line: u64, node: wire.Node) -> Vec<wire.Node> {

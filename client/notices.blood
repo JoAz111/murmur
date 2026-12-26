@@ -64,7 +64,6 @@ priv fn take_query(mut c: Client, node: wire.Node) needs {
     match move question.topic {
         .Ping | .Activate | .UploadKeys => {}
         .CountKeys => take_key_count(mut c, node)?
-        .LinkCode => take_code(mut c, node)
         .Hosts => take_hosts(mut c, node)?
         .AllGroups => if is_answer { take_groups(mut c, node)? }
         .Members { chat } => {
@@ -146,7 +145,6 @@ priv fn take_notice(mut c: Client, node: wire.Node) needs {
     let .Some(from) = node.address("from") else { return }
     acknowledge(mut c, node)
     match kind {
-        "link_code_companion_reg" => take_typed(mut c, node)
         // Somebody has another device, or one less. The next message asks which.
         "devices" => store.forget_devices(from)?
         "account_sync" => if node.child("privacy").is_some() { ask_privacy(mut c) }

@@ -1,26 +1,22 @@
 /// Who we are to WhatsApp: linking to a phone, logging in, and being thrown out. After
-/// `src/{pair,pair_code}.rs` and `src/client/node_io.rs` in whatsapp-rust v0.9.0.
+/// `src/pair.rs` and `src/client/node_io.rs` in whatsapp-rust v0.9.0.
 namespace client
 
 /// How many pre-keys wait on the server at most, and with how few we upload more.
 priv const PRE_KEYS_COUNT: u64 = 400
 priv const PRE_KEYS_COUNT_MIN: u64 = 20
+/// So long WhatsApp takes the first picture, and each one after it.
+priv const FIRST_PICTURE_SECONDS: u64 = 60
+priv const PICTURE_SECONDS: u64 = 20
 
-/// Links this device to the account of `phone`, by a code.
-priv fn link(mut c: Client, phone: str) needs { std.sys.Random } {
+/// Links this device to the account of the phone that scans the picture.
+priv fn link(mut c: Client) needs { std.sys.Random } {
     if c.account.is_some() { return }
     let random: [u8; 164] = [0; 164]
     fill(mut random)
     drop_line(mut c)
-    c.linking = .Some(Linking { phone: phone.clone(), device: wire.new_device(random) })
+    c.linking = .Some(Linking { device: wire.new_device(random), secret: random_32() })
     connect(mut c)
-}
-
-priv fn stop_linking(mut c: Client) {
-    if c.account.is_some() { return }
-    c.linking = .None
-    drop_line(mut c)
-    tell(mut c, .Connection { connection: .Unlinked })
 }
 
 priv fn fail_linking(mut c: Client, why: core.state.LinkFailure) {
@@ -29,70 +25,27 @@ priv fn fail_linking(mut c: Client, why: core.state.LinkFailure) {
     tell(mut c, .Connection { connection: .LinkFailed { why } })
 }
 
-/// WhatsApp offers pictures to scan. We ask for a code instead.
-priv fn take_offer(mut c: Client, offer: wire.Node) needs { std.sys.Random } {
+/// WhatsApp offers pictures to scan.
+priv fn take_offer(mut c: Client, offer: wire.Node) {
     if wire.acknowledge(offer) is .Some(answer) { send(mut c, answer) }
     let .Some(linking) = Option.take(mut c.linking) else { return }
-    if linking.code.is_some() {
-        c.linking = .Some(linking)
-        return
-    }
-    let random: [u8; 85] = [0; 85]
-    fill(mut random)
-    let id = next_id(mut c)
-    let asked = try wire.ask_for_code(
-        linking.phone, linking.device.noise.public, id, random, c.now,
-    )
-    match move asked {
-        .Ok((question, code)) => {
-            linking.code = .Some(code)
-            c.linking = .Some(linking)
-            c.questions.push(Question { id, topic: .LinkCode, asked_at: c.now })
-            send(mut c, question)
-        }
-        .Err(_) => fail_linking(mut c, .BadNumber)
-    }
-}
-
-priv fn take_code(mut c: Client, answer: wire.Node) {
-    let .Some(linking) = Option.take(mut c.linking) else { return }
-    let .Some(code) = Option.take(mut linking.code) else { return }
-    let confirmed = try code.confirm(answer)
-    let shown = code.code.clone()
-    linking.code = .Some(code)
+    linking.references = wire.read_references(offer)
     c.linking = .Some(linking)
-    match confirmed {
-        .Ok(()) => tell(mut c, .Connection { connection: .Linking { code: shown } })
-        .Err(.Refused { code: 400 }) => fail_linking(mut c, .BadNumber)
-        .Err(why) => {
-            trace(mut c, "asking for a code: $why")
-            fail_linking(mut c, .Refused)
-        }
-    }
+    show_picture(mut c, FIRST_PICTURE_SECONDS)
 }
 
-/// The person has typed the code on their phone.
-priv fn take_typed(mut c: Client, notice: wire.Node) needs { std.sys.Random } {
+/// Shows the next picture. After the last one the person has to ask again, so that a window that
+/// nobody looks at does not ask for ever.
+priv fn show_picture(mut c: Client, seconds: u64) {
+    assert seconds > 0
     let .Some(linking) = Option.take(mut c.linking) else { return }
-    let .Some(code) = Option.take(mut linking.code) else { return }
-    let random: [u8; 76] = [0; 76]
-    fill(mut random)
-    let id = next_id(mut c)
-    let finished = try code.finish(notice, linking.device.identity, id, random, c.now)
-    linking.code = .Some(code)
-    match move finished {
-        .Ok((answer, secret)) => {
-            linking.secret = .Some(secret)
-            c.linking = .Some(linking)
-            send(mut c, answer)
-        }
-        .Err(.OtherCode) => c.linking = .Some(linking)
-        .Err(.Expired) | .Err(.Replaced) => fail_linking(mut c, .Expired)
-        .Err(why) => {
-            trace(mut c, "the typed code: $why")
-            fail_linking(mut c, .Refused)
-        }
-    }
+    let next = (try linking.references.remove(0)).ok()
+    let .Some(reference) = next else { return fail_linking(mut c, .Expired) }
+    let text = wire.picture_text(reference, linking.device, linking.secret)
+    linking.turn_at = .Some(c.now + seconds)
+    c.linking = .Some(linking)
+    trace(mut c, "a picture to scan")
+    tell(mut c, .Connection { connection: .Scanning { text } })
 }
 
 /// The phone says that we belong to it.
@@ -100,10 +53,9 @@ priv fn take_pairing(mut c: Client, request: wire.Node) needs {
     sql.Db, std.sys.Random
 } fails { sql.Error } {
     let .Some(linking) = Option.take(mut c.linking) else { return }
-    let .Some(secret) = linking.secret else { return fail_linking(mut c, .Refused) }
     let random: [u8; 64] = [0; 64]
     fill(mut random)
-    let paired = try wire.accept_pairing(request, linking.device, secret, random)
+    let paired = try wire.accept_pairing(request, linking.device, linking.secret, random)
     match move paired {
         .Ok((answer, account)) => {
             store.clear()?

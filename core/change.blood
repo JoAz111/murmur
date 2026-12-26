@@ -35,13 +35,9 @@ pub fn update(mut s: State, move msg: Msg) {
         .Measure => send(mut s, .Measure)
         .ClearFiles => send(mut s, .ClearFiles)
         .Unlink => send(mut s, .Unlink)
-        .Link { phone } => {
-            s.connection = .AskingForCode
-            send(mut s, .Link { phone })
-        }
-        .StopLinking => {
-            s.connection = .Unlinked
-            send(mut s, .StopLinking)
+        .Link => {
+            s.connection = .Asking
+            send(mut s, .Link)
         }
     }
     assert s.is_sound()

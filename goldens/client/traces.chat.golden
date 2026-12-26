@@ -2,7 +2,7 @@
 > account bo 4912340000002
 > link 1 ada
   1 is Connection.Unlinked
-  1 is Connection.Linking { code: FFLEBPAL }
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,9 }
   1 is Connection.Connecting
   1 is Connection.Connecting
   1 is 4912340000001@s.whatsapp.net ()
@@ -12,14 +12,9 @@
 > trace 1
   < iq type=set: pair-device
   > iq type=result
-  > iq type=set xmlns=md: link_code_companion_reg stage=companion_hello
-  < iq type=result: link_code_companion_reg
-  < notification type=link_code_companion_reg: link_code_companion_reg stage=primary_hello
-  > ack type=link_code_companion_reg
-  > iq type=set xmlns=md: link_code_companion_reg stage=companion_finish
+  a picture to scan
   < iq type=set: pair-success
   > iq type=result: pair-device-sign
-  < iq type=result
   < stream:error code=515
   < success
   > iq xmlns=encrypt type=get: count
@@ -34,7 +29,7 @@
   < iq type=result
 > link 2 bo
   2 is Connection.Unlinked
-  2 is Connection.Linking { code: 9AAEC6J6 }
+  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,9 }
   2 is Connection.Connecting
   2 is Connection.Connecting
   2 is 4912340000002@s.whatsapp.net ()
@@ -55,9 +50,9 @@
   2 B1 to 4912340000001@s.whatsapp.net is delivered
 > react 1 bo B1 👍
   1 sees changed in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/And neither must this 👍 ours 👍
-  - 3EB0201F346302428002CD to 94912340000002@lid: msg pkmsg pkmsg
+  - 3EB0C155C4BE445921FC66 to 94912340000002@lid: msg pkmsg pkmsg
   2 sees changed in 4912340000001@s.whatsapp.net (ada): B1/1797638400/delivered/And neither must this 👍
-  - receipt inactive 3EB0201F346302428002CD to 94912340000001:1@lid
+  - receipt inactive 3EB0C155C4BE445921FC66 to 94912340000001:1@lid
 > face bo secret
 > meet 1 bo
   - asks for 4912340000002@s.whatsapp.net, knows nothing

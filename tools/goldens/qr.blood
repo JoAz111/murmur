@@ -1,0 +1,14 @@
+/// The picture for a phone to scan, two letters for each module. The known answers were read back
+/// by the system's own reader before they were written down.
+namespace goldens
+
+priv fn draw_qr(text: str) -> str {
+    let made = try core.qr.encode(text)
+    let .Ok(code) = made else { return "too long" }
+    let out = ""
+    for y in 0..code.side {
+        for x in 0..code.side { out.push(if code.dark[y * code.side + x] { "##" } else { ".." }) }
+        out.push("\n")
+    }
+    out
+}

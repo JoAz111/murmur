@@ -36,7 +36,6 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
         .Measure => c.orders.push(.MeasureFiles)
         .ClearFiles => clear_files(mut c)?
         .Unlink => leave(mut c)?
-        .Link { phone } => link(mut c, phone)
-        .StopLinking => stop_linking(mut c)
+        .Link => link(mut c)
     }
 }

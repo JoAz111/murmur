@@ -12,8 +12,6 @@ priv const NAME: str = "Murmur"
 priv const NAME_VERSION: [u32; 3] = [0, 1, 0]
 /// The kind of client when linking: one in the browser that is none of the known ones.
 priv const PLATFORM_MARK: str = "9"
-/// The name when linking with a code. WhatsApp refuses names that are not a browser with a system.
-priv const PLATFORM_NAME: str = "Chrome (Mac OS)"
 
 /// `Platform.WEB` in WhatsApp's list.
 priv const PLATFORM_WEB: i32 = 14
@@ -33,6 +31,9 @@ pub fn registration_payload(device: Device) -> Vec<u8> ensures { r => r.len() > 
     let number: [u8; 4] = [0; 4]
     std.bytes.store_u32_be_slice(mut number, 0, device.registration)
     assert device.registration > 0
+    // Whoever mixes these up is linked, and can never read a message.
+    assert device.identity.public != device.signed_key.public
+    assert device.identity.public != device.noise.public
     keys.present_bytes(1, number)
     keys.present_bytes(2, [crypt.KEY_KIND])
     keys.present_bytes(3, device.identity.public)

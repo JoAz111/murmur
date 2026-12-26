@@ -3,6 +3,7 @@
 ///
 /// `account NAME NUMBER`, `hide NAME`, who does not tell what they read,
 /// `group ID hidden|open NAME MEMBER...`, `link M ACCOUNT`,
+/// `show M`, a picture to scan, `scan M ACCOUNT`, the phone does,
 /// `write M CHAT ID TEXT`, `answer M CHAT ID QUOTED TEXT`, `file M CHAT ID NAME`,
 /// `react M CHAT ID EMOJI`, `edit M CHAT ID WORD`, `delete M CHAT ID`, `fetch M CHAT ID`,
 /// `read M CHAT ID`, `open M CHAT`, `chats M`, `past M WHAT WAY`, `offline M`, `online M`,
@@ -75,7 +76,7 @@ priv struct World {
     has_network: Vec<bool>
     traces: Vec<Vec<str>>
     /// What the last one that wants to be linked shows.
-    code: str = ""
+    picture: str = ""
     /// Which connection breaks, and after how many more frames.
     cut: Option<(u64, u64)> = .None
     now: u64 = POST_START
@@ -135,7 +136,7 @@ priv fn hand(mut w: World, wires: Wires, at: u64, move event: client.Event) {
     for order in move reply.orders { w.orders[at].push(order) }
     for text in move reply.traces { w.traces[at].push(text) }
     for news in move reply.news {
-        if news is .Connection { connection: .Linking { code } } { w.code = code.clone() }
+        if news is .Connection { connection: .Scanning { text } } { w.picture = text.clone() }
         w.out.push("  ${at + 1} ${show_news(news)}\n")
     }
 }
@@ -245,13 +246,12 @@ priv fn act(mut w: World, wires: Wires, words: Vec<str>, line: str) -> bool {
     let at = (std.num.parse_u64(words.get_view(1) ?? "") ?? 1) - 1
     match words[0] {
         "link" => {
-            let phone = owner(w.server, words[2])
-            let number = w.server.phones[phone].number.clone()
-            hand(mut w, wires, at, .Asked { effect: .Link { phone: number } })
+            hand(mut w, wires, at, .Asked { effect: .Link })
             settle(mut w, wires)
-            let notice = type_code(mut w.server.phones[phone], w.code)
-            send_to(mut w.server, at, notice)
+            scan(mut w.server, at, owner(w.server, words[2]), w.picture)
         }
+        "show" => hand(mut w, wires, at, .Asked { effect: .Link })
+        "scan" => scan(mut w.server, at, owner(w.server, words[2]), w.picture)
         "react" | "edit" | "delete" | "fetch" => {
             let (chat, id) = (chat_named(w.server, words[2]), words[3].clone())
             let last = (words.get_view(4) ?? "").to_owned()

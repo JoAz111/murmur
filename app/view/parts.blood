@@ -157,7 +157,7 @@ priv fn main_button(mut v: ui.View<Msg>, look: app.look.Palette, label: str, mov
         hover_bg: .Some(look.green.color()),
         pressed_bg: .Some(look.green_pressed.color()),
     })
-    v.button_box("main", label, .Fill, .Fixed(app.look.LINK_FIELD_HEIGHT), style, move msg)
+    v.button_box("main", label, .Fill, .Fixed(app.look.BUTTON_HEIGHT), style, move msg)
 }
 
 /// A few words in the middle of an empty place.

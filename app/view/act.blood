@@ -13,7 +13,6 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
         .State(own) => desk.tell(own)
         .Write(stroke) => desk.write(stroke)
         .Send => desk.send()
-        .Phone(text) => desk.phone = text
         .FocusSearch => {
             // In a narrow window, the conversation covers the search.
             if side_width(desk.width) is .None { core.state.update(mut desk.state, .Close) }
@@ -131,7 +130,6 @@ priv fn Desk.tell(mut desk: Desk, move msg: core.state.Msg) {
         .Reply { .. } | .Edit { .. } | .React { .. } | .Delete { .. } => {
             desk.focus = .Some(field_id())
         }
-        .StopLinking => desk.focus = .Some(phone_id())
         .Toggle { chat, switch: .Archive } => {
             let at = desk.state.find(chat)
             let is_going = at is .Some(i) && !desk.state.chats[i].is_archived

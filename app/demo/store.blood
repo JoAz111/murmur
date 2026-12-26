@@ -36,6 +36,8 @@ pub struct Store {
     failed_ids: Vec<str> = []
     done: Vec<app.Done> = []
     replies_count: u64 = 0
+    /// Whether somebody let the first pictures get too old.
+    is_tried: bool = false
     privacy: core.state.Privacy = core.state.Privacy {}
     files_bytes: u64 = 214_600_000
     /// The last second that was told.
@@ -204,8 +206,7 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
         }
         .Meet { who } => s.later(now_ms + 120, .Face { face: face_of(who) })
         .Type { .. } | .Appear { .. } => {}
-        .Link { phone } => s.link(now_ms, phone)
-        .StopLinking => s.due = []
+        .Link => s.link(now_ms)
         other => s.ask_for_account(now_ms, other)
     }
 }
@@ -325,25 +326,19 @@ pub fn Store.send(mut s: Store, now_ms: u64, chat: wire.Address, message: core.c
     })
 }
 
-/// The last digit of the number decides what happens, so that every answer can be seen.
-pub fn Store.link(mut s: Store, now_ms: u64, phone: str) {
-    let digits = [c for c in phone.chars() if c >= '0' && c <= '9']
-    let failure: Option<core.state.LinkFailure> = if digits.len() < 8 { .Some(.BadNumber) } else {
-        match digits[digits.len() - 1] {
-            '1' => .Some(.Refused)
-            '2' => .Some(.Expired)
-            '3' => .Some(.NoNetwork)
-            _ => .None
-        }
+priv const PICTURES_COUNT: u64 = 6
+
+/// Nobody can scan these, but they turn like real ones. The second try links.
+pub fn Store.link(mut s: Store, now_ms: u64) {
+    let count: u64 = if s.is_tried { 1 } else { PICTURES_COUNT }
+    for i in 0..count {
+        let text = "2@${std.text.repeat("invented", 11)}$i,${std.text.repeat("k", 140)},9"
+        s.later(now_ms + 300 + i * 20_000, .Connection { connection: .Scanning { text } })
     }
-    if failure is .Some(why) && why != .Expired {
-        s.later(now_ms + 300, .Connection { connection: .LinkFailed { why } })
-        return
-    }
-    s.later(now_ms + 300, .Connection { connection: .Linking { code: "K7QF-3MXT" } })
-    if failure is .Some(why) {
-        s.later(now_ms + 5_000, .Connection { connection: .LinkFailed { why } })
-        return
+    if !s.is_tried {
+        s.is_tried = true
+        let late: core.state.Connection = .LinkFailed { why: .Expired }
+        return s.later(now_ms + 300 + PICTURES_COUNT * 20_000, .Connection { connection: late })
     }
     s.is_linked = true
     s.tell_account(now_ms + 8_000)

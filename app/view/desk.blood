@@ -74,7 +74,7 @@ pub struct Desk {
     is_placed: bool = false
     /// The newest message that was in sight. What came after it is new.
     seen_id: str = ""
-    pub phone: str = ""
+    pub scan: Option<Scan> = .None
     pub menu: Option<Menu> = .None
     pub unfolded: Option<str> = .None
     pub pictures: Pictures = Pictures {}
@@ -143,6 +143,10 @@ pub fn Desk.wear(mut desk: Desk, is_dark: bool) {
 
 /// Lines the rows up with the state. To be called whenever the state changed.
 pub fn Desk.refresh(mut desk: Desk) needs { std.sys.Clock } {
+    // There is a picture to scan as soon as somebody looks, without a click.
+    if desk.state.connection is .Unlinked {
+        core.state.update(mut desk.state, .Link)
+    }
     desk.waits.follow(desk.waiting())
     if desk.archived.is_some() && desk.waits.has_passed(ARCHIVED) { desk.archived = .None }
     let (entries, names) = entries_of(desk.state)

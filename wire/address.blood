@@ -103,6 +103,10 @@ priv fn server_alone(text: str) -> Option<Address> {
 /// two.
 priv fn find_server(text: str) -> Option<Server> {
     if text == "c.us" { return .Some(.Phone) }
-    for row in SERVERS { if row.1 == text { return .Some(row.0) } }
+    for row in SERVERS {
+        if row.1 != text { continue }
+        assert row.0.text() == text
+        return .Some(row.0)
+    }
     .None
 }

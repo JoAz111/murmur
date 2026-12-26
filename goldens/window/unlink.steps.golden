@@ -8,7 +8,7 @@ click Yes, do it
 wait 500
 look
         Link your phone
-        Murmur shows the WhatsApp chats of your phone. Type its number to get a code.
-        Phone number
-        +44 7700 900123
-        Get a code
+        Murmur becomes one more linked device, like WhatsApp Web. Your phone stays the main one.
+        1 | Open WhatsApp on your phone.
+        2 | Go to Linked devices, and tap Link a device.
+        3 | Point your phone at this QR code.

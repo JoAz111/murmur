@@ -2,3 +2,12 @@ light unlinked
 wait 1500
 look
 picture link
+wait 125000
+look
+picture link-late
+click Show a new QR code
+wait 1000
+look
+wait 9000
+look
+picture linked

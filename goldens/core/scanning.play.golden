@@ -1,0 +1,17 @@
+> scan
+  asks for the chats
+  asks for a picture to scan
+  asking for a picture
+> scanning first
+  to scan: first
+> scanning second
+  to scan: second
+> expired
+  linking failed: expired
+> scanning late
+  linking failed: expired
+> scan
+  asks for a picture to scan
+  asking for a picture
+> online
+> scanning late

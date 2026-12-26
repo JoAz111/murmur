@@ -1,0 +1,33 @@
+/// The picture that a phone scans to link this computer.
+namespace app.view
+
+/// The room for it on the page, in points.
+priv const SCAN_SIDE: f32 = 264.0
+/// Modules that stay light around it, or phones do not find it.
+priv const SCAN_BORDER: u64 = 4
+
+/// A picture that the window has, and how large it is in points.
+pub struct Scan { pub text: str, pub image: Option<ui.ImageId>, pub side: f32 }
+
+/// Draws the text, always dark on white, since some phones read nothing else. Each module is as
+/// many whole points as fit, so that its edges are sharp. None if it cannot be drawn.
+pub fn scan_picture(text: str) -> Option<(svg.Surface, f32)> {
+    let code = core.qr.encode(text) catch { core.qr.TooLong { .. } => return .None }
+    let side = code.side + 2 * SCAN_BORDER
+    let points = std.num.max(SCAN_SIDE.to_u64() / side, 2) * side
+    let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 $side $side\">"
+    out.push("<rect width=\"$side\" height=\"$side\" fill=\"#ffffff\"/><path d=\"")
+    for y in 0..code.side {
+        for x in 0..code.side {
+            if !code.dark[y * code.side + x] { continue }
+            out.push("M${x + SCAN_BORDER} ${y + SCAN_BORDER}h1v1h-1z")
+        }
+    }
+    out.push("\"/></svg>")
+    let sharp = points * SHARPNESS
+    let picture = svg.render(std.bytes.of_str(out), sharp, sharp) catch {
+        svg.Error.LimitExceeded | svg.Error.InvalidDimension => return .None
+        svg.Error.CanvasTooLarge { .. } => return .None
+    }
+    .Some((picture, points.to_f32()))
+}

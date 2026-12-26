@@ -1,4 +1,4 @@
-/// Linking this device to an account. The phone scans a picture, or its owner types a code, and
+/// Linking this device to an account. The phone scans a picture, and
 /// WhatsApp then sends the phone's word that we belong to it. We check that word, sign it too, and
 /// send it back. After `wacore/src/{pair,adv}.rs` in whatsapp-rust v0.9.0.
 namespace wire
@@ -9,6 +9,8 @@ priv const DEVICE_MARK: [u8; 2] = [6, 1]
 /// For a business that lets Meta run its phone.
 priv const HOSTED_MARK: [u8; 2] = [6, 5]
 priv const HOSTED: i32 = 1
+/// With a longer one the picture would be too fine for a phone.
+priv const REFERENCE_BYTES_MAX: u64 = 512
 
 /// Why this device is not linked. Send [[refuse_pairing]] and start over with a new secret.
 @derive(Copy, Eq, Show, std.Name)
@@ -33,7 +35,7 @@ pub fn read_references(request: Node) -> Vec<str> {
         if n.tag != "ref" { continue }
         let .Bytes { bytes } = n.content else { continue }
         let text = bytes.to_str() ?? ""
-        if !text.is_empty() { references.push(text) }
+        if !text.is_empty() && text.len() <= REFERENCE_BYTES_MAX { references.push(text) }
     }
     assert references.len() <= nodes.len()
     for r in references { assert !r.is_empty() }
@@ -44,7 +46,7 @@ pub fn read_references(request: Node) -> Vec<str> {
 /// kept for [[accept_pairing]]. Whoever sees this text can link in our place.
 pub fn picture_text(reference: str, device: Device, secret: [u8; 32]) -> str {
     assert !reference.is_empty()
-    assert !reference.contains(",")
+    assert reference.len() <= REFERENCE_BYTES_MAX
     let text = reference.clone()
     for key in [device.noise.public, device.identity.public, secret] {
         text.push(",${std.enc.base64_str(key, .Standard)}")
@@ -61,7 +63,7 @@ pub fn acknowledge(request: Node) -> Option<Node> {
 }
 
 /// Checks the phone's word in `request`, a node with `pair-success` in it, and signs it too.
-/// `secret` is the one in the picture, or from [[CodeLink.finish]]. Store the account first and
+/// `secret` is the one in the picture. Store the account first and
 /// then send the node: WhatsApp counts us as linked once it has it, and closes the connection.
 pub fn accept_pairing(
     request: Node,
@@ -142,7 +144,8 @@ pub fn refuse_pairing(request: Node, fault: PairingFault) -> Option<Node> {
 }
 
 /// What WhatsApp calls its question. Our answer has to say the same.
-priv fn request_id(request: Node) -> Option<str> {
+priv fn request_id(request: Node) -> Option<str> ensures { r => (r ?? "1").len() > 0 } {
+    assert !request.tag.is_empty()
     let id = request.attribute("id")?
     if id.is_empty() { .None } else { .Some(id) }
 }

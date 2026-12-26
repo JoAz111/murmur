@@ -51,7 +51,6 @@ priv enum Topic {
     Activate
     CountKeys
     UploadKeys
-    LinkCode
     /// Which media servers there are.
     Hosts
     AllGroups
@@ -81,10 +80,13 @@ priv struct Flying { chat: wire.Address, id: str, sent_at: u64 }
 priv struct Missed { id: str, count: u64 }
 
 priv struct Linking {
-    phone: str
     device: wire.Device
-    code: Option<wire.CodeLink> = .None
-    secret: Option<[u8; 32]> = .None
+    /// The phone proves with it that it saw the picture.
+    secret: [u8; 32]
+    /// For the pictures after this one.
+    references: Vec<str> = []
+    /// When this picture gets too old.
+    turn_at: Option<u64> = .None
 }
 
 pub struct Client {
@@ -278,8 +280,9 @@ priv fn hang_up(mut c: Client) {
 priv fn lose(mut c: Client) {
     forget_line(mut c)
     if Option.take(mut c.linking) is .Some(linking) {
-        // WhatsApp closes the connection when a code took too long.
-        let why: core.state.LinkFailure = if linking.code.is_some() { .Expired } else { .NoNetwork }
+        // WhatsApp closes the connection when the person took too long.
+        let had_picture = linking.turn_at.is_some()
+        let why: core.state.LinkFailure = if had_picture { .Expired } else { .NoNetwork }
         return tell(mut c, .Connection { connection: .LinkFailed { why } })
     }
     if c.account.is_none() { return }
