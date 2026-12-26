@@ -1,0 +1,82 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> account cy 4912340000003
+> group 120363000000000001 hidden Walkers ada bo cy
+> group 120363000000000002 open Bakers ada bo
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Linking { code: FFLEBPAL }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is Connection.Online
+  1 chats: 120363000000000001@g.us/Walkers/0 120363000000000002@g.us/Bakers/0
+> link 2 bo
+  2 is Connection.Unlinked
+  2 is Connection.Linking { code: 9AAEC6J6 }
+  2 is Connection.Connecting
+  2 is Connection.Connecting
+  2 is Connection.Online
+  2 chats: 120363000000000001@g.us/Walkers/0 120363000000000002@g.us/Bakers/0
+> link 3 cy
+  3 is Connection.Unlinked
+  3 is Connection.Linking { code: ZV6NZ9F3 }
+  3 is Connection.Connecting
+  3 is Connection.Connecting
+  3 is Connection.Online
+  3 chats: 120363000000000001@g.us/Walkers/0 120363000000000002@g.us/Bakers/0
+> write 1 120363000000000001 A1 Who comes along?
+  - A1 to 120363000000000001@g.us: pkmsg pkmsg pkmsg pkmsg pkmsg skmsg
+  1 A1 to 120363000000000001@g.us is sent
+  2 gets in 120363000000000001@g.us (Walkers): A1/1797638400/-/Who comes along?
+  3 gets in 120363000000000001@g.us (Walkers): A1/1797638400/-/Who comes along?
+  - receipt inactive A1 to 94912340000001:1@lid
+  - receipt inactive A1 to 94912340000001:1@lid
+  1 A1 to 120363000000000001@g.us is delivered
+> write 2 120363000000000001 B1 I do
+  - B1 to 120363000000000001@g.us: msg pkmsg pkmsg pkmsg pkmsg skmsg
+  2 B1 to 120363000000000001@g.us is sent
+  3 gets in 120363000000000001@g.us (Walkers): B1/1797638400/-/I do
+  1 gets in 120363000000000001@g.us (Walkers): B1/1797638400/-/I do
+  - receipt inactive B1 to 94912340000002:1@lid
+  - receipt inactive B1 to 94912340000002:1@lid
+  2 B1 to 120363000000000001@g.us is delivered
+> write 3 120363000000000001 C1 Me too
+  - C1 to 120363000000000001@g.us: msg msg pkmsg pkmsg pkmsg skmsg
+  3 C1 to 120363000000000001@g.us is sent
+  1 gets in 120363000000000001@g.us (Walkers): C1/1797638400/-/Me too
+  2 gets in 120363000000000001@g.us (Walkers): C1/1797638400/-/Me too
+  - receipt inactive C1 to 94912340000003:1@lid
+  - receipt inactive C1 to 94912340000003:1@lid
+  3 C1 to 120363000000000001@g.us is delivered
+> read 2 120363000000000001 A1
+  - receipt read A1 to 94912340000001@lid
+> read 3 120363000000000001 A1
+  - receipt read A1 to 94912340000001@lid
+  1 A1 to 120363000000000001@g.us is read
+> write 1 120363000000000002 A2 Bread?
+  - A2 to 120363000000000002@g.us: msg pkmsg pkmsg skmsg
+  1 A2 to 120363000000000002@g.us is sent
+  2 gets in 120363000000000002@g.us (Bakers): A2/1797638400/-/Bread?
+  - receipt inactive A2 to 4912340000001:1@s.whatsapp.net
+  1 A2 to 120363000000000002@g.us is delivered
+> write 2 120363000000000002 B2 Cake
+  - B2 to 120363000000000002@g.us: msg pkmsg pkmsg skmsg
+  2 B2 to 120363000000000002@g.us is sent
+  1 gets in 120363000000000002@g.us (Bakers): B2/1797638400/-/Cake
+  - receipt inactive B2 to 4912340000002:1@s.whatsapp.net
+  2 B2 to 120363000000000002@g.us is delivered
+> spoil
+> write 1 120363000000000001 A3 This one breaks
+  - A3 to 120363000000000001@g.us: skmsg
+  1 A3 to 120363000000000001@g.us is sent
+  - receipt retry A3 to 94912340000001:1@lid
+  - receipt retry A3 to 94912340000001:1@lid
+  - A3 to 120363000000000001@g.us: msg#1
+  - A3 to 120363000000000001@g.us: msg#1
+  2 gets in 120363000000000001@g.us (Walkers): A3/1797638400/-/This one breaks
+  3 gets in 120363000000000001@g.us (Walkers): A3/1797638400/-/This one breaks
+  - receipt inactive A3 to 94912340000001:1@lid
+  - receipt inactive A3 to 94912340000001:1@lid
+  1 A3 to 120363000000000001@g.us is delivered
+> chats 3
+  3 chats: 120363000000000001@g.us/Walkers/2 120363000000000002@g.us/Bakers/0

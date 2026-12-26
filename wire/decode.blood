@@ -221,7 +221,10 @@ priv fn read_text(mut r: std.bytes.Reader) -> Option<str> fails { BadNode } {
     match read_value(mut r)? {
         .None => .None
         .Some(.Text { text }) => .Some(text.clone())
-        .Some(.Address { address }) => .Some(address.text())
+        .Some(.Address { address }) => {
+            assert address.user.len() <= USER_BYTES_MAX
+            .Some(address.text())
+        }
     }
 }
 

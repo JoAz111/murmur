@@ -1,0 +1,185 @@
+/// What we ask WhatsApp about people and groups, and what we learn from the answers. After
+/// `wacore/src/iq/{usync,prekeys,groups}.rs` in whatsapp-rust v0.9.0.
+namespace client
+
+/// WhatsApp answers no longer questions.
+priv const ACCOUNTS_COUNT_MAX: u64 = 256
+
+/// Whether we already wait for something like it.
+priv fn waits_for(c: Client, about: |Topic| -> bool from { about }) -> bool {
+    for q in c.questions { if about(q.topic) { return true } }
+    false
+}
+
+/// Which devices these accounts have, and their hidden addresses.
+priv fn ask_devices(mut c: Client, accounts: Vec<wire.Address>) {
+    let is_waiting = waits_for(c) { topic => topic is .Devices { .. } }
+    if is_waiting || accounts.is_empty() { return }
+    let some = accounts.clone()
+    some.truncate(ACCOUNTS_COUNT_MAX)
+    let users = [
+        wire.parent_node("user", [wire.address_attribute("jid", a.account())], []) for a in some
+    ]
+    let query = wire.parent_node("query", [], [
+        wire.parent_node("devices", [wire.text_attribute("version", "2")], []),
+        wire.parent_node("lid", [], []),
+    ])
+    let sync = wire.parent_node("usync", [
+        wire.text_attribute("sid", next_id(mut c)), wire.text_attribute("mode", "query"),
+        wire.text_attribute("context", "message"), wire.text_attribute("index", "0"),
+        wire.text_attribute("last", "true"),
+    ], [query, wire.parent_node("list", [], users)])
+    question(mut c, "usync", "get", whatsapp(), [sync], .Devices { accounts: some })
+}
+
+priv fn take_devices(mut c: Client, answer: wire.Node, asked: Vec<wire.Address>) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    let sync = answer.child("usync") ?? answer.clone()
+    let users = if sync.child("list") is .Some(list) { list.children() } else { [] }
+    for user in users {
+        let .Some(address) = user.address("jid") else { continue }
+        let is_asked = asked.view_of().any { a => a.account() == address.account() }
+        if !is_asked { continue }
+        if user.child("lid") is .Some(lid) && lid.address("val") is .Some(hidden) {
+            store.learn_pair(address, hidden)?
+        }
+        store.set_devices(address, read_devices(user))?
+    }
+    // Whoever was left out has at least a phone. If not, there will be no keys for it.
+    for a in asked { if store.devices_of(a)?.is_none() { store.set_devices(a, [0])? } }
+    send_waiting(mut c)?
+}
+
+/// The numbers of the devices. Others than the phone only count with the phone's signature under
+/// the list. Without one, the server could add a device of its own.
+priv fn read_devices(user: wire.Node) -> Vec<u16> {
+    let phone: Vec<u16> = [0]
+    let .Some(devices) = user.child("devices") else { return phone }
+    let .Some(list) = devices.child("device-list") else { return phone }
+    if wire.child_bytes(devices, "key-index-list").is_none() { return phone }
+    let numbers: Vec<u16> = []
+    for device in list.children() {
+        let number = std.num.parse_u64(device.attribute("id") ?? "") ?? continue
+        if number <= 99 { numbers.push(number.to_u16()) }
+    }
+    if numbers.is_empty() { phone } else { numbers }
+}
+
+/// The keys to start sessions with.
+priv fn ask_bundles(mut c: Client, devices: Vec<wire.Address>) {
+    let is_waiting = waits_for(c) { topic => topic is .Bundles { .. } }
+    if is_waiting || devices.is_empty() { return }
+    let some = devices.clone()
+    some.truncate(ACCOUNTS_COUNT_MAX)
+    let users = [wire.parent_node("user", [wire.address_attribute("jid", d)], []) for d in some]
+    let keys = wire.parent_node("key", [], users)
+    question(mut c, "encrypt", "get", whatsapp(), [keys], .Bundles { devices: some })
+}
+
+priv fn take_bundles(mut c: Client, answer: wire.Node, asked: Vec<wire.Address>) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    let users = if answer.child("list") is .Some(list) { list.children() } else { [] }
+    for user in users {
+        let .Some(address) = user.address("jid") else { continue }
+        if !asked.contains(address) { continue }
+        start_session(mut c, address, user)?
+    }
+    for device in asked {
+        if store.load_session(device)?.can_encrypt() || c.barren.contains(device) { continue }
+        c.barren.push(device.clone())
+    }
+    send_waiting(mut c)?
+}
+
+/// Starts a session with the keys in `node`. Returns whether that worked.
+priv fn start_session(mut c: Client, device: wire.Address, node: wire.Node) -> bool needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    let .Some(bundle) = read_bundle(node) else { return false }
+    let .Some(account) = c.account else { return false }
+    // Another device of theirs has to prove that the phone knows it.
+    if wire.child_bytes(node, "device-identity") is .Some(proof) {
+        let phone = store.load_session(device.account())?.identity()
+        if !wire.is_vouched(proof, bundle.identity, phone) { return false }
+    }
+    let session = store.load_session(device)?
+    if session.identity() is .Some(known) && known != bundle.identity { session.archive() }
+    let started = try session.start(signal_account(account), bundle, [random_32(), random_32()])
+    if started is .Err(_) { return false }
+    store.save_session(device, session)?
+    true
+}
+
+priv fn signal_account(account: wire.Account) -> crypt.Account {
+    crypt.Account {
+        identity: account.device.identity, registration: account.device.registration,
+    }
+}
+
+priv fn read_bundle(node: wire.Node) -> Option<crypt.Bundle> {
+    let signed = node.child("skey")?
+    let signature: [u8; 64] = [0; 64]
+    let bytes = wire.child_bytes(signed, "signature")?
+    if std.slice.copy_bytes(mut signature, bytes) != 64 || bytes.len() != 64 { return .None }
+    let one_time: Option<crypt.PublicPreKey> = if node.child("key") is .Some(key) {
+        read_public(key)
+    } else { .None }
+    .Some(crypt.Bundle {
+        identity: wire.child_key(node, "identity")?, signed: read_public(signed)?, signature,
+        one_time,
+    })
+}
+
+priv fn read_public(node: wire.Node) -> Option<crypt.PublicPreKey> {
+    let bytes = wire.child_bytes(node, "id")?
+    if bytes.len() != 3 { return .None }
+    let id = (bytes[0].to_u32() << 16) | (bytes[1].to_u32() << 8) | bytes[2].to_u32()
+    .Some(crypt.PublicPreKey { id, public: wire.child_key(node, "value")? })
+}
+
+priv fn groups_server() -> wire.Address { wire.Address { user: "", server: .Group } }
+
+/// Every group that we are in, with its name and its members.
+priv fn ask_all_groups(mut c: Client) {
+    let wanted = wire.parent_node("participating", [], [
+        wire.parent_node("participants", [], []), wire.parent_node("description", [], []),
+    ])
+    question(mut c, "w:g2", "get", groups_server(), [wanted], .AllGroups)
+}
+
+priv fn ask_members(mut c: Client, chat: wire.Address) {
+    let is_waiting = waits_for(c) { topic => topic is .Members { chat: known } && known == chat }
+    if is_waiting { return }
+    let query = wire.parent_node("query", [wire.text_attribute("request", "interactive")], [])
+    question(mut c, "w:g2", "get", chat, [query], .Members { chat: chat.clone() })
+}
+
+priv fn take_groups(mut c: Client, answer: wire.Node) needs { sql.Db } fails { sql.Error } {
+    let groups = if answer.child("groups") is .Some(list) { list.children() } else { [] }
+    for group in groups { take_group(group)? }
+    store.keep("has_groups", [1])?
+    tell(mut c, .Chats { chats: store.load_chats()? })
+}
+
+/// Learns the name and the members of one group.
+priv fn take_group(group: wire.Node) needs { sql.Db } fails { sql.Error } {
+    if group.tag != "group" { return }
+    let id = group.attribute("id") ?? return
+    let text = if id.contains("@") { id } else { "$id@g.us" }
+    let .Some(chat) = wire.parse_address(text) else { return }
+    if chat.server != .Group { return }
+    if group.attribute("subject") is .Some(name) { store.set_group_name(chat, name)? }
+    let accounts: Vec<wire.Address> = []
+    for member in group.children() {
+        if member.tag != "participant" { continue }
+        let .Some(address) = member.address("jid") else { continue }
+        for other in ["lid", "phone_number"] {
+            if member.address(other) is .Some(known) { store.learn_pair(address, known)? }
+        }
+        accounts.push(address)
+    }
+    let is_hidden = (group.attribute("addressing_mode") ?? "") == "lid"
+    store.set_members(chat, store.Members { is_hidden, accounts })?
+}

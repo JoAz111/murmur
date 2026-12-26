@@ -65,6 +65,7 @@ priv struct Shape {
     author_ink: app.look.Ink
     /// Whether there is more to see, or less.
     fold: Option<bool> = .None
+    file: Option<core.chat.File> = .None
 }
 
 priv fn content(
@@ -93,6 +94,10 @@ priv fn content(
             let is_open = desk.unfolded is .Some(id) && id == message.id
             shape.text = if is_open { text.clone() } else { shorten(text) }
             if is_open || shape.text.len() < text.len() { shape.fold = .Some(is_open) }
+        }
+        .File { file } => {
+            shape.file = .Some(file.clone())
+            shape.text = file.caption.clone()
         }
         .Deleted | .Unknown => {
             shape.text = if message.content is .Deleted { "Message deleted" } else {

@@ -1,0 +1,220 @@
+/// Everything from WhatsApp that is not a message: answers, receipts, and news about people and
+/// groups. After `src/handlers` and `src/receipt.rs` in whatsapp-rust v0.9.0.
+namespace client
+
+/// One receipt names no more messages.
+priv const READ_COUNT_MAX: u64 = 256
+
+priv fn take_node(mut c: Client, node: wire.Node) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    match node.tag {
+        "success" => take_success(mut c, node)?
+        "failure" => take_failure(mut c, node)?
+        "stream:error" => take_end(mut c, node)?
+        "xmlstreamend" => hang_up(mut c)
+        "iq" => take_query(mut c, node)?
+        "message" => take_message(mut c, node)?
+        "receipt" => take_receipt(mut c, node)?
+        "notification" => take_notice(mut c, node)?
+        "call" => acknowledge(mut c, node)
+        "ack" => take_answer(mut c, node)?
+        "ib" => take_word(mut c, node)
+        "chatstate" => take_typing(mut c, node)?
+        // Who is there. Nothing shows that yet.
+        _ => {}
+    }
+}
+
+/// Says that something came. WhatsApp sends it again otherwise.
+priv fn acknowledge(mut c: Client, node: wire.Node) {
+    let id = node.attribute("id") ?? return
+    let .Some(from) = node.address("from") else { return }
+    let attributes: Vec<wire.Attribute> = [
+        wire.text_attribute("class", node.tag), wire.text_attribute("id", id),
+        wire.address_attribute("to", from),
+    ]
+    for key in ["participant", "recipient"] {
+        if node.address(key) is .Some(who) && who != from {
+            attributes.push(wire.address_attribute(key, who))
+        }
+    }
+    if node.attribute("type") is .Some(kind) && !kind.is_empty() {
+        attributes.push(wire.text_attribute("type", kind))
+    }
+    if node.tag == "message" && c.account is .Some(account) {
+        attributes.push(wire.address_attribute("from", account.address))
+    }
+    send(mut c, wire.parent_node("ack", attributes, []))
+}
+
+/// A question from WhatsApp, or an answer to one of ours.
+priv fn take_query(mut c: Client, node: wire.Node) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    if node.child("pair-device").is_some() { return take_offer(mut c, node) }
+    if node.child("pair-success").is_some() { return take_pairing(mut c, node)? }
+    let id = node.attribute("id") ?? ""
+    let kind = node.attribute("type") ?? ""
+    if kind == "get" {
+        // It wants to know whether we are still there.
+        if wire.acknowledge(node) is .Some(answer) { send(mut c, answer) }
+        return
+    }
+    let at = c.questions.find_index { q => q.id == id } ?? return
+    let question = c.questions.try_remove(at) ?? return
+    let is_answer = kind == "result"
+    match move question.topic {
+        .Ping | .Activate | .UploadKeys => {}
+        .CountKeys => take_key_count(mut c, node)?
+        .LinkCode => take_code(mut c, node)
+        .Hosts => take_hosts(mut c, node)?
+        .AllGroups => if is_answer { take_groups(mut c, node)? }
+        .Members { chat } => {
+            if node.child("group") is .Some(group) { take_group(group)? } else {
+                // We are not in it any more, so nothing can be sent there.
+                fail_waiting(mut c, chat)?
+            }
+            send_waiting(mut c)?
+        }
+        .Devices { accounts } => if is_answer { take_devices(mut c, node, accounts)? }
+        .Bundles { devices } => if is_answer { take_bundles(mut c, node, devices)? }
+    }
+}
+
+/// Gives up on what waits for a chat.
+priv fn fail_waiting(mut c: Client, chat: wire.Address) needs { sql.Db } fails {
+    sql.Error
+} {
+    for parcel in store.waiting(FLYING_COUNT_MAX)? {
+        if parcel.chat != chat { continue }
+        store.mark_sent(parcel.id)?
+        deliver(mut c, chat, parcel.id, .Failed)?
+    }
+}
+
+/// Someone got or read messages of ours, or one of our devices read those of others.
+priv fn take_receipt(mut c: Client, node: wire.Node) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    acknowledge(mut c, node)
+    let .Some(from) = node.address("from") else { return }
+    let id = node.attribute("id") ?? return
+    let kind = node.attribute("type") ?? ""
+    let is_group = from.server is .Group
+    let device = node.address("participant") ?? from.clone()
+    let is_ours = is_us(c, device)
+    let chat = store.chat_address(if is_ours && !is_group {
+        node.address("recipient") ?? from.clone()
+    } else { from.clone() })?
+    if kind == "retry" { return send_again(mut c, node, chat, device)? }
+    let ids: Vec<str> = [id]
+    if node.child("list") is .Some(list) {
+        for item in list.children() { if item.attribute("id") is .Some(i) { ids.push(i) } }
+    }
+    if is_ours {
+        if kind != "read" && kind != "read-self" { return }
+        for i in ids { let _ = store.read_until(chat, i)? }
+        tell(mut c, .ReadElsewhere { chat })
+        return
+    }
+    let delivery: core.chat.Delivery = match kind {
+        "" | "inactive" => .Delivered
+        "read" | "played" => .Read
+        _ => return
+    }
+    for i in ids {
+        // In a group, a message counts as read once everybody has read it.
+        let reached = if is_group { store.mark(chat, i, device, delivery)? } else { delivery }
+        deliver(mut c, chat, i, reached)?
+    }
+}
+
+/// Tells the others and our own devices that everything up to a message was read.
+priv fn tell_read(mut c: Client, chat: wire.Address, until: str) needs { sql.Db } fails {
+    sql.Error
+} {
+    let unread = store.read_until(chat, until)?
+    // Without a connection nobody hears of it. The phone still knows better than we do then.
+    if !c.is_online || unread.is_empty() { return }
+    let is_group = chat.server is .Group
+    let is_hidden = if store.members_of(chat)? is .Some(m) { m.is_hidden } else { true }
+    let to = if is_group { chat } else { store.key_address(chat)? }
+    let authors: Vec<str> = []
+    for u in unread { if !authors.contains(u.author) { authors.push(u.author.clone()) } }
+    for author in authors {
+        let ids: Vec<str> = [u.id.clone() for u in unread if u.author == author]
+        ids.truncate(READ_COUNT_MAX)
+        let receipt = read_receipt(to, ids, c.now)
+        if is_group && wire.parse_address(author) is .Some(who) {
+            let known = address_in(is_hidden, who)?
+            receipt.attributes.push(wire.address_attribute("participant", known))
+        }
+        send(mut c, receipt)
+    }
+}
+
+/// One receipt for several messages: the first is named outside, and the others in a list.
+priv fn read_receipt(to: wire.Address, ids: Vec<str>, now: u64) -> wire.Node {
+    assert !ids.is_empty()
+    assert ids.len() <= READ_COUNT_MAX
+    let nodes: Vec<wire.Node> = []
+    if ids.len() > 1 {
+        nodes.push(wire.parent_node("list", [], [
+            wire.parent_node("item", [wire.text_attribute("id", ids[i])], [])
+            for i in 1..ids.len()
+        ]))
+    }
+    wire.parent_node("receipt", [
+        wire.address_attribute("to", to), wire.text_attribute("type", "read"),
+        wire.text_attribute("id", ids[0]), wire.text_attribute("t", "$now"),
+    ], nodes)
+}
+
+/// Something changed about a person, a group, or our own account.
+priv fn take_notice(mut c: Client, node: wire.Node) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    let kind = node.attribute("type") ?? ""
+    let .Some(from) = node.address("from") else { return }
+    acknowledge(mut c, node)
+    match kind {
+        "link_code_companion_reg" => take_typed(mut c, node)
+        // Somebody has another device, or one less. The next message asks which.
+        "devices" => store.forget_devices(from)?
+        "encrypt" => {
+            if node.child("count").is_some() { take_key_count(mut c, node)? }
+            // Somebody installed WhatsApp again, so the old keys are worth nothing.
+            if node.child("identity").is_some() {
+                let session = store.load_session(from)?
+                session.archive()
+                store.save_session(from, session)?
+                store.forget_devices(from)?
+            }
+        }
+        "w:gp2" => {
+            for change in node.children() {
+                if change.tag == "subject" && change.attribute("subject") is .Some(name) {
+                    store.set_group_name(from, name)?
+                }
+            }
+            store.forget_members(from)?
+            ask_members(mut c, from)
+        }
+        _ => {}
+    }
+}
+
+/// A word from the server itself. When it says that something of ours is out of date, it wants to
+/// hear that we know.
+priv fn take_word(mut c: Client, node: wire.Node) {
+    let .Some(dirty) = node.child("dirty") else { return }
+    let kind = dirty.attribute("type") ?? return
+    let attributes: Vec<wire.Attribute> = [wire.text_attribute("type", kind)]
+    if dirty.attribute("timestamp") is .Some(at) {
+        attributes.push(wire.text_attribute("timestamp", at))
+    }
+    if kind == "groups" { ask_all_groups(mut c) }
+    let clean = wire.parent_node("clean", attributes, [])
+    question(mut c, "urn:xmpp:whatsapp:dirty", "set", whatsapp(), [clean], .Activate)
+}

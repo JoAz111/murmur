@@ -1,7 +1,9 @@
 /// A chat client, and the tools that hold it to our rules, its size and its known answers.
 Workspace {
     members: [
-        "app", "cipher", "core", "crypt", "wire", "tools/check", "tools/goldens", "tools/scenarios"
+        "app", "cipher", "client", "core", "crypt", "store", "wire", "tools/check",
+        "tools/goldens", "tools/scenarios",
     ]
+    grants: [Grant { via: ["sql.sqlite", "bsqlite"], caps: [.Clock, .Fs, .Stdio] }]
     toolchain: "0.0.23"
 }

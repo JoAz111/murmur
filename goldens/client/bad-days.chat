@@ -1,0 +1,12 @@
+account ada 4912340000001
+account bo 4912340000002
+link 1 ada
+link 2 bo
+offline 2
+write 1 bo A1 You are not there
+write 2 ada B1 And I cannot send
+online 2
+wait 2
+spoil
+write 1 bo A2 This one breaks
+write 1 bo A3 This one does not

@@ -1,0 +1,36 @@
+/// Who is there, and who is typing. After `src/features/{presence,chatstate}.rs` in whatsapp-rust
+/// v0.9.0.
+namespace client
+
+priv const OUR_NAME: str = "our_name"
+
+/// Tells WhatsApp whether somebody looks at the window. Only then do others see that we are online
+/// and we see who is typing. While we are, our phone may keep its notifications to itself.
+priv fn show_presence(mut c: Client) needs { sql.Db } fails { sql.Error } {
+    if !c.is_online { return }
+    let bytes = store.kept(OUR_NAME)? ?? []
+    let name = (try std.text.from_utf8(bytes)).ok() ?? ""
+    // WhatsApp takes no presence without a name. We learn ours from the history.
+    if name.is_empty() { return }
+    let kind = if c.is_here { "available" } else { "unavailable" }
+    send(mut c, wire.parent_node("presence", [
+        wire.text_attribute("type", kind), wire.text_attribute("name", name),
+    ], []))
+}
+
+priv fn show_typing(mut c: Client, chat: wire.Address, is_typing: bool) needs { sql.Db } fails {
+    sql.Error
+} {
+    let to = store.key_address(chat)?
+    let state = wire.parent_node(if is_typing { "composing" } else { "paused" }, [], [])
+    send(mut c, wire.parent_node("chatstate", [wire.address_attribute("to", to)], [state]))
+}
+
+priv fn take_typing(mut c: Client, node: wire.Node) needs { sql.Db } fails { sql.Error } {
+    let .Some(from) = node.address("from") else { return }
+    let who = node.address("participant") ?? from.clone()
+    if is_us(c, who) { return }
+    let is_typing = node.child("composing").is_some()
+    let name = store.name_of(who)?
+    tell(mut c, .Typing { chat: store.chat_address(from)?, name, is_typing })
+}

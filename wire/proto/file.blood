@@ -1,0 +1,125 @@
+/// `ImageMessage`, `VideoMessage`, `AudioMessage`, `DocumentMessage` and `StickerMessage`: where a
+/// file waits, and the key for it. They say the same under other numbers, which come from
+/// `waproto/src/whatsapp.proto` in whatsapp-rust v0.9.0.
+namespace wire
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct ImageLetter {
+    @wire.proto.Protobuf(number: 1) pub url: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub mime: Option<str> = .None
+    @wire.proto.Protobuf(number: 3) pub caption: Option<str> = .None
+    @wire.proto.Protobuf(number: 4) pub hash: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 5) pub size: Option<u64> = .None
+    @wire.proto.Protobuf(number: 6) pub height: Option<u32> = .None
+    @wire.proto.Protobuf(number: 7) pub width: Option<u32> = .None
+    @wire.proto.Protobuf(number: 8) pub key: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 9) pub sealed_hash: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 11) pub path: Option<str> = .None
+    @wire.proto.Protobuf(number: 12) pub made_at: Option<u64> = .None
+    @wire.proto.Protobuf(number: 16) pub preview: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 17) pub context: Option<Context> = .None
+}
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct VideoLetter {
+    @wire.proto.Protobuf(number: 1) pub url: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub mime: Option<str> = .None
+    @wire.proto.Protobuf(number: 3) pub hash: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 4) pub size: Option<u64> = .None
+    @wire.proto.Protobuf(number: 5) pub seconds: Option<u32> = .None
+    @wire.proto.Protobuf(number: 6) pub key: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 7) pub caption: Option<str> = .None
+    @wire.proto.Protobuf(number: 8) pub is_gif: Option<bool> = .None
+    @wire.proto.Protobuf(number: 9) pub height: Option<u32> = .None
+    @wire.proto.Protobuf(number: 10) pub width: Option<u32> = .None
+    @wire.proto.Protobuf(number: 11) pub sealed_hash: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 13) pub path: Option<str> = .None
+    @wire.proto.Protobuf(number: 14) pub made_at: Option<u64> = .None
+    @wire.proto.Protobuf(number: 16) pub preview: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 17) pub context: Option<Context> = .None
+}
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct AudioLetter {
+    @wire.proto.Protobuf(number: 1) pub url: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub mime: Option<str> = .None
+    @wire.proto.Protobuf(number: 3) pub hash: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 4) pub size: Option<u64> = .None
+    @wire.proto.Protobuf(number: 5) pub seconds: Option<u32> = .None
+    @wire.proto.Protobuf(number: 6) pub is_voice: Option<bool> = .None
+    @wire.proto.Protobuf(number: 7) pub key: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 8) pub sealed_hash: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 9) pub path: Option<str> = .None
+    @wire.proto.Protobuf(number: 10) pub made_at: Option<u64> = .None
+    @wire.proto.Protobuf(number: 17) pub context: Option<Context> = .None
+    @wire.proto.Protobuf(number: 19) pub waveform: Option<Vec<u8>> = .None
+}
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct DocumentLetter {
+    @wire.proto.Protobuf(number: 1) pub url: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub mime: Option<str> = .None
+    @wire.proto.Protobuf(number: 3) pub title: Option<str> = .None
+    @wire.proto.Protobuf(number: 4) pub hash: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 5) pub size: Option<u64> = .None
+    @wire.proto.Protobuf(number: 7) pub key: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 8) pub name: Option<str> = .None
+    @wire.proto.Protobuf(number: 9) pub sealed_hash: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 10) pub path: Option<str> = .None
+    @wire.proto.Protobuf(number: 11) pub made_at: Option<u64> = .None
+    @wire.proto.Protobuf(number: 16) pub preview: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 17) pub context: Option<Context> = .None
+    @wire.proto.Protobuf(number: 20) pub caption: Option<str> = .None
+}
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct StickerLetter {
+    @wire.proto.Protobuf(number: 1) pub url: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub hash: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 3) pub sealed_hash: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 4) pub key: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 5) pub mime: Option<str> = .None
+    @wire.proto.Protobuf(number: 6) pub height: Option<u32> = .None
+    @wire.proto.Protobuf(number: 7) pub width: Option<u32> = .None
+    @wire.proto.Protobuf(number: 8) pub path: Option<str> = .None
+    @wire.proto.Protobuf(number: 9) pub size: Option<u64> = .None
+    @wire.proto.Protobuf(number: 10) pub made_at: Option<u64> = .None
+    @wire.proto.Protobuf(number: 16) pub preview: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 17) pub context: Option<Context> = .None
+}
+
+/// `ContextInfo`: which message this one answers. The quoted one stays as bytes.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct Context {
+    @wire.proto.Protobuf(number: 1) pub id: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub author: Option<str> = .None
+    @wire.proto.Protobuf(number: 3) pub letter: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 15) pub mentioned: Vec<str> = []
+    @wire.proto.Protobuf(number: 22) pub is_forwarded: Option<bool> = .None
+}
+
+/// `ReactionMessage`. An empty text takes the reaction back.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct ReactionLetter {
+    @wire.proto.Protobuf(number: 1) pub about: Option<Which> = .None
+    @wire.proto.Protobuf(number: 2) pub text: Option<str> = .None
+    @wire.proto.Protobuf(number: 4) pub milliseconds: Option<u64> = .None
+}
+
+/// `LocationMessage`.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct PlaceLetter {
+    @wire.proto.Protobuf(number: 1) pub latitude: Option<f64> = .None
+    @wire.proto.Protobuf(number: 2) pub longitude: Option<f64> = .None
+    @wire.proto.Protobuf(number: 3) pub name: Option<str> = .None
+    @wire.proto.Protobuf(number: 4) pub street: Option<str> = .None
+    @wire.proto.Protobuf(number: 17) pub context: Option<Context> = .None
+}
+
+/// `ContactMessage`.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct ContactLetter {
+    @wire.proto.Protobuf(number: 1) pub name: Option<str> = .None
+    @wire.proto.Protobuf(number: 16) pub card: Option<str> = .None
+    @wire.proto.Protobuf(number: 17) pub context: Option<Context> = .None
+}

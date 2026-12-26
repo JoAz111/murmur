@@ -1,0 +1,175 @@
+/// Who is who: the two addresses of an account, what it is called, which devices it has, and who is
+/// in a group.
+namespace store
+
+/// An address from the database. What we wrote ourselves can always be read again.
+priv fn stored_address(text: str) -> wire.Address fails { sql.Error } {
+    wire.parse_address(text) ?? fail sql.Error.Decode
+}
+
+/// The address that keys go by: the hidden one if we know it.
+pub fn key_address(address: wire.Address) -> wire.Address needs { sql.Db } fails { sql.Error } {
+    if address.server != .Phone { return address.clone() }
+    let phone = address.account().text()
+    let found = sql"SELECT hidden FROM pairs WHERE phone = $phone".scalar_opt<str>()?
+    let .Some(hidden) = found else { return address.clone() }
+    wire.Address { device: address.device, ..stored_address(hidden)? }
+}
+
+/// The address that chats and names go by: the phone number if we know it. Never a device.
+pub fn chat_address(address: wire.Address) -> wire.Address needs { sql.Db } fails { sql.Error } {
+    let account = address.account()
+    if account.server != .Hidden { return account }
+    let hidden = account.text()
+    let found = sql"SELECT phone FROM pairs WHERE hidden = $hidden".scalar_opt<str>()?
+    let .Some(phone) = found else { return account }
+    stored_address(phone)?
+}
+
+/// Both addresses belong to one account. What we had under the wrong one moves to the right one.
+pub fn learn_pair(a: wire.Address, b: wire.Address) needs { sql.Db } fails { sql.Error } {
+    let (one, two) = if a.server is .Hidden { (a.account(), b.account()) } else {
+        (b.account(), a.account())
+    }
+    if one.server != .Hidden || two.server != .Phone { return }
+    let (hidden, phone) = (one.text(), two.text())
+    let known = sql"SELECT phone FROM pairs WHERE hidden = $hidden".scalar_opt<str>()?
+    if known is .Some(before) && before == phone { return }
+    let _ = sql"DELETE FROM pairs WHERE phone = $phone".exec()?
+    let _ = sql"INSERT INTO pairs(hidden, phone) VALUES($hidden, $phone)
+        ON CONFLICT(hidden) DO UPDATE SET phone = excluded.phone".exec()?
+    let to_hidden = Move { from: phone.clone(), to: hidden.clone() }
+    for table in ["sessions", "group_keys", "key_holders", "devices", "members", "marks"] {
+        to_hidden.apply(table, "account")?
+    }
+    let to_phone = Move { from: hidden.clone(), to: phone.clone() }
+    to_phone.apply("names", "account")?
+    to_phone.apply("messages", "chat")?
+    for table in ["marks", "reactions", "outbox"] { to_phone.apply(table, "chat")? }
+    to_phone.apply("reactions", "account")?
+    let _ = sql"UPDATE messages SET author = $phone WHERE author = $hidden".exec()?
+    to_phone.apply("chats", "address")?
+    refresh_last(two)?
+}
+
+/// What was kept under one address of an account goes to the other one.
+priv struct Move { from: str, to: str }
+
+/// Where there is something under both, that under `to` stays.
+priv fn Move.apply(m: Move, table: str, column: str) needs { sql.Db } fails { sql.Error } {
+    assert m.from != m.to
+    let (t, c) = (sql.ident(table), sql.ident(column))
+    let _ = sql"UPDATE OR IGNORE $t SET $c = ${m.to} WHERE $c = ${m.from}".exec()?
+    let _ = sql"DELETE FROM $t WHERE $c = ${m.from}".exec()?
+}
+
+/// `is_ours` when it comes from our own address book, which counts more than what somebody calls
+/// themselves.
+pub fn learn_name(who: wire.Address, name: str, is_ours: bool) needs { sql.Db } fails {
+    sql.Error
+} {
+    if name.is_empty() { return }
+    let account = chat_address(who)?.text()
+    let _ = sql"INSERT INTO names(account, name, is_ours) VALUES($account, $name, $is_ours)
+        ON CONFLICT(account) DO UPDATE SET name = excluded.name, is_ours = excluded.is_ours
+        WHERE excluded.is_ours >= names.is_ours".exec()?
+}
+
+/// What to call somebody. Without a name it is the phone number, if we may know it.
+pub fn name_of(who: wire.Address) -> str needs { sql.Db } fails { sql.Error } {
+    let address = chat_address(who)?
+    let account = address.text()
+    let found = sql"SELECT name FROM names WHERE account = $account".scalar_opt<str>()?
+    if found is .Some(name) { return name }
+    plain_name(address)
+}
+
+priv const OUR_NUMBER: str = "our_number"
+
+/// Remembers which account is ours.
+pub fn set_us(phone: wire.Address) needs { sql.Db } fails { sql.Error } {
+    let text = phone.account().text()
+    keep(OUR_NUMBER, std.bytes.of_str(text))?
+}
+
+priv fn is_us(who: wire.Address) -> bool needs { sql.Db } fails { sql.Error } {
+    let text = chat_address(who)?.text()
+    kept(OUR_NUMBER)? is .Some(ours) && ours.view_of() == std.bytes.of_str(text)
+}
+
+priv fn plain_name(address: wire.Address) -> str {
+    match address.server {
+        .Phone => "+${address.user}"
+        .Group => "Group"
+        _ => "Hidden number"
+    }
+}
+
+/// The devices of an account, or nothing if we never asked. The phone is always one of them.
+pub fn devices_of(who: wire.Address) -> Option<Vec<wire.Address>> needs { sql.Db } fails {
+    sql.Error
+} {
+    let address = key_address(who.account())?
+    let account = address.text()
+    let numbers = sql"SELECT device FROM devices WHERE account = $account ORDER BY device"
+        .query_as<DeviceRow>()?
+    if numbers.is_empty() { return .None }
+    .Some([wire.Address { device: n.device, ..address.clone() } for n in numbers])
+}
+
+@derive(Copy, sql.Row)
+priv struct DeviceRow { device: u16 }
+
+/// The whole list, instead of what was there.
+pub fn set_devices(who: wire.Address, devices: [u16]) needs { sql.Db } fails { sql.Error } {
+    forget_devices(who)?
+    let account = key_address(who.account())?.text()
+    for device in devices {
+        let _ = sql"INSERT OR IGNORE INTO devices(account, device) VALUES($account, $device)"
+            .exec()?
+    }
+}
+
+/// So that we ask again.
+pub fn forget_devices(who: wire.Address) needs { sql.Db } fails { sql.Error } {
+    let account = key_address(who.account())?.text()
+    let _ = sql"DELETE FROM devices WHERE account = $account".exec()?
+}
+
+/// Who is in a group. `is_hidden` when its messages go by hidden addresses.
+pub struct Members { pub is_hidden: bool, pub accounts: Vec<wire.Address> }
+
+pub fn members_of(chat: wire.Address) -> Option<Members> needs { sql.Db } fails { sql.Error } {
+    let group = chat.text()
+    let found = sql"SELECT is_hidden FROM groups WHERE chat = $group".scalar_opt<bool>()?
+    let .Some(is_hidden) = found else { return .None }
+    let rows = sql"SELECT account FROM members WHERE chat = $group ORDER BY account"
+        .query_as<MemberRow>()?
+    .Some(Members { is_hidden, accounts: [stored_address(r.account)? for r in rows] })
+}
+
+@derive(sql.Row)
+priv struct MemberRow { account: str }
+
+/// The whole list, instead of what was there. Whoever left can read nothing from now on, because
+/// we make a new key for the others.
+pub fn set_members(chat: wire.Address, members: Members) needs { sql.Db } fails { sql.Error } {
+    let (group, is_hidden) = (chat.text(), members.is_hidden)
+    let _ = sql"DELETE FROM members WHERE chat = $group".exec()?
+    let _ = sql"INSERT INTO groups(chat, is_hidden) VALUES($group, $is_hidden)
+        ON CONFLICT(chat) DO UPDATE SET is_hidden = excluded.is_hidden".exec()?
+    for member in members.accounts {
+        let account = key_address(member.account())?.text()
+        let _ = sql"INSERT OR IGNORE INTO members(chat, account) VALUES($group, $account)".exec()?
+    }
+    let left = sql"SELECT count(*) FROM key_holders WHERE chat = $group
+        AND account NOT IN (SELECT account FROM members WHERE chat = $group)".scalar<i64>()?
+    if left > 0 { forget_holders(chat)? }
+}
+
+/// So that we ask again who is in it.
+pub fn forget_members(chat: wire.Address) needs { sql.Db } fails { sql.Error } {
+    let group = chat.text()
+    let _ = sql"DELETE FROM groups WHERE chat = $group".exec()?
+    let _ = sql"DELETE FROM members WHERE chat = $group".exec()?
+}

@@ -1,0 +1,167 @@
+/// How the invented WhatsApp passes on messages and receipts.
+namespace goldens
+
+/// `2026-12-19`, in seconds, where every sample starts.
+priv const POST_START: u64 = 1_797_638_400
+
+/// Passes a message on to every device that it is for, and tells the sender that it did.
+priv fn pass_message(mut s: Server, line: u64, node: wire.Node) {
+    let id = node.attribute("id") ?? ""
+    let .Some(to) = node.address("to") else { return }
+    check_hash(mut s, line, node)
+    let targets = targets_of(node, to)
+    let shared = node.child("enc")
+    if to.server != .Group || node.address("participant").is_some() { shared = .None }
+    let words = [sealed_words(sealed) for (_, sealed) in targets]
+    words.sort()
+    let shown = "$id to ${to.text()}:"
+    for w in words { shown.push(" $w") }
+    if shared.is_some() { shown.push(" skmsg") }
+    s.log.push(shown)
+    let is_spoiled = std.mem.replace(mut s.is_spoiling, false)
+    for other in 0..s.lines.len() {
+        if other == line || s.lines[other].phone.is_none() { continue }
+        let parts = [sealed.clone() for (a, sealed) in targets if is_device(s, other, a)]
+        if shared is .Some(sealed) && is_member(s, other, to) { parts.push(sealed.clone()) }
+        if parts.is_empty() { continue }
+        if is_spoiled { parts = [spoiled(p) for p in parts] }
+        if node.child("device-identity") is .Some(proof) { parts.push(proof) }
+        send_to(mut s, other, wire.parent_node("message", outside(s, line, other, node, to), parts))
+    }
+    send_to(mut s, line, wire.parent_node("ack", [
+        wire.text_attribute("class", "message"), wire.text_attribute("id", id),
+        wire.address_attribute("from", to),
+    ], []))
+}
+
+/// The devices that something is encrypted for alone, with what that is.
+priv fn targets_of(node: wire.Node, to: wire.Address) -> Vec<(wire.Address, wire.Node)> {
+    let targets: Vec<(wire.Address, wire.Node)> = []
+    if node.child("participants") is .Some(list) {
+        for part in list.children() {
+            let .Some(address) = part.address("jid") else { continue }
+            if part.child("enc") is .Some(sealed) { targets.push((address, sealed)) }
+        }
+    }
+    let .Some(sealed) = node.child("enc") else { return targets }
+    if node.address("participant") is .Some(who) { targets.push((who, sealed)) } else if
+        to.server != .Group { targets.push((to.clone(), sealed)) }
+    targets
+}
+
+priv fn spoiled(sealed: wire.Node) -> wire.Node {
+    let node = sealed.clone()
+    let .Bytes { bytes } = node.content else { return node }
+    let broken = bytes.clone()
+    broken[broken.len() - 1] ^= 1
+    node.content = .Bytes { bytes: broken }
+    node
+}
+
+priv fn sealed_words(sealed: wire.Node) -> str {
+    let count = if sealed.attribute("count") is .Some(c) { "#$c" } else { "" }
+    let media = if sealed.attribute("mediatype") is .Some(m) { "/$m" } else { "" }
+    "${sealed.attribute("type") ?? "?"}$media$count"
+}
+
+/// A group message has to name everybody that WhatsApp knows of.
+priv fn check_hash(mut s: Server, line: u64, node: wire.Node) {
+    let .Some(to) = node.address("to") else { return }
+    let said = node.attribute("phash") ?? return
+    let at = s.circles.find_index { c => c.address == to } ?? return
+    let everybody: Vec<wire.Address> = []
+    for m in s.circles[at].members {
+        for device in 0..s.phones[m].devices_count + 1 {
+            everybody.push(device_at(s.phones[m], device, s.circles[at].is_hidden))
+        }
+    }
+    if client.list_hash(everybody) != said { s.log.push("line $line has another list of devices") }
+}
+
+priv fn is_device(s: Server, line: u64, address: wire.Address) -> bool {
+    let .Some(at) = s.lines[line].phone else { return false }
+    phone_of(s, address) == .Some(at) && s.lines[line].device == address.device
+}
+
+priv fn is_member(s: Server, line: u64, group: wire.Address) -> bool {
+    let .Some(at) = s.lines[line].phone else { return false }
+    for circle in s.circles {
+        if circle.address == group { return circle.members.contains(at) }
+    }
+    false
+}
+
+/// What the receiving device reads on the outside.
+priv fn outside(
+    s: Server,
+    line: u64,
+    other: u64,
+    node: wire.Node,
+    to: wire.Address,
+) -> Vec<wire.Attribute> {
+    let from = s.phones[s.lines[line].phone ?? 0]
+    let (hidden, phone) = (device_at(from, s.lines[line].device, true),
+        device_at(from, s.lines[line].device, false))
+    let attributes: Vec<wire.Attribute> = [
+        wire.text_attribute("id", node.attribute("id") ?? "?"),
+        wire.text_attribute("t", "$POST_START"),
+        wire.text_attribute("type", node.attribute("type") ?? "?"),
+        wire.text_attribute("notify", from.name),
+    ]
+    if to.server is .Group {
+        let is_hidden = node.attribute("addressing_mode") == .Some("lid")
+        attributes.push(wire.address_attribute("from", to))
+        attributes.push(wire.address_attribute("participant",
+            if is_hidden { hidden } else { phone }))
+        if is_hidden { attributes.push(wire.address_attribute("participant_pn", phone.account())) }
+        return attributes
+    }
+    attributes.push(wire.address_attribute("from", hidden))
+    attributes.push(wire.address_attribute("sender_pn", phone.account()))
+    if s.lines[other].phone == s.lines[line].phone {
+        let whom = node.address("recipient") ?? to.clone()
+        attributes.push(wire.address_attribute("recipient", whom))
+        if phone_of(s, whom) is .Some(at) {
+            let number = device_at(s.phones[at], 0, false)
+            attributes.push(wire.address_attribute("peer_recipient_pn", number))
+        }
+    }
+    attributes
+}
+
+/// Receipts go back to whoever wrote the message, and `read` to our own other devices as well.
+priv fn pass_receipt(mut s: Server, line: u64, node: wire.Node) {
+    let .Some(to) = node.address("to") else { return }
+    let kind = node.attribute("type") ?? ""
+    let .Some(at) = s.lines[line].phone else { return }
+    let writer = if to.server is .Group { node.address("participant") ?? to.clone() } else {
+        to.clone()
+    }
+    let us = device_at(s.phones[at], s.lines[line].device, true)
+    let shown = "receipt $kind ${node.attribute("id") ?? ""} to ${writer.text()}"
+    s.log.push(shown)
+    for other in 0..s.lines.len() {
+        if other == line || s.lines[other].phone.is_none() { continue }
+        let is_writer = phone_of(s, writer) == s.lines[other].phone
+        let is_ours = s.lines[other].phone == .Some(at) && kind == "read"
+        // A receipt for one device, as when it should send again, goes to that one alone.
+        let is_meant = kind != "retry" || writer.device == s.lines[other].device
+        if !is_ours && !(is_writer && is_meant) { continue }
+        let attributes: Vec<wire.Attribute> = [
+            wire.text_attribute("id", node.attribute("id") ?? ""),
+            wire.text_attribute("t", "$POST_START"),
+        ]
+        if !kind.is_empty() { attributes.push(wire.text_attribute("type", kind)) }
+        if to.server is .Group {
+            attributes.push(wire.address_attribute("from", to))
+            attributes.push(wire.address_attribute("participant", us))
+        } else {
+            attributes.push(wire.address_attribute("from", us))
+            if is_ours { attributes.push(wire.address_attribute("recipient", to)) }
+            if !is_ours && node.address("recipient") is .Some(r) {
+                attributes.push(wire.address_attribute("recipient", r))
+            }
+        }
+        send_to(mut s, other, wire.parent_node("receipt", attributes, node.children()))
+    }
+}

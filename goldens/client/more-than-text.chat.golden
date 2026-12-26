@@ -1,0 +1,78 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> group 120363000000000001 hidden Walkers ada bo
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Linking { code: FFLEBPAL }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is Connection.Online
+  1 chats: 120363000000000001@g.us/Walkers/0
+> link 2 bo
+  2 is Connection.Unlinked
+  2 is Connection.Linking { code: 9AAEC6J6 }
+  2 is Connection.Connecting
+  2 is Connection.Connecting
+  2 is Connection.Online
+  2 chats: 120363000000000001@g.us/Walkers/0
+> write 1 bo A1 Hello Bo
+  - A1 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  1 A1 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Hello Bo
+  - receipt inactive A1 to 94912340000001:1@lid
+  1 A1 to 4912340000002@s.whatsapp.net is delivered
+> answer 2 ada B1 A1 And hello to you
+  - B1 to 94912340000001@lid: msg pkmsg pkmsg
+  2 B1 to 4912340000001@s.whatsapp.net is sent
+  1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/A1 And hello to you answers A1 of : quoted
+  - receipt inactive B1 to 94912340000002:1@lid
+  2 B1 to 4912340000001@s.whatsapp.net is delivered
+> react 2 ada A1 👋
+  2 sees changed in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Hello Bo 👋 ours 👋
+  - 3EB07612B8C417E196EE38 to 94912340000001@lid: msg pkmsg pkmsg
+  1 sees changed in 4912340000002@s.whatsapp.net (bo): A1/1797638400/delivered/Hello Bo 👋
+  - receipt inactive 3EB07612B8C417E196EE38 to 94912340000002:1@lid
+> react 1 bo B1 ❤️
+  1 sees changed in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/A1 And hello to you answers A1 of : quoted ❤️ ours ❤️
+  - 3EB02E4DC581F94759D7C9 to 94912340000002@lid: msg pkmsg pkmsg
+  2 sees changed in 4912340000001@s.whatsapp.net (ada): B1/1797638400/delivered/A1 And hello to you answers A1 of ada: quoted ❤️
+  - receipt inactive 3EB02E4DC581F94759D7C9 to 94912340000001:1@lid
+> react 2 ada A1
+  2 sees changed in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Hello Bo
+  - 3EB01621E7DCBA86A32A20 to 94912340000001@lid: msg pkmsg pkmsg
+  1 sees changed in 4912340000002@s.whatsapp.net (bo): A1/1797638400/delivered/Hello Bo
+  - receipt inactive 3EB01621E7DCBA86A32A20 to 94912340000002:1@lid
+> edit 1 bo A1 Goodbye
+  1 sees changed in 4912340000002@s.whatsapp.net (bo): A1/1797638400/delivered/Goodbye edited
+  - 3EB0831ED454B6140EA041 to 94912340000002@lid: msg pkmsg pkmsg
+  2 sees changed in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Goodbye edited
+  - receipt inactive 3EB0831ED454B6140EA041 to 94912340000001:1@lid
+> delete 1 bo A1
+  1 sees changed in 4912340000002@s.whatsapp.net (bo): A1/1797638400/delivered/!
+  - 3EB01971CC9F32731C90B1 to 94912340000002@lid: msg pkmsg pkmsg
+  2 sees changed in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/!
+  - receipt inactive 3EB01971CC9F32731C90B1 to 94912340000001:1@lid
+> edit 2 ada A1 Mine
+> file 1 bo A2 map.pdf
+  - A2 to 94912340000002@lid: msg/document pkmsg/document pkmsg/document
+  1 A2 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): A2/1797638400/-/[map.pdf FileState.Away ]
+  - receipt inactive A2 to 94912340000001:1@lid
+  1 A2 to 4912340000002@s.whatsapp.net is delivered
+> fetch 2 ada A2
+  2 sees changed in 4912340000001@s.whatsapp.net (ada): A2/1797638400/-/[map.pdf FileState.Here { path: map.pdf } ]
+> file 2 120363000000000001 B2 plan.pdf
+  - B2 to 120363000000000001@g.us: msg pkmsg pkmsg skmsg
+  2 B2 to 120363000000000001@g.us is sent
+  1 gets in 120363000000000001@g.us (Walkers): B2/1797638400/-/[plan.pdf FileState.Away ]
+  - receipt inactive B2 to 94912340000002:1@lid
+  2 B2 to 120363000000000001@g.us is delivered
+> fetch 1 120363000000000001 B2
+  1 sees changed in 120363000000000001@g.us (Walkers): B2/1797638400/-/[plan.pdf FileState.Here { path: plan.pdf } ]
+> react 1 120363000000000001 B2 👍
+  1 sees changed in 120363000000000001@g.us (Walkers): B2/1797638400/-/[plan.pdf FileState.Here { path: plan.pdf } ] 👍 ours 👍
+  - 3EB04717D0D960B3D5DCB0 to 120363000000000001@g.us: msg pkmsg pkmsg skmsg
+  2 sees changed in 120363000000000001@g.us (Walkers): B2/1797638400/delivered/[plan.pdf FileState.Here { path: plan.pdf } ] 👍
+  - receipt inactive 3EB04717D0D960B3D5DCB0 to 94912340000001:1@lid
+> fetch 1 120363000000000001 B9
+  1 has no file for B9

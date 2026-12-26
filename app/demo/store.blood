@@ -166,6 +166,19 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
             let hits = s.search(query)
             s.later(now_ms + 200, .Found { visit, hits })
         }
+        .Edit { chat, id, text } => s.change(now_ms, chat, id) { mut m =>
+            m.content = .Text { text: text.clone() }
+            m.is_edited = true
+        }
+        .Delete { chat, id } => s.change(now_ms, chat, id) { mut m => m.content = .Deleted }
+        .React { chat, id, emoji } => s.change(now_ms, chat, id) { mut m =>
+            let old = m.our_reaction.clone()
+            m.reactions.retain { r => r != old }
+            m.our_reaction = emoji.clone()
+            if !emoji.is_empty() { m.reactions.push(emoji.clone()) }
+        }
+        .Fetch { chat, id } => s.later(now_ms + 700, .FileFailed { chat, id })
+        .Type { .. } | .Appear { .. } => {}
         .Link { phone } => s.link(now_ms, phone)
         .StopLinking => s.due = []
     }
@@ -192,6 +205,22 @@ pub fn Store.load(
     if page is .Since { message } { start = all.find_index({ m => m.id == message }) ?? start }
     let messages = [all[i].clone() for i in start..end]
     s.later(now_ms + 150, .Messages { visit, messages, has_older: start > 0 })
+}
+
+/// Changes a message, and tells the window.
+pub fn Store.change(
+    mut s: Store,
+    now_ms: u64,
+    chat: wire.Address,
+    id: str,
+    how: |mut core.chat.Message| -> () from { how },
+) {
+    let .Some(at) = s.find(chat) else { return }
+    let i = s.shelves[at].messages.find_index({ m => m.id == id }) ?? return
+    how(mut s.shelves[at].messages[i])
+    let message = s.shelves[at].messages[i].clone()
+    let name = s.shelves[at].chat.name.clone()
+    s.later(now_ms + 50, .Arrived { chat: chat.clone(), name, message, is_new: false })
 }
 
 /// The newest first.

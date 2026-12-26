@@ -37,6 +37,7 @@
   chat1 last=A/100/-/hey
   open 1: Z/50/read/old C/90/-/late [1 new] A/100/-/hey
 > behind
+  asks to be seen: false
   chat2 new=1 last=B/200/-/yo
   chat1 last=A/100/-/hey
   open 1: Z/50/read/old C/90/-/late [1 new] A/100/-/hey
@@ -45,6 +46,7 @@
   chat2 new=1 last=B/200/-/yo
   open 1: Z/50/read/old C/90/-/late [1 new] A/100/-/hey D/300/-/more
 > front
+  asks to be seen: true
   chat1 new=1 last=D/300/-/more
   chat2 new=1 last=B/200/-/yo
   open 1: Z/50/read/old C/90/-/late [1 new] A/100/-/hey D/300/-/more

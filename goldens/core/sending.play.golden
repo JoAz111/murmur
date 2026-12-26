@@ -12,10 +12,12 @@
   chat2
   open 2:
 > draft  hello there 
+  asks to tell 2 that we write: true
   chat1
   chat2 draft= hello there 
   open 2:
 > send M1
+  asks to tell 2 that we write: false
   asks to send 2 M1/1000/waiting/hello there
   chat2 last=M1/1000/waiting/hello there
   chat1
@@ -45,10 +47,12 @@
   chat1
   open 2: M1/1000/read/hello there
 > draft again
+  asks to tell 2 that we write: true
   chat2 draft=again last=M1/1000/read/hello there
   chat1
   open 2: M1/1000/read/hello there
 > send M3
+  asks to tell 2 that we write: false
   asks to send 2 M3/2000/waiting/again
   chat2 last=M3/2000/waiting/again
   chat1

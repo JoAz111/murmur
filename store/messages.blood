@@ -1,0 +1,274 @@
+/// The messages. Each is there once, whatever comes twice or out of order.
+namespace store
+
+priv const KIND_TEXT: u8 = 0
+priv const KIND_DELETED: u8 = 1
+priv const KIND_UNKNOWN: u8 = 2
+priv const KIND_FILE: u8 = 3
+/// As many messages as one page has.
+priv const PAGE_COUNT: u64 = 60
+/// The longest ones, families and flags, take about 30.
+priv const EMOJI_BYTES_MAX: u64 = 64
+
+@derive(sql.Row)
+priv struct MessageRow {
+    chat: str
+    id: str
+    /// Missing when it is ours.
+    author: Option<str>
+    author_name: Option<str>
+    sent_at: u64
+    kind: u8
+    text: str
+    delivery: u8
+    /// What WhatsApp says about it, when there is more than the text: a file, or a quote.
+    letter: Vec<u8>
+    path: Option<str>
+    is_edited: bool
+    reactions: Option<str>
+    our_reaction: Option<str>
+}
+
+priv fn message_columns() -> sql.Query {
+    sql"m.chat, m.id, m.author, n.name AS author_name, m.sent_at, m.kind, m.text, m.delivery,
+        m.letter, m.path, m.is_edited, (SELECT group_concat(r.emoji, ' ') FROM reactions r
+            WHERE r.chat = m.chat AND r.id = m.id) AS reactions,
+        (SELECT r.emoji FROM reactions r
+            WHERE r.chat = m.chat AND r.id = m.id AND r.account = '') AS our_reaction
+        FROM messages m LEFT JOIN names n ON n.account = m.author"
+}
+
+priv fn to_message(move row: MessageRow) -> core.chat.Message needs { sql.Db } fails { sql.Error } {
+    let said = if row.letter.is_empty() { wire.Said.Nothing } else {
+        (try wire.read_said(row.letter)).ok() ?? wire.Said.Nothing
+    }
+    let quoted: Option<wire.Quote> = match said {
+        .Text { quote, .. } | .File { quote, .. } => quote.clone()
+        _ => .None
+    }
+    let content: core.chat.Content = match row.kind {
+        KIND_TEXT => .Text { text: row.text }
+        KIND_DELETED => .Deleted
+        KIND_FILE => match said {
+            .File { file, .. } => .File { file: to_file(file, row.path) }
+            _ => .Unknown
+        }
+        _ => .Unknown
+    }
+    let author: core.chat.Author = if row.author is .Some(who) {
+        let address = stored_address(who)?
+        .Other { name: row.author_name ?? plain_name(address), address }
+    } else { .Me { delivery: to_delivery(row.delivery) } }
+    let reactions: Vec<str> = if row.reactions is .Some(all) { all.split(" ") } else { [] }
+    core.chat.Message {
+        id: row.id, author, sent_at: to_second(row.sent_at), content, reactions,
+        quote: if quoted is .Some(q) { .Some(to_quote(q)?) } else { .None },
+        is_edited: row.is_edited, our_reaction: row.our_reaction ?? "",
+    }
+}
+
+priv fn to_quote(quote: wire.Quote) -> core.chat.Quote needs { sql.Db } fails { sql.Error } {
+    let author = if quote.author is .Some(who) && !is_us(who)? { name_of(who)? } else { "" }
+    core.chat.Quote { id: quote.id.clone(), author, text: quote.text.clone() }
+}
+
+priv fn to_file(a: wire.Attachment, path: Option<str>) -> core.chat.File {
+    core.chat.File {
+        kind: a.locked.kind, size: a.locked.size, mime: a.mime.clone(), name: a.name.clone(),
+        caption: a.caption.clone(), width: a.width, height: a.height, seconds: a.seconds,
+        preview: a.preview.clone(), waveform: a.waveform.clone(),
+        state: if path is .Some(p) { .Here { path: p.clone() } } else { .Away },
+    }
+}
+
+/// Whatever claims to be later than the year 9999 is wrong.
+pub fn to_second(number: u64) -> core.chat.Second {
+    core.chat.Second(std.num.min(number, core.chat.SECOND_MAX))
+}
+
+/// The other way round from [[core.chat.Delivery.rank]].
+priv fn to_delivery(rank: u8) -> core.chat.Delivery {
+    match rank {
+        1 => .Waiting
+        2 => .Sent
+        3 => .Delivered
+        4 => .Read
+        _ => .Failed
+    }
+}
+
+/// Stores a message, and returns whether it is new. One that is there already stays as it is.
+/// `letter` is what WhatsApp says about it, when that is more than a text.
+pub fn add_message(chat: wire.Address, message: core.chat.Message, letter: [u8]) -> bool needs {
+    sql.Db
+} fails { sql.Error } {
+    if !message.is_sound() { return false }
+    let (address, id) = (chat.text(), message.id.clone())
+    let sent_at: u64 = message.sent_at
+    let (kind, text) = match message.content {
+        .Text { text } => (KIND_TEXT, text.clone())
+        // A search finds a file by these.
+        .File { file } => (KIND_FILE, if file.caption.is_empty() { file.name.clone() } else {
+            file.caption.clone()
+        })
+        .Deleted => (KIND_DELETED, "")
+        .Unknown => (KIND_UNKNOWN, "")
+    }
+    let (author, delivery): (Option<str>, u64) = match message.author {
+        .Me { delivery } => (.None, delivery.rank())
+        .Other { address: who, .. } => (.Some(who.text()), 0)
+    }
+    let path: Option<str> = if message.content is .File { file } && file.state is .Here { path } {
+        .Some(path.clone())
+    } else { .None }
+    let bytes = letter.to_vec()
+    let count = sql"INSERT OR IGNORE INTO messages(chat, id, author, sent_at, kind, text, delivery,
+        letter, path) VALUES($address, $id, $author, $sent_at, $kind, $text, $delivery, $bytes,
+        $path)".exec()?
+    if count == 0 { return false }
+    let _ = sql"INSERT OR IGNORE INTO chats(address) VALUES($address)".exec()?
+    let _ = sql"UPDATE chats SET last_id = $id, last_at = $sent_at WHERE address = $address
+        AND (last_id IS NULL OR last_at < $sent_at OR (last_at = $sent_at AND last_id < $id))"
+        .exec()?
+    true
+}
+
+/// The message as it is stored now.
+pub fn message_of(chat: wire.Address, id: str) -> Option<core.chat.Message> needs { sql.Db } fails {
+    sql.Error
+} {
+    let address = chat.text()
+    let row = sql"SELECT ${message_columns()} WHERE m.chat = $address AND m.id = $id"
+        .query_opt<MessageRow>()? ?? return .None
+    .Some(to_message(row)?)
+}
+
+/// Changes what a message says, if it is a text. `author` is who may do that, or nobody for
+/// one of our own. Returns whether there was such a message.
+pub fn edit_message(
+    chat: wire.Address,
+    id: str,
+    author: Option<wire.Address>,
+    text: str,
+) -> bool needs { sql.Db } fails { sql.Error } {
+    let (address, who) = (chat.text(), text_of(author))
+    if text.len() > core.chat.TEXT_BYTES_MAX { return false }
+    let count = sql"UPDATE messages SET text = $text, is_edited = 1
+        WHERE chat = $address AND id = $id AND author IS $who AND kind = $KIND_TEXT".exec()?
+    count > 0
+}
+
+priv fn text_of(address: Option<wire.Address>) -> Option<str> {
+    if address is .Some(who) { .Some(who.text()) } else { .None }
+}
+
+/// Deletes what a message says, and keeps that there was one.
+pub fn delete_message(chat: wire.Address, id: str, author: Option<wire.Address>) -> bool needs {
+    sql.Db
+} fails { sql.Error } {
+    let (address, who) = (chat.text(), text_of(author))
+    let count = sql"UPDATE messages SET text = '', letter = x'', path = NULL, is_edited = 0,
+        kind = $KIND_DELETED WHERE chat = $address AND id = $id AND author IS $who".exec()?
+    if count == 0 { return false }
+    let _ = sql"DELETE FROM reactions WHERE chat = $address AND id = $id".exec()?
+    true
+}
+
+/// A message of ours got further. It never goes back, except that a waiting one can fail and a
+/// failed one can be tried again. Returns whether that changed anything.
+pub fn set_delivery(chat: wire.Address, id: str, delivery: core.chat.Delivery) -> bool needs {
+    sql.Db
+} fails { sql.Error } {
+    let (address, rank) = (chat.text(), delivery.rank())
+    let waiting = core.chat.Delivery.Waiting.rank()
+    let count = sql"UPDATE messages SET delivery = $rank
+        WHERE chat = $address AND id = $id AND author IS NULL
+        AND (delivery < $rank OR (delivery = $waiting AND $rank = 0))".exec()?
+    count > 0
+}
+
+/// A file came, and is at `path` now.
+pub fn set_path(chat: wire.Address, id: str, path: str) needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    let _ = sql"UPDATE messages SET path = $path WHERE chat = $address AND id = $id
+        AND kind = $KIND_FILE".exec()?
+}
+
+/// The file that came with a message, as WhatsApp describes it.
+pub fn attachment_of(chat: wire.Address, id: str) -> Option<wire.Attachment> needs {
+    sql.Db
+} fails { sql.Error } {
+    let address = chat.text()
+    let letter = sql"SELECT letter FROM messages WHERE chat = $address AND id = $id
+        AND kind = $KIND_FILE".scalar_opt<Vec<u8>>()? ?? return .None
+    let .Ok(.File { file, .. }) = try wire.read_said(letter) else { return .None }
+    .Some(file.clone())
+}
+
+/// Somebody reacted to a message, or we did if `who` is missing. Returns whether there is one.
+pub fn react(chat: wire.Address, id: str, who: Option<wire.Address>, emoji: str) -> bool needs {
+    sql.Db
+} fails { sql.Error } {
+    if emoji.len() > EMOJI_BYTES_MAX || emoji.contains(" ") { return false }
+    let (address, account) = (chat.text(), text_of(who) ?? "")
+    if emoji.is_empty() {
+        return sql"DELETE FROM reactions WHERE chat = $address AND id = $id
+            AND account = $account".exec()? > 0
+    }
+    let count = sql"INSERT INTO reactions(chat, id, account, emoji)
+        SELECT chat, id, $account, $emoji FROM messages
+        WHERE chat = $address AND id = $id AND kind <> $KIND_DELETED
+        ON CONFLICT(chat, id, account) DO UPDATE SET emoji = excluded.emoji".exec()?
+    count > 0
+}
+
+/// The messages of a page, and whether there are older ones.
+pub fn load_page(chat: wire.Address, page: core.state.Page) -> (
+    Vec<core.chat.Message>, bool,
+) needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    let (filter, count) = match page {
+        .Newest => (sql"", PAGE_COUNT)
+        .Before { message } => {
+            let at = sent_at_of(chat, message)?
+            (sql"AND (m.sent_at < $at OR (m.sent_at = $at AND m.id < $message))", PAGE_COUNT)
+        }
+        .Since { message } => {
+            let at = sent_at_of(chat, message)?
+            let some = sql"AND (m.sent_at > $at OR (m.sent_at = $at AND m.id >= $message))"
+            (some, core.chat.MESSAGES_COUNT_MAX)
+        }
+    }
+    let rows = sql"SELECT ${message_columns()} WHERE m.chat = $address $filter
+        ORDER BY m.sent_at DESC, m.id DESC LIMIT $count".query_as<MessageRow>()?
+    let messages: Vec<core.chat.Message> = []
+    for row in move rows { messages.push(to_message(row)?) }
+    messages.reverse()
+    let oldest = messages.get_view(0) ?? return ([], false)
+    let id = oldest.id.clone()
+    let at: u64 = oldest.sent_at
+    let older = sql"SELECT id FROM messages WHERE chat = $address
+        AND (sent_at < $at OR (sent_at = $at AND id < $id)) LIMIT 1".scalar_opt<str>()?
+    (messages, older.is_some())
+}
+
+priv fn sent_at_of(chat: wire.Address, id: str) -> u64 needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    sql"SELECT sent_at FROM messages WHERE chat = $address AND id = $id".scalar<u64>()?
+}
+
+/// The newest messages that say `query` somewhere.
+pub fn search(query: str) -> Vec<core.state.Hit> needs { sql.Db } fails { sql.Error } {
+    if query.is_empty() { return [] }
+    let escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    let (pattern, count) = ("%$escaped%", core.state.HITS_COUNT_MAX)
+    let rows = sql"SELECT ${message_columns()} WHERE m.text LIKE $pattern ESCAPE ${"\\"}
+        ORDER BY m.sent_at DESC, m.id DESC LIMIT $count"
+        .query_as<MessageRow>()?
+    let hits: Vec<core.state.Hit> = []
+    for row in move rows {
+        let chat = stored_address(row.chat)?
+        hits.push(core.state.Hit { chat, message: to_message(row)? })
+    }
+    hits
+}

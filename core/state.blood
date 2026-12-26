@@ -10,6 +10,12 @@ pub const HITS_COUNT_MAX: u64 = 100
 /// How long the end of a chat has to be in sight before it counts as read. The clock only knows
 /// whole seconds, so two of them make sure of one.
 pub const WATCH_SECONDS_MIN: u64 = 2
+/// WhatsApp says again and again that somebody writes. After so long without that, they stopped.
+pub const TYPING_SECONDS_MAX: u64 = 15
+/// How often we say that we write.
+pub const TYPING_SECONDS_MIN: u64 = 8
+/// A quote only shows how a message begins.
+pub const QUOTE_BYTES_MAX: u64 = 300
 
 /// What someone can switch on and off for a chat.
 @derive(Copy, Eq, Show)
@@ -36,6 +42,16 @@ pub enum Msg {
     Draft { text: str }
     /// Sends the draft. The window makes `id` from randomness.
     Send { id: str }
+    /// Sends a file that is here already, with the draft as its caption.
+    SendFile { id: str, file: core.chat.File }
+    /// The next message answers this one, or none any more.
+    Reply { id: Option<str> }
+    React { id: str, emoji: str }
+    Delete { id: str }
+    /// The draft becomes the text of a message of ours, and sending it changes that.
+    Edit { id: str }
+    /// Gets the file of a message.
+    Fetch { id: str }
     /// Tries again to send a message that failed.
     Retry { id: str }
     Toggle { chat: wire.Address, switch: Switch }
@@ -69,6 +85,17 @@ pub enum Effect {
     LoadMessages { chat: wire.Address, visit: u64, page: Page }
     /// Stores the message, sends it, and tells how far it comes.
     Send { chat: wire.Address, message: core.chat.Message }
+    /// Changes the text of a message of ours, for everybody.
+    Edit { chat: wire.Address, id: str, text: str }
+    /// Takes a message of ours back, for everybody.
+    Delete { chat: wire.Address, id: str }
+    /// An empty emoji takes the reaction back.
+    React { chat: wire.Address, id: str, emoji: str }
+    /// Gets the file of a message.
+    Fetch { chat: wire.Address, id: str }
+    Type { chat: wire.Address, is_typing: bool }
+    /// Whether somebody is looking at the window. Others see that we are online then.
+    Appear { is_here: bool }
     /// Tells our other devices and the sender that everything up to this message was read.
     MarkRead { chat: wire.Address, until: str }
     /// Stores the chat as it is now, and tells our other devices.
@@ -125,6 +152,10 @@ pub enum News {
     /// The chat was read on another device of ours.
     ReadElsewhere { chat: wire.Address }
     Found { visit: u64, hits: Vec<Hit> }
+    /// Somebody writes in a chat, or stopped.
+    Typing { chat: wire.Address, name: str, is_typing: bool }
+    /// The file of a message could not be had.
+    FileFailed { chat: wire.Address, id: str }
 }
 
 @derive(Copy, Eq, Show) pub enum Load { Waiting, Ready, Failed }
@@ -135,6 +166,9 @@ pub enum News {
 /// Where the new messages began when the chat was opened. It stays there until the chat is left.
 @derive(Eq, Show)
 pub struct Divider { pub before: str, pub count: u64 }
+
+@derive(Eq, Show)
+pub struct Typist { pub name: str, pub heard_at: u64 }
 
 /// The chat that is open.
 @derive(Eq, Show)
@@ -149,6 +183,14 @@ pub struct Conversation {
     /// How many were unread when the chat was opened.
     pub unread_count: u64 = 0
     pub divider: Option<Divider> = .None
+    /// What the next message answers.
+    pub reply: Option<core.chat.Quote> = .None
+    /// Which message the draft will replace.
+    pub editing: Option<str> = .None
+    /// Who writes at the moment, and when we heard so.
+    pub typist: Option<Typist> = .None
+    /// When we last told the others that we write.
+    pub told_typing_at: u64 = 0
     /// The message that a search found, to be shown first.
     pub target: Option<str> = .None
     pub sees_end: bool = false

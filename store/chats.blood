@@ -1,0 +1,132 @@
+/// The chats, and what is read in them.
+namespace store
+
+@derive(sql.Row)
+priv struct ChatRow {
+    address: str
+    name: str
+    last_id: Option<str>
+    unread_count: u64
+    is_marked_unread: bool
+    is_pinned: bool
+    is_muted: bool
+    is_archived: bool
+    draft: str
+}
+
+/// All chats, the ones in use first.
+pub fn load_chats() -> Vec<core.chat.Chat> needs { sql.Db } fails { sql.Error } {
+    let count = core.chat.CHATS_COUNT_MAX
+    let rows = sql"SELECT address, name, last_id, unread_count, is_marked_unread, is_pinned,
+        is_muted, is_archived, draft FROM chats ORDER BY last_at DESC LIMIT $count"
+        .query_as<ChatRow>()?
+    let chats: Vec<core.chat.Chat> = []
+    for row in move rows {
+        let address = stored_address(row.address)?
+        let last: Option<core.chat.Message> = if row.last_id is .Some(id) {
+            message_of(address, id)?
+        } else { .None }
+        let name = if row.name.is_empty() { name_of(address)? } else { row.name }
+        chats.push(core.chat.Chat {
+            address, name, last,
+            unread_count: row.unread_count,
+            is_marked_unread: row.is_marked_unread,
+            is_pinned: row.is_pinned,
+            is_muted: row.is_muted,
+            is_archived: row.is_archived,
+            draft: row.draft,
+        })
+    }
+    chats
+}
+
+/// Stores what the person at the window changes. The rest comes from WhatsApp.
+pub fn save_chat(chat: core.chat.Chat) needs { sql.Db } fails { sql.Error } {
+    let address = chat.address.text()
+    let _ = sql"INSERT OR IGNORE INTO chats(address) VALUES($address)".exec()?
+    let _ = sql"UPDATE chats SET is_marked_unread = ${chat.is_marked_unread},
+        is_pinned = ${chat.is_pinned}, is_muted = ${chat.is_muted},
+        is_archived = ${chat.is_archived}, draft = ${chat.draft} WHERE address = $address".exec()?
+}
+
+/// What the group is called. People are called what [[name_of]] says.
+pub fn set_group_name(chat: wire.Address, name: str) needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    let _ = sql"INSERT INTO chats(address, name) VALUES($address, $name)
+        ON CONFLICT(address) DO UPDATE SET name = excluded.name".exec()?
+}
+
+/// What the chat is called in the list.
+pub fn chat_name(chat: wire.Address) -> str needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    let name = sql"SELECT name FROM chats WHERE address = $address".scalar_opt<str>()? ?? ""
+    if name.is_empty() { name_of(chat)? } else { name }
+}
+
+pub fn set_unread(chat: wire.Address, count: u64) needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    let _ = sql"UPDATE chats SET unread_count = $count, is_marked_unread = 0
+        WHERE address = $address".exec()?
+}
+
+pub fn count_unread(chat: wire.Address) needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    let _ = sql"UPDATE chats SET unread_count = unread_count + 1 WHERE address = $address".exec()?
+}
+
+/// A message of somebody else that nobody was told about yet.
+@derive(sql.Row)
+pub struct Unread { pub id: str, pub author: str }
+
+/// Marks everything up to the message `until` as read, and gives what that was, the newest first.
+pub fn read_until(chat: wire.Address, until: str) -> Vec<Unread> needs { sql.Db } fails {
+    sql.Error
+} {
+    let address = chat.text()
+    // Another device may have read something that never came here.
+    let found = sql"SELECT sent_at FROM messages WHERE chat = $address AND id = $until"
+        .scalar_opt<u64>()?
+    let .Some(at) = found else { return [] }
+    let count = sql"SELECT unread_count FROM chats WHERE address = $address".scalar_opt<u64>()? ?? 0
+    let newer = sql"SELECT count(*) FROM messages WHERE chat = $address AND author IS NOT NULL
+        AND (sent_at > $at OR (sent_at = $at AND id > $until))".scalar<u64>()?
+    let left = std.num.min(newer, count)
+    let read = count - left
+    set_unread(chat, left)?
+    if read == 0 { return [] }
+    sql"SELECT id, author FROM messages WHERE chat = $address AND author IS NOT NULL
+        AND (sent_at < $at OR (sent_at = $at AND id <= $until))
+        ORDER BY sent_at DESC, id DESC LIMIT $read".query_as<Unread>()?
+}
+
+/// Finds the newest message again, after messages moved to this chat.
+priv fn refresh_last(chat: wire.Address) needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    let newest = sql"SELECT id FROM messages WHERE chat = $address
+        ORDER BY sent_at DESC, id DESC LIMIT 1".scalar_opt<str>()?
+    let .Some(id) = newest else { return }
+    let at = sent_at_of(chat, id)?
+    let _ = sql"UPDATE chats SET last_id = $id, last_at = $at WHERE address = $address".exec()?
+}
+
+/// Notes that somebody in a group got or read a message of ours, and says how far that brings it.
+/// It only counts as delivered or read once that is true for everybody.
+pub fn mark(
+    chat: wire.Address,
+    id: str,
+    who: wire.Address,
+    delivery: core.chat.Delivery,
+) -> core.chat.Delivery needs { sql.Db } fails { sql.Error } {
+    let (group, account, rank) = (chat.text(), key_address(who.account())?.text(), delivery.rank())
+    let _ = sql"INSERT INTO marks(chat, id, account, rank) VALUES($group, $id, $account, $rank)
+        ON CONFLICT(chat, id, account) DO UPDATE SET rank = max(rank, excluded.rank)".exec()?
+    // We are a member too, and get no receipt from ourselves.
+    let members = sql"SELECT count(*) FROM members WHERE chat = $group".scalar<u64>()?
+    let others = if members == 0 { return .Sent } else { members - 1 }
+    for level in [core.chat.Delivery.Read, core.chat.Delivery.Delivered] {
+        let count = sql"SELECT count(*) FROM marks WHERE chat = $group AND id = $id
+            AND rank >= ${level.rank()}".scalar<u64>()?
+        if count >= others { return level }
+    }
+    .Sent
+}

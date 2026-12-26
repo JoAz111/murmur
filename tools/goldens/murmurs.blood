@@ -1,0 +1,289 @@
+/// Lets several Murmurs talk to each other through the invented WhatsApp. Each has a thread of its
+/// own, since each needs a database of its own, but only one of them works at a time.
+///
+/// `account NAME NUMBER`, `group ID hidden|open NAME MEMBER...`, `link M ACCOUNT`,
+/// `write M CHAT ID TEXT`, `answer M CHAT ID QUOTED TEXT`, `file M CHAT ID NAME`,
+/// `react M CHAT ID EMOJI`, `edit M CHAT ID WORD`, `delete M CHAT ID`, `fetch M CHAT ID`,
+/// `read M CHAT ID`, `offline M`, `online M`, `wait SECONDS`, and `spoil`,
+/// which breaks the next message on its way.
+namespace goldens
+
+priv const MURMURS_COUNT: u64 = 4
+/// Far more than any step needs. Reaching it means that two of them never stop answering.
+priv const ROUNDS_COUNT_MAX: u64 = 400
+
+priv struct Reply { orders: Vec<client.Order>, news: Vec<core.state.News>, fault: str }
+
+/// Random bytes that are the same in every run, and others for each Murmur.
+priv layer Seeded(seed: u64): std.sys.Random {
+    let count: std.sync.Atomic<u64> = std.sync.Atomic.new(0)
+
+    fn bytes(n: u64) -> Vec<u8> {
+        std.rand.stream_bytes(seed * 1_000_000 + count.fetch_add(1, .SeqCst), n)
+    }
+}
+
+priv fn live(
+    events: std.sync.Channel<client.Event>,
+    replies: std.sync.Channel<Reply>,
+    seed: u64,
+) needs { std.sys.Clock } {
+    let done = try { provide { sql.sqlite.Memory, Seeded(seed) } {
+        sql.migrate(store.migrations())?
+        let c = client.open(POST_START, server_keys().root.public)?
+        // Ends: the channel is closed after the last step.
+        while (try events.recv()).ok() is .Some(event) {
+            c.take(event)?
+            let reply = Reply {
+                orders: std.mem.take(mut c.orders), news: std.mem.take(mut c.news), fault: "",
+            }
+            if replies.send(reply) is .Err(_) { return }
+        }
+    } }
+    let .Err(why) = done else { return }
+    let fault = "$why"
+    // Whoever asks a dead one has to hear that.
+    // Ends: the channel is closed after the last step.
+    loop {
+        let is_heard = replies.send(Reply { orders: [], news: [], fault: fault.clone() })
+        if is_heard is .Err(_) || (try events.recv()) is .Err(_) { return }
+    }
+}
+
+priv struct Wires {
+    events: Vec<std.sync.Channel<client.Event>>
+    replies: Vec<std.sync.Channel<Reply>>
+}
+
+priv struct World {
+    server: Server
+    /// What each Murmur wants from the network, and has not got yet.
+    orders: Vec<Vec<client.Order>>
+    has_network: Vec<bool>
+    /// What the media server has: where, and what.
+    files: Vec<(str, Vec<u8>)> = []
+    /// What the last one that wants to be linked shows.
+    code: str = ""
+    now: u64 = POST_START
+    out: str = ""
+}
+
+priv fn converse(text: str) -> str needs { std.sys.Clock, std.tasks.Tasks } {
+    let wires = Wires { events: [], replies: [] }
+    for _ in 0..MURMURS_COUNT {
+        wires.events.push(std.sync.Channel.new(1))
+        wires.replies.push(std.sync.Channel.new(1))
+    }
+    let w = World {
+        server: Server {}, orders: [[] for _ in 0..MURMURS_COUNT],
+        has_network: [true for _ in 0..MURMURS_COUNT],
+    }
+    for _ in 0..MURMURS_COUNT {
+        w.server.lines.push(Line { phone: .None, inbox: wire.Inbox.new() })
+    }
+    scope {
+        let murmurs: Vec<std.tasks.Task<(), std.tasks.NoError>> = []
+        for i in 0..MURMURS_COUNT {
+            murmurs.push(fork { live(wires.events[i], wires.replies[i], i + 1) })
+        }
+        for line in text.lines() {
+            w.out.push("> $line\n")
+            if !act(mut w, wires, line.split(" "), line) { w.out.push("  what is that?\n") }
+            settle(mut w, wires)
+        }
+        for events in wires.events { events.close() }
+        for murmur in move murmurs { std.tasks.Task.join_ok(move murmur) }
+    }
+    for events in move wires.events { events.release() }
+    for replies in move wires.replies { replies.release() }
+    w.out
+}
+
+/// Tells a Murmur something, and notes what it says and wants.
+priv fn hand(mut w: World, wires: Wires, at: u64, move event: client.Event) {
+    let sent = wires.events[at].send(event)
+    let .Ok(reply) = try wires.replies[at].recv() else {
+        w.out.push("  ${at + 1} is dead\n")
+        return
+    }
+    assert sent is .Ok(_)
+    if !reply.fault.is_empty() { w.out.push("  ${at + 1} failed: ${reply.fault}\n") }
+    for order in move reply.orders { w.orders[at].push(order) }
+    for news in move reply.news {
+        if news is .Connection { connection: .Linking { code } } { w.code = code.clone() }
+        w.out.push("  ${at + 1} ${show_news(news)}\n")
+    }
+}
+
+/// Carries bytes back and forth until nobody has anything more to say.
+priv fn settle(mut w: World, wires: Wires) {
+    for _ in 0..ROUNDS_COUNT_MAX {
+        let is_quiet = true
+        for at in 0..MURMURS_COUNT {
+            for order in move std.mem.take(mut w.orders[at]) {
+                is_quiet = false
+                obey(mut w, wires, at, order)
+            }
+            let bytes: Vec<u8> = []
+            for part in move std.mem.take(mut w.server.lines[at].sent) { bytes.push_bytes(part) }
+            for said in move std.mem.take(mut w.server.log) { w.out.push("  - $said\n") }
+            if bytes.is_empty() { continue }
+            is_quiet = false
+            hand(mut w, wires, at, .Received { bytes })
+        }
+        if is_quiet { return }
+    }
+    w.out.push("  they never stop\n")
+}
+
+priv fn obey(mut w: World, wires: Wires, at: u64, move order: client.Order) {
+    match move order {
+        .Connect => if w.has_network[at] {
+            open_line(mut w.server, at)
+            hand(mut w, wires, at, .Connected)
+        } else { hand(mut w, wires, at, .Closed) }
+        .Disconnect => open_line(mut w.server, at)
+        .Send { bytes } => hear(mut w.server, at, bytes)
+        .Upload { transfer, path, kind, .. } => {
+            // The name of a file here is also what is in it.
+            let key = first_32(std.rand.stream_bytes(500 + w.files.len(), 32))
+            let (file, sealed) = wire.lock_file(kind, key, std.bytes.of_str(path))
+            file.path = "/v/${w.files.len()}?ccb=1"
+            w.files.push((file.path.clone(), sealed))
+            hand(mut w, wires, at, .Uploaded { transfer, file })
+        }
+        .Download { transfer, file, .. } => {
+            let sealed: Vec<u8> = []
+            for f in w.files { if f.0 == file.path { sealed = f.1.clone() } }
+            let opened = try file.unlock(sealed)
+            match move opened {
+                .Ok(plain) => {
+                    let path = std.text.from_utf8_lossy(plain)
+                    hand(mut w, wires, at, .Downloaded { transfer, path })
+                }
+                .Err(_) => hand(mut w, wires, at, .TransferFailed { transfer })
+            }
+        }
+    }
+}
+
+/// Does what one line of the sample says. Returns whether it means anything.
+priv fn act(mut w: World, wires: Wires, words: Vec<str>, line: str) -> bool {
+    let at = (std.num.parse_u64(words.get_view(1) ?? "") ?? 1) - 1
+    match words[0] {
+        "account" => {
+            let seed = 70 + w.server.phones.len()
+            w.server.phones.push(new_phone(words[1], words[2], seed))
+        }
+        "group" => {
+            let address = wire.Address { user: words[1].clone(), server: .Group }
+            let members = [owner(w.server, words[i]) for i in 4..words.len()]
+            w.server.circles.push(Circle {
+                address, is_hidden: words[2] == "hidden", name: words[3].clone(), members,
+            })
+        }
+        "link" => {
+            let phone = owner(w.server, words[2])
+            let number = w.server.phones[phone].number.clone()
+            hand(mut w, wires, at, .Asked { effect: .Link { phone: number } })
+            settle(mut w, wires)
+            let notice = type_code(mut w.server.phones[phone], w.code)
+            send_to(mut w.server, at, notice)
+        }
+        "react" | "edit" | "delete" | "fetch" => {
+            let (chat, id) = (chat_named(w.server, words[2]), words[3].clone())
+            let last = (words.get_view(4) ?? "").to_owned()
+            hand(mut w, wires, at, .Asked { effect: match words[0] {
+                "react" => .React { chat, id, emoji: last.clone() }
+                "edit" => .Edit { chat, id, text: last.clone() }
+                "fetch" => .Fetch { chat, id }
+                _ => .Delete { chat, id }
+            } })
+        }
+        "write" | "answer" | "file" => {
+            let chat = chat_named(w.server, words[2])
+            let message = message_from(words, line, w.now)
+            hand(mut w, wires, at, .Asked { effect: .Send { chat, message } })
+        }
+        "read" => {
+            let chat = chat_named(w.server, words[2])
+            let effect: core.state.Effect = .MarkRead { chat, until: words[3].clone() }
+            hand(mut w, wires, at, .Asked { effect })
+        }
+        "chats" => hand(mut w, wires, at, .Asked { effect: .LoadChats })
+        "offline" => {
+            w.has_network[at] = false
+            open_line(mut w.server, at)
+            hand(mut w, wires, at, .Closed)
+        }
+        "online" => w.has_network[at] = true
+        "spoil" => w.server.is_spoiling = true
+        "wait" => {
+            let seconds = std.num.parse_u64(words.get_view(1) ?? "") ?? 0
+            for _ in 0..seconds {
+                w.now += 1
+                for i in 0..MURMURS_COUNT { hand(mut w, wires, i, .Tick { now: w.now }) }
+                settle(mut w, wires)
+            }
+        }
+        _ => return false
+    }
+    true
+}
+
+/// `write M CHAT ID TEXT`, `answer M CHAT ID QUOTED TEXT` or `file M CHAT ID NAME`.
+priv fn message_from(words: Vec<str>, line: str, now: u64) -> core.chat.Message {
+    let start = words[0].len() + words[1].len() + words[2].len() + words[3].len() + 4
+    let quote: Option<core.chat.Quote> = if words[0] == "answer" {
+        .Some(core.chat.Quote { id: words[4].clone(), author: "", text: "quoted" })
+    } else { .None }
+    let content: core.chat.Content = if words[0] == "file" {
+        .File { file: core.chat.File {
+            kind: .Document, name: words[4].clone(), state: .Here { path: words[4].clone() },
+        } }
+    } else { .Text { text: line[start..].clone() } }
+    core.chat.Message {
+        id: words[3].clone(), author: .Me { delivery: .Waiting }, sent_at: store.to_second(now),
+        content, quote,
+    }
+}
+
+/// Which account has this name.
+priv fn owner(s: Server, name: str) -> u64 {
+    let at = s.phones.find_index { p => p.name == name } ?? s.phones.len()
+    assert at < s.phones.len()
+    at
+}
+
+/// A group by its number, or a person by their name.
+priv fn chat_named(s: Server, name: str) -> wire.Address {
+    for circle in s.circles { if circle.address.user == name { return circle.address.clone() } }
+    device_at(s.phones[owner(s, name)], 0, false)
+}
+
+priv fn show_news(news: core.state.News) -> str {
+    match news {
+        .Clock { .. } => "clock"
+        .Connection { connection } => "is $connection"
+        .Chats { chats } => {
+            let out = "chats:"
+            for c in chats { out.push(" ${c.address.text()}/${c.name}/${c.unread_count}") }
+            out
+        }
+        .Messages { messages, has_older, .. } => {
+            let out = if has_older { "messages after older ones:" } else { "messages:" }
+            for m in messages { out.push(" ${show_message(m)}") }
+            out
+        }
+        .MessagesFailed { visit } => "messages failed $visit"
+        .Arrived { chat, name, message, is_new } => {
+            let how = if is_new { "gets" } else { "sees changed" }
+            "$how in ${chat.text()} ($name): ${show_message(message)}"
+        }
+        .Delivery { chat, id, delivery } => "$id to ${chat.text()} is ${delivery.name()}"
+        .ReadElsewhere { chat } => "read ${chat.text()} elsewhere"
+        .Found { hits, .. } => "found ${hits.len()}"
+        .Typing { chat, name, is_typing } => "$name writes in ${chat.text()}: $is_typing"
+        .FileFailed { id, .. } => "has no file for $id"
+    }
+}

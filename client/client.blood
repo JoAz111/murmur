@@ -1,0 +1,330 @@
+/// One account, connected or not. Bytes from WhatsApp and wishes from the window go in, and orders
+/// for the network and news for the window come out.
+///
+/// Every call belongs in one transaction. Carry out the orders after it was stored, and never when
+/// it failed: then close the connection, and start again with a new `Client`. So nothing leaves
+/// that a crash could make us send differently a second time.
+namespace client
+
+/// The file of a message, on its way to a media server or from there.
+@derive(Eq)
+pub struct Transfer {
+    pub chat: wire.Address
+    pub id: str
+    pub is_upload: bool
+    /// Whether the network was told, or we first need to know where the servers are.
+    pub is_ordered: bool = false
+}
+
+/// What the network should do next, in this order.
+@derive(Eq)
+pub enum Order {
+    Connect
+    Disconnect
+    Send { bytes: Vec<u8> }
+    /// Get a file from a media server. `Downloaded` or `TransferFailed` tells how that went.
+    Download { transfer: Transfer, file: wire.Locked, hosts: wire.MediaHosts }
+    /// Encrypt the file at `path`, and give it to a media server.
+    Upload { transfer: Transfer, path: str, kind: wire.FileKind, hosts: wire.MediaHosts }
+}
+
+/// Something that we asked WhatsApp, and wait for an answer to.
+priv enum Topic {
+    Ping
+    Activate
+    CountKeys
+    UploadKeys
+    LinkCode
+    /// Which media servers there are.
+    Hosts
+    AllGroups
+    Members { chat: wire.Address }
+    Devices { accounts: Vec<wire.Address> }
+    Bundles { devices: Vec<wire.Address> }
+}
+
+priv struct Question { id: str, topic: Topic, asked_at: u64 }
+
+/// A message of ours that left, and that WhatsApp has not confirmed yet.
+priv struct Flying { chat: wire.Address, id: str, sent_at: u64 }
+
+/// A message that we could not decrypt, and how often we asked for it again.
+priv struct Missed { id: str, count: u64 }
+
+priv struct Linking {
+    phone: str
+    device: wire.Device
+    code: Option<wire.CodeLink> = .None
+    secret: Option<[u8; 32]> = .None
+}
+
+pub struct Client {
+    priv now: u64
+    priv root: [u8; 32]
+    priv account: Option<wire.Account> = .None
+    priv linking: Option<Linking> = .None
+    priv handshake: Option<wire.Handshake> = .None
+    /// There as long as we can talk.
+    priv channel: Option<wire.Channel> = .None
+    priv inbox: wire.Inbox
+    /// Whether WhatsApp knows who we are, and we may ask and send.
+    priv is_online: bool = false
+    /// When to try again to connect.
+    priv connect_at: Option<u64> = .None
+    priv failures_count: u64 = 0
+    /// When we last heard anything.
+    priv heard_at: u64 = 0
+    priv questions: Vec<Question> = []
+    priv questions_count: u64 = 0
+    priv flying: Vec<Flying> = []
+    priv missed: Vec<Missed> = []
+    /// Devices that nobody can write to, since they have left no keys.
+    priv barren: Vec<wire.Address> = []
+    priv hosts: Option<wire.MediaHosts> = .None
+    /// Files that come or go.
+    priv transfers: Vec<Transfer> = []
+    /// Whether somebody looks at the window.
+    priv is_here: bool = false
+    pub orders: Vec<Order> = []
+    pub news: Vec<core.state.News> = []
+}
+
+priv const QUESTIONS_COUNT_MAX: u64 = 256
+/// After so long without an answer, there will be none.
+priv const ANSWER_SECONDS_MAX: u64 = 60
+priv const PING_SECONDS: u64 = 25
+/// Without a word for so long, the connection is dead.
+priv const SILENCE_SECONDS_MAX: u64 = 70
+priv const WAIT_SECONDS_MAX: u64 = 300
+priv const ACCOUNT_NAME: str = "account"
+
+/// A client with what storage knows. `now` is in seconds since 1970, and `root` is whose word we
+/// take for who the server is. Only an invented WhatsApp has another one.
+pub fn open(now: u64, root: [u8; 32] = wire.WHATSAPP_ROOT) -> Client needs { sql.Db } fails {
+    sql.Error
+} {
+    let c = Client { now, root, inbox: wire.Inbox.new() }
+    if store.kept(ACCOUNT_NAME)? is .Some(bytes) { c.account = wire.decode_account(bytes) }
+    if c.account.is_some() { connect(mut c) } else {
+        tell(mut c, .Connection { connection: .Unlinked })
+    }
+    assert !c.is_online
+    c
+}
+
+priv fn tell(mut c: Client, move news: core.state.News) { c.news.push(news) }
+
+priv fn connect(mut c: Client) {
+    assert c.channel.is_none()
+    c.connect_at = .None
+    c.inbox = wire.Inbox.new()
+    c.heard_at = c.now
+    c.orders.push(.Connect)
+    if c.linking.is_none() { tell(mut c, .Connection { connection: .Connecting }) }
+}
+
+/// Something that happened outside.
+pub enum Event {
+    /// About once a second. `now` is in seconds since 1970.
+    Tick { now: u64 }
+    /// The connection that we ordered is there.
+    Connected
+    /// Bytes from WhatsApp, cut however the network liked.
+    Received { bytes: Vec<u8> }
+    /// The connection broke, or never came. Not for one that we ended ourselves.
+    Closed
+    /// A file is here, decrypted, at `path`.
+    Downloaded { transfer: Transfer, path: str }
+    /// A media server has our file.
+    Uploaded { transfer: Transfer, file: wire.Locked }
+    TransferFailed { transfer: Transfer }
+    /// The window wants something.
+    Asked { effect: core.state.Effect }
+}
+
+/// Takes one event in one transaction. When it fails, nothing of it is stored, and neither the
+/// client nor its orders are worth anything any more.
+pub fn Client.take(mut c: Client, move event: Event) needs { sql.Db, std.sys.Random } fails {
+    sql.Error
+} {
+    sql.tx_write { mut tx =>
+        provide { sql.InTx(tx.id()) } {
+            match move event {
+                .Tick { now } => tick(mut c, now)?
+                .Connected => greet(mut c)
+                .Received { bytes } => receive(mut c, bytes)?
+                .Closed => lose(mut c)
+                .Downloaded { transfer, path } => take_file(mut c, transfer, path)?
+                .Uploaded { transfer, file } => take_upload(mut c, transfer, file)?
+                .TransferFailed { transfer } => fail_transfer(mut c, transfer)?
+                .Asked { effect } => take_effect(mut c, effect)?
+            }
+        }
+    }?
+}
+
+/// The network is there. We speak first.
+priv fn greet(mut c: Client) needs { std.sys.Random } {
+    let (noise, payload) = if c.linking is .Some(linking) {
+        (linking.device.noise, wire.registration_payload(linking.device))
+    } else if c.account is .Some(account) {
+        (account.device.noise, wire.login_payload(account))
+    } else { return }
+    match try wire.Handshake.start(noise, payload, random_32(), c.root) {
+        .Ok((handshake, bytes)) => {
+            c.handshake = .Some(handshake)
+            c.orders.push(.Send { bytes })
+        }
+        // Both payloads are far smaller than a frame.
+        .Err(wire.TooLong { .. }) => assert false
+    }
+}
+
+/// Without a connection, nothing that we asked or sent on it will be answered.
+priv fn forget_line(mut c: Client) {
+    c.handshake = .None
+    c.channel = .None
+    c.is_online = false
+    c.questions = []
+    c.flying = []
+}
+
+/// Ends the connection.
+priv fn drop_line(mut c: Client) {
+    forget_line(mut c)
+    c.connect_at = .None
+    c.orders.push(.Disconnect)
+    assert !c.is_online
+}
+
+/// Ends the connection because something is wrong with it, and tries again later.
+priv fn hang_up(mut c: Client) {
+    drop_line(mut c)
+    lose(mut c)
+}
+
+/// There is no connection any more. Tries again, later each time.
+priv fn lose(mut c: Client) {
+    forget_line(mut c)
+    if Option.take(mut c.linking) is .Some(linking) {
+        // WhatsApp closes the connection when a code took too long.
+        let why: core.state.LinkFailure = if linking.code.is_some() { .Expired } else { .NoNetwork }
+        return tell(mut c, .Connection { connection: .LinkFailed { why } })
+    }
+    if c.account.is_none() { return }
+    tell(mut c, .Connection { connection: .Offline })
+    let wait = std.num.min(1 << std.num.min(c.failures_count, 10), WAIT_SECONDS_MAX)
+    c.failures_count += 1
+    c.connect_at = .Some(c.now + wait)
+    assert !c.is_online
+}
+
+priv fn receive(mut c: Client, chunk: [u8]) needs { sql.Db, std.sys.Random } fails {
+    sql.Error
+} {
+    c.heard_at = c.now
+    for frame in move c.inbox.receive(chunk) {
+        if Option.take(mut c.handshake) is .Some(handshake) {
+            if !finish_handshake(mut c, handshake, frame) { return }
+            continue
+        }
+        let .Some(channel) = Option.take(mut c.channel) else { return }
+        let opened = try channel.open(frame)
+        c.channel = .Some(channel)
+        let node = (try wire.decode_node(opened.ok() ?? [])).ok()
+        // What cannot be read once cannot be read at all: the count of frames is off.
+        let .Some(known) = node else { return hang_up(mut c) }
+        take_node(mut c, known)?
+    }
+}
+
+/// Returns whether we can talk now.
+priv fn finish_handshake(
+    mut c: Client,
+    move handshake: wire.Handshake,
+    answer: [u8],
+) -> bool {
+    let finished: Option<(Vec<u8>, wire.Channel)> = try handshake.receive(answer)
+    match move finished {
+        .Some((bytes, channel)) => {
+            c.channel = .Some(channel)
+            c.orders.push(.Send { bytes })
+            true
+        }
+        // Not WhatsApp, or not in order. There is nothing to say to it.
+        .None => {
+            hang_up(mut c)
+            false
+        }
+    }
+}
+
+/// Seals a node, and orders to send it. Without a connection it is lost, as it would be if the
+/// connection broke a moment later.
+priv fn send(mut c: Client, node: wire.Node) {
+    let .Some(channel) = Option.take(mut c.channel) else { return }
+    let framed: Option<Vec<u8>> = try { wire.to_frame(channel.seal(wire.encode_node(node))?)? }
+    c.channel = .Some(channel)
+    let .Some(bytes) = framed else { return hang_up(mut c) }
+    c.orders.push(.Send { bytes })
+}
+
+/// A number for something that we ask. The first part tells apart what we asked in an earlier
+/// connection.
+priv fn next_id(mut c: Client) -> str {
+    c.questions_count += 1
+    "${c.heard_at % 100_000}.${c.questions_count}"
+}
+
+/// Asks WhatsApp something. `space` is the part of WhatsApp that answers.
+priv fn question(
+    mut c: Client,
+    space: str,
+    kind: str,
+    to: wire.Address,
+    move nodes: Vec<wire.Node>,
+    move topic: Topic,
+) {
+    if c.questions.len() >= QUESTIONS_COUNT_MAX { return }
+    let id = next_id(mut c)
+    send(mut c, wire.parent_node("iq", [
+        wire.text_attribute("id", id), wire.text_attribute("xmlns", space),
+        wire.text_attribute("type", kind), wire.address_attribute("to", to),
+    ], nodes))
+    c.questions.push(Question { id, topic, asked_at: c.now })
+}
+
+priv fn whatsapp() -> wire.Address { wire.Address { user: "", server: .Phone } }
+
+priv fn tick(mut c: Client, now: u64) needs { sql.Db, std.sys.Random } fails { sql.Error } {
+    c.now = std.num.max(now, c.now)
+    if c.connect_at is .Some(at) && c.now >= at { connect(mut c) }
+    let is_expected = c.connect_at.is_none() && (c.account.is_some() || c.linking.is_some())
+    // While somebody types the code, there is nothing to hear.
+    let is_typing = c.linking is .Some(linking) && linking.code.is_some()
+    let silence = c.now - c.heard_at
+    if is_expected && !is_typing && silence >= SILENCE_SECONDS_MAX { return hang_up(mut c) }
+    if !c.is_online { return }
+    let is_pinging = c.questions.view_of().any { q => q.topic is .Ping }
+    if silence >= PING_SECONDS && !is_pinging {
+        question(mut c, "w:p", "get", whatsapp(), [], .Ping)
+    }
+    let oldest = c.now - std.num.min(c.now, ANSWER_SECONDS_MAX)
+    c.questions.retain { q => q.asked_at >= oldest }
+    c.flying.retain { f => f.sent_at >= oldest }
+    send_waiting(mut c)?
+}
+
+/// 32 random bytes from the system. Without them there is no secret, and no way on.
+priv fn random_32() -> [u8; 32] needs { std.sys.Random } {
+    let bytes: [u8; 32] = [0; 32]
+    fill(mut bytes)
+    bytes
+}
+
+priv fn fill(mut bytes: [u8]) needs { std.sys.Random } {
+    let random = (try std.sys.Random.bytes(bytes.len)).ok() ?? []
+    assert random.len() == bytes.len
+    let count = std.slice.copy_bytes(mut bytes, random)
+    assert count == bytes.len
+}

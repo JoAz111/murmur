@@ -61,6 +61,7 @@
   chat2
   open 2:
 > behind
+  asks to be seen: false
   chat1 last=C/40/-/c
   chat2
   open 2:
@@ -73,6 +74,7 @@
   chat1 last=C/40/-/c
   open 2: [1 new] X/50/-/x Y/60/-/y
 > front
+  asks to be seen: true
   chat2 new=2 last=Y/60/-/y
   chat1 last=C/40/-/c
   open 2: [1 new] X/50/-/x Y/60/-/y

@@ -59,6 +59,8 @@ pub struct Account {
 }
 
 pub fn Account.encode(a: Account) -> Vec<u8> ensures { r => r.len() > 0 } {
+    assert a.device.registration > 0
+    assert a.logins_count <= LOGINS_MAX
     let w = std.bytes.Writer.new()
     w.push_u8(KEPT_VERSION)
     for pair in [a.device.noise, a.device.identity, a.device.signed_key] {
@@ -107,11 +109,14 @@ pub fn decode_account(bytes: [u8]) -> Option<Account> {
     let proof = r.take(r.u32_be()?.to_u64())?.to_vec()
     if !r.is_empty() { return .None }
     assert r.pos() == bytes.len
+    assert device.registration > 0
+    assert address.server is .Phone
     .Some(Account { device, address, hidden, proof, logins_count })
 }
 
 priv fn take_text(mut r: std.bytes.Reader) -> Option<str> {
     let count = r.u8()?.to_u64()
+    assert count <= std.u8.MAX.to_u64()
     let bytes = r.take(count)?
     assert bytes.len == count
     try { .Some(bytes.to_vec().to_str()?) } catch { std.Malformed { .. } => .None }

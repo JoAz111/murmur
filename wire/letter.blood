@@ -1,0 +1,217 @@
+/// What a decrypted message means. After `wacore/src/{messages,proto_helpers}.rs` in
+/// whatsapp-rust v0.9.0.
+namespace wire
+
+/// Far more than a text and its preview take.
+pub const LETTER_BYTES_MAX: u64 = 1 << 20
+/// Each message has up to this much padding, which hides how long it is.
+pub const PADDING_MAX: u8 = 16
+/// How many messages may be wrapped in each other.
+priv const WRAPS_COUNT_MAX: u64 = 4
+
+priv const LETTER_LIMITS: proto.Options = proto.Options {
+    max_message_bytes: LETTER_BYTES_MAX, max_depth: 8, max_fields: 4_096,
+}
+/// The fields of a message that nobody is meant to see: keys, notes, copies, context, reactions,
+/// votes, pins and the like.
+priv const SILENT_FIELDS: [u32; 14] = [
+    2, 12, 15, 31, 35, 46, 50, 51, 56, 63, 71, 76, 80, 82,
+]
+
+/// What somebody did with a message.
+@derive(Eq)
+pub enum Said {
+    Text { text: str, quote: Option<Quote> }
+    File { file: Attachment, quote: Option<Quote> }
+    /// Somebody's reaction to the message `id`. Without an emoji, they took it back.
+    Reacted { id: str, emoji: str }
+    /// The message `id` now says `text`.
+    Edited { id: str, text: str }
+    /// `author` is missing when it is a message of whoever deleted it.
+    Deleted { id: str, author: Option<Address> }
+    /// To be shown, but we do not know how.
+    Unknown
+    Nothing
+}
+
+/// Bytes that are no message.
+@derive(Copy, Eq, Show)
+pub struct BadLetter {}
+
+pub fn read_letter(bytes: [u8]) -> Letter fails { BadLetter } {
+    let letter: Letter = try { wire.proto.decode(bytes, LETTER_LIMITS)? } catch {
+        proto.Error { .. } => fail BadLetter {}
+    }
+    assert bytes.len <= LETTER_BYTES_MAX
+    letter
+}
+
+/// Takes the padding off, which is as many bytes as each of them says.
+pub fn unpad(padded: [u8]) -> [u8] from { padded } fails { BadLetter } {
+    if padded.len == 0 { fail BadLetter {} }
+    let count = padded[padded.len - 1].to_u64()
+    if count == 0 || count > padded.len { fail BadLetter {} }
+    let plain = padded[0..padded.len - count]
+    assert plain.len < padded.len
+    plain
+}
+
+/// `random` says how much padding there is.
+pub fn pad(plain: [u8], random: u8) -> Vec<u8> ensures { r => r.len() > plain.len } {
+    let count = random % PADDING_MAX + 1
+    let padded = plain.to_vec()
+    for _ in 0..count.to_u64() { padded.push(count) }
+    assert padded.len() <= plain.len + PADDING_MAX.to_u64()
+    padded
+}
+
+/// A text, as we send it.
+pub fn text_letter(text: str, quote: Option<Quote>) -> Vec<u8> ensures {
+    r => r.len() > text.len()
+} {
+    assert text.len() <= LETTER_BYTES_MAX / 2
+    let context = to_context(quote)
+    if context.is_none() { return wire.proto.encode(Letter { text: .Some(text.clone()) }) }
+    let long = LongText { text: .Some(text.clone()), context }
+    let bytes = wire.proto.encode(Letter { long_text: .Some(long) })
+    assert bytes.len() <= LETTER_BYTES_MAX
+    bytes
+}
+
+/// Our reaction to a message. `author` is who wrote that one, if it was somebody else in a group.
+pub fn reaction_letter(which: Which, emoji: str, milliseconds: u64) -> Vec<u8> {
+    assert which.id.is_some()
+    assert which.chat.is_some()
+    wire.proto.encode(Letter { reaction: .Some(ReactionLetter {
+        about: .Some(which.clone()), text: .Some(emoji.clone()), milliseconds: .Some(milliseconds),
+    }) })
+}
+
+/// Takes a message of ours back, or changes what it says.
+pub fn note_letter(which: Which, text: Option<str>, milliseconds: u64) -> Vec<u8> {
+    assert which.id.is_some()
+    assert which.is_ours is .Some(true)
+    let about = Option.Some(which.clone())
+    let .Some(new) = text else {
+        return wire.proto.encode(Letter { note: .Some(Note { about, kind: .Some(.Delete) }) })
+    }
+    let letter = Option.Some(text_letter(new, .None))
+    let note = Note { about, kind: .Some(.Edit), letter, milliseconds: .Some(milliseconds) }
+    wire.proto.encode(Letter { note: .Some(note) })
+}
+
+/// The same message for our own other devices, who have to know where it went.
+pub fn copy_letter(letter: [u8], to: Address) -> Vec<u8> ensures { r => r.len() > letter.len } {
+    assert letter.len > 0
+    let copy = Copied { to: .Some(to.text()), letter: .Some(letter.to_vec()) }
+    wire.proto.encode(Letter { copy: .Some(copy) })
+}
+
+/// What another device needs to decrypt our messages to `group`.
+pub fn key_letter(group: Address, key: [u8]) -> Vec<u8> ensures { r => r.len() > key.len } {
+    assert group.server is .Group
+    let shared = GroupKey { group: .Some(group.text()), key: .Some(key.to_vec()) }
+    wire.proto.encode(Letter { group_key: .Some(shared) })
+}
+
+/// What the message in `bytes` says, however it is wrapped.
+pub fn read_said(bytes: [u8]) -> Said fails { BadLetter } {
+    let inner = bytes.to_vec()
+    for _ in 0..WRAPS_COUNT_MAX {
+        let letter = read_letter(inner)?
+        if letter.note is .Some(note) { return read_note(note)? }
+        if text_of(letter) is .Some(text) {
+            let quote: Option<Quote> = if letter.long_text is .Some(long) {
+                to_quote(long.context)
+            } else { .None }
+            return .Text { text, quote }
+        }
+        if attachment_of(letter) is .Some((file, context)) {
+            return .File { file, quote: to_quote(context) }
+        }
+        if letter.reaction is .Some(r) && r.about is .Some(about) && about.id is .Some(id) {
+            return .Reacted { id: id.clone(), emoji: r.text.clone() ?? "" }
+        }
+        if letter.place is .Some(p) { return .Text { text: p.text(), quote: to_quote(p.context) } }
+        if letter.contact is .Some(p) {
+            return .Text { text: p.text(), quote: to_quote(p.context) }
+        }
+        let .Some(next) = unwrap(letter) else {
+            return if is_silent(inner)? { .Nothing } else { .Unknown }
+        }
+        assert next.len() < inner.len()
+        inner = next
+    }
+    .Unknown
+}
+
+priv fn text_of(letter: Letter) -> Option<str> {
+    let text = if letter.long_text is .Some(long) { long.text.clone() } else { letter.text.clone() }
+    let found = text ?? return .None
+    assert found.len() <= LETTER_BYTES_MAX
+    if found.is_empty() { .None } else { .Some(found) }
+}
+
+/// A place as something to read and to open.
+priv fn PlaceLetter.text(p: PlaceLetter) -> str ensures { r => !r.is_empty() } {
+    let out = "📍 ${filled(p.name.clone() ?? "") ?? "Location"}"
+    if filled(p.street.clone() ?? "") is .Some(street) { out.push("\n$street") }
+    assert out.len() > 4
+    out.push("\nhttps://maps.apple.com/?ll=${p.latitude ?? 0.0},${p.longitude ?? 0.0}")
+    out
+}
+
+/// A contact as its name and its phone numbers.
+priv fn ContactLetter.text(p: ContactLetter) -> str ensures { r => !r.is_empty() } {
+    let out = "👤 ${p.name.clone() ?? ""}"
+    for line in (p.card.clone() ?? "").lines() {
+        let at = line.rfind(":") ?? continue
+        assert at < line.len()
+        if line.contains("TEL") { out.push("\n${line[at + 1..line.len()]}") }
+    }
+    out
+}
+
+priv fn unwrap(letter: Letter) -> Option<Vec<u8>> {
+    let wrapped = letter.once.clone() ?? letter.vanishing.clone() ?? letter.once_newer.clone()
+        ?? letter.edited.clone() ?? letter.captioned.clone() ?? letter.moving_sticker.clone()
+        ?? return .None
+    let bytes = wrapped.letter ?? return .None
+    assert bytes.len() <= LETTER_BYTES_MAX
+    .Some(bytes)
+}
+
+priv fn read_note(note: Note) -> Said fails { BadLetter } {
+    let .Some(kind) = note.kind else { return .Nothing }
+    if kind is .History | .SettingsKeys { return .Nothing }
+    let .Some(about) = note.about else { return .Nothing }
+    let id = about.id.clone() ?? ""
+    if id.is_empty() { return .Nothing }
+    assert kind is .Delete | .Edit
+    assert !id.is_empty()
+    if kind is .Delete {
+        let author = parse_address(about.author.clone() ?? "")
+        return .Deleted { id, author }
+    }
+    let .Some(bytes) = note.letter else { return .Nothing }
+    let .Some(text) = text_of(read_letter(bytes)?) else { return .Nothing }
+    assert !text.is_empty()
+    .Edited { id, text }
+}
+
+/// Whether there is nothing in it but [[SILENT_FIELDS]].
+priv fn is_silent(bytes: [u8]) -> bool fails { BadLetter } {
+    try {
+        let reader = proto.Reader.new(bytes, LETTER_LIMITS)?
+        // Ends: each round takes a field out of the bytes that are left.
+        while reader.next(bytes)? is .Some(field) {
+            if !is_silent_field(field.number()) { return false }
+        }
+        true
+    } catch { proto.Error { .. } => fail BadLetter {} }
+}
+
+priv fn is_silent_field(number: u32) -> bool {
+    for silent in SILENT_FIELDS { if silent == number { return true } }
+    false
+}

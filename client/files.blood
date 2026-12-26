@@ -1,0 +1,94 @@
+/// Files that come and go. The network moves and encrypts them, and here is decided which, and with
+/// which server. After `src/{upload,download,mediaconn}.rs` in whatsapp-rust v0.9.0.
+namespace client
+
+priv const TRANSFERS_COUNT_MAX: u64 = 64
+
+/// Whether a message has to wait for its file. If so, that is on its way to the server now.
+priv fn needs_upload(mut c: Client, parcel: store.Parcel) -> bool needs { sql.Db } fails {
+    sql.Error
+} {
+    let .Ok(.File { file, .. }) = try wire.read_said(parcel.letter) else { return false }
+    if !file.locked.path.is_empty() { return false }
+    transfer(mut c, Transfer { chat: parcel.chat.clone(), id: parcel.id.clone(), is_upload: true })?
+    true
+}
+
+/// Moves a file as soon as we know where to, unless it is moving already.
+priv fn transfer(mut c: Client, move new: Transfer) needs { sql.Db } fails { sql.Error } {
+    let is_there = c.transfers.view_of().any { t => t.id == new.id && t.chat == new.chat }
+    if is_there { return }
+    let is_known = store.attachment_of(new.chat, new.id)?.is_some()
+    if c.transfers.len() >= TRANSFERS_COUNT_MAX || !c.is_online || !is_known {
+        if !new.is_upload { tell(mut c, .FileFailed { chat: new.chat, id: new.id }) }
+        return
+    }
+    c.transfers.push(new)
+    order_transfers(mut c)?
+}
+
+priv fn order_transfers(mut c: Client) needs { sql.Db } fails { sql.Error } {
+    let hosts = if c.hosts is .Some(h) && h.good_until > c.now { h.clone() } else {
+        let is_waiting = waits_for(c) { topic => topic is .Hosts }
+        if is_waiting { return }
+        let wanted = wire.parent_node("media_conn", [], [])
+        return question(mut c, "w:m", "set", whatsapp(), [wanted], .Hosts)
+    }
+    for at in 0..c.transfers.len() {
+        if c.transfers[at].is_ordered { continue }
+        c.transfers[at].is_ordered = true
+        let t = c.transfers[at].clone()
+        let .Some(file) = store.attachment_of(t.chat, t.id)? else { continue }
+        if !t.is_upload {
+            let locked = file.locked.clone()
+            c.orders.push(.Download { transfer: t, file: locked, hosts: hosts.clone() })
+            continue
+        }
+        let .Some(message) = store.message_of(t.chat, t.id)? else { continue }
+        let .File { file: shown } = message.content else { continue }
+        let .Here { path } = shown.state else { continue }
+        let kind = file.locked.kind
+        c.orders.push(.Upload { transfer: t, path: path.clone(), kind, hosts: hosts.clone() })
+    }
+}
+
+priv fn take_hosts(mut c: Client, answer: wire.Node) needs { sql.Db } fails { sql.Error } {
+    c.hosts = wire.read_media_hosts(answer, c.now)
+    if c.hosts.is_some() { return order_transfers(mut c)? }
+    for t in move std.mem.take(mut c.transfers) { fail_transfer(mut c, t)? }
+}
+
+priv fn forget_transfer(mut c: Client, transfer: Transfer) {
+    c.transfers.retain { t => t.id != transfer.id || t.chat != transfer.chat }
+}
+
+priv fn take_file(mut c: Client, transfer: Transfer, path: str) needs { sql.Db } fails {
+    sql.Error
+} {
+    forget_transfer(mut c, transfer)
+    store.set_path(transfer.chat, transfer.id, path)?
+    tell_message(mut c, transfer.chat, transfer.id, false)?
+}
+
+priv fn take_upload(mut c: Client, transfer: Transfer, move locked: wire.Locked) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    assert !locked.path.is_empty()
+    forget_transfer(mut c, transfer)
+    let .Some(letter) = store.sent_letter(transfer.id)? else { return }
+    let .Ok(.File { file, quote }) = try wire.read_said(letter) else { return }
+    let sent = wire.Attachment { locked, ..file.clone() }
+    store.set_letter(transfer.chat, transfer.id, wire.attachment_letter(sent, quote))?
+    send_waiting(mut c)?
+}
+
+/// The person can try again. A message whose file could not leave failed as a whole.
+priv fn fail_transfer(mut c: Client, transfer: Transfer) needs { sql.Db } fails { sql.Error } {
+    forget_transfer(mut c, transfer)
+    // The word that lets us in may be old.
+    c.hosts = .None
+    let (chat, id) = (transfer.chat.clone(), transfer.id.clone())
+    if !transfer.is_upload { return tell(mut c, .FileFailed { chat, id }) }
+    store.mark_sent(id)?
+    deliver(mut c, chat, id, .Failed)?
+}

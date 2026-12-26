@@ -1,0 +1,172 @@
+/// Files on WhatsApp's media servers: how they are encrypted, and where they are. After
+/// `wacore/src/{download,upload}.rs` and `wacore/src/iq/mediaconn.rs` in whatsapp-rust v0.9.0.
+namespace wire
+
+/// WhatsApp takes no bigger file.
+pub const FILE_BYTES_MAX: u64 = 2 << 30
+/// Each encrypted file ends with so many bytes that prove it was not changed.
+priv const PROOF_SIZE: u64 = 10
+
+@derive(Copy, Eq, Show, std.Name)
+pub enum FileKind { Photo, Video, Gif, Voice, Audio, Document, Sticker, History, Settings }
+
+/// What the keys of a file are derived for.
+priv fn FileKind.purpose(kind: FileKind) -> str ensures { r => r.starts_with("WhatsApp") } {
+    match kind {
+        .Photo | .Sticker => "WhatsApp Image Keys"
+        .Video | .Gif => "WhatsApp Video Keys"
+        .Voice | .Audio => "WhatsApp Audio Keys"
+        .Document => "WhatsApp Document Keys"
+        .History => "WhatsApp History Keys"
+        .Settings => "WhatsApp App State Keys"
+    }
+}
+
+/// The folder on the server.
+priv fn FileKind.folder(kind: FileKind) -> str ensures { r => !r.is_empty() } {
+    match kind {
+        .Photo | .Sticker => "image"
+        .Video | .Gif => "video"
+        .Voice | .Audio => "audio"
+        .Document => "document"
+        .History => "md-msg-hist"
+        .Settings => "md-app-state"
+    }
+}
+
+/// Where a file waits, and what it takes to read it.
+@derive(Eq)
+pub struct Locked {
+    pub kind: FileKind
+    pub path: str
+    pub key: [u8; 32]
+    pub hash: [u8; 32]
+    pub sealed_hash: [u8; 32]
+    pub size: u64
+}
+
+@derive(Copy, Eq, Show)
+pub enum FileFault { WrongSize, WrongHash, WrongProof }
+
+priv struct FileKeys { start: [u8; 16], cipher: [u8; 32], proof: [u8; 32] }
+
+priv fn file_keys(kind: FileKind, key: [u8; 32]) -> FileKeys {
+    let all: [u8; 80] = [0; 80]
+    let seed = std.crypto.hkdf_sha256_extract(b"", key)
+    let purpose = kind.purpose()
+    let done = try std.crypto.hkdf_sha256_expand_into(seed, std.bytes.of_str(purpose), mut all)
+    assert done is .Ok(_)
+    let keys = FileKeys { start: [0; 16], cipher: [0; 32], proof: [0; 32] }
+    let count = std.slice.copy_bytes(mut keys.start, all[0..16])
+        + std.slice.copy_bytes(mut keys.cipher, all[16..48])
+        + std.slice.copy_bytes(mut keys.proof, all[48..80])
+    assert count == all.len
+    keys
+}
+
+priv fn file_proof(keys: FileKeys, sealed: [u8]) -> [u8; 32] {
+    let said = keys.start.to_vec()
+    said.push_bytes(sealed)
+    assert said.len() == keys.start.len + sealed.len
+    // A proof over nothing would say nothing.
+    assert sealed.len > 0
+    std.crypto.hmac_sha256(keys.proof, said)
+}
+
+/// Encrypts a file. The server gives it a path later.
+pub fn lock_file(kind: FileKind, key: [u8; 32], plain: [u8]) -> (Locked, Vec<u8>) {
+    assert plain.len <= FILE_BYTES_MAX
+    let keys = file_keys(kind, key)
+    let sealed = cipher.encrypt_cbc(keys.cipher, keys.start, plain)
+    let proof = file_proof(keys, sealed)
+    sealed.push_bytes(proof[0..PROOF_SIZE])
+    assert sealed.len() > plain.len
+    let locked = Locked {
+        kind, path: "", key, hash: std.crypto.sha256(plain),
+        sealed_hash: std.crypto.sha256(sealed), size: plain.len,
+    }
+    (locked, sealed)
+}
+
+/// Decrypts what the server gave us, if it is what the sender meant.
+pub fn Locked.unlock(f: Locked, sealed: [u8]) -> Vec<u8> fails { FileFault } {
+    if sealed.len <= PROOF_SIZE || sealed.len > FILE_BYTES_MAX { fail FileFault.WrongSize }
+    if std.crypto.sha256(sealed) != f.sealed_hash { fail FileFault.WrongHash }
+    let keys = file_keys(f.kind, f.key)
+    let body = sealed[0..sealed.len - PROOF_SIZE]
+    let proof = file_proof(keys, body)
+    let is_same = std.crypto.ct_eq(proof[0..PROOF_SIZE], sealed[body.len..sealed.len])
+    if !is_same { fail FileFault.WrongProof }
+    assert body.len < sealed.len
+    let opened = try cipher.decrypt_cbc(keys.cipher, keys.start, body)
+    let .Ok(plain) = move opened else { fail FileFault.WrongProof }
+    if std.crypto.sha256(plain) != f.hash { fail FileFault.WrongHash }
+    assert plain.len() < sealed.len
+    plain
+}
+
+/// The name of an encrypted file on the server.
+priv fn file_token(sealed_hash: [u8; 32]) -> str {
+    let token = std.enc.base64_str(sealed_hash, .UrlNoPad)
+    assert token.len() == 43
+    token
+}
+
+/// A media server, and the word that lets us store files there.
+@derive(Eq)
+pub struct MediaHosts { pub names: Vec<str>, pub word: str, pub good_until: u64 }
+
+/// Reads the answer to `<media_conn>`.
+pub fn read_media_hosts(answer: Node, now: u64) -> Option<MediaHosts> {
+    let list = answer.child("media_conn")?
+    let seconds = std.num.min(std.num.parse_u64(list.attribute("ttl") ?? "") ?? 0, 86_400)
+    let names: Vec<str> = []
+    for host in list.children() {
+        let name = host.attribute("hostname") ?? continue
+        if is_host_name(name) { names.push(name) }
+    }
+    if names.is_empty() { return .None }
+    for name in names { assert is_host_name(name) }
+    assert seconds <= 86_400
+    assert now <= 1 << 40
+    .Some(MediaHosts { names, word: list.attribute("auth")?, good_until: now + seconds })
+}
+
+priv fn is_plain_letter(b: u8) -> bool {
+    (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+}
+
+/// A name that cannot smuggle anything into an address.
+priv fn is_host_name(name: str) -> bool {
+    if name.is_empty() || name.len() > 253 { return false }
+    for letter in std.bytes.of_str(name) {
+        let is_plain = is_plain_letter(letter) || letter == '.' || letter == '-'
+        if !is_plain { return false }
+    }
+    true
+}
+
+/// Where to get a file. Nothing if its path leads elsewhere.
+pub fn Locked.download_url(f: Locked, host: str) -> Option<str> {
+    if !is_host_name(host) || !f.path.starts_with("/") || f.path.starts_with("//") { return .None }
+    for letter in std.bytes.of_str(f.path) {
+        if letter <= ' ' || letter >= 127 || letter == '#' || letter == '\\' { return .None }
+    }
+    assert !f.path.contains(" ")
+    let sign = if f.path.contains("?") { "&" } else { "?" }
+    let url = "https://$host${f.path}${sign}token=${file_token(f.sealed_hash)}"
+    assert url.len() > f.path.len()
+    .Some(url)
+}
+
+/// Where to put one.
+pub fn Locked.upload_url(f: Locked, hosts: MediaHosts, host: str) -> str {
+    assert f.path.is_empty()
+    assert is_host_name(host)
+    let token = file_token(f.sealed_hash)
+    let url = "https://$host/mms/${f.kind.folder()}/$token?auth="
+    std.enc.push_percent(mut url, hosts.word, .Component)
+    url.push("&token=$token")
+    assert !url.contains(" ")
+    url
+}

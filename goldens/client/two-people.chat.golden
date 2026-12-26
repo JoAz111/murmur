@@ -1,0 +1,82 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Linking { code: FFLEBPAL }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is Connection.Online
+  1 chats:
+> link 2 bo
+  2 is Connection.Unlinked
+  2 is Connection.Linking { code: 9AAEC6J6 }
+  2 is Connection.Connecting
+  2 is Connection.Connecting
+  2 is Connection.Online
+  2 chats:
+> write 1 bo A1 Hello Bo
+  - A1 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  1 A1 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Hello Bo
+  - receipt inactive A1 to 94912340000001:1@lid
+  1 A1 to 4912340000002@s.whatsapp.net is delivered
+> write 2 ada B1 Hi Ada, what's up?
+  - B1 to 94912340000001@lid: msg pkmsg pkmsg
+  2 B1 to 4912340000001@s.whatsapp.net is sent
+  1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/Hi Ada, what's up?
+  - receipt inactive B1 to 94912340000002:1@lid
+  2 B1 to 4912340000001@s.whatsapp.net is delivered
+> write 1 bo A2 Not much
+  - A2 to 94912340000002@lid: msg pkmsg pkmsg
+  1 A2 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): A2/1797638400/-/Not much
+  - receipt inactive A2 to 94912340000001:1@lid
+  1 A2 to 4912340000002@s.whatsapp.net is delivered
+> read 2 ada A2
+  - receipt read A2 to 94912340000001@lid
+  1 A2 to 4912340000002@s.whatsapp.net is read
+  1 A1 to 4912340000002@s.whatsapp.net is read
+> read 1 bo B1
+  - receipt read B1 to 94912340000002@lid
+  2 B1 to 4912340000001@s.whatsapp.net is read
+> chats 2
+  2 chats: 4912340000001@s.whatsapp.net/ada/0
+> link 3 ada
+  3 is Connection.Unlinked
+  3 is Connection.Linking { code: ZV6NZ9F3 }
+  3 is Connection.Connecting
+  3 is Connection.Connecting
+  3 is Connection.Online
+  3 chats:
+> write 1 bo A3 Now I have two of these
+  - A3 to 94912340000002@lid: msg pkmsg pkmsg pkmsg
+  1 A3 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): A3/1797638400/-/Now I have two of these
+  3 gets in 4912340000002@s.whatsapp.net (+4912340000002): A3/1797638400/sent/Now I have two of these
+  - receipt inactive A3 to 94912340000001:1@lid
+  - receipt sender A3 to 94912340000001:1@lid
+  3 A3 to 4912340000002@s.whatsapp.net is delivered
+  1 A3 to 4912340000002@s.whatsapp.net is delivered
+> write 3 bo A4 And this is the other one
+  - A4 to 94912340000002@lid: msg pkmsg pkmsg pkmsg
+  3 A4 to 4912340000002@s.whatsapp.net is sent
+  1 gets in 4912340000002@s.whatsapp.net (bo): A4/1797638400/sent/And this is the other one
+  2 gets in 4912340000001@s.whatsapp.net (ada): A4/1797638400/-/And this is the other one
+  - receipt sender A4 to 94912340000001:2@lid
+  - receipt inactive A4 to 94912340000001:2@lid
+  3 A4 to 4912340000002@s.whatsapp.net is delivered
+  1 A4 to 4912340000002@s.whatsapp.net is delivered
+> write 2 ada B2 Both hear me
+  - B2 to 94912340000001@lid: msg msg pkmsg pkmsg
+  2 B2 to 4912340000001@s.whatsapp.net is sent
+  3 gets in 4912340000002@s.whatsapp.net (bo): B2/1797638400/-/Both hear me
+  1 gets in 4912340000002@s.whatsapp.net (bo): B2/1797638400/-/Both hear me
+  - receipt inactive B2 to 94912340000002:1@lid
+  - receipt inactive B2 to 94912340000002:1@lid
+  2 B2 to 4912340000001@s.whatsapp.net is delivered
+> read 3 bo B2
+  - receipt read B2 to 94912340000002@lid
+  1 read 4912340000002@s.whatsapp.net elsewhere
+  2 B2 to 4912340000001@s.whatsapp.net is read
+> chats 1
+  1 chats: 4912340000002@s.whatsapp.net/bo/0

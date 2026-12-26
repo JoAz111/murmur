@@ -1,0 +1,298 @@
+/// Messages that go out. A message waits in storage until WhatsApp has confirmed it, and what it
+/// needs is asked for one after the other: members, devices, keys. Each answer looks again at what
+/// waits, so nothing here has to remember how far a message came. After `wacore/src/send` in
+/// whatsapp-rust v0.9.0.
+namespace client
+
+/// So many messages may be on their way at once.
+priv const FLYING_COUNT_MAX: u64 = 32
+/// The version of WhatsApp's encryption.
+priv const SEALED_VERSION: str = "2"
+
+/// How the outside of a message looks. The server cannot read what is inside, but it wants to know
+/// what kind of thing that is.
+priv struct Shape {
+    kind: str = "text"
+    /// The kind of file.
+    media: str = ""
+    /// Which change to an earlier message it is.
+    change: str = ""
+    /// Whether nobody should see that it could not be decrypted.
+    is_quiet: bool = false
+}
+
+priv fn shape_of(letter: [u8]) -> Shape {
+    match (try wire.read_said(letter)).ok() ?? wire.Said.Nothing {
+        .File { file, .. } => Shape { kind: "media", media: file.locked.kind.server_name() }
+        .Reacted { .. } => Shape { kind: "reaction", is_quiet: true }
+        .Edited { .. } => Shape { change: "1", is_quiet: true }
+        .Deleted { .. } => Shape { change: "7" }
+        .Text { .. } | .Unknown | .Nothing => Shape {}
+    }
+}
+
+/// Sends what waits, as far as we have what it takes, and asks for the rest.
+priv fn send_waiting(mut c: Client) needs { sql.Db, std.sys.Random } fails { sql.Error } {
+    if !c.is_online { return }
+    for parcel in store.waiting(FLYING_COUNT_MAX)? {
+        if is_flying(c, parcel.id) || needs_upload(mut c, parcel)? { continue }
+        let node = if parcel.chat.server is .Group { group_message(mut c, parcel)? } else {
+            direct_message(mut c, parcel)?
+        }
+        // Something is missing, and was asked for. Those after it wait too, to stay in order.
+        let .Some(ready) = node else { return }
+        c.flying.push(Flying { chat: parcel.chat.clone(), id: parcel.id.clone(), sent_at: c.now })
+        send(mut c, ready)
+    }
+}
+
+priv fn is_flying(c: Client, id: str) -> bool {
+    c.flying.view_of().any { f => f.id == id }
+}
+
+/// The devices of these accounts apart from this one, or nothing if we first have to ask.
+priv fn devices_for(mut c: Client, accounts: Vec<wire.Address>) -> Option<
+    Vec<wire.Address>,
+> needs { sql.Db } fails { sql.Error } {
+    let .Some(account) = c.account else { return .None }
+    let ours = store.key_address(account.address)?
+    let (devices, unknown): (Vec<wire.Address>, Vec<wire.Address>) = ([], [])
+    for who in accounts {
+        let .Some(some) = store.devices_of(who)? else {
+            unknown.push(who.clone())
+            continue
+        }
+        for device in move some { if device != ours { devices.push(device) } }
+    }
+    if !unknown.is_empty() {
+        ask_devices(mut c, unknown)
+        return .None
+    }
+    .Some(devices)
+}
+
+/// Those devices that we can write to, or nothing if we first have to ask for their keys.
+priv fn reachable(mut c: Client, devices: Vec<wire.Address>) -> Option<
+    Vec<wire.Address>,
+> needs { sql.Db } fails { sql.Error } {
+    let (ready, strange): (Vec<wire.Address>, Vec<wire.Address>) = ([], [])
+    for device in devices {
+        if store.load_session(device)?.can_encrypt() { ready.push(device.clone()) } else if
+            !c.barren.contains(device) { strange.push(device.clone()) }
+    }
+    if !strange.is_empty() {
+        ask_bundles(mut c, strange)
+        return .None
+    }
+    .Some(ready)
+}
+
+/// Encrypts `plain` for one device.
+priv fn seal_for(device: wire.Address, plain: [u8]) -> Option<crypt.Sealed> needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    let session = store.load_session(device)?
+    let sealed = try session.encrypt(wire.pad(plain, random_32()[0]))
+    let .Ok(result) = move sealed else { return .None }
+    store.save_session(device, session)?
+    .Some(result)
+}
+
+priv fn enc_node(kind: str, bytes: [u8], shape: Shape) -> wire.Node {
+    let node = wire.bytes_node("enc", bytes)
+    node.attributes = [
+        wire.text_attribute("v", SEALED_VERSION), wire.text_attribute("type", kind),
+    ]
+    if !shape.media.is_empty() {
+        node.attributes.push(wire.text_attribute("mediatype", shape.media))
+    }
+    if shape.is_quiet { node.attributes.push(wire.text_attribute("decrypt-fail", "hide")) }
+    node
+}
+
+priv fn sealed_node(sealed: crypt.Sealed, shape: Shape) -> wire.Node {
+    enc_node(if sealed.is_introduction { "pkmsg" } else { "msg" }, sealed.bytes, shape)
+}
+
+priv fn part_for(device: wire.Address, sealed: crypt.Sealed, shape: Shape) -> wire.Node {
+    wire.parent_node("to", [wire.address_attribute("jid", device)], [sealed_node(sealed, shape)])
+}
+
+/// Our proof that the phone knows this device. Whoever meets us for the first time needs it.
+priv fn proof_node(c: Client) -> wire.Node {
+    let proof = if c.account is .Some(account) { account.proof.clone() } else { [] }
+    assert !proof.is_empty()
+    wire.bytes_node("device-identity", proof)
+}
+
+priv fn message_node(
+    to: wire.Address,
+    id: str,
+    shape: Shape,
+    move nodes: Vec<wire.Node>,
+) -> wire.Node {
+    let node = wire.parent_node("message", [
+        wire.address_attribute("to", to), wire.text_attribute("id", id),
+        wire.text_attribute("type", shape.kind),
+    ], nodes)
+    if !shape.change.is_empty() { node.attributes.push(wire.text_attribute("edit", shape.change)) }
+    node
+}
+
+/// A message to one person: encrypted for each of their devices, and as a copy for each of ours.
+priv fn direct_message(mut c: Client, parcel: store.Parcel) -> Option<wire.Node> needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    let (chat, letter) = (parcel.chat.clone(), parcel.letter.clone())
+    let shape = shape_of(letter)
+    let .Some(account) = c.account else { return .None }
+    let own = account.address.account()
+    let .Some(devices) = devices_for(mut c, [chat.clone(), own.clone()])? else { return .None }
+    let .Some(ready) = reachable(mut c, devices)? else { return .None }
+    let to = store.key_address(chat)?
+    let copy = wire.copy_letter(letter, to)
+    let (parts, has_introduction): (Vec<wire.Node>, bool) = ([], false)
+    for device in ready {
+        let is_ours = is_us(c, device)
+        let plain = if is_ours && device.account() != to { copy } else { letter }.clone()
+        let .Some(sealed) = seal_for(device, plain)? else { continue }
+        if sealed.is_introduction { has_introduction = true }
+        parts.push(part_for(device, sealed, shape))
+    }
+    let nodes: Vec<wire.Node> = [wire.parent_node("participants", [], parts)]
+    if has_introduction { nodes.push(proof_node(c)) }
+    .Some(message_node(to, parcel.id, shape, nodes))
+}
+
+/// A message to a group: encrypted once for everybody, with the key for it for those who do not
+/// have that yet.
+priv fn group_message(mut c: Client, parcel: store.Parcel) -> Option<wire.Node> needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    let (chat, letter) = (parcel.chat.clone(), parcel.letter.clone())
+    let shape = shape_of(letter)
+    let .Some(members) = store.members_of(chat)? else {
+        ask_members(mut c, chat)
+        return .None
+    }
+    let .Some(account) = c.account else { return .None }
+    let accounts = members.accounts
+    let own = store.key_address(account.address)?
+    if !accounts.contains(own.account()) { accounts.push(own.account()) }
+    let .Some(devices) = devices_for(mut c, accounts)? else { return .None }
+    let holders = store.holders_of(chat)?
+    let lacking = [d.clone() for d in devices if !holders.contains(d)]
+    let .Some(ready) = reachable(mut c, lacking)? else { return .None }
+
+    let group = store.load_group_key(chat, .None)?
+    let key = wire.key_letter(chat, group.distribute([random_32(), random_32(), random_32()]))
+    let (parts, has_introduction): (Vec<wire.Node>, bool) = ([], false)
+    for device in ready {
+        let .Some(sealed) = seal_for(device, key)? else { continue }
+        if sealed.is_introduction { has_introduction = true }
+        parts.push(part_for(address_in(members.is_hidden, device)?, sealed, Shape {}))
+        store.add_holder(chat, device)?
+    }
+    let nonce: [u8; 64] = [0; 64]
+    fill(mut nonce)
+    let sealed = try group.encrypt(wire.pad(letter, random_32()[0]), nonce)
+    let .Ok(bytes) = move sealed else { return .None }
+    store.save_group_key(chat, .None, group)?
+
+    let everybody = [address_in(members.is_hidden, d)? for d in devices]
+    everybody.push(address_in(members.is_hidden, own)?)
+    let nodes: Vec<wire.Node> = []
+    if !parts.is_empty() { nodes.push(wire.parent_node("participants", [], parts)) }
+    if has_introduction { nodes.push(proof_node(c)) }
+    nodes.push(enc_node("skmsg", bytes, shape))
+    let node = message_node(chat, parcel.id, shape, nodes)
+    let mode = if members.is_hidden { "lid" } else { "pn" }
+    node.attributes.push(wire.text_attribute("addressing_mode", mode))
+    node.attributes.push(wire.text_attribute("phash", list_hash(everybody)))
+    .Some(node)
+}
+
+/// A device as a group knows it: by the hidden address, or by the phone number.
+priv fn address_in(is_hidden: bool, device: wire.Address) -> wire.Address needs { sql.Db } fails {
+    sql.Error
+} {
+    if is_hidden { return store.key_address(device)? }
+    wire.Address { device: device.device, ..store.chat_address(device)? }
+}
+
+/// Lets WhatsApp see whether we know the same devices as it does.
+pub fn list_hash(devices: Vec<wire.Address>) -> str {
+    let names = ["${d.user}.0:${d.device}@${d.server.text()}" for d in devices]
+    names.sort()
+    let list = ""
+    for name in names { list.push(name) }
+    let hash = std.crypto.sha256(std.bytes.of_str(list))
+    let text = std.enc.base64_str(hash[0..6], .Standard)
+    assert text.len() == 8
+    "2:$text"
+}
+
+/// WhatsApp has the message, or does not want it.
+priv fn take_answer(mut c: Client, node: wire.Node) needs { sql.Db, std.sys.Random } fails {
+    sql.Error
+} {
+    let id = node.attribute("id") ?? return
+    let at = c.flying.find_index { f => f.id == id } ?? return
+    let flying = c.flying.try_remove(at) ?? return
+    let is_refused = node.attribute("error").is_some()
+    store.mark_sent(id)?
+    deliver(mut c, flying.chat, id, if is_refused { .Failed } else { .Sent })?
+    if flying.chat.server is .Group && node.attribute("phash").is_some() {
+        // It has other devices in its list than we do. Ask again before the next message.
+        store.forget_members(flying.chat)?
+    }
+    send_waiting(mut c)?
+}
+
+priv fn deliver(
+    mut c: Client,
+    chat: wire.Address,
+    id: str,
+    delivery: core.chat.Delivery,
+) needs { sql.Db } fails { sql.Error } {
+    if !store.set_delivery(chat, id, delivery)? { return }
+    tell(mut c, .Delivery { chat: chat.clone(), id: id.clone(), delivery })
+}
+
+/// A device could not decrypt a message of ours, and wants it again. It may bring new keys.
+priv fn send_again(mut c: Client, receipt: wire.Node, chat: wire.Address, device: wire.Address)
+    needs { sql.Db, std.sys.Random } fails { sql.Error }
+{
+    let .Some(retry) = receipt.child("retry") else { return }
+    let id = retry.attribute("id") ?? return
+    let count = std.num.parse_u64(retry.attribute("count") ?? "") ?? 1
+    if count >= TRIES_COUNT_MAX { return }
+    if receipt.child("keys") is .Some(keys) {
+        if !start_session(mut c, device, keys)? { return }
+    } else if count > 1 {
+        // It has lost our session. Without new keys from it, we have to fetch some.
+        let session = store.load_session(device)?
+        session.archive()
+        store.save_session(device, session)?
+    }
+    if chat.server is .Group { store.remove_holder(chat, device)? }
+    let .Some(letter) = store.sent_letter(id)? else { return }
+    let shape = shape_of(letter)
+    if reachable(mut c, [device.clone()])?.is_none() { return }
+    let plain = if is_us(c, device) && !is_us(c, chat) && chat.server != .Group {
+        wire.copy_letter(letter, chat)
+    } else { letter }
+    let .Some(sealed) = seal_for(device, plain)? else { return }
+    let body = sealed_node(sealed, shape)
+    body.attributes.push(wire.text_attribute("count", "$count"))
+    let nodes: Vec<wire.Node> = [body]
+    if sealed.is_introduction { nodes.push(proof_node(c)) }
+    let node = message_node(if chat.server is .Group { chat } else { device }, id, shape, nodes)
+    if chat.server is .Group {
+        node.attributes.push(wire.address_attribute("participant", device))
+        let is_hidden = device.server is .Hidden
+        let mode = if is_hidden { "lid" } else { "pn" }
+        node.attributes.push(wire.text_attribute("addressing_mode", mode))
+    } else if is_us(c, device) { node.attributes.push(wire.address_attribute("recipient", chat)) }
+    send(mut c, node)
+}

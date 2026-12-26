@@ -1,0 +1,91 @@
+/// The tables. Whatever changes them later is a new step below, and never a change to an old one.
+///
+/// An `account` is an address without a device, as text. Keys go by the hidden address of somebody
+/// if we know it, as WhatsApp does. Chats and names go by the phone number if we know that.
+namespace store
+
+/// Give this to the database when it is opened.
+pub fn migrations() -> Vec<sql.Migration> { [
+    sql.Migration { version: 1, name: "start", up: TABLES }
+] }
+
+priv const TABLES: str = "
+CREATE TABLE kept(name TEXT PRIMARY KEY, value BLOB NOT NULL);
+CREATE TABLE pre_keys(id INTEGER PRIMARY KEY, record BLOB NOT NULL);
+CREATE TABLE sessions(
+    account TEXT NOT NULL, device INTEGER NOT NULL, record BLOB NOT NULL,
+    PRIMARY KEY(account, device)
+);
+CREATE TABLE group_keys(
+    chat TEXT NOT NULL, account TEXT NOT NULL, device INTEGER NOT NULL, record BLOB NOT NULL,
+    PRIMARY KEY(chat, account, device)
+);
+CREATE TABLE key_holders(
+    chat TEXT NOT NULL, account TEXT NOT NULL, device INTEGER NOT NULL,
+    PRIMARY KEY(chat, account, device)
+);
+CREATE TABLE devices(
+    account TEXT NOT NULL, device INTEGER NOT NULL,
+    PRIMARY KEY(account, device)
+);
+CREATE TABLE pairs(hidden TEXT PRIMARY KEY, phone TEXT NOT NULL UNIQUE);
+CREATE TABLE names(account TEXT PRIMARY KEY, name TEXT NOT NULL, is_ours INTEGER NOT NULL);
+CREATE TABLE members(chat TEXT NOT NULL, account TEXT NOT NULL, PRIMARY KEY(chat, account));
+CREATE TABLE groups(chat TEXT PRIMARY KEY, is_hidden INTEGER NOT NULL);
+CREATE TABLE chats(
+    address TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', last_id TEXT,
+    last_at INTEGER NOT NULL DEFAULT 0, unread_count INTEGER NOT NULL DEFAULT 0,
+    is_marked_unread INTEGER NOT NULL DEFAULT 0, is_pinned INTEGER NOT NULL DEFAULT 0,
+    is_muted INTEGER NOT NULL DEFAULT 0, is_archived INTEGER NOT NULL DEFAULT 0,
+    draft TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE messages(
+    chat TEXT NOT NULL, id TEXT NOT NULL, author TEXT, sent_at INTEGER NOT NULL,
+    kind INTEGER NOT NULL, text TEXT NOT NULL, delivery INTEGER NOT NULL,
+    letter BLOB NOT NULL DEFAULT x'', path TEXT, is_edited INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(chat, id)
+);
+CREATE TABLE reactions(
+    chat TEXT NOT NULL, id TEXT NOT NULL, account TEXT NOT NULL, emoji TEXT NOT NULL,
+    PRIMARY KEY(chat, id, account)
+);
+CREATE TABLE outbox(
+    place INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, chat TEXT NOT NULL,
+    letter BLOB NOT NULL, is_sent INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE marks(
+    chat TEXT NOT NULL, id TEXT NOT NULL, account TEXT NOT NULL, rank INTEGER NOT NULL,
+    PRIMARY KEY(chat, id, account)
+);
+CREATE INDEX messages_by_time ON messages(chat, sent_at, id);
+"
+
+/// Forgets everything. For when the phone unlinked us: another account may come next.
+pub fn clear() needs { sql.Db } fails { sql.Error } {
+    let _ = sql"DELETE FROM kept".exec()?
+    let _ = sql"DELETE FROM pre_keys".exec()?
+    let _ = sql"DELETE FROM sessions".exec()?
+    let _ = sql"DELETE FROM group_keys".exec()?
+    let _ = sql"DELETE FROM key_holders".exec()?
+    let _ = sql"DELETE FROM devices".exec()?
+    let _ = sql"DELETE FROM pairs".exec()?
+    let _ = sql"DELETE FROM names".exec()?
+    let _ = sql"DELETE FROM members".exec()?
+    let _ = sql"DELETE FROM groups".exec()?
+    let _ = sql"DELETE FROM chats".exec()?
+    let _ = sql"DELETE FROM messages".exec()?
+    let _ = sql"DELETE FROM marks".exec()?
+    let _ = sql"DELETE FROM reactions".exec()?
+    let _ = sql"DELETE FROM outbox".exec()?
+}
+
+/// Something with a name of its own, such as our account.
+pub fn keep(name: str, value: [u8]) needs { sql.Db } fails { sql.Error } {
+    let bytes = value.to_vec()
+    let _ = sql"INSERT INTO kept(name, value) VALUES($name, $bytes)
+        ON CONFLICT(name) DO UPDATE SET value = excluded.value".exec()?
+}
+
+pub fn kept(name: str) -> Option<Vec<u8>> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT value FROM kept WHERE name = $name".scalar_opt<Vec<u8>>()?
+}

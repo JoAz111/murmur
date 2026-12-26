@@ -290,7 +290,7 @@ priv fn preview(
         return
     }
     let .Some(last) = chat.last else { return }
-    let text = summary(last)
+    let text = last.summary()
     match last.author {
         .Me { delivery } => v.row("mine", ui.Box { w: .Hug, align: .Center, gap: 4.0 }) { mut v =>
             ticks(mut v, look, delivery, look.text_muted)
@@ -300,15 +300,6 @@ priv fn preview(
             let whole = if chat.is_group() { "$name: $text" } else { text }
             line(mut v, "text", whole, width, font, color)
         }
-    }
-}
-
-/// A message in one line.
-priv fn summary(message: core.chat.Message) -> str {
-    match message.content {
-        .Text { text } => text.clone()
-        .Deleted => "Message deleted"
-        .Unknown => "Can’t be shown yet"
     }
 }
 
@@ -328,7 +319,7 @@ priv fn hit_row(
         opens: .OpenAt { chat: hit.chat.clone(), message: hit.message.id.clone() },
     }
     card_row(mut v, desk.look, card, width) { mut v, room =>
-        let text = around(summary(hit.message), query)
+        let text = around(hit.message.summary(), query)
         let whole = match hit.message.author {
             .Other { name, .. } if hit.chat.server is .Group => "$name: $text"
             _ => text

@@ -3,13 +3,17 @@ Package {
     name: "goldens"
     version: "0.0.1"
     entry: "goldens.main"
-    caps: [.Fs, .Stdio, .Env, .Process]
+    caps: [.Clock, .Fs, .Stdio, .Env, .Process, .Random, .Scheduler]
     deps: [
         Dep { name: "check", caps: [.Fs, .Stdio, .Env, .Process] }
         Dep { name: "cipher", caps: [] }
+        Dep { name: "client", caps: [.Clock] }
         Dep { name: "core", caps: [] }
         Dep { name: "crypt", caps: [] }
+        Dep { name: "store", caps: [.Clock] }
         Dep { name: "wire", caps: [] }
         Dep { name: "proto", source: .Blood, caps: [] }
+        Dep { name: "sql", source: .Blood, caps: [.Clock] }
+        Dep { name: "sql.sqlite", source: .Blood, caps: [.Clock, .Fs, .Stdio] }
     ]
 }

@@ -10,11 +10,20 @@ pub fn update(mut s: State, move msg: Msg) {
         .Close => s.open = .None
         .Focus { is_focused } => {
             s.is_focused = is_focused
+            send(mut s, .Appear { is_here: is_focused })
             watch(mut s)
         }
         .SeeEnd { is_seen } => see_end(mut s, is_seen)
         .Draft { text } => draft(mut s, text)
         .Send { id } => send_draft(mut s, id)
+        .SendFile { id, file } => send_file(mut s, id, file)
+        .Reply { id } => reply(mut s, id)
+        .React { id, emoji } => if chat_of_open(s) is .Some(chat) {
+            send(mut s, .React { chat, id, emoji })
+        }
+        .Delete { id } => if chat_of_open(s) is .Some(chat) { send(mut s, .Delete { chat, id }) }
+        .Edit { id } => edit(mut s, id)
+        .Fetch { id } => fetch(mut s, id)
         .Retry { id } => retry(mut s, id)
         .Toggle { chat, switch } => toggle(mut s, chat, switch)
         .ShowOlder => show_older(mut s)
@@ -119,31 +128,150 @@ priv fn place_of_open(s: State) -> Option<u64> {
     at
 }
 
+priv fn chat_of_open(s: State) -> Option<wire.Address> {
+    let .Some(conversation) = s.open else { return .None }
+    assert conversation.visit <= s.visit
+    .Some(conversation.chat.clone())
+}
+
 priv fn draft(mut s: State, move text: str) {
     let .Some(at) = place_of_open(s) else { return }
+    assert s.open.is_some()
     assert at < s.chats.len()
     if text.len() > core.chat.TEXT_BYTES_MAX { return }
     s.chats[at].draft = text
+    tell_typing(mut s, at)
     assert s.chats[at].draft.len() <= core.chat.TEXT_BYTES_MAX
+}
+
+/// Says that we write, but not at every letter, and that we stopped once the field is empty.
+priv fn tell_typing(mut s: State, at: u64) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    assert s.chats[at].address == c.chat
+    let now: u64 = s.now
+    let is_typing = !s.chats[at].draft.is_empty()
+    let is_told = c.told_typing_at > 0 && now < c.told_typing_at + TYPING_SECONDS_MIN
+    let has_news = if is_typing { !is_told } else { c.told_typing_at > 0 }
+    let chat = c.chat.clone()
+    if has_news { c.told_typing_at = if is_typing { now } else { 0 } }
+    s.open = .Some(c)
+    assert s.open.is_some()
+    if has_news { send(mut s, .Type { chat, is_typing }) }
 }
 
 priv fn send_draft(mut s: State, id: str) {
     let .Some(at) = place_of_open(s) else { return }
     let text = s.chats[at].draft.trim().clone()
     if text.is_empty() { return }
-    let message = core.chat.Message {
-        id: id.clone(),
-        author: .Me { delivery: .Waiting },
-        sent_at: s.now,
-        content: .Text { text },
+    s.chats[at].draft = ""
+    assert !id.is_empty()
+    assert text.len() <= core.chat.TEXT_BYTES_MAX
+    tell_typing(mut s, at)
+    if s.open is .Some(c) && c.editing is .Some(old) {
+        let chat = c.chat.clone()
+        let changed = old.clone()
+        stop_answering(mut s)
+        return send(mut s, .Edit { chat, id: changed, text })
     }
+    put(mut s, at, id, .Text { text })
+}
+
+/// The text in the field goes along with the file.
+priv fn send_file(mut s: State, id: str, move file: core.chat.File) {
+    let .Some(at) = place_of_open(s) else { return }
+    assert !id.is_empty()
+    assert at < s.chats.len()
+    if !(file.state is .Here { .. }) { return }
+    let has_caption = !(file.kind is .Voice | .Audio | .Sticker)
+    if has_caption {
+        file.caption = s.chats[at].draft.trim().clone()
+        s.chats[at].draft = ""
+        tell_typing(mut s, at)
+    }
+    put(mut s, at, id, .File { file })
+}
+
+/// Puts a message of ours into the open chat, and asks to send it.
+priv fn put(mut s: State, at: u64, id: str, move content: core.chat.Content) {
+    let quote: Option<core.chat.Quote> = if s.open is .Some(c) { c.reply.clone() } else { .None }
+    let author: core.chat.Author = .Me { delivery: .Waiting }
+    let message = core.chat.Message { id: id.clone(), author, sent_at: s.now, content, quote }
     assert message.is_sound()
     assert message.author is .Me { delivery: .Waiting }
-    s.chats[at].draft = ""
+    stop_answering(mut s)
     let chat = s.chats[at].address.clone()
     take_message(mut s, chat, message.clone())
     send(mut s, .Send { chat, message })
     assert s.open.is_some()
+}
+
+priv fn stop_answering(mut s: State) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    c.reply = .None
+    c.editing = .None
+    assert c.visit <= s.visit
+    s.open = .Some(c)
+    assert s.open.is_some()
+}
+
+priv fn reply(mut s: State, id: Option<str>) {
+    let was_editing = s.open is .Some(c) && c.editing.is_some()
+    stop_answering(mut s)
+    if was_editing { draft(mut s, "") }
+    let .Some(which) = id else { return }
+    let .Some(c) = Option.take(mut s.open) else { return }
+    assert !which.is_empty()
+    if c.messages.find({ m => m.id == which }) is .Some(m) {
+        let author = if m.author is .Other { name, .. } { name.clone() } else { "" }
+        let whole = m.summary()
+        let end = whole.floor_char_boundary(std.num.min(whole.len(), QUOTE_BYTES_MAX))
+        assert end <= QUOTE_BYTES_MAX
+        c.reply = .Some(core.chat.Quote { id: which.clone(), author, text: whole[0..end].clone() })
+    }
+    s.open = .Some(c)
+}
+
+priv fn edit(mut s: State, id: str) {
+    assert !id.is_empty()
+    stop_answering(mut s)
+    let .Some(c) = Option.take(mut s.open) else { return }
+    let old = ""
+    if c.messages.find({ m => m.id == id }) is .Some(m) && m.author is .Me { .. } {
+        if m.content is .Text { text } { old = text.clone() }
+    }
+    if !old.is_empty() { c.editing = .Some(id.clone()) }
+    s.open = .Some(c)
+    assert s.open.is_some()
+    if !old.is_empty() { draft(mut s, old) }
+}
+
+priv fn fetch(mut s: State, id: str) {
+    let .Some(chat) = chat_of_open(s) else { return }
+    assert !id.is_empty()
+    assert s.open.is_some()
+    if set_file_state(mut s, chat, id, .Loading) { send(mut s, .Fetch { chat, id: id.clone() }) }
+}
+
+/// Returns whether the open chat has that message, with a file that is not here yet.
+priv fn set_file_state(
+    mut s: State,
+    chat: wire.Address,
+    id: str,
+    move next: core.chat.FileState,
+) -> bool {
+    let .Some(c) = Option.take(mut s.open) else { return false }
+    let is_set = false
+    let place = c.messages.find_index({ m => m.id == id })
+    let at: Option<u64> = if c.chat == chat { place } else { .None }
+    if at is .Some(i) && c.messages[i].content is .File { file } {
+        let is_waiting = file.state is .Loading
+        if !(file.state is .Here { .. }) && !(is_waiting && next is .Loading) {
+            c.messages[i].content = .File { file: core.chat.File { state: next, ..file.clone() } }
+            is_set = true
+        }
+    }
+    s.open = .Some(c)
+    is_set
 }
 
 priv fn retry(mut s: State, id: str) {

@@ -7,6 +7,7 @@ pub fn receive(mut s: State, move news: News) {
     match move news {
         .Clock { now } => {
             s.now = now
+            forget_typist(mut s)
             mark_open_read(mut s)
         }
         .Connection { connection } => connect(mut s, connection)
@@ -23,6 +24,8 @@ pub fn receive(mut s: State, move news: News) {
             s.chats[at].is_marked_unread = false
         }
         .Found { visit, hits } => take_hits(mut s, visit, hits)
+        .Typing { chat, name, is_typing } => take_typist(mut s, chat, name, is_typing)
+        .FileFailed { chat, id } => { let _ = set_file_state(mut s, chat, id, .Failed) }
     }
     assert s.is_sound()
 }
@@ -33,6 +36,7 @@ priv fn connect(mut s: State, move connection: Connection) {
     if connection is .Linking { .. } | .LinkFailed { .. } && !is_linking { return }
     assert !(connection is .AskingForCode)
     s.connection = connection
+    assert s.chats.len() <= core.chat.CHATS_COUNT_MAX
 }
 
 /// Pinned ones first, and then the newest. Those that are equal keep their places.
@@ -49,11 +53,33 @@ priv fn sort(mut s: State) {
     }
 }
 
-/// Storage answers once, at the start. What arrived before that is newer, and stays.
+priv fn take_typist(mut s: State, chat: wire.Address, move name: str, is_typing: bool) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    assert c.visit <= s.visit
+    if c.chat == chat {
+        c.typist = if is_typing { .Some(Typist { name, heard_at: s.now }) } else { .None }
+    }
+    s.open = .Some(c)
+    assert s.open.is_some()
+}
+
+/// Nobody writes for ever. Their network may have gone before they could say that they stopped.
+priv fn forget_typist(mut s: State) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    let now: u64 = s.now
+    if c.typist is .Some(t) && now > t.heard_at + TYPING_SECONDS_MAX { c.typist = .None }
+    assert c.visit <= s.visit
+    s.open = .Some(c)
+    assert s.open.is_some()
+}
+
+/// What arrived before storage answered is newer, and stays. Later answers only bring new names.
 priv fn take_chats(mut s: State, move chats: Vec<core.chat.Chat>) {
     for chat in move chats {
         if s.chats.len() == core.chat.CHATS_COUNT_MAX { break }
-        if s.find(chat.address).is_none() { s.chats.push(chat) }
+        if s.find(chat.address) is .Some(at) { s.chats[at].name = chat.name } else {
+            s.chats.push(chat)
+        }
     }
     s.load = .Ready
     sort(mut s)
@@ -138,7 +164,10 @@ priv fn newer_version(old: core.chat.Message, next: core.chat.Message) -> core.c
     // What was deleted stays deleted, also when the first version comes late.
     let is_deleted = old.content is .Deleted
     let content = if is_deleted { core.chat.Content.Deleted } else { next.content.clone() }
-    core.chat.Message { id: old.id.clone(), author, sent_at: old.sent_at, content }
+    // Storage does not know that a file is on its way.
+    if old.content is .File { file: before } && before.state is .Loading &&
+        next.content is .File { file } && file.state is .Away { content = old.content.clone() }
+    core.chat.Message { author, sent_at: old.sent_at, content, ..next.clone() }
 }
 
 /// Deliveries come out of order. A failure only counts for what has not left yet.
@@ -190,6 +219,7 @@ priv fn take_message(mut s: State, chat: wire.Address, move message: core.chat.M
     let .Some(at) = s.find(chat) else { return }
     assert message.is_sound()
     refresh_last(mut s, at, message)
+    if message.author is .Other { .. } { take_typist(mut s, chat, "", false) }
     if Option.take(mut s.open) is .Some(c) {
         if c.chat == chat { insert(mut c.messages, message) }
         s.open = .Some(c)

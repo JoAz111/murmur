@@ -244,6 +244,8 @@ priv fn write_device(mut out: Vec<u8>, user: str, device: u8, server: Server) {
 
 /// Writes `text` as a token, packed, or as it is.
 priv fn write_word(mut out: Vec<u8>, text: str) {
+    let before = out.len()
+    defer assert out.len() > before
     if text.is_empty() || text.len() > PACKED_CHARACTERS_MAX { return write_bytes(mut out, text) }
     if find_token(text) is .Some(token) {
         assert TOKENS[token] == text

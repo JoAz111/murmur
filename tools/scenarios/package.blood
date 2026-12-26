@@ -13,7 +13,7 @@ Package {
             allow_ffi: true
             allow_callbacks: ["blood_ui_live_relayout_cb"]
         }
-        Dep { name: "goldens", caps: [.Fs, .Stdio, .Env, .Process] }
+        Dep { name: "goldens", caps: [.Clock, .Fs, .Stdio, .Env, .Process, .Random, .Scheduler] }
         Dep { name: "ui.app", source: .Blood, allow_ffi: true }
         Dep { name: "ui.desktop", source: .Blood, allow_ffi: true }
     ]

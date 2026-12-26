@@ -1,0 +1,353 @@
+/// Messages that come in: who sent them, what they say, and what we answer. After
+/// `wacore/src/messages.rs` and `src/{message,receipt,retry}.rs` in whatsapp-rust v0.9.0.
+namespace client
+
+/// How often we ask for a message that we cannot decrypt.
+priv const TRIES_COUNT_MAX: u64 = 5
+priv const MISSED_COUNT_MAX: u64 = 256
+
+/// What is written on the outside of a message.
+priv struct Envelope {
+    id: str
+    /// A group, or the account of the other one.
+    chat: wire.Address
+    /// The device that sent it.
+    sender: wire.Address
+    /// Whether another device of ours sent it.
+    is_ours: bool
+    is_group: bool
+    /// Whether it is from our phone to this device, and not a message at all.
+    is_peer: bool
+    /// Whom another device of ours wrote to.
+    recipient: Option<wire.Address>
+    sent_at: u64
+}
+
+/// Reads the outside. Status posts, channels and lists have no place here.
+priv fn read_envelope(c: Client, node: wire.Node) -> Option<Envelope> {
+    let id = node.attribute("id")?
+    let from = node.address("from")?
+    if id.is_empty() || from.server is .Broadcast | .Channel | .Bot { return .None }
+    let is_group = from.server is .Group
+    let sender = if is_group { node.address("participant")? } else { from.clone() }
+    let is_ours = is_us(c, sender)
+    let recipient = node.address("recipient")
+    let chat = if is_group { from } else if is_ours {
+        (recipient.clone() ?? sender.clone()).account()
+    } else { sender.account() }
+    .Some(Envelope {
+        id, chat, sender, is_ours, is_group, recipient,
+        is_peer: (node.attribute("category") ?? "") == "peer",
+        sent_at: std.num.parse_u64(node.attribute("t") ?? "") ?? c.now,
+    })
+}
+
+/// Whether an address is our account, by either of its names.
+priv fn is_us(c: Client, address: wire.Address) -> bool {
+    let .Some(account) = c.account else { return false }
+    let who = address.account()
+    if account.address.account() == who { return true }
+    account.hidden is .Some(hidden) && hidden.account() == who
+}
+
+priv fn take_message(mut c: Client, node: wire.Node) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    let .Some(envelope) = read_envelope(c, node) else { return acknowledge(mut c, node) }
+    for key in ["sender_pn", "sender_lid", "participant_pn", "participant_lid"] {
+        if node.address(key) is .Some(other) { store.learn_pair(envelope.sender, other)? }
+    }
+    if envelope.recipient is .Some(to) && node.address("peer_recipient_pn") is .Some(other) {
+        store.learn_pair(to, other)?
+    }
+    if node.attribute("notify") is .Some(name) && !envelope.is_ours {
+        store.learn_name(envelope.sender, name, false)?
+    }
+    let failure: Option<crypt.Failure> = .None
+    let sealed_count: u64 = 0
+    for part in node.children() {
+        if part.tag != "enc" { continue }
+        sealed_count += 1
+        match open_part(mut c, envelope, node, part)? {
+            .Ok(plain) => take_plain(mut c, envelope, plain)?
+            // The other part may still work, and then this one was not needed.
+            .Err(why) => failure = .Some(why)
+        }
+    }
+    // Some messages are only for the phone, such as photos to be seen once.
+    if sealed_count == 0 && !envelope.is_peer { arrive(mut c, envelope, .Unknown)? }
+    if failure is .Some(why) && why != .Duplicate { return ask_again(mut c, envelope, why)? }
+    confirm(mut c, envelope)
+}
+
+/// Decrypts one part. The message to a group comes as one, and the key for it as another.
+priv fn open_part(
+    mut c: Client,
+    envelope: Envelope,
+    node: wire.Node,
+    part: wire.Node,
+) -> Result<Vec<u8>, crypt.Failure> needs { sql.Db, std.sys.Random } fails { sql.Error } {
+    let .Bytes { bytes } = part.content else { return .Err(.Malformed) }
+    let kind = part.attribute("type") ?? ""
+    let opened = if kind == "skmsg" {
+        let group = store.load_group_key(envelope.chat, .Some(envelope.sender.clone()))?
+        let result = try group.decrypt(bytes)
+        if result is .Ok(_) {
+            store.save_group_key(envelope.chat, .Some(envelope.sender.clone()), group)?
+        }
+        result
+    } else if kind == "msg" || kind == "pkmsg" {
+        let sealed = crypt.Sealed { is_introduction: kind == "pkmsg", bytes: bytes.clone() }
+        open_sealed(mut c, envelope.sender, node, sealed)?
+    } else { return .Err(.Malformed) }
+    match move opened {
+        .Ok(padded) => match try wire.unpad(padded) {
+            .Ok(plain) => .Ok(plain.to_vec())
+            .Err(_) => .Err(.Malformed)
+        }
+        .Err(why) => .Err(why)
+    }
+}
+
+/// Decrypts what a device sent to this one alone.
+priv fn open_sealed(
+    mut c: Client,
+    sender: wire.Address,
+    node: wire.Node,
+    sealed: crypt.Sealed,
+) -> Result<Vec<u8>, crypt.Failure> needs { sql.Db, std.sys.Random } fails { sql.Error } {
+    let .Some(account) = c.account else { return .Err(.NoSession) }
+    let needed = try crypt.needed_keys(sealed)
+    if needed is .Err(why) { return .Err(why) }
+    let keys = crypt.OwnKeys { account: signal_account(account) }
+    if needed is .Ok(.Some(which)) {
+        if which.signed == wire.SIGNED_KEY_ID {
+            keys.signed = .Some(crypt.PreKey { id: which.signed, pair: account.device.signed_key })
+        }
+        if which.one_time is .Some(id) { keys.one_time = store.load_pre_key(id)? }
+    }
+    let session = store.load_session(sender)?
+    let opened = try session.decrypt(sealed, keys, random_32())
+    if opened is .Err(.ChangedIdentity) {
+        // As after installing WhatsApp again. We go on with the new one, as WhatsApp does.
+        session.archive()
+        opened = try session.decrypt(sealed, keys, random_32())
+    }
+    match move opened {
+        .Err(why) => .Err(why)
+        .Ok(result) => {
+            if result.new_identity is .Some(identity) && sender.device != 0 {
+                let phone = store.load_session(sender.account())?.identity()
+                let proof = wire.child_bytes(node, "device-identity") ?? []
+                if !wire.is_vouched(proof, identity, phone) { return .Err(.BadSignature) }
+            }
+            store.save_session(sender, session)?
+            if result.used_pre_key is .Some(id) { store.remove_pre_key(id)? }
+            .Ok(result.plain)
+        }
+    }
+}
+
+/// Does what a decrypted message says.
+priv fn take_plain(mut c: Client, envelope: Envelope, plain: [u8]) needs { sql.Db } fails {
+    sql.Error
+} {
+    let .Ok(letter) = try wire.read_letter(plain) else { return arrive(mut c, envelope, .Unknown)? }
+    if letter.group_key is .Some(shared) && shared.key is .Some(key) {
+        let named = wire.parse_address(shared.group.clone() ?? "") ?? envelope.chat.clone()
+        if named.server is .Group {
+            let group = store.load_group_key(named, .Some(envelope.sender.clone()))?
+            if (try group.accept(key)) is .Ok(_) {
+                store.save_group_key(named, .Some(envelope.sender.clone()), group)?
+            }
+        }
+    }
+    if envelope.is_ours && letter.note is .Some(note) && envelope.is_peer {
+        take_peer_note(mut c, envelope, note)
+    }
+    if letter.copy is .Some(copy) {
+        // Only our own devices can say what we wrote.
+        if !envelope.is_ours { return }
+        let to = wire.parse_address(copy.to.clone() ?? "") ?? return
+        let said = (try wire.read_said(copy.letter.clone() ?? [])).ok() ?? wire.Said.Unknown
+        return arrive(mut c, envelope.to(to.account()), said)?
+    }
+    if envelope.is_peer { return }
+    arrive(mut c, envelope, (try wire.read_said(plain)).ok() ?? wire.Said.Unknown)?
+}
+
+priv fn Envelope.to(e: Envelope, move chat: wire.Address) -> Envelope {
+    Envelope {
+        id: e.id.clone(), chat, sender: e.sender.clone(), is_ours: e.is_ours,
+        is_group: e.is_group, is_peer: e.is_peer, recipient: e.recipient.clone(),
+        sent_at: e.sent_at,
+    }
+}
+
+/// Stores what somebody said, and tells the window.
+priv fn arrive(mut c: Client, envelope: Envelope, move said: wire.Said) needs {
+    sql.Db
+} fails { sql.Error } {
+    let chat = store.chat_address(envelope.chat)?
+    let author: Option<wire.Address> = if envelope.is_ours { .None } else {
+        .Some(store.chat_address(envelope.sender)?)
+    }
+    let (id, is_new) = match move said {
+        .Nothing => return
+        .Edited { id, text } => {
+            if !store.edit_message(chat, id, author, text)? { return }
+            (id, false)
+        }
+        .Deleted { id, .. } => {
+            if !store.delete_message(chat, id, author)? { return }
+            (id, false)
+        }
+        .Reacted { id, emoji } => {
+            if !store.react(chat, id, author, emoji)? { return }
+            (id, false)
+        }
+        .Text { text, quote } => {
+            let letter = if quote.is_some() { wire.text_letter(text, quote) } else { [] }
+            (envelope.id.clone(), add(mut c, envelope, chat, .Text { text }, letter)?)
+        }
+        .File { file, quote } => {
+            // Without a path nobody can get it.
+            let is_there = !file.locked.path.is_empty()
+            let letter = if is_there { wire.attachment_letter(file, quote) } else { [] }
+            let content: core.chat.Content = if is_there {
+                .File { file: core.chat.File { kind: file.locked.kind, name: file.name.clone(),
+                    caption: file.caption.clone() } }
+            } else { .Unknown }
+            (envelope.id.clone(), add(mut c, envelope, chat, content, letter)?)
+        }
+        .Unknown => (envelope.id.clone(), add(mut c, envelope, chat, .Unknown, [])?)
+    }
+    tell_message(mut c, chat, id, is_new)?
+}
+
+/// Shows the window a message as storage has it now.
+priv fn tell_message(mut c: Client, chat: wire.Address, id: str, is_new: bool) needs {
+    sql.Db
+} fails { sql.Error } {
+    let .Some(message) = store.message_of(chat, id)? else { return }
+    let name = store.chat_name(chat)?
+    tell(mut c, .Arrived { name, chat: chat.clone(), message, is_new })
+}
+
+/// Returns whether the message is new.
+priv fn add(
+    mut c: Client,
+    envelope: Envelope,
+    chat: wire.Address,
+    move content: core.chat.Content,
+    letter: [u8],
+) -> bool needs { sql.Db } fails { sql.Error } {
+    let author: core.chat.Author = if envelope.is_ours { .Me { delivery: .Sent } } else {
+        .Other { name: "", address: store.chat_address(envelope.sender)? }
+    }
+    let is_new = store.add_message(chat, core.chat.Message {
+        id: envelope.id.clone(), author, content, sent_at: store.to_second(envelope.sent_at),
+    }, letter)?
+    if is_new && !envelope.is_ours { store.count_unread(chat)? }
+    // What we could not decrypt before is here now.
+    c.missed.retain { m => m.id != envelope.id }
+    is_new
+}
+
+/// Says that a message arrived.
+priv fn confirm(mut c: Client, envelope: Envelope) {
+    let attributes: Vec<wire.Attribute> = [
+        wire.text_attribute("id", envelope.id),
+        wire.address_attribute("to", if envelope.is_group { envelope.chat } else {
+            envelope.sender
+        }),
+    ]
+    if envelope.is_group {
+        attributes.push(wire.address_attribute("participant", envelope.sender))
+    }
+    if envelope.is_peer {
+        attributes.push(wire.text_attribute("type", "peer_msg"))
+    } else if envelope.is_ours && !envelope.is_group {
+        attributes.push(wire.text_attribute("type", "sender"))
+        if envelope.recipient is .Some(to) {
+            attributes.push(wire.address_attribute("recipient", to.account()))
+        }
+    } else { attributes.push(wire.text_attribute("type", "inactive")) }
+    send(mut c, wire.parent_node("receipt", attributes, []))
+}
+
+/// Asks the sender for a message again. From the second time on it gets new keys to do that with.
+priv fn ask_again(mut c: Client, envelope: Envelope, why: crypt.Failure) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    let .Some(account) = c.account else { return }
+    let at = c.missed.find_index { m => m.id == envelope.id } ?? c.missed.len()
+    if at == c.missed.len() {
+        if at == MISSED_COUNT_MAX { let _ = c.missed.try_remove(0) }
+        c.missed.push(Missed { id: envelope.id.clone(), count: 0 })
+        at = c.missed.len() - 1
+    }
+    if c.missed[at].count >= TRIES_COUNT_MAX { return give_up(mut c, envelope)? }
+    c.missed[at].count += 1
+    let count = c.missed[at].count
+    let number: [u8; 4] = [0; 4]
+    std.bytes.store_u32_be_slice(mut number, 0, account.device.registration)
+    let nodes: Vec<wire.Node> = [
+        wire.parent_node("retry", [
+            wire.text_attribute("v", "1"), wire.text_attribute("count", "$count"),
+            wire.text_attribute("id", envelope.id), wire.text_attribute("t", "${envelope.sent_at}"),
+            wire.text_attribute("error", failure_code(why)),
+        ], []),
+        wire.bytes_node("registration", number),
+    ]
+    if count > 1 {
+        let keys: Vec<wire.Node> = [
+            wire.bytes_node("type", [crypt.KEY_KIND]),
+            wire.bytes_node("identity", account.device.identity.public),
+        ]
+        for key in store.new_pre_keys([random_32()])? { keys.push(pre_key_node(key)) }
+        keys.push(signed_key_node(account.device))
+        keys.push(wire.bytes_node("device-identity", account.proof))
+        nodes.push(wire.parent_node("keys", [], keys))
+    }
+    send(mut c, wire.parent_node("receipt", retry_attributes(envelope), nodes))
+}
+
+priv fn retry_attributes(envelope: Envelope) -> Vec<wire.Attribute> {
+    let to = if envelope.is_group { envelope.chat } else { envelope.sender }
+    let attributes: Vec<wire.Attribute> = [
+        wire.address_attribute("to", to), wire.text_attribute("id", envelope.id),
+        wire.text_attribute("type", "retry"),
+    ]
+    if envelope.is_group {
+        attributes.push(wire.address_attribute("participant", envelope.sender))
+    } else if envelope.is_peer {
+        attributes.push(wire.text_attribute("category", "peer"))
+    } else if envelope.is_ours {
+        let to = envelope.recipient.clone() ?? envelope.chat.clone()
+        attributes.push(wire.address_attribute("recipient", to))
+    }
+    attributes
+}
+
+/// Nobody can send it again. The person should know that there was something.
+priv fn give_up(mut c: Client, envelope: Envelope) needs { sql.Db } fails { sql.Error } {
+    if !envelope.is_peer { arrive(mut c, envelope, .Unknown)? }
+    confirm(mut c, envelope)
+}
+
+/// WhatsApp's numbers for what went wrong.
+priv fn failure_code(why: crypt.Failure) -> str {
+    match why {
+        .NoSession => "1"
+        .UnknownPreKey { .. } => "3"
+        .Malformed | .UnsupportedVersion { .. } | .NeedsKyber | .TooLong => "4"
+        .BadSignature => "5"
+        .TooFarAhead => "6"
+        .BadMac => "7"
+        .ChangedIdentity | .Duplicate => "0"
+    }
+}
+
+/// Our phone has something for this device alone: keys for the settings, or a piece of history.
+priv fn take_peer_note(mut _c: Client, _envelope: Envelope, _note: wire.Note) {}

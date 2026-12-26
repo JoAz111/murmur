@@ -66,3 +66,54 @@ pub fn Node.child(node: Node, tag: str) -> Option<Node> {
     }
     .None
 }
+
+pub fn text_attribute(key: str, value: str) -> Attribute requires value.len() > 0 {
+    assert !key.is_empty()
+    Attribute { key: key.clone(), value: .Text { text: value.clone() } }
+}
+
+pub fn bytes_node(tag: str, bytes: [u8]) -> Node requires bytes.len > 0 {
+    assert !tag.is_empty()
+    Node { tag: tag.clone(), content: .Bytes { bytes: bytes.to_vec() } }
+}
+
+/// The bytes in the first node inside with this tag.
+pub fn child_bytes(node: Node, tag: str) -> Option<Vec<u8>> {
+    assert !tag.is_empty()
+    assert !node.tag.is_empty()
+    match node.child(tag)?.content {
+        .Bytes { bytes } => .Some(bytes.clone())
+        .Text { text } => .Some(std.bytes.of_str(text))
+        .Nothing | .Nodes { .. } => .None
+    }
+}
+
+pub fn address_attribute(key: str, address: Address) -> Attribute {
+    assert !key.is_empty()
+    assert address.user.len() <= USER_BYTES_MAX
+    Attribute { key: key.clone(), value: .Address { address: address.clone() } }
+}
+
+/// The nodes inside, or none.
+pub fn Node.children(node: Node) -> Vec<Node> {
+    assert !node.tag.is_empty()
+    let nodes = if node.content is .Nodes { nodes } { nodes.clone() } else { [] }
+    for n in nodes { assert !n.tag.is_empty() }
+    nodes
+}
+
+pub fn parent_node(tag: str, move attributes: Vec<Attribute>, move nodes: Vec<Node>) -> Node {
+    assert !tag.is_empty()
+    // A list of 16 bits holds no more.
+    assert attributes.len() * 2 + 2 <= 65_535
+    let content: Content = if nodes.is_empty() { .Nothing } else { .Nodes { nodes } }
+    Node { tag: tag.clone(), attributes, content }
+}
+
+/// The key of 32 bytes in the first node inside with this tag.
+pub fn child_key(node: Node, tag: str) -> Option<[u8; 32]> {
+    assert !tag.is_empty()
+    let key = to_key(child_bytes(node, tag)?)
+    if key is .Some(bytes) { assert bytes.len() == 32 }
+    key
+}

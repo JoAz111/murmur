@@ -1,0 +1,210 @@
+/// Files in messages. Each kind has a message of its own, but they all say the same.
+namespace wire
+
+/// WhatsApp's previews are far smaller. What is not sent with the message is not worth much.
+priv const PREVIEW_BYTES_MAX: u64 = 1 << 17
+priv const WAVEFORM_BYTES_MAX: u64 = 256
+
+/// A file that came with a message, or leaves with one.
+@derive(Eq)
+pub struct Attachment {
+    pub locked: Locked
+    pub mime: str = ""
+    /// What the file is called. Only documents have a name.
+    pub name: str = ""
+    pub caption: str = ""
+    pub width: u32 = 0
+    pub height: u32 = 0
+    pub seconds: u32 = 0
+    /// A tiny JPEG to show before the file is here.
+    pub preview: Vec<u8> = []
+    /// How loud a voice message is over its length, each from 0 to 100.
+    pub waveform: Vec<u8> = []
+}
+
+/// Which message one answers, and what that said.
+@derive(Eq)
+pub struct Quote { pub id: str, pub author: Option<Address>, pub text: str }
+
+priv fn to_locked(
+    kind: FileKind,
+    path: Option<str>,
+    size: Option<u64>,
+    keys: [Option<Vec<u8>>; 3],
+) -> Option<Locked> {
+    let locked = Locked {
+        kind, path: path.clone()?, size: size ?? 0, key: to_32(keys[0])?, hash: to_32(keys[1])?,
+        sealed_hash: to_32(keys[2])?,
+    }
+    if locked.size > FILE_BYTES_MAX { return .None }
+    assert locked.key.len == 32
+    assert locked.hash.len == locked.sealed_hash.len
+    .Some(locked)
+}
+
+priv fn to_32(bytes: Option<Vec<u8>>) -> Option<[u8; 32]> {
+    let .Some(some) = bytes else { return .None }
+    let key = to_key(some)
+    assert key.is_some() == (some.len() == 32)
+    key
+}
+
+/// The file in a message, and what the message answers.
+priv fn attachment_of(letter: Letter) -> Option<(Attachment, Option<Context>)> {
+    if letter.image is .Some(m) { return from_image(m) }
+    if letter.video is .Some(m) { return from_video(m) }
+    if letter.round_video is .Some(m) { return from_video(m) }
+    if letter.audio is .Some(m) { return from_audio(m) }
+    if letter.document is .Some(m) { return from_document(m) }
+    if letter.sticker is .Some(m) { return from_sticker(m) }
+    assert letter.image.is_none()
+    assert letter.document.is_none()
+    .None
+}
+
+priv fn from_image(m: ImageLetter) -> Option<(Attachment, Option<Context>)> {
+    let keys = [m.key.clone(), m.hash.clone(), m.sealed_hash.clone()]
+    let a = Attachment {
+        locked: to_locked(.Photo, m.path, m.size, keys)?, mime: m.mime.clone() ?? "",
+        caption: m.caption.clone() ?? "", width: m.width ?? 0, height: m.height ?? 0,
+        preview: m.preview.clone() ?? [],
+    }
+    assert a.locked.size <= FILE_BYTES_MAX
+    .Some((a.checked(), m.context.clone()))
+}
+
+priv fn from_video(m: VideoLetter) -> Option<(Attachment, Option<Context>)> {
+    let keys = [m.key.clone(), m.hash.clone(), m.sealed_hash.clone()]
+    let kind: FileKind = if m.is_gif ?? false { .Gif } else { .Video }
+    let a = Attachment {
+        locked: to_locked(kind, m.path, m.size, keys)?, mime: m.mime.clone() ?? "",
+        caption: m.caption.clone() ?? "", width: m.width ?? 0, height: m.height ?? 0,
+        seconds: m.seconds ?? 0, preview: m.preview.clone() ?? [],
+    }
+    assert a.locked.size <= FILE_BYTES_MAX
+    .Some((a.checked(), m.context.clone()))
+}
+
+priv fn from_audio(m: AudioLetter) -> Option<(Attachment, Option<Context>)> {
+    let keys = [m.key.clone(), m.hash.clone(), m.sealed_hash.clone()]
+    let kind: FileKind = if m.is_voice ?? false { .Voice } else { .Audio }
+    let a = Attachment {
+        locked: to_locked(kind, m.path, m.size, keys)?, mime: m.mime.clone() ?? "",
+        seconds: m.seconds ?? 0, waveform: m.waveform.clone() ?? [],
+    }
+    assert a.locked.size <= FILE_BYTES_MAX
+    .Some((a.checked(), m.context.clone()))
+}
+
+priv fn from_document(m: DocumentLetter) -> Option<(Attachment, Option<Context>)> {
+    let keys = [m.key.clone(), m.hash.clone(), m.sealed_hash.clone()]
+    let a = Attachment {
+        locked: to_locked(.Document, m.path, m.size, keys)?, mime: m.mime.clone() ?? "",
+        name: m.name.clone() ?? m.title.clone() ?? "", caption: m.caption.clone() ?? "",
+        preview: m.preview.clone() ?? [],
+    }
+    assert a.locked.size <= FILE_BYTES_MAX
+    .Some((a.checked(), m.context.clone()))
+}
+
+priv fn from_sticker(m: StickerLetter) -> Option<(Attachment, Option<Context>)> {
+    let keys = [m.key.clone(), m.hash.clone(), m.sealed_hash.clone()]
+    let a = Attachment {
+        locked: to_locked(.Sticker, m.path, m.size, keys)?, mime: m.mime.clone() ?? "",
+        width: m.width ?? 0, height: m.height ?? 0, preview: m.preview.clone() ?? [],
+    }
+    assert a.locked.size <= FILE_BYTES_MAX
+    .Some((a.checked(), m.context.clone()))
+}
+
+/// Leaves out what is too large to keep.
+priv fn Attachment.checked(move a: Attachment) -> Attachment ensures {
+    r => r.preview.len() <= PREVIEW_BYTES_MAX && r.waveform.len() <= WAVEFORM_BYTES_MAX
+} {
+    if a.preview.len() > PREVIEW_BYTES_MAX { a.preview = [] }
+    if a.waveform.len() > WAVEFORM_BYTES_MAX { a.waveform = [] }
+    // These two never come as something to show.
+    assert !(a.locked.kind is .History | .Settings)
+    a
+}
+
+/// Nothing instead of an empty text.
+priv fn filled(text: str) -> Option<str> {
+    let found: Option<str> = if text.is_empty() { .None } else { .Some(text.clone()) }
+    assert found.is_some() != text.is_empty()
+    found
+}
+
+/// A file, as we send it. While it has no path, it is not on the server yet.
+pub fn attachment_letter(a: Attachment, quote: Option<Quote>) -> Vec<u8> {
+    assert a.locked.size <= FILE_BYTES_MAX
+    let (context, f) = (to_context(quote), a.locked.clone())
+    let (path, size) = (Option.Some(f.path.clone()), Option.Some(f.size))
+    let (key, hash) = (Option.Some(f.key.to_vec()), Option.Some(f.hash.to_vec()))
+    let sealed_hash = Option.Some(f.sealed_hash.to_vec())
+    let (mime, caption) = (filled(a.mime), filled(a.caption))
+    let (width, height) = (Option.Some(a.width), Option.Some(a.height))
+    let seconds = Option.Some(a.seconds)
+    let preview: Option<Vec<u8>> = if a.preview.is_empty() { .None } else {
+        .Some(a.preview.clone())
+    }
+    let letter = match f.kind {
+        .Photo => Letter { image: .Some(ImageLetter {
+            path, size, key, hash, sealed_hash, mime, caption, width, height, preview, context,
+        }) }
+        .Video | .Gif => Letter { video: .Some(VideoLetter {
+            path, size, key, hash, sealed_hash, mime, caption, width, height, preview, context,
+            seconds, is_gif: .Some(f.kind is .Gif),
+        }) }
+        .Voice | .Audio => Letter { audio: .Some(AudioLetter {
+            path, size, key, hash, sealed_hash, mime, seconds, context,
+            is_voice: .Some(f.kind is .Voice), waveform: .Some(a.waveform.clone()),
+        }) }
+        .Sticker => Letter { sticker: .Some(StickerLetter {
+            path, size, key, hash, sealed_hash, mime, width, height, context,
+        }) }
+        .Document | .History | .Settings => Letter { document: .Some(DocumentLetter {
+            path, size, key, hash, sealed_hash, mime, caption, preview, context,
+            name: filled(a.name), title: filled(a.name),
+        }) }
+    }
+    let bytes = wire.proto.encode(letter)
+    assert bytes.len() > a.preview.len()
+    assert bytes.len() <= LETTER_BYTES_MAX
+    bytes
+}
+
+priv fn to_context(quote: Option<Quote>) -> Option<Context> {
+    let .Some(q) = quote else { return .None }
+    assert !q.id.is_empty()
+    let author: Option<str> = if q.author is .Some(who) { .Some(who.text()) } else { .None }
+    let letter = wire.proto.encode(Letter { text: .Some(q.text.clone()) })
+    assert letter.len() > q.text.len()
+    .Some(Context { id: .Some(q.id.clone()), author, letter: .Some(letter) })
+}
+
+/// What a message answers, if it answers one.
+priv fn to_quote(context: Option<Context>) -> Option<Quote> {
+    let .Some(c) = context else { return .None }
+    let id = c.id.clone() ?? return .None
+    if id.is_empty() { return .None }
+    assert !id.is_empty()
+    let quoted = (try read_letter(c.letter ?? [])).ok() ?? Letter {}
+    let text = text_of(quoted) ?? if attachment_of(quoted) is .Some((a, _)) {
+        filled(a.caption) ?? filled(a.name) ?? a.locked.kind.name()
+    } else { "" }
+    .Some(Quote { id, author: parse_address(c.author.clone() ?? ""), text })
+}
+
+/// The kind of file as WhatsApp's server calls it, so that phones get the right notification.
+pub fn FileKind.server_name(kind: FileKind) -> str ensures { r => !r.is_empty() } {
+    match kind {
+        .Photo => "image"
+        .Video => "video"
+        .Gif => "gif"
+        .Voice => "ptt"
+        .Audio => "audio"
+        .Sticker => "sticker"
+        .Document | .History | .Settings => "document"
+    }
+}

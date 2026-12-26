@@ -1,0 +1,108 @@
+/// What the person writes, and what they change about it later. It shows here at once, and leaves
+/// as soon as it can. After `src/send.rs` in whatsapp-rust v0.9.0.
+namespace client
+
+/// Stores a message of ours, and sends it as soon as that is possible.
+priv fn write(mut c: Client, chat: wire.Address, message: core.chat.Message) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    let to = store.chat_address(chat)?
+    let quote = find_quote(c, to, message.quote)?
+    let letter = match message.content {
+        .Text { text } => wire.text_letter(text, quote)
+        .File { file } => wire.attachment_letter(new_attachment(file), quote)
+        .Deleted | .Unknown => return
+    }
+    let is_plain = quote.is_none() && message.content is .Text { .. }
+    let more: Vec<u8> = if is_plain { [] } else { letter.clone() }
+    if !store.add_message(to, message, more)? {
+        let _ = store.set_delivery(to, message.id, .Waiting)?
+    }
+    store.enqueue(store.Parcel { id: message.id.clone(), chat: to, letter })?
+    send_waiting(mut c)?
+}
+
+/// A file that is not on the server yet, so it has no path and no keys.
+priv fn new_attachment(file: core.chat.File) -> wire.Attachment {
+    wire.Attachment {
+        locked: wire.Locked {
+            kind: file.kind, path: "", key: [0; 32], hash: [0; 32], sealed_hash: [0; 32],
+            size: file.size,
+        },
+        mime: file.mime.clone(), name: file.name.clone(), caption: file.caption.clone(),
+        width: file.width, height: file.height, seconds: file.seconds,
+        preview: file.preview.clone(), waveform: file.waveform.clone(),
+    }
+}
+
+/// The window only knows the name of whoever wrote the message that this one answers.
+priv fn find_quote(c: Client, chat: wire.Address, quote: Option<core.chat.Quote>) -> Option<
+    wire.Quote,
+> needs { sql.Db } fails { sql.Error } {
+    let .Some(q) = quote else { return .None }
+    let .Some(message) = store.message_of(chat, q.id)? else { return .None }
+    let author = author_of(c, message)?
+    .Some(wire.Quote { id: q.id.clone(), author, text: q.text.clone() })
+}
+
+/// Who wrote a message, as WhatsApp's keys know them.
+priv fn author_of(c: Client, message: core.chat.Message) -> Option<wire.Address> needs {
+    sql.Db
+} fails { sql.Error } {
+    match message.author {
+        .Other { address, .. } => .Some(store.key_address(address)?)
+        .Me { .. } => if c.account is .Some(account) {
+            .Some(store.key_address(account.address)?.account())
+        } else { .None }
+    }
+}
+
+/// What a change to an earlier message means by it.
+priv fn which_of(c: Client, chat: wire.Address, message: core.chat.Message) -> wire.Which needs {
+    sql.Db
+} fails { sql.Error } {
+    let is_ours = message.author is .Me { .. }
+    let author: Option<str> = if chat.server is .Group && !is_ours &&
+        author_of(c, message)? is .Some(who) { .Some(who.text()) } else { .None }
+    wire.Which {
+        chat: .Some(store.key_address(chat)?.text()), is_ours: .Some(is_ours),
+        id: .Some(message.id.clone()), author,
+    }
+}
+
+/// A new id for something that the window does not know as a message.
+priv fn new_id() -> str needs { std.sys.Random } {
+    let random = random_32()
+    let id = "3EB0${std.enc.hex_str(random[0..9]).upper()}"
+    assert id.len() == 22
+    id
+}
+
+/// Reacts to a message, changes one of ours, or takes it back: here at once, and for the others as
+/// soon as it can leave.
+priv fn change(mut c: Client, chat: wire.Address, id: str, how: Change) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    let to = store.chat_address(chat)?
+    let .Some(message) = store.message_of(to, id)? else { return }
+    // Everybody may react, but only the author may change what is there.
+    if !(how is .React { .. }) && !(message.author is .Me { .. }) { return }
+    let which = which_of(c, to, message)?
+    let now = c.now * 1_000
+    let (is_done, letter) = match how {
+        .React { emoji } => {
+            (store.react(to, id, .None, emoji)?, wire.reaction_letter(which, emoji, now))
+        }
+        .Edit { text } => {
+            let letter = wire.note_letter(which, .Some(text.clone()), now)
+            (store.edit_message(to, id, .None, text)?, letter)
+        }
+        .Delete => (store.delete_message(to, id, .None)?, wire.note_letter(which, .None, now))
+    }
+    if !is_done { return }
+    tell_message(mut c, to, id, false)?
+    store.enqueue(store.Parcel { id: new_id(), chat: to, letter })?
+    send_waiting(mut c)?
+}
+
+priv enum Change { React { emoji: str }, Edit { text: str }, Delete }

@@ -1,0 +1,34 @@
+/// What the window asks for. Most of it is only a look into storage.
+namespace client
+
+priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    match effect {
+        .LoadChats => tell(mut c, .Chats { chats: store.load_chats()? })
+        .LoadMessages { chat, visit, page } => {
+            let (messages, has_older) = store.load_page(chat, page)?
+            tell(mut c, .Messages { visit, messages, has_older })
+        }
+        .Send { chat, message } => write(mut c, chat, message)?
+        .MarkRead { chat, until } => tell_read(mut c, chat, until)?
+        .Store { chat } => store.save_chat(chat)?
+        .Search { visit, query } => tell(mut c, .Found { visit, hits: store.search(query)? })
+        .Edit { chat, id, text } => change(mut c, chat, id, .Edit { text: text.clone() })?
+        .Delete { chat, id } => change(mut c, chat, id, .Delete)?
+        .React { chat, id, emoji } => {
+            change(mut c, chat, id, .React { emoji: emoji.clone() })?
+        }
+        .Fetch { chat, id } => {
+            let to = store.chat_address(chat)?
+            transfer(mut c, Transfer { chat: to, id: id.clone(), is_upload: false })?
+        }
+        .Type { chat, is_typing } => show_typing(mut c, chat, is_typing)?
+        .Appear { is_here } => {
+            c.is_here = is_here
+            show_presence(mut c)?
+        }
+        .Link { phone } => link(mut c, phone)
+        .StopLinking => stop_linking(mut c)
+    }
+}

@@ -1,0 +1,166 @@
+/// The server's side of the handshake, for the invented WhatsApp. Written from noiseprotocol.org
+/// and not from our own side, so that both can only agree if both are right.
+namespace goldens
+
+/// What the invented WhatsApp signs with, and what it is.
+priv struct Keys { root: crypt.KeyPair, issuer: crypt.KeyPair, server: crypt.KeyPair }
+
+/// Always the same, so that every run is.
+priv fn server_keys() -> Keys {
+    Keys { root: fixed_pair(1), issuer: fixed_pair(2), server: fixed_pair(3) }
+}
+
+priv fn fixed_pair(seed: u64) -> crypt.KeyPair {
+    crypt.key_pair(first_32(std.rand.stream_bytes(1_000 + seed, 32)))
+}
+
+priv fn first_32(bytes: [u8]) -> [u8; 32] {
+    let key: [u8; 32] = [0; 32]
+    let count = std.slice.copy_bytes(mut key, bytes[0..32])
+    assert count == 32
+    key
+}
+
+priv struct Noise { hash: [u8; 32], salt: [u8; 32], key: [u8; 32], count: u8 = 0 }
+
+priv fn Noise.hear(mut n: Noise, said: [u8]) {
+    let all = n.hash.to_vec()
+    all.push_bytes(said)
+    n.hash = std.crypto.sha256(all)
+}
+
+priv fn Noise.agree(mut n: Noise, private: [u8; 32], public: [u8; 32]) {
+    let shared = (try std.crypto.x25519_shared(private, public)).ok() ?? [0; 32]
+    let both = expand_64(n.salt, shared)
+    n.salt = first_32(both)
+    n.key = first_32(both[32..64])
+    n.count = 0
+}
+
+priv fn expand_64(salt: [u8; 32], secret: [u8]) -> [u8; 64] {
+    let both: [u8; 64] = [0; 64]
+    let seed = std.crypto.hkdf_sha256_extract(salt, secret)
+    let done = try std.crypto.hkdf_sha256_expand_into(seed, b"", mut both)
+    assert done is .Ok(_)
+    both
+}
+
+priv fn Noise.nonce(mut n: Noise) -> [u8; 12] {
+    let nonce: [u8; 12] = [0; 12]
+    nonce[11] = n.count
+    n.count += 1
+    nonce
+}
+
+priv fn Noise.seal(mut n: Noise, plain: [u8]) -> Vec<u8> {
+    let out = std.bytes.Bytes.new()
+    let nonce = n.nonce()
+    let done = try std.crypto.aes_gcm_seal(n.key, nonce, n.hash, plain, mut out)
+    assert done is .Ok(_)
+    let sealed = out.into_vec()
+    n.hear(sealed)
+    sealed
+}
+
+priv fn Noise.open(mut n: Noise, sealed: [u8]) -> Vec<u8> {
+    let out = std.bytes.Bytes.new()
+    let nonce = n.nonce()
+    let done = try std.crypto.aes_gcm_open(n.key, nonce, n.hash, sealed, mut out)
+    assert done is .Ok(_)
+    n.hear(sealed)
+    out.into_vec()
+}
+
+/// A handshake that waits for the client's last word.
+priv struct Greeting { noise: Noise, ephemeral: crypt.KeyPair }
+
+/// Answers the client's hello, which is the payload of its first frame.
+priv fn greet(hello: [u8]) -> (Greeting, Vec<u8>) {
+    let theirs = first_32(field_in(field_in(hello, 2), 1))
+    let (keys, ephemeral) = (server_keys(), fixed_pair(4))
+    let name: [u8; 32] = [0; 32]
+    let count = std.slice.copy_bytes(mut name, b"Noise_XX_25519_AESGCM_SHA256")
+    assert count == 28
+    let n = Noise { hash: name, salt: name, key: name }
+    n.hear(['W', 'A', 6, 3])
+    n.hear(theirs)
+    n.hear(ephemeral.public)
+    n.agree(ephemeral.private, theirs)
+    let sealed_key = n.seal(keys.server.public)
+    n.agree(keys.server.private, theirs)
+    let sealed_word = n.seal(certificates(keys))
+    let inner = proto.Writer.new()
+    inner.present_bytes(1, ephemeral.public)
+    inner.present_bytes(2, sealed_key)
+    inner.present_bytes(3, sealed_word)
+    let outer = proto.Writer.new()
+    outer.message(3, inner.finish())
+    (Greeting { noise: n, ephemeral }, outer.finish())
+}
+
+/// What the client says about itself, and the channel to it.
+priv fn finish_greeting(move g: Greeting, last: [u8]) -> (Vec<u8>, wire.Channel) {
+    let inner = field_in(last, 4)
+    let n = g.noise
+    let theirs = first_32(n.open(field_in(inner, 1)))
+    n.agree(g.ephemeral.private, theirs)
+    let payload = n.open(field_in(inner, 2))
+    let both = expand_64(n.salt, b"")
+    (payload, wire.Channel.new(first_32(both[32..64]), first_32(both)))
+}
+
+priv fn certificates(keys: Keys) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.message(1, certificate(2, 1, keys.server.public, keys.issuer))
+    w.message(2, certificate(1, 0, keys.issuer.public, keys.root))
+    w.finish()
+}
+
+priv fn certificate(
+    serial: u32,
+    issuer: u32,
+    key: [u8; 32],
+    signer: crypt.KeyPair,
+) -> Vec<u8> {
+    let details = proto.Writer.new()
+    details.present_uint32(1, serial)
+    details.present_uint32(2, issuer)
+    details.present_bytes(3, key)
+    let bytes = details.finish()
+    let w = proto.Writer.new()
+    w.present_bytes(2, cipher.sign(signer.private, bytes, [7; 64]))
+    w.present_bytes(1, bytes)
+    w.finish()
+}
+
+/// The bytes of the field `number`, or none.
+priv fn field_in(message: [u8], number: u32) -> Vec<u8> {
+    let limits = proto.Options { max_message_bytes: 1 << 20, max_depth: 4, max_fields: 256 }
+    let found: Option<Vec<u8>> = try {
+        let r = proto.Reader.new(message, limits)?
+        let bytes: Vec<u8> = []
+        // Ends: each round takes a field out of the message.
+        while r.next(message)? is .Some(f) {
+            if f.number() == number && f.wire() is .LengthDelimited {
+                bytes = r.bytes(message, f)?
+            }
+        }
+        bytes
+    }
+    found ?? []
+}
+
+/// Whether the message has the field `number` at all, and its value if that is a number.
+priv fn number_in(message: [u8], number: u32) -> Option<u64> {
+    let limits = proto.Options { max_message_bytes: 1 << 20, max_depth: 4, max_fields: 256 }
+    let found: Option<Option<u64>> = try {
+        let r = proto.Reader.new(message, limits)?
+        let value: Option<u64> = .None
+        // Ends: each round takes a field out of the message.
+        while r.next(message)? is .Some(f) {
+            if f.number() == number && f.wire() is .Varint { value = .Some(r.uint64(message, f)?) }
+        }
+        value
+    }
+    found ?? .None
+}

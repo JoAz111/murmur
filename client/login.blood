@@ -1,0 +1,224 @@
+/// Who we are to WhatsApp: linking to a phone, logging in, and being thrown out. After
+/// `src/{pair,pair_code}.rs` and `src/client/node_io.rs` in whatsapp-rust v0.9.0.
+namespace client
+
+/// How many pre-keys wait on the server at most, and with how few we upload more.
+priv const PRE_KEYS_COUNT: u64 = 400
+priv const PRE_KEYS_COUNT_MIN: u64 = 20
+
+/// Links this device to the account of `phone`, by a code.
+priv fn link(mut c: Client, phone: str) needs { std.sys.Random } {
+    if c.account.is_some() { return }
+    let random: [u8; 164] = [0; 164]
+    fill(mut random)
+    drop_line(mut c)
+    c.linking = .Some(Linking { phone: phone.clone(), device: wire.new_device(random) })
+    connect(mut c)
+}
+
+priv fn stop_linking(mut c: Client) {
+    if c.account.is_some() { return }
+    c.linking = .None
+    drop_line(mut c)
+    tell(mut c, .Connection { connection: .Unlinked })
+}
+
+priv fn fail_linking(mut c: Client, why: core.state.LinkFailure) {
+    c.linking = .None
+    drop_line(mut c)
+    tell(mut c, .Connection { connection: .LinkFailed { why } })
+}
+
+/// WhatsApp offers pictures to scan. We ask for a code instead.
+priv fn take_offer(mut c: Client, offer: wire.Node) needs { std.sys.Random } {
+    if wire.acknowledge(offer) is .Some(answer) { send(mut c, answer) }
+    let .Some(linking) = Option.take(mut c.linking) else { return }
+    if linking.code.is_some() {
+        c.linking = .Some(linking)
+        return
+    }
+    let random: [u8; 85] = [0; 85]
+    fill(mut random)
+    let id = next_id(mut c)
+    let asked = try wire.ask_for_code(
+        linking.phone, linking.device.noise.public, id, random, c.now,
+    )
+    match move asked {
+        .Ok((question, code)) => {
+            linking.code = .Some(code)
+            c.linking = .Some(linking)
+            c.questions.push(Question { id, topic: .LinkCode, asked_at: c.now })
+            send(mut c, question)
+        }
+        .Err(_) => fail_linking(mut c, .BadNumber)
+    }
+}
+
+priv fn take_code(mut c: Client, answer: wire.Node) {
+    let .Some(linking) = Option.take(mut c.linking) else { return }
+    let .Some(code) = Option.take(mut linking.code) else { return }
+    let confirmed = try code.confirm(answer)
+    let shown = code.code.clone()
+    linking.code = .Some(code)
+    c.linking = .Some(linking)
+    match confirmed {
+        .Ok(()) => tell(mut c, .Connection { connection: .Linking { code: shown } })
+        .Err(.Refused { code: 400 }) => fail_linking(mut c, .BadNumber)
+        .Err(_) => fail_linking(mut c, .Refused)
+    }
+}
+
+/// The person has typed the code on their phone.
+priv fn take_typed(mut c: Client, notice: wire.Node) needs { std.sys.Random } {
+    let .Some(linking) = Option.take(mut c.linking) else { return }
+    let .Some(code) = Option.take(mut linking.code) else { return }
+    let random: [u8; 76] = [0; 76]
+    fill(mut random)
+    let id = next_id(mut c)
+    let finished = try code.finish(notice, linking.device.identity, id, random, c.now)
+    linking.code = .Some(code)
+    match move finished {
+        .Ok((answer, secret)) => {
+            linking.secret = .Some(secret)
+            c.linking = .Some(linking)
+            send(mut c, answer)
+        }
+        .Err(.OtherCode) => c.linking = .Some(linking)
+        .Err(.Expired) | .Err(.Replaced) => fail_linking(mut c, .Expired)
+        .Err(_) => fail_linking(mut c, .Refused)
+    }
+}
+
+/// The phone says that we belong to it.
+priv fn take_pairing(mut c: Client, request: wire.Node) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    let .Some(linking) = Option.take(mut c.linking) else { return }
+    let .Some(secret) = linking.secret else { return fail_linking(mut c, .Refused) }
+    let random: [u8; 64] = [0; 64]
+    fill(mut random)
+    let paired = try wire.accept_pairing(request, linking.device, secret, random)
+    match move paired {
+        .Ok((answer, account)) => {
+            store.clear()?
+            store.keep(ACCOUNT_NAME, account.encode())?
+            store.set_us(account.address)?
+            if account.hidden is .Some(hidden) { store.learn_pair(account.address, hidden)? }
+            c.account = .Some(account)
+            // WhatsApp closes the connection now, and we come back with who we are.
+            c.failures_count = 0
+            send(mut c, answer)
+            tell(mut c, .Connection { connection: .Connecting })
+        }
+        .Err(fault) => {
+            if wire.refuse_pairing(request, fault) is .Some(answer) { send(mut c, answer) }
+            fail_linking(mut c, .Refused)
+        }
+    }
+}
+
+/// WhatsApp knows us. From here on we may ask and send.
+priv fn take_success(mut c: Client, node: wire.Node) needs { sql.Db, std.sys.Random } fails {
+    sql.Error
+} {
+    let .Some(account) = Option.take(mut c.account) else { return }
+    if node.address("lid") is .Some(hidden) {
+        store.learn_pair(account.address, hidden)?
+        account.hidden = .Some(wire.Address { device: account.address.device, ..hidden })
+    }
+    if account.logins_count < wire.LOGINS_MAX { account.logins_count += 1 }
+    store.keep(ACCOUNT_NAME, account.encode())?
+    c.account = .Some(account)
+    c.is_online = true
+    c.failures_count = 0
+    question(mut c, "encrypt", "get", whatsapp(), [wire.parent_node("count", [], [])], .CountKeys)
+    question(mut c, "passive", "set", whatsapp(), [wire.parent_node("active", [], [])], .Activate)
+    if store.kept("has_groups")?.is_none() { ask_all_groups(mut c) }
+    tell(mut c, .Connection { connection: .Online })
+    show_presence(mut c)?
+    send_waiting(mut c)?
+}
+
+/// WhatsApp does not let us in. Some reasons mean that the phone unlinked us, and the others pass.
+priv fn take_failure(mut c: Client, node: wire.Node) needs { sql.Db } fails { sql.Error } {
+    let reason = node.attribute("reason") ?? ""
+    if reason == "401" || reason == "403" || reason == "406" { return forget_account(mut c)? }
+    // Too old, or not allowed for now. Trying often makes either worse.
+    if reason == "402" || reason == "405" { c.failures_count = 10 }
+    hang_up(mut c)
+}
+
+/// WhatsApp ends the connection, and says why.
+priv fn take_end(mut c: Client, node: wire.Node) needs { sql.Db } fails { sql.Error } {
+    let code = node.attribute("code") ?? ""
+    let conflict = if node.child("conflict") is .Some(n) { n.attribute("type") ?? "" } else { "" }
+    if conflict == "device_removed" || code == "401" || code == "516" {
+        return forget_account(mut c)?
+    }
+    // After linking, this is how it should be: come back with who we are now.
+    if code == "515" && c.linking.is_none() {
+        drop_line(mut c)
+        return connect(mut c)
+    }
+    // Somewhere else, Murmur runs with the same account. Taking turns helps nobody.
+    if conflict == "replaced" || code == "409" || code == "429" { c.failures_count = 10 }
+    hang_up(mut c)
+}
+
+/// The phone unlinked us, so nothing of the account may stay here.
+priv fn forget_account(mut c: Client) needs { sql.Db } fails { sql.Error } {
+    store.clear()?
+    c.account = .None
+    drop_line(mut c)
+    tell(mut c, .Connection { connection: .Unlinked })
+    tell(mut c, .Chats { chats: [] })
+}
+
+priv fn take_key_count(mut c: Client, answer: wire.Node) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    let .Some(count) = answer.child("count") else { return }
+    let left = std.num.parse_u64(count.attribute("value") ?? "") ?? return
+    if left < PRE_KEYS_COUNT_MIN { upload_keys(mut c, PRE_KEYS_COUNT - left)? }
+}
+
+/// Leaves keys on the server, with which others can write to us first.
+priv fn upload_keys(mut c: Client, count: u64) needs { sql.Db, std.sys.Random } fails {
+    sql.Error
+} {
+    let .Some(account) = c.account else { return }
+    let device = account.device
+    let privates = [random_32() for _ in 0..count]
+    let keys: Vec<wire.Node> = [pre_key_node(k) for k in store.new_pre_keys(privates)?]
+    let number: [u8; 4] = [0; 4]
+    std.bytes.store_u32_be_slice(mut number, 0, device.registration)
+    let nodes: Vec<wire.Node> = [
+        wire.bytes_node("registration", number),
+        wire.bytes_node("type", [crypt.KEY_KIND]),
+        wire.bytes_node("identity", device.identity.public),
+        wire.parent_node("list", [], keys),
+        signed_key_node(device),
+    ]
+    question(mut c, "encrypt", "set", whatsapp(), nodes, .UploadKeys)
+}
+
+priv fn pre_key_node(key: crypt.PreKey) -> wire.Node {
+    wire.parent_node("key", [], [
+        wire.bytes_node("id", key_id_bytes(key.id)),
+        wire.bytes_node("value", key.pair.public),
+    ])
+}
+
+priv fn signed_key_node(device: wire.Device) -> wire.Node {
+    wire.parent_node("skey", [], [
+        wire.bytes_node("id", key_id_bytes(wire.SIGNED_KEY_ID)),
+        wire.bytes_node("value", device.signed_key.public),
+        wire.bytes_node("signature", device.signature),
+    ])
+}
+
+/// Three bytes, the highest first.
+priv fn key_id_bytes(id: u32) -> Vec<u8> ensures { r => r.len() == 3 } {
+    assert id <= 0xff_ffff
+    [(id >> 16).to_u8(), (id >> 8 & 0xff).to_u8(), (id & 0xff).to_u8()]
+}

@@ -251,8 +251,11 @@ priv fn Handshake.answer_server(move h: Handshake, answer: [u8]) -> (Vec<u8>, Ch
     assert sealed_key.len() == 32 + TAG_BYTES
     t.agree(h.noise.private, theirs)?
     let sealed_payload = t.seal(h.payload)?
+    assert sealed_payload.len() == h.payload.len() + TAG_BYTES
     assert t.key.count == 1
     let (sending, receiving) = derive_two(t.salt, b"")
+    // With one key for both ways, our own bytes could be sent back to us.
+    assert sending != receiving
     let finish = encode_client_finish(sealed_key, sealed_payload)
     (to_frame(finish)?, Channel.new(sending, receiving))
 }

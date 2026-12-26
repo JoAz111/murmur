@@ -1,0 +1,14 @@
+/// The client: what to say to WhatsApp, and what its answers mean. It decides everything, and
+/// touches neither the network nor the clock. Storage, time and randomness come from the caller.
+Package {
+    name: "client"
+    version: "0.0.1"
+    caps: [.Clock]
+    deps: [
+        Dep { name: "core", caps: [] }
+        Dep { name: "crypt", caps: [] }
+        Dep { name: "store", caps: [.Clock] }
+        Dep { name: "wire", caps: [] }
+        Dep { name: "sql", source: .Blood, caps: [.Clock] }
+    ]
+}

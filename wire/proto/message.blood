@@ -1,0 +1,176 @@
+/// What people send each other, once it is decrypted, and what their phone tells its other devices.
+/// Only the fields that we use. Their numbers come from `waproto/src/whatsapp.proto` in
+/// whatsapp-rust v0.9.0. None of these has a `Show`, so that nobody logs what a message says.
+///
+/// A message may hold another one. That stays as bytes, to be opened when it is needed.
+namespace wire
+
+/// `Message`. Usually one field is there, and says what it is.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct Letter {
+    @wire.proto.Protobuf(number: 1) pub text: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub group_key: Option<GroupKey> = .None
+    @wire.proto.Protobuf(number: 3) pub image: Option<ImageLetter> = .None
+    @wire.proto.Protobuf(number: 4) pub contact: Option<ContactLetter> = .None
+    @wire.proto.Protobuf(number: 5) pub place: Option<PlaceLetter> = .None
+    @wire.proto.Protobuf(number: 6) pub long_text: Option<LongText> = .None
+    @wire.proto.Protobuf(number: 7) pub document: Option<DocumentLetter> = .None
+    @wire.proto.Protobuf(number: 8) pub audio: Option<AudioLetter> = .None
+    @wire.proto.Protobuf(number: 9) pub video: Option<VideoLetter> = .None
+    @wire.proto.Protobuf(number: 12) pub note: Option<Note> = .None
+    @wire.proto.Protobuf(number: 26) pub sticker: Option<StickerLetter> = .None
+    @wire.proto.Protobuf(number: 31) pub copy: Option<Copied> = .None
+    @wire.proto.Protobuf(number: 37) pub once: Option<Wrapped> = .None
+    @wire.proto.Protobuf(number: 40) pub vanishing: Option<Wrapped> = .None
+    @wire.proto.Protobuf(number: 46) pub reaction: Option<ReactionLetter> = .None
+    @wire.proto.Protobuf(number: 53) pub captioned: Option<Wrapped> = .None
+    @wire.proto.Protobuf(number: 55) pub once_newer: Option<Wrapped> = .None
+    @wire.proto.Protobuf(number: 58) pub edited: Option<Wrapped> = .None
+    @wire.proto.Protobuf(number: 66) pub round_video: Option<VideoLetter> = .None
+    @wire.proto.Protobuf(number: 74) pub moving_sticker: Option<Wrapped> = .None
+}
+
+/// `SenderKeyDistributionMessage`: what we need to decrypt a device's messages to a group.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct GroupKey {
+    @wire.proto.Protobuf(number: 1) pub group: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub key: Option<Vec<u8>> = .None
+}
+
+/// `ExtendedTextMessage`: a text with a link or a quote.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct LongText {
+    @wire.proto.Protobuf(number: 1) pub text: Option<str> = .None
+    @wire.proto.Protobuf(number: 17) pub context: Option<Context> = .None
+}
+
+/// `FutureProofMessage`: another message, inside.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct Wrapped { @wire.proto.Protobuf(number: 1) pub letter: Option<Vec<u8>> = .None }
+
+/// `DeviceSentMessage`: what another device of ours sent, so that we have it too.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct Copied {
+    @wire.proto.Protobuf(number: 1) pub to: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub letter: Option<Vec<u8>> = .None
+}
+
+/// `MessageKey`: which message is meant.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct Which {
+    @wire.proto.Protobuf(number: 1) pub chat: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub is_ours: Option<bool> = .None
+    @wire.proto.Protobuf(number: 3) pub id: Option<str> = .None
+    @wire.proto.Protobuf(number: 4) pub author: Option<str> = .None
+}
+
+@derive(Copy, Eq, wire.proto.Protobuf)
+pub enum NoteKind {
+    @wire.proto.Protobuf(number: 0) Delete
+    @wire.proto.Protobuf(number: 5) History
+    @wire.proto.Protobuf(number: 6) SettingsKeys
+    @wire.proto.Protobuf(number: 14) Edit
+}
+
+/// `ProtocolMessage`: not a message of its own, but about others, or from phone to device.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct Note {
+    @wire.proto.Protobuf(number: 1) pub about: Option<Which> = .None
+    @wire.proto.Protobuf(number: 2) pub kind: Option<NoteKind> = .None
+    @wire.proto.Protobuf(number: 6) pub history: Option<HistoryNotice> = .None
+    @wire.proto.Protobuf(number: 7) pub keys: Option<SettingsKeys> = .None
+    @wire.proto.Protobuf(number: 14) pub letter: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 15) pub milliseconds: Option<u64> = .None
+}
+
+/// `HistorySyncNotification`: where a piece of the history waits, or the piece itself if it is
+/// small.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct HistoryNotice {
+    @wire.proto.Protobuf(number: 1) pub hash: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 2) pub size: Option<u64> = .None
+    @wire.proto.Protobuf(number: 3) pub key: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 4) pub sealed_hash: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 5) pub path: Option<str> = .None
+    @wire.proto.Protobuf(number: 11) pub piece: Option<Vec<u8>> = .None
+}
+
+/// `AppStateSyncKeyShare`: the keys that settings are encrypted with.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct SettingsKeys { @wire.proto.Protobuf(number: 1) pub keys: Vec<SettingsKey> = [] }
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct SettingsKey {
+    @wire.proto.Protobuf(number: 1) pub id: Option<SettingsKeyId> = .None
+    @wire.proto.Protobuf(number: 2) pub secret: Option<SettingsKeySecret> = .None
+}
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct SettingsKeyId { @wire.proto.Protobuf(number: 1) pub bytes: Option<Vec<u8>> = .None }
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct SettingsKeySecret { @wire.proto.Protobuf(number: 1) pub bytes: Option<Vec<u8>> = .None }
+
+/// `HistorySync`: a piece of what was said before we were linked. The chats stay as bytes, because
+/// there can be thousands.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct History {
+    @wire.proto.Protobuf(number: 2) pub chats: Vec<Vec<u8>> = []
+    @wire.proto.Protobuf(number: 7) pub names: Vec<PersonName> = []
+    @wire.proto.Protobuf(number: 15) pub pairs: Vec<NumberPair> = []
+}
+
+/// `Pushname`: what somebody calls themselves.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct PersonName {
+    @wire.proto.Protobuf(number: 1) pub person: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub name: Option<str> = .None
+}
+
+/// `PhoneNumberToLIDMapping`: both addresses of one account.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct NumberPair {
+    @wire.proto.Protobuf(number: 1) pub phone: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub hidden: Option<str> = .None
+}
+
+/// `Conversation`.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct PastChat {
+    @wire.proto.Protobuf(number: 1) pub chat: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub letters: Vec<PastItem> = []
+    @wire.proto.Protobuf(number: 6) pub unread_count: Option<u32> = .None
+    @wire.proto.Protobuf(number: 13) pub name: Option<str> = .None
+    @wire.proto.Protobuf(number: 16) pub is_archived: Option<bool> = .None
+    @wire.proto.Protobuf(number: 19) pub is_marked_unread: Option<bool> = .None
+    @wire.proto.Protobuf(number: 24) pub pinned_at: Option<u32> = .None
+    @wire.proto.Protobuf(number: 25) pub muted_until: Option<u64> = .None
+    @wire.proto.Protobuf(number: 38) pub shown_name: Option<str> = .None
+    @wire.proto.Protobuf(number: 39) pub phone: Option<str> = .None
+    @wire.proto.Protobuf(number: 42) pub hidden: Option<str> = .None
+}
+
+/// `HistorySyncMsg`.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct PastItem { @wire.proto.Protobuf(number: 1) pub letter: Option<PastLetter> = .None }
+
+@derive(Copy, Eq, wire.proto.Protobuf)
+pub enum PastDelivery {
+    @wire.proto.Protobuf(number: 0) Failed
+    @wire.proto.Protobuf(number: 1) Waiting
+    @wire.proto.Protobuf(number: 2) Sent
+    @wire.proto.Protobuf(number: 3) Delivered
+    @wire.proto.Protobuf(number: 4) Read
+    @wire.proto.Protobuf(number: 5) Played
+}
+
+/// `WebMessageInfo`: a message with all that was around it.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct PastLetter {
+    @wire.proto.Protobuf(number: 1) pub which: Option<Which> = .None
+    @wire.proto.Protobuf(number: 2) pub letter: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 3) pub sent_at: Option<u64> = .None
+    @wire.proto.Protobuf(number: 4) pub delivery: Option<PastDelivery> = .None
+    @wire.proto.Protobuf(number: 5) pub author: Option<str> = .None
+    @wire.proto.Protobuf(number: 19) pub author_name: Option<str> = .None
+}

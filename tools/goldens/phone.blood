@@ -1,0 +1,121 @@
+/// The phones of the invented WhatsApp. Each owns an account, and links other devices to it when
+/// its owner types their code.
+namespace goldens
+
+priv struct Phone {
+    number: str
+    hidden: str
+    keys: wire.Device
+    name: str
+    /// What the device that wants to link has sent: its hidden key.
+    offer: Vec<u8> = []
+    ephemeral: Option<crypt.KeyPair> = .None
+    /// The key of that device, and the number that it gets.
+    guest: Vec<u8> = []
+    devices_count: u16 = 0
+}
+
+priv fn new_phone(name: str, number: str, seed: u64) -> Phone {
+    let random: [u8; 164] = [0; 164]
+    let count = std.slice.copy_bytes(mut random, std.rand.stream_bytes(seed, 164))
+    assert count == 164
+    let keys = wire.new_device(random)
+    Phone { name: name.clone(), number: number.clone(), hidden: "9$number", keys }
+}
+
+priv fn cover_with(code: str, mixed: [u8], key: [u8]) -> Vec<u8> {
+    let password: [u8; 32] = [0; 32]
+    let letters = std.bytes.of_str(code)
+    let done = try std.crypto.pbkdf2_hmac_sha256_into(letters, mixed[0..32], 1 << 17, mut password)
+    assert done is .Ok(_)
+    let start: [u8; 16] = [0; 16]
+    let count = std.slice.copy_bytes(mut start, mixed[32..48])
+    assert count == 16
+    cipher.apply_counter(password, start, key)
+}
+
+/// The owner types the code. Gives what the other device has to hear.
+priv fn type_code(mut p: Phone, code: str) -> wire.Node {
+    let ephemeral = fixed_pair(50)
+    p.ephemeral = .Some(ephemeral)
+    p.guest = cover_with(code, p.offer.view_range(0, 48), p.offer.view_range(48, 80))
+    let mixed = std.rand.stream_bytes(60, 48)
+    let hidden = mixed.clone()
+    hidden.push_bytes(cover_with(code, mixed, ephemeral.public))
+    let notice = hello(std.bytes.of_str("ref"), hidden, p.keys.identity.public.to_vec(),
+        "primary_hello")
+    notice.attributes = [
+        wire.text_attribute("id", "typed"), wire.text_attribute("type", "link_code_companion_reg"),
+        wire.address_attribute("from", wire.Address { user: "", server: .Phone }),
+    ]
+    notice
+}
+
+priv fn agreed(private: [u8; 32], public: [u8]) -> [u8; 32] {
+    (try std.crypto.x25519_shared(private, first_32(public))).ok() ?? [0; 32]
+}
+
+priv fn derived(salt: [u8], secret: [u8], purpose: [u8]) -> [u8; 32] {
+    let key: [u8; 32] = [0; 32]
+    let seed = std.crypto.hkdf_sha256_extract(salt, secret)
+    let done = try std.crypto.hkdf_sha256_expand_into(seed, purpose, mut key)
+    assert done is .Ok(_)
+    key
+}
+
+/// The other device has answered. Gives the phone's word that it belongs to the account.
+priv fn accept_guest(mut p: Phone, finish: wire.Node) -> wire.Node {
+    let .Some(ephemeral) = p.ephemeral else { return finish.clone() }
+    let shared = agreed(ephemeral.private, p.guest)
+    let sealed = wire.child_bytes(finish, "link_code_pairing_wrapped_key_bundle") ?? []
+    let purpose = b"link_code_pairing_key_bundle_encryption_key"
+    let key = derived(sealed.view_range(0, 32), shared, purpose)
+    let nonce: [u8; 12] = [0; 12]
+    let count = std.slice.copy_bytes(mut nonce, sealed.view_range(32, 44))
+    assert count == 12
+    let out = std.bytes.Bytes.new()
+    let body = sealed.view_range(44, sealed.len())
+    let done = try std.crypto.aes_gcm_open(key, nonce, b"", body, mut out)
+    assert done is .Ok(_)
+    let bundle = out.into_vec()
+    let guest = first_32(bundle)
+    let parts = shared.to_vec()
+    parts.push_bytes(agreed(p.keys.identity.private, guest))
+    parts.push_bytes(bundle.view_range(64, 96))
+    let secret = derived(b"", parts, b"adv_secret")
+
+    p.devices_count += 1
+    let details = proto.Writer.new()
+    details.present_uint32(1, 77)
+    details.present_uint32(3, p.devices_count.to_u32())
+    let said = details.finish()
+    let signed: Vec<u8> = [6, 0]
+    signed.push_bytes(said)
+    signed.push_bytes(guest)
+    let word = proto.Writer.new()
+    word.present_bytes(1, said)
+    word.present_bytes(2, p.keys.identity.public)
+    word.present_bytes(3, cipher.sign(p.keys.identity.private, signed, [9; 64]))
+    let inner = word.finish()
+    let outer = proto.Writer.new()
+    outer.present_bytes(1, inner)
+    outer.present_bytes(2, std.crypto.hmac_sha256(secret, inner))
+    let address = device_at(p, p.devices_count, false)
+    let success = wire.parent_node("pair-success", [], [
+        wire.bytes_node("device-identity", outer.finish()),
+        wire.parent_node("device", [
+            wire.address_attribute("jid", address),
+            wire.address_attribute("lid", device_at(p, p.devices_count, true)),
+        ], []),
+    ])
+    wire.parent_node("iq", [
+        wire.text_attribute("id", "paired"), wire.text_attribute("type", "set"),
+        wire.address_attribute("from", wire.Address { user: "", server: .Phone }),
+    ], [success])
+}
+
+priv fn device_at(p: Phone, device: u16, is_hidden: bool) -> wire.Address {
+    if is_hidden { wire.Address { user: p.hidden.clone(), server: .Hidden, device } } else {
+        wire.Address { user: p.number.clone(), server: .Phone, device }
+    }
+}

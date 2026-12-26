@@ -139,11 +139,17 @@ priv fn show_message(m: core.chat.Message) -> str {
     }
     let what = match m.content {
         .Text { text } => text.clone()
+        .File { file } => "[${file.label()} ${file.state} ${file.caption}]"
         .Deleted => "!"
         .Unknown => "?"
     }
     let at: u64 = m.sent_at
-    "${m.id}/$at/$from/$what"
+    let out = "${m.id}/$at/$from/$what"
+    if m.quote is .Some(q) { out.push(" answers ${q.id} of ${q.author}: ${q.text}") }
+    if m.is_edited { out.push(" edited") }
+    for r in m.reactions { out.push(" $r") }
+    if !m.our_reaction.is_empty() { out.push(" ours ${m.our_reaction}") }
+    out
 }
 
 priv fn show_effect(effect: core.state.Effect) -> str {
@@ -158,6 +164,12 @@ priv fn show_effect(effect: core.state.Effect) -> str {
             "for messages of ${chat.user}, visit $visit, $which"
         }
         .Send { chat, message } => "to send ${chat.user} ${show_message(message)}"
+        .Edit { chat, id, text } => "to change $id for ${chat.user} to $text"
+        .Delete { chat, id } => "to delete $id for ${chat.user}"
+        .React { chat, id, emoji } => "to react to $id for ${chat.user} with $emoji"
+        .Fetch { chat, id } => "to fetch $id for ${chat.user}"
+        .Type { chat, is_typing } => "to tell ${chat.user} that we write: $is_typing"
+        .Appear { is_here } => "to be seen: $is_here"
         .MarkRead { chat, until } => "to mark ${chat.user} as read until $until"
         .Store { chat } => "to store ${show_chat(chat)}"
         .Search { visit, query } => "to search $query, visit $visit"

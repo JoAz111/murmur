@@ -1,0 +1,18 @@
+account ada 4912340000001
+account bo 4912340000002
+account cy 4912340000003
+group 120363000000000001 hidden Walkers ada bo cy
+group 120363000000000002 open Bakers ada bo
+link 1 ada
+link 2 bo
+link 3 cy
+write 1 120363000000000001 A1 Who comes along?
+write 2 120363000000000001 B1 I do
+write 3 120363000000000001 C1 Me too
+read 2 120363000000000001 A1
+read 3 120363000000000001 A1
+write 1 120363000000000002 A2 Bread?
+write 2 120363000000000002 B2 Cake
+spoil
+write 1 120363000000000001 A3 This one breaks
+chats 3

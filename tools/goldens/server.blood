@@ -1,0 +1,249 @@
+/// The invented WhatsApp: it knows who is linked, keeps keys and groups, and passes on what one
+/// device sends to another. It cannot read any of it, like the real one.
+namespace goldens
+
+/// A device, whether it is connected or not.
+priv struct Line {
+    /// Which account it belongs to, once it is linked.
+    phone: Option<u64>
+    device: u16 = 0
+    inbox: wire.Inbox
+    greeting: Option<Greeting> = .None
+    channel: Option<wire.Channel> = .None
+    /// Whether it has said hello on this connection.
+    has_opened: bool = false
+    /// Its keys: the question it uploaded them with.
+    keys: Option<wire.Node> = .None
+    one_time: Vec<wire.Node> = []
+    /// Not delivered yet.
+    waiting: Vec<wire.Node> = []
+    /// Bytes for it.
+    sent: Vec<Vec<u8>> = []
+}
+
+priv struct Circle { address: wire.Address, name: str, members: Vec<u64>, is_hidden: bool }
+
+priv struct Server {
+    phones: Vec<Phone> = []
+    lines: Vec<Line> = []
+    circles: Vec<Circle> = []
+    /// What went over it, for the sample.
+    log: Vec<str> = []
+    /// Whether the next message breaks on its way.
+    is_spoiling: bool = false
+}
+
+priv fn send_to(mut s: Server, to: u64, node: wire.Node) {
+    if s.lines[to].channel.is_none() {
+        s.lines[to].waiting.push(node.clone())
+        return
+    }
+    let .Some(channel) = Option.take(mut s.lines[to].channel) else { return }
+    let framed: Option<Vec<u8>> = try { wire.to_frame(channel.seal(wire.encode_node(node))?)? }
+    s.lines[to].channel = .Some(channel)
+    s.lines[to].sent.push(framed ?? [])
+}
+
+/// A connection starts, or starts again.
+priv fn open_line(mut s: Server, line: u64) {
+    s.lines[line].inbox = wire.Inbox.new()
+    s.lines[line].greeting = .None
+    s.lines[line].channel = .None
+    s.lines[line].has_opened = false
+    s.lines[line].sent = []
+}
+
+priv fn hear(mut s: Server, line: u64, bytes: [u8]) {
+    let start: u64 = if s.lines[line].has_opened { 0 } else { 4 }
+    s.lines[line].has_opened = true
+    for payload in move s.lines[line].inbox.receive(bytes[start..bytes.len]) {
+        if Option.take(mut s.lines[line].channel) is .Some(channel) {
+            let plain = (try channel.open(payload)).ok() ?? []
+            s.lines[line].channel = .Some(channel)
+            let node = (try wire.decode_node(plain)).ok()
+            assert node is .Some(_)
+            if node is .Some(known) { s.take(line, known) }
+        } else if Option.take(mut s.lines[line].greeting) is .Some(greeting) {
+            let (said, channel) = finish_greeting(greeting, payload)
+            s.lines[line].channel = .Some(channel)
+            s.welcome(line, said)
+        } else {
+            let (greeting, answer) = greet(payload)
+            s.lines[line].greeting = .Some(greeting)
+            s.lines[line].sent.push((try wire.to_frame(answer)).ok() ?? [])
+        }
+    }
+}
+
+/// `said` is a login with the phone number in its first field, or the wish to be linked.
+priv fn Server.welcome(mut s: Server, line: u64, said: [u8]) {
+    let .Some(number) = number_in(said, 1) else {
+        let offer = wire.parent_node("pair-device", [], [wire.bytes_node("ref", b"2@abc")])
+        return send_to(mut s, line, query_from_server("offer", "set", [offer]))
+    }
+    let device = number_in(said, 18) ?? 0
+    let .Some(at) = s.lines[line].phone else { return }
+    if s.phones[at].number != "$number" || device != s.lines[line].device.to_u64() {
+        let why = wire.text_attribute("reason", "401")
+        return send_to(mut s, line, wire.parent_node("failure", [why], []))
+    }
+    let hidden = wire.address_attribute("lid", device_at(s.phones[at], s.lines[line].device, true))
+    send_to(mut s, line, wire.parent_node("success", [hidden], []))
+    for node in move std.mem.take(mut s.lines[line].waiting) { send_to(mut s, line, node) }
+}
+
+priv fn query_from_server(id: str, kind: str, move nodes: Vec<wire.Node>) -> wire.Node {
+    wire.parent_node("iq", [
+        wire.text_attribute("id", id), wire.text_attribute("type", kind),
+        wire.address_attribute("from", wire.Address { user: "", server: .Phone }),
+    ], nodes)
+}
+
+priv fn Server.take(mut s: Server, line: u64, node: wire.Node) {
+    match node.tag {
+        "iq" => s.take_query(line, node)
+        "message" => pass_message(mut s, line, node)
+        "receipt" => pass_receipt(mut s, line, node)
+        "ack" => {}
+        tag => s.log.push("? $tag")
+    }
+}
+
+priv fn Server.take_query(mut s: Server, line: u64, node: wire.Node) {
+    let id = node.attribute("id") ?? ""
+    let kind = node.attribute("type") ?? ""
+    if kind == "result" {
+        if node.child("pair-device-sign").is_some() {
+            // Linked. The device has to come back with its name.
+            let why = wire.text_attribute("code", "515")
+            send_to(mut s, line, wire.parent_node("stream:error", [why], []))
+        }
+        return
+    }
+    let space = node.attribute("xmlns") ?? ""
+    let answer: Vec<wire.Node> = match space {
+        "md" => s.take_link(line, node)
+        "encrypt" => s.take_keys(line, node)
+        "usync" => s.find_devices(node)
+        "w:g2" => s.find_circles(node)
+        "w:m" => [wire.parent_node("media_conn", [
+            wire.text_attribute("auth", "word"), wire.text_attribute("ttl", "300"),
+        ], [wire.parent_node("host", [wire.text_attribute("hostname", "media.invalid")], [])])]
+        "passive" | "w:p" | "urn:xmpp:whatsapp:dirty" => []
+        _ => {
+            s.log.push("? iq $space")
+            []
+        }
+    }
+    send_to(mut s, line, query_from_server(id, "result", answer))
+}
+
+priv fn Server.take_link(mut s: Server, line: u64, node: wire.Node) -> Vec<wire.Node> {
+    let .Some(link) = node.child("link_code_companion_reg") else { return [] }
+    let number = if link.address("jid") is .Some(a) { a.user } else { "" }
+    let at = s.phones.find_index { p => p.number == number } ?? return []
+    if link.attribute("stage") == .Some("companion_hello") {
+        let name = "link_code_pairing_wrapped_companion_ephemeral_pub"
+        s.phones[at].offer = wire.child_bytes(link, name) ?? []
+        s.lines[line].phone = .Some(at)
+        let reference = wire.bytes_node("link_code_pairing_ref", b"ref")
+        return [wire.parent_node("link_code_companion_reg", [], [reference])]
+    }
+    let paired = accept_guest(mut s.phones[at], link)
+    s.lines[line].device = s.phones[at].devices_count
+    // Everybody who knows the account hears that it has another device.
+    let who = device_at(s.phones[at], 0, true)
+    for other in 0..s.lines.len() {
+        if other == line || s.lines[other].phone.is_none() { continue }
+        send_to(mut s, other, wire.parent_node("notification", [
+            wire.text_attribute("id", "devices"), wire.text_attribute("type", "devices"),
+            wire.address_attribute("from", who),
+        ], []))
+    }
+    send_to(mut s, line, paired)
+    []
+}
+
+priv fn Server.take_keys(mut s: Server, line: u64, node: wire.Node) -> Vec<wire.Node> {
+    if node.child("count").is_some() {
+        let count = wire.text_attribute("value", "${s.lines[line].one_time.len()}")
+        return [wire.parent_node("count", [count], [])]
+    }
+    if node.child("list") is .Some(list) {
+        s.lines[line].one_time = list.children()
+        s.lines[line].keys = .Some(node.clone())
+        return []
+    }
+    let .Some(asked) = node.child("key") else { return [] }
+    let users: Vec<wire.Node> = []
+    for user in asked.children() {
+        let .Some(address) = user.address("jid") else { continue }
+        users.push(wire.parent_node("user", [wire.address_attribute("jid", address)],
+            s.keys_of(address)))
+    }
+    [wire.parent_node("list", [], users)]
+}
+
+priv fn Server.keys_of(mut s: Server, address: wire.Address) -> Vec<wire.Node> {
+    let .Some(at) = phone_of(s, address) else { return [] }
+    if address.device == 0 {
+        let keys = s.phones[at].keys
+        return [
+            wire.bytes_node("identity", keys.identity.public),
+            wire.parent_node("skey", [], [
+                wire.bytes_node("id", [0, 0, 1]), wire.bytes_node("value", keys.signed_key.public),
+                wire.bytes_node("signature", keys.signature),
+            ]),
+        ]
+    }
+    let line = s.lines.find_index { l => l.phone == .Some(at) && l.device == address.device }
+        ?? return []
+    let .Some(keys) = s.lines[line].keys else { return [] }
+    let nodes = [n.clone() for n in keys.children() if n.tag == "identity" || n.tag == "skey"]
+    if s.lines[line].one_time.try_remove(0) is .Some(key) { nodes.push(key) }
+    nodes
+}
+
+priv fn phone_of(s: Server, address: wire.Address) -> Option<u64> {
+    s.phones.find_index { p => p.number == address.user || p.hidden == address.user }
+}
+
+priv fn Server.find_devices(s: Server, node: wire.Node) -> Vec<wire.Node> {
+    let .Some(sync) = node.child("usync") else { return [] }
+    let .Some(list) = sync.child("list") else { return [] }
+    let users: Vec<wire.Node> = []
+    for user in list.children() {
+        let .Some(address) = user.address("jid") else { continue }
+        let .Some(at) = phone_of(s, address) else { continue }
+        let devices = [wire.parent_node("device", [wire.text_attribute("id", "$n")], [])
+            for n in 0..s.phones[at].devices_count.to_u64() + 1]
+        let hidden = wire.address_attribute("val", device_at(s.phones[at], 0, true))
+        users.push(wire.parent_node("user", [wire.address_attribute("jid", address)], [
+            wire.parent_node("devices", [], [
+                wire.parent_node("device-list", [], devices),
+                wire.bytes_node("key-index-list", b"signed"),
+            ]),
+            wire.parent_node("lid", [hidden], []),
+        ]))
+    }
+    [wire.parent_node("usync", [], [wire.parent_node("list", [], users)])]
+}
+
+priv fn Server.find_circles(s: Server, node: wire.Node) -> Vec<wire.Node> {
+    let groups: Vec<wire.Node> = []
+    let wanted = node.address("to") ?? wire.Address { user: "", server: .Group }
+    for circle in s.circles {
+        if !wanted.user.is_empty() && wanted != circle.address { continue }
+        let mode = if circle.is_hidden { "lid" } else { "pn" }
+        let members = [wire.parent_node("participant", [
+            wire.address_attribute("jid", device_at(s.phones[m], 0, circle.is_hidden)),
+            wire.address_attribute("phone_number", device_at(s.phones[m], 0, false)),
+        ], []) for m in circle.members]
+        groups.push(wire.parent_node("group", [
+            wire.text_attribute("id", circle.address.user),
+            wire.text_attribute("subject", circle.name),
+            wire.text_attribute("addressing_mode", mode),
+        ], members))
+    }
+    if wanted.user.is_empty() { [wire.parent_node("groups", [], groups)] } else { groups }
+}

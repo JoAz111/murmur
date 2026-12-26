@@ -1,0 +1,13 @@
+/// What stays when Murmur is closed: keys, people, chats and messages, in a database. Whoever calls
+/// it says which one, so that samples can use one in memory.
+Package {
+    name: "store"
+    version: "0.0.1"
+    caps: [.Clock]
+    deps: [
+        Dep { name: "core", caps: [] }
+        Dep { name: "crypt", caps: [] }
+        Dep { name: "wire", caps: [] }
+        Dep { name: "sql", source: .Blood, caps: [.Clock] }
+    ]
+}

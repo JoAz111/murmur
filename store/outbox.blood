@@ -1,0 +1,49 @@
+/// What has to leave: messages, and changes to messages. What left stays a while, since somebody
+/// may not be able to decrypt it and ask for it again.
+namespace store
+
+/// So many are kept after they left.
+priv const SENT_COUNT_MAX: u64 = 2_000
+
+pub struct Parcel { pub id: str, pub chat: wire.Address, pub letter: Vec<u8> }
+
+@derive(sql.Row)
+priv struct ParcelRow { id: str, chat: str, letter: Vec<u8> }
+
+/// Puts something at the end of the queue, or lets it go again if it failed.
+pub fn enqueue(parcel: Parcel) needs { sql.Db } fails { sql.Error } {
+    let (id, chat, letter) = (parcel.id.clone(), parcel.chat.text(), parcel.letter.clone())
+    let _ = sql"INSERT INTO outbox(id, chat, letter) VALUES($id, $chat, $letter)
+        ON CONFLICT(id) DO UPDATE SET is_sent = 0, letter = excluded.letter".exec()?
+}
+
+/// What has not left yet, in the order in which it was written.
+pub fn waiting(count_max: u64) -> Vec<Parcel> needs { sql.Db } fails { sql.Error } {
+    let rows = sql"SELECT id, chat, letter FROM outbox WHERE is_sent = 0
+        ORDER BY place LIMIT $count_max".query_as<ParcelRow>()?
+    let parcels: Vec<Parcel> = []
+    for row in move rows {
+        parcels.push(Parcel { chat: stored_address(row.chat)?, id: row.id, letter: row.letter })
+    }
+    parcels
+}
+
+/// WhatsApp has it, or does not want it.
+pub fn mark_sent(id: str) needs { sql.Db } fails { sql.Error } {
+    let _ = sql"UPDATE outbox SET is_sent = 1 WHERE id = $id".exec()?
+    let _ = sql"DELETE FROM outbox WHERE is_sent = 1
+        AND place < (SELECT max(place) FROM outbox) - $SENT_COUNT_MAX".exec()?
+}
+
+pub fn sent_letter(id: str) -> Option<Vec<u8>> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT letter FROM outbox WHERE id = $id".scalar_opt<Vec<u8>>()?
+}
+
+/// The file of a message is on the server now, so it can leave.
+pub fn set_letter(chat: wire.Address, id: str, letter: Vec<u8>) needs { sql.Db } fails {
+    sql.Error
+} {
+    let address = chat.text()
+    let _ = sql"UPDATE outbox SET letter = $letter WHERE id = $id".exec()?
+    let _ = sql"UPDATE messages SET letter = $letter WHERE chat = $address AND id = $id".exec()?
+}

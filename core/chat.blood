@@ -27,10 +27,39 @@ pub enum Author {
 @derive(Eq, Show)
 pub enum Content {
     Text { text: str }
+    File { file: File }
     Deleted
     /// Something that Murmur cannot show yet. It says so, so that nobody misses a message.
     Unknown
 }
+
+/// Where a file is. Storage only knows whether it is here.
+@derive(Eq, Show)
+pub enum FileState { Away, Loading, Failed, Here { path: str } }
+
+/// A photo, a video, a voice message, a document or a sticker.
+@derive(Eq, Show)
+pub struct File {
+    pub kind: wire.FileKind
+    pub state: FileState = .Away
+    pub size: u64 = 0
+    pub mime: str = ""
+    /// Only documents have one.
+    pub name: str = ""
+    pub caption: str = ""
+    /// In points. 0 when nobody said.
+    pub width: u32 = 0
+    pub height: u32 = 0
+    pub seconds: u32 = 0
+    /// A tiny JPEG, or nothing.
+    pub preview: Vec<u8> = []
+    /// How loud a voice message is over its length, each from 0 to 100.
+    pub waveform: Vec<u8> = []
+}
+
+/// The message that another one answers. `author` is a name, and empty when that was us.
+@derive(Eq, Show)
+pub struct Quote { pub id: str, pub author: str, pub text: str }
 
 @derive(Eq, Show)
 pub struct Message {
@@ -39,6 +68,12 @@ pub struct Message {
     pub author: Author
     pub sent_at: Second
     pub content: Content
+    pub quote: Option<Quote> = .None
+    pub is_edited: bool = false
+    /// The emojis of everybody, one for each.
+    pub reactions: Vec<str> = []
+    /// The one among them that is ours, or empty.
+    pub our_reaction: str = ""
 }
 
 @derive(Eq, Show)
@@ -86,9 +121,38 @@ pub fn is_later(a: Message, b: Message) -> bool {
     a.id > b.id
 }
 
+/// What a file is called when it says nothing itself.
+pub fn File.label(file: File) -> str ensures { r => !r.is_empty() } {
+    match file.kind {
+        .Photo => "Photo"
+        .Video => "Video"
+        .Gif => "GIF"
+        .Voice => "Voice message"
+        .Audio => "Audio"
+        .Sticker => "Sticker"
+        .Document | .History | .Settings => if file.name.is_empty() { "Document" } else {
+            file.name.clone()
+        }
+    }
+}
+
+/// A message in one line.
+pub fn Message.summary(message: Message) -> str {
+    assert !message.id.is_empty()
+    match message.content {
+        .Text { text } => text.clone()
+        .File { file } => if file.caption.is_empty() { file.label() } else { file.caption.clone() }
+        .Deleted => "Message deleted"
+        .Unknown => "Can’t be shown yet"
+    }
+}
+
 /// Whether what arrives can be a message at all. What fails here is left out.
 pub fn Message.is_sound(message: Message) -> bool {
     if message.id.is_empty() || message.id.len() > ID_BYTES_MAX { return false }
-    let .Text { text } = message.content else { return true }
-    text.len() <= TEXT_BYTES_MAX
+    match message.content {
+        .Text { text } => text.len() <= TEXT_BYTES_MAX
+        .File { file } => file.caption.len() <= TEXT_BYTES_MAX
+        .Deleted | .Unknown => true
+    }
 }

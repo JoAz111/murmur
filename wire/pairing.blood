@@ -36,6 +36,7 @@ pub fn read_references(request: Node) -> Vec<str> {
         if !text.is_empty() { references.push(text) }
     }
     assert references.len() <= nodes.len()
+    for r in references { assert !r.is_empty() }
     references
 }
 
@@ -159,22 +160,20 @@ priv fn server_query(id: str, kind: str, move nodes: Vec<Node>) -> Node requires
     Node { tag: "iq", attributes, content }
 }
 
-priv fn text_attribute(key: str, value: str) -> Attribute requires value.len() > 0 {
-    assert !key.is_empty()
-    Attribute { key: key.clone(), value: .Text { text: value.clone() } }
-}
-
-priv fn bytes_node(tag: str, bytes: [u8]) -> Node requires bytes.len > 0 {
-    assert !tag.is_empty()
-    Node { tag: tag.clone(), content: .Bytes { bytes: bytes.to_vec() } }
-}
-
-/// The bytes in the first node inside with this tag.
-priv fn child_bytes(node: Node, tag: str) -> Option<Vec<u8>> {
-    assert !tag.is_empty()
-    match node.child(tag)?.content {
-        .Bytes { bytes } => .Some(bytes.clone())
-        .Text { text } => .Some(std.bytes.of_str(text))
-        .Nothing | .Nodes { .. } => .None
-    }
+/// Whether `proof` shows that the device with the key `identity` belongs to an account. Anybody
+/// who sends us their first message from a computer brings one. `phone` is the key of the account's
+/// phone, if we know it. Often the proof leaves that key out, and then nobody can check it before
+/// we have met the phone: the word of WhatsApp's server has to do.
+pub fn is_vouched(proof: [u8], identity: [u8; 32], phone: Option<[u8; 32]>) -> bool {
+    let signed = (try decode_signed_word(proof)).ok() ?? return false
+    if signed.details.is_empty() { return false }
+    let named = to_key(signed.account)
+    if named is .Some(a) && phone is .Some(b) && a != b { return false }
+    let account = named ?? phone ?? return true
+    let details = (try decode_device_details(signed.details)).ok() ?? return false
+    let message = (if details.kind == HOSTED { HOSTED_MARK } else { ACCOUNT_MARK }).to_vec()
+    message.push_bytes(signed.details)
+    message.push_bytes(identity)
+    assert message.len() == ACCOUNT_MARK.len() + signed.details.len() + identity.len()
+    is_signed_by(account, message, signed.account_signature)
 }

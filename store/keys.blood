@@ -1,0 +1,127 @@
+/// Keys, and what we share with others. Save each before anything that came out of it is sent or
+/// shown, in the same transaction.
+namespace store
+
+/// How our own group key is kept: beside those of the others, but under no address.
+priv const OUR_KEY: str = "us"
+/// The server takes numbers of three bytes.
+priv const PRE_KEY_ID_MAX: u32 = 0xff_ffff
+
+/// Empty if we never talked to that device, or if what is there was damaged. Then the next message
+/// fails, and its sender starts anew.
+pub fn load_session(device: wire.Address) -> crypt.Session needs { sql.Db } fails { sql.Error } {
+    let at = key_address(device)?
+    let (account, number) = (at.account().text(), at.device)
+    let found = sql"SELECT record FROM sessions WHERE account = $account AND device = $number"
+        .scalar_opt<Vec<u8>>()?
+    let .Some(record) = found else { return crypt.Session.new() }
+    (try crypt.Session.decode(record)).ok() ?? crypt.Session.new()
+}
+
+pub fn save_session(device: wire.Address, session: crypt.Session) needs { sql.Db } fails {
+    sql.Error
+} {
+    let at = key_address(device)?
+    let (account, number, record) = (at.account().text(), at.device, session.encode())
+    let _ = sql"INSERT INTO sessions(account, device, record) VALUES($account, $number, $record)
+        ON CONFLICT(account, device) DO UPDATE SET record = excluded.record".exec()?
+}
+
+/// The key that `device` encrypts for a group with, or our own if there is no device.
+pub fn load_group_key(chat: wire.Address, device: Option<wire.Address>) -> crypt.Group needs {
+    sql.Db
+} fails { sql.Error } {
+    let (group, (account, number)) = (chat.text(), group_key_place(device)?)
+    let found = sql"SELECT record FROM group_keys
+        WHERE chat = $group AND account = $account AND device = $number".scalar_opt<Vec<u8>>()?
+    let .Some(record) = found else { return crypt.Group.new() }
+    (try crypt.Group.decode(record)).ok() ?? crypt.Group.new()
+}
+
+pub fn save_group_key(
+    chat: wire.Address,
+    device: Option<wire.Address>,
+    key: crypt.Group,
+) needs { sql.Db } fails { sql.Error } {
+    let (group, (account, number)) = (chat.text(), group_key_place(device)?)
+    let record = key.encode()
+    let _ = sql"INSERT INTO group_keys(chat, account, device, record)
+        VALUES($group, $account, $number, $record)
+        ON CONFLICT(chat, account, device) DO UPDATE SET record = excluded.record".exec()?
+}
+
+priv fn group_key_place(device: Option<wire.Address>) -> (str, u16) needs { sql.Db } fails {
+    sql.Error
+} {
+    let .Some(address) = device else { return (OUR_KEY.clone(), 0) }
+    let at = key_address(address)?
+    (at.account().text(), at.device)
+}
+
+/// Which devices have our key for a group.
+pub fn holders_of(chat: wire.Address) -> Vec<wire.Address> needs { sql.Db } fails { sql.Error } {
+    let group = chat.text()
+    let rows = sql"SELECT account, device FROM key_holders WHERE chat = $group"
+        .query_as<HolderRow>()?
+    [wire.Address { device: r.device, ..stored_address(r.account)? } for r in rows]
+}
+
+@derive(sql.Row)
+priv struct HolderRow { account: str, device: u16 }
+
+pub fn add_holder(chat: wire.Address, device: wire.Address) needs { sql.Db } fails { sql.Error } {
+    let at = key_address(device)?
+    let (group, account, number) = (chat.text(), at.account().text(), at.device)
+    let _ = sql"INSERT OR IGNORE INTO key_holders(chat, account, device)
+        VALUES($group, $account, $number)".exec()?
+}
+
+/// The device lost our key, and gets it again with the next message.
+pub fn remove_holder(chat: wire.Address, device: wire.Address) needs { sql.Db } fails {
+    sql.Error
+} {
+    let at = key_address(device)?
+    let (group, account, number) = (chat.text(), at.account().text(), at.device)
+    let _ = sql"DELETE FROM key_holders
+        WHERE chat = $group AND account = $account AND device = $number".exec()?
+}
+
+/// Drops our key for a group. The next message makes a new one, and everybody gets it.
+pub fn forget_holders(chat: wire.Address) needs { sql.Db } fails { sql.Error } {
+    let group = chat.text()
+    let _ = sql"DELETE FROM key_holders WHERE chat = $group".exec()?
+    let _ = sql"DELETE FROM group_keys WHERE chat = $group AND account = $OUR_KEY".exec()?
+}
+
+pub fn load_pre_key(id: u32) -> Option<crypt.PreKey> needs { sql.Db } fails { sql.Error } {
+    let record = sql"SELECT record FROM pre_keys WHERE id = $id".scalar_opt<Vec<u8>>()?
+        ?? return .None
+    (try crypt.PreKey.decode(record)).ok()
+}
+
+pub fn remove_pre_key(id: u32) needs { sql.Db } fails { sql.Error } {
+    let _ = sql"DELETE FROM pre_keys WHERE id = $id".exec()?
+}
+
+/// Makes a pre-key for each of `privates`, which have to be random. Their numbers are never used
+/// again, or an old message could meet the wrong key.
+pub fn new_pre_keys(privates: [[u8; 32]]) -> Vec<crypt.PreKey> needs { sql.Db } fails {
+    sql.Error
+} {
+    let next = kept("next_pre_key")? ?? [0, 0, 0, 1]
+    if next.len() != 4 { fail sql.Error.Decode }
+    let id = std.bytes.load_u32_be(next, 0)
+    let keys: Vec<crypt.PreKey> = []
+    for private in privates {
+        let key = crypt.PreKey { id, pair: crypt.key_pair(private) }
+        let record = key.encode()
+        let _ = sql"INSERT OR REPLACE INTO pre_keys(id, record) VALUES($id, $record)"
+            .exec()?
+        keys.push(key)
+        id = if id == PRE_KEY_ID_MAX { 1 } else { id + 1 }
+    }
+    let number: [u8; 4] = [0; 4]
+    std.bytes.store_u32_be_slice(mut number, 0, id)
+    keep("next_pre_key", number)?
+    keys
+}
