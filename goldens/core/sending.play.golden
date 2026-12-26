@@ -92,3 +92,49 @@
   chat2 last=M3/2000/read/again
   chat1
   open 1:
+> open 2
+  asks for messages of 2, visit 4, before now
+  chat2 last=M3/2000/read/again
+  chat1
+  open 2:
+> messages 4 all M1/1000/read/hello
+  chat2 last=M3/2000/read/again
+  chat1
+  open 2: M1/1000/read/hello
+> forward M1
+  chat2 last=M3/2000/read/again
+  chat1
+  open 2: M1/1000/read/hello
+> open 1
+  asks for messages of 1, visit 5, before now
+  chat2 last=M3/2000/read/again
+  chat1
+  open 1:
+> draft And this
+  asks to tell 1 that we write: true
+  chat2 last=M3/2000/read/again
+  chat1 draft=And this
+  open 1:
+> pass F1
+  asks to pass M1 on to 1 as F1/2000/waiting/hello forwarded
+  chat2 last=M3/2000/read/again
+  chat1 draft=And this last=F1/2000/waiting/hello forwarded
+  open 1: F1/2000/waiting/hello forwarded
+> send F2
+  asks to tell 1 that we write: false
+  asks to send 1 F2/2000/waiting/And this
+  chat2 last=M3/2000/read/again
+  chat1 last=F2/2000/waiting/And this
+  open 1: F1/2000/waiting/hello forwarded F2/2000/waiting/And this
+> pass F3
+  chat2 last=M3/2000/read/again
+  chat1 last=F2/2000/waiting/And this
+  open 1: F1/2000/waiting/hello forwarded F2/2000/waiting/And this
+> forward M9
+  chat2 last=M3/2000/read/again
+  chat1 last=F2/2000/waiting/And this
+  open 1: F1/2000/waiting/hello forwarded F2/2000/waiting/And this
+> pass F4
+  chat2 last=M3/2000/read/again
+  chat1 last=F2/2000/waiting/And this
+  open 1: F1/2000/waiting/hello forwarded F2/2000/waiting/And this

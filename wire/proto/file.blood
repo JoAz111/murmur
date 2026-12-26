@@ -95,6 +95,7 @@ pub struct Context {
     @wire.proto.Protobuf(number: 2) pub author: Option<str> = .None
     @wire.proto.Protobuf(number: 3) pub letter: Option<Vec<u8>> = .None
     @wire.proto.Protobuf(number: 15) pub mentioned: Vec<str> = []
+    @wire.proto.Protobuf(number: 21) pub forwards_count: Option<u32> = .None
     @wire.proto.Protobuf(number: 22) pub is_forwarded: Option<bool> = .None
 }
 

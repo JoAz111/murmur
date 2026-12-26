@@ -1,0 +1,114 @@
+wait 1000
+click Theo Marchetti
+wait 2500
+scroll -900
+wait 300
+hover The harbour last night
+click Message menu
+wait 100
+click Forward…
+type Vera
+wait 400
+picture forward-find
+press enter
+wait 500
+picture forward-ready
+look
+    Chats | gearshape | square.and.pencil
+    Vera | magnifyingglass
+    Chats
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+        Vera Lindgren | ellipsis
+        Today
+        2 new messages
+        Did the parcel arrive? | 13:03
+        Tell me when you’re back | 13:05
+        Forward to Vera Lindgren
+        xmark
+        Wow, that light
+        plus | Message | paperplane.fill
+type For your wall
+press enter
+wait 1500
+look
+    Chats | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 6 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Vera Lindgren | 14:41
+    checkmark | checkmark | For your wall
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Vera Lindgren | ellipsis
+        Today
+        2 new messages
+        Did the parcel arrive? | 13:03
+        Tell me when you’re back | 13:05
+        arrowshape.turn.up.right | Forwarded
+        Wow, that light | 14:41 | checkmark | checkmark
+        For your wall | 14:41 | checkmark | checkmark
+        plus | Message | paperplane.fill
+picture forward-sent
+click Theo Marchetti
+wait 500
+hover 2 Sent you the address
+click Message menu
+click Forward…
+wait 100
+click Do not forward
+wait 100
+look
+    Chats | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 6 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Vera Lindgren | 14:41
+    checkmark | checkmark | For your wall
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Theo Marchetti | ellipsis
+        11:31
+        arrow.down
+        0:42
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        plus | Message | paperplane.fill

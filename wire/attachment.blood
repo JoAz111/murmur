@@ -20,13 +20,34 @@ pub struct Attachment {
     pub preview: Vec<u8> = []
     /// How loud a voice message is over its length, each from 0 to 100.
     pub waveform: Vec<u8> = []
-    /// Who is mentioned in the caption.
-    pub mentioned: Vec<Address> = []
 }
 
 /// Which message one answers, and what that said.
 @derive(Eq)
 pub struct Quote { pub id: str, pub author: Option<Address>, pub text: str }
+
+/// What comes along with a text or a file.
+@derive(Eq)
+pub struct Around {
+    pub quote: Option<Quote> = .None
+    /// Who is told that the text mentions them.
+    pub mentioned: Vec<Address> = []
+    /// How often it was passed on before that, if somebody passed it on and did not write it.
+    pub forwards_count: Option<u32> = .None
+}
+
+/// From here on, WhatsApp counts no further and only says that it was often.
+priv const FORWARDS_COUNT_OFTEN: u32 = 5
+priv const FORWARDS_MANY: u32 = 127
+
+/// The same message, passed on once more. Whom it answered or mentioned stays behind.
+pub fn Around.passed_on(around: Around) -> Around ensures { r => r.forwards_count.is_some() } {
+    let before = std.num.min(around.forwards_count ?? 0, FORWARDS_MANY)
+    let count = if around.forwards_count.is_some() { before + 1 } else { 0 }
+    let next = if count >= FORWARDS_COUNT_OFTEN { FORWARDS_MANY } else { count }
+    assert next <= FORWARDS_MANY
+    Around { forwards_count: .Some(next) }
+}
 
 priv fn to_locked(
     kind: FileKind,
@@ -53,16 +74,6 @@ pub fn to_32(bytes: Option<Vec<u8>>) -> Option<[u8; 32]> {
 
 /// The file in a message, and what the message answers.
 priv fn attachment_of(letter: Letter) -> Option<(Attachment, Option<Context>)> {
-    let (file, context) = file_of(letter)?
-    let names = if context is .Some(c) { c.mentioned.clone() } else { [] }
-    file.mentioned = [
-        who.account() for name in names if parse_address(name) is .Some(who)
-    ]
-    assert file.mentioned.len() <= names.len()
-    .Some((file, context))
-}
-
-priv fn file_of(letter: Letter) -> Option<(Attachment, Option<Context>)> {
     if letter.image is .Some(m) { return from_image(m) }
     if letter.video is .Some(m) { return from_video(m) }
     if letter.round_video is .Some(m) { return from_video(m) }
@@ -148,9 +159,9 @@ priv fn filled(text: str) -> Option<str> {
 }
 
 /// A file, as we send it. While it has no path, it is not on the server yet.
-pub fn attachment_letter(a: Attachment, quote: Option<Quote>) -> Vec<u8> {
+pub fn attachment_letter(a: Attachment, around: Around) -> Vec<u8> {
     assert a.locked.size <= FILE_BYTES_MAX
-    let (context, f) = (to_context(quote, a.mentioned), a.locked.clone())
+    let (context, f) = (to_context(around), a.locked.clone())
     let (path, size) = (Option.Some(f.path.clone()), Option.Some(f.size))
     let (key, hash) = (Option.Some(f.key.to_vec()), Option.Some(f.hash.to_vec()))
     let sealed_hash = Option.Some(f.sealed_hash.to_vec())
@@ -186,17 +197,35 @@ pub fn attachment_letter(a: Attachment, quote: Option<Quote>) -> Vec<u8> {
     bytes
 }
 
-priv fn to_context(quote: Option<Quote>, people: Vec<Address>) -> Option<Context> {
-    let mentioned = [who.text() for who in people]
+priv fn to_context(around: Around) -> Option<Context> {
+    let mentioned = [who.text() for who in around.mentioned]
     for who in mentioned { assert !who.contains(":") }
-    let .Some(q) = quote else {
-        return if mentioned.is_empty() { .None } else { .Some(Context { mentioned }) }
+    let forwards_count = around.forwards_count
+    let is_forwarded: Option<bool> = if forwards_count.is_some() { .Some(true) } else { .None }
+    let .Some(q) = around.quote else {
+        if mentioned.is_empty() && is_forwarded.is_none() { return .None }
+        return .Some(Context { mentioned, forwards_count, is_forwarded })
     }
     assert !q.id.is_empty()
     let author: Option<str> = if q.author is .Some(who) { .Some(who.text()) } else { .None }
     let letter = wire.proto.encode(Letter { text: .Some(q.text.clone()) })
     assert letter.len() > q.text.len()
-    .Some(Context { id: .Some(q.id.clone()), author, letter: .Some(letter), mentioned })
+    .Some(Context {
+        id: .Some(q.id.clone()), author, letter: .Some(letter), mentioned, forwards_count,
+        is_forwarded,
+    })
+}
+
+priv fn to_around(context: Option<Context>) -> Around {
+    let .Some(c) = context else { return Around {} }
+    let mentioned = [who.account() for name in c.mentioned if parse_address(name) is .Some(who)]
+    assert mentioned.len() <= c.mentioned.len()
+    let is_forwarded = c.is_forwarded ?? false
+    let forwards_count: Option<u32> = if is_forwarded { .Some(c.forwards_count ?? 0) } else {
+        .None
+    }
+    assert forwards_count.is_some() == is_forwarded
+    Around { quote: to_quote(context), mentioned, forwards_count }
 }
 
 /// What a message answers, if it answers one.

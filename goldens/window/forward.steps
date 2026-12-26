@@ -1,0 +1,31 @@
+light
+wait 1000
+click Theo Marchetti
+wait 2500
+scroll -900
+wait 300
+hover The harbour last night
+click Message menu
+wait 100
+click Forward…
+type Vera
+wait 400
+picture forward-find
+press enter
+wait 500
+picture forward-ready
+look
+type For your wall
+press enter
+wait 1500
+look
+picture forward-sent
+click Theo Marchetti
+wait 500
+hover 2 Sent you the address
+click Message menu
+click Forward…
+wait 100
+click Do not forward
+wait 100
+look

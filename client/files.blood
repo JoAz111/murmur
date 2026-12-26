@@ -118,9 +118,9 @@ priv fn take_upload(mut c: Client, transfer: Transfer, move locked: wire.Locked)
     assert !locked.path.is_empty()
     forget_transfer(mut c, transfer)
     let .Some(letter) = store.sent_letter(transfer.id)? else { return }
-    let .Ok(.File { file, quote }) = try wire.read_said(letter) else { return }
+    let .Ok(.File { file, around }) = try wire.read_said(letter) else { return }
     let sent = wire.Attachment { locked, ..file.clone() }
-    store.set_letter(transfer.chat, transfer.id, wire.attachment_letter(sent, quote))?
+    store.set_letter(transfer.chat, transfer.id, wire.attachment_letter(sent, around))?
     send_waiting(mut c)?
 }
 

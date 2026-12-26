@@ -70,6 +70,7 @@ priv struct Shape {
     /// Above the text, in a group.
     author: str = ""
     author_ink: app.look.Ink
+    is_forwarded: bool = false
     /// Whether there is more to see, or less.
     fold: Option<bool> = .None
     quote: Option<core.chat.Quote> = .None
@@ -89,6 +90,7 @@ priv fn shape_of(desk: Desk, message: core.chat.Message, is_group: bool, run: Ru
         below: if is_mine { look.mine } else { look.theirs },
         author_ink: look.text_second,
         quote: message.quote.clone(),
+        is_forwarded: message.is_forwarded,
         has_tail: run.is_last,
     }
     if is_group && run.is_first && message.author is .Other { name, address } {
@@ -220,6 +222,10 @@ priv fn measure(
     let author = v.measure_text(shape.author, app.look.SMALL_STRONG)
     let quote = if shape.quote is .Some(q) { quote_width(mut v, q) } else { 0.0 }
     m.width = std.num.max(m.width, std.num.min(std.num.max(author, quote), inner))
+    if shape.is_forwarded {
+        let label = v.measure_text(FORWARDED, app.look.META) + app.look.SMALL_SYMBOL_SIDE + 4.0
+        m.width = std.num.max(m.width, std.num.min(label, inner))
+    }
     if !m.is_beside && !m.is_over { m.width = std.num.max(m.width, room) }
     m
 }
@@ -282,7 +288,7 @@ priv fn inside(
 ) {
     let look = desk.look
     let (width, pad) = (m.width, app.look.BUBBLE_PAD_X)
-    let has_words_above = !shape.author.is_empty() || shape.quote.is_some()
+    let has_words_above = !shape.author.is_empty() || shape.quote.is_some() || shape.is_forwarded
     let starts_with_picture = m.picture.is_some() && !has_words_above
     let (y, edge) = (app.look.BUBBLE_PAD_Y, app.look.PHOTO_PAD)
     v.spacer("top", .Fill, .Fixed(if starts_with_picture { edge } else { y }))
@@ -291,6 +297,7 @@ priv fn inside(
             line(mut v, "who", shape.author, width, app.look.SMALL_STRONG, shape.author_ink)
         }
     }
+    if shape.is_forwarded { forwarded_part(mut v, look, message.author is .Me { .. }) }
     if shape.quote is .Some(quote) {
         let space = app.look.QUOTE_PAD
         v.row("answers", ui.Box { pad: spread(space, 0.0, space, 5.0) }) { mut v =>

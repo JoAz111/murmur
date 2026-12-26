@@ -101,6 +101,9 @@ priv fn tray_height(desk: Desk) -> f32 {
     if desk.state.open is .Some(c) && (c.reply.is_some() || c.editing.is_some()) {
         height += app.look.QUOTE_HEIGHT + 2.0 * app.look.QUOTE_PAD + app.look.GAP
     }
+    if desk.state.passing.is_some() {
+        height += app.look.QUOTE_HEIGHT + 2.0 * app.look.QUOTE_PAD + app.look.GAP
+    }
     if desk.has_tray() { height += app.look.TRAY_SIDE + 2.0 * app.look.QUOTE_PAD + app.look.GAP }
     height
 }
@@ -115,12 +118,13 @@ priv fn tray_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
         .Some(core.chat.Quote { id: id.clone(), author: "Change your message", text })
     } else { c.reply.clone() }
     if shown is .Some(quote) {
-        tray_box(mut v, look, "answering", width) { mut v =>
-            let room = width - 2.0 * app.look.QUOTE_PAD - app.look.BUTTON_SIDE - app.look.GAP
-            quote_part(mut v, look, quote, room, .None)
-            let stop = Face { symbol: "xmark", label: "Stop answering", color: look.text_second }
-            icon_button(mut v, look, "stop", stop, .State(.Reply { id: .None }))
-        }
+        above_field(mut v, look, "answering", quote, width, "Stop answering", .Reply { id: .None })
+    }
+    if desk.state.passing is .Some(old) && desk.state.find(c.chat) is .Some(at) {
+        let author = "Forward to ${desk.state.chats[at].name}"
+        let text = old.message.summary()
+        let what = core.chat.Quote { id: old.message.id.clone(), author, text }
+        above_field(mut v, look, "passing", what, width, "Do not forward", .Forward { id: .None })
     }
     if !desk.has_tray() { return }
     tray_box(mut v, look, "tray", width) { mut v =>
@@ -135,6 +139,24 @@ priv fn tray_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
         if desk.packing_count > 0 {
             ui.kit.spinner(mut v, "packing", 18.0, look.text_second.color())
         }
+    }
+}
+
+/// Something about the next message, and the button that takes it away.
+priv fn above_field(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    key: str,
+    quote: core.chat.Quote,
+    width: f32,
+    label: str,
+    move stop: core.state.Msg,
+) {
+    tray_box(mut v, look, key, width) { mut v =>
+        let room = width - 2.0 * app.look.QUOTE_PAD - app.look.BUTTON_SIDE - app.look.GAP
+        quote_part(mut v, look, quote, room, .None)
+        let face = Face { symbol: "xmark", label: label.clone(), color: look.text_second }
+        icon_button(mut v, look, "stop", face, .State(stop.clone()))
     }
 }
 

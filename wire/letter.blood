@@ -22,8 +22,8 @@ priv const SILENT_FIELDS: [u32; 22] = [
 /// What somebody did with a message.
 @derive(Eq)
 pub enum Said {
-    Text { text: str, quote: Option<Quote> }
-    File { file: Attachment, quote: Option<Quote> }
+    Text { text: str, around: Around }
+    File { file: Attachment, around: Around }
     /// Somebody's reaction to the message `id`. Without an emoji, they took it back.
     Reacted { id: str, emoji: str }
     /// The message `id` now says `text`.
@@ -79,11 +79,11 @@ pub fn pad(plain: [u8], random: u8) -> Vec<u8> ensures { r => r.len() > plain.le
 }
 
 /// A text, as we send it.
-pub fn text_letter(text: str, quote: Option<Quote>, mentioned: Vec<Address>) -> Vec<u8> ensures {
+pub fn text_letter(text: str, around: Around) -> Vec<u8> ensures {
     r => r.len() > text.len()
 } {
     assert text.len() <= LETTER_BYTES_MAX / 2
-    let context = to_context(quote, mentioned)
+    let context = to_context(around)
     if context.is_none() { return wire.proto.encode(Letter { text: .Some(text.clone()) }) }
     let long = LongText { text: .Some(text.clone()), context }
     let bytes = wire.proto.encode(Letter { long_text: .Some(long) })
@@ -115,7 +115,7 @@ pub fn note_letter(
     let .Some(new) = text else {
         return wire.proto.encode(Letter { note: .Some(Note { about, kind: .Some(.Delete) }) })
     }
-    let letter = Option.Some(text_letter(new, .None, mentioned))
+    let letter = Option.Some(text_letter(new, Around { mentioned: mentioned.clone() }))
     let note = Note { about, kind: .Some(.Edit), letter, milliseconds: .Some(milliseconds) }
     wire.proto.encode(Letter { note: .Some(note) })
 }
@@ -141,22 +141,24 @@ pub fn read_said(bytes: [u8]) -> Said fails { BadLetter } {
         let letter = read_letter(inner)?
         if letter.note is .Some(note) { return read_note(note)? }
         if text_of(letter) is .Some(text) {
-            let quote: Option<Quote> = if letter.long_text is .Some(long) {
-                to_quote(long.context)
-            } else { .None }
-            return .Text { text, quote }
+            let around = if letter.long_text is .Some(long) { to_around(long.context) } else {
+                Around {}
+            }
+            return .Text { text, around }
         }
         if attachment_of(letter) is .Some((file, context)) {
-            return .File { file, quote: to_quote(context) }
+            return .File { file, around: to_around(context) }
         }
         if letter.reaction is .Some(r) && r.about is .Some(about) && about.id is .Some(id) {
             return .Reacted { id: id.clone(), emoji: r.text.clone() ?? "" }
         }
-        if letter.place is .Some(p) { return .Text { text: p.text(), quote: to_quote(p.context) } }
-        if letter.contact is .Some(p) {
-            return .Text { text: p.text(), quote: to_quote(p.context) }
+        if letter.place is .Some(p) {
+            return .Text { text: p.text(), around: to_around(p.context) }
         }
-        if words_of(inner)? is .Some(text) { return .Text { text, quote: .None } }
+        if letter.contact is .Some(p) {
+            return .Text { text: p.text(), around: to_around(p.context) }
+        }
+        if words_of(inner)? is .Some(text) { return .Text { text, around: Around {} } }
         let .Some(next) = unwrap(letter) else {
             return if is_silent(inner)? { .Nothing } else { .Unknown }
         }

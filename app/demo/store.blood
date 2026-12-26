@@ -162,7 +162,7 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
             s.connect(now_ms)
         }
         .LoadMessages { chat, visit, page } => s.load(now_ms, chat, visit, page)
-        .Send { chat, message } => {
+        .Send { chat, message } | .Forward { chat, message, .. } => {
             let at = s.shelf_for(chat)
             if !s.shelves[at].messages.any({ m => m.id == message.id }) {
                 s.shelves[at].messages.push(message.clone())

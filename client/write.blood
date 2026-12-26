@@ -7,47 +7,65 @@ priv fn write(mut c: Client, chat: wire.Address, message: core.chat.Message) nee
     sql.Db, std.sys.Random
 } fails { sql.Error } {
     let to = store.chat_address(chat)?
+    // It failed before, and is tried again as it was.
+    if store.sent_letter(message.id)? is .Some(letter) {
+        let _ = store.set_delivery(to, message.id, .Waiting)?
+        store.enqueue(store.Parcel { id: message.id.clone(), chat: to, letter })?
+        return send_waiting(mut c)?
+    }
     let quote = find_quote(c, to, message.quote)?
     let plain = message.clone()
     let letter = match message.content {
         .Text { text } => {
             let (words, mentioned) = store.without_names(to, text)?
             plain.content = .Text { text: words.clone() }
-            wire.text_letter(words, quote, mentioned)
+            wire.text_letter(words, wire.Around { quote, mentioned })
         }
         .File { file } => {
             let (caption, mentioned) = store.without_names(to, file.caption)?
             let new = core.chat.File { caption, ..file.clone() }
             plain.content = .File { file: new.clone() }
-            wire.attachment_letter(new_attachment(new, mentioned), quote)
+            wire.attachment_letter(new_attachment(new), wire.Around { quote, mentioned })
         }
         .Deleted | .Unknown => return
     }
+    let has_more = message.quote.is_some() || message.content is .File { .. }
+    post(mut c, to, plain, letter, has_more)?
+}
+
+/// Stores a message of ours as `plain`, and lets `letter` leave. Storage keeps that as well if it
+/// `has_more` to say than the text.
+priv fn post(
+    mut c: Client,
+    to: wire.Address,
+    plain: core.chat.Message,
+    move letter: Vec<u8>,
+    has_more: bool,
+) needs { sql.Db, std.sys.Random } fails { sql.Error } {
     if to.server is .Bot {
         let secret = random_32()
-        store.keep_secret(to, message.id, secret)?
+        store.keep_secret(to, plain.id, secret)?
         letter = wire.letter_with_secret(letter, secret, to)
     }
-    let is_plain = quote.is_none() && message.content is .Text { .. }
-    let more: Vec<u8> = if is_plain { [] } else { letter.clone() }
+    let more: Vec<u8> = if has_more { letter.clone() } else { [] }
     if !store.add_message(to, plain, more)? {
-        let _ = store.set_delivery(to, message.id, .Waiting)?
+        let _ = store.set_delivery(to, plain.id, .Waiting)?
     }
-    store.enqueue(store.Parcel { id: message.id.clone(), chat: to, letter })?
+    store.enqueue(store.Parcel { id: plain.id.clone(), chat: to.clone(), letter })?
     send_waiting(mut c)?
 }
 
+priv fn new_lock(kind: wire.FileKind, size: u64) -> wire.Locked {
+    wire.Locked { kind, size, path: "", key: [0; 32], hash: [0; 32], sealed_hash: [0; 32] }
+}
+
 /// A file that is not on the server yet, so it has no path and no keys.
-priv fn new_attachment(file: core.chat.File, mentioned: Vec<wire.Address>) -> wire.Attachment {
+priv fn new_attachment(file: core.chat.File) -> wire.Attachment {
     wire.Attachment {
-        locked: wire.Locked {
-            kind: file.kind, path: "", key: [0; 32], hash: [0; 32], sealed_hash: [0; 32],
-            size: file.size,
-        },
+        locked: new_lock(file.kind, file.size),
         mime: file.mime.clone(), name: file.name.clone(), caption: file.caption.clone(),
         width: file.width, height: file.height, seconds: file.seconds,
         preview: file.preview.clone(), waveform: file.waveform.clone(),
-        mentioned: mentioned.clone(),
     }
 }
 

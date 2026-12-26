@@ -90,3 +90,27 @@
   1 A3 to 4912340000002@s.whatsapp.net is delivered
 > fetch 2 ada A3
   2 sees changed in 4912340000001@s.whatsapp.net (ada): A3/1797638400/-/[../../.pro:file FileState.Here { path: profile with ../../.pro:file } ]
+> forward 1 bo B1 120363000000000001 F1
+  1 sees changed in 120363000000000001@g.us (Walkers): F1/1797638400/waiting/A1 And hello to you forwarded
+  - F1 to 120363000000000001@g.us: skmsg
+  1 F1 to 120363000000000001@g.us is sent
+  2 gets in 120363000000000001@g.us (Walkers): F1/1797638400/-/A1 And hello to you forwarded
+  - receipt inactive F1 to 94912340000001:1@lid
+  1 F1 to 120363000000000001@g.us is delivered
+> forward 2 120363000000000001 F1 ada F2
+  2 sees changed in 4912340000001@s.whatsapp.net (ada): F2/1797638400/waiting/A1 And hello to you forwarded
+  - F2 to 94912340000001@lid: msg pkmsg pkmsg, since ada trusts
+  2 F2 to 4912340000001@s.whatsapp.net is sent
+  1 gets in 4912340000002@s.whatsapp.net (bo): F2/1797638400/-/A1 And hello to you forwarded
+  - receipt inactive F2 to 94912340000002:1@lid
+  2 F2 to 4912340000001@s.whatsapp.net is delivered
+> forward 1 bo A2 120363000000000001 F3
+  1 sees changed in 120363000000000001@g.us (Walkers): F3/1797638400/waiting/[map.pdf FileState.Here { path: map.pdf } ] forwarded
+  - F3 to 120363000000000001@g.us: skmsg
+  1 F3 to 120363000000000001@g.us is sent
+  2 gets in 120363000000000001@g.us (Walkers): F3/1797638400/-/[map.pdf FileState.Away ] forwarded
+  - receipt inactive F3 to 94912340000001:1@lid
+  1 F3 to 120363000000000001@g.us is delivered
+> fetch 2 120363000000000001 F3
+  2 sees changed in 120363000000000001@g.us (Walkers): F3/1797638400/-/[map.pdf FileState.Here { path: map.pdf with map.pdf } ] forwarded
+> forward 1 bo A1 120363000000000001 F4

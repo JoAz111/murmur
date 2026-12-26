@@ -24,6 +24,8 @@ pub fn update(mut s: State, move msg: Msg) {
         .React { id, emoji } => if chat_of_open(s) is .Some(chat) {
             send(mut s, .React { chat, id, emoji })
         }
+        .Forward { id } => pick_up(mut s, id)
+        .SendForward { id } => pass_on(mut s, id)
         .Delete { id } => if chat_of_open(s) is .Some(chat) { send(mut s, .Delete { chat, id }) }
         .Edit { id } => edit(mut s, id)
         .Fetch { id } => fetch(mut s, id)
@@ -205,16 +207,31 @@ priv fn send_file(mut s: State, id: str, move file: core.chat.File) {
 
 /// Puts a message of ours into the open chat, and asks to send it.
 priv fn put(mut s: State, at: u64, id: str, move content: core.chat.Content) {
+    let chat = s.chats[at].address.clone()
+    let message = show_new(mut s, at, id, content, false)
+    send(mut s, .Send { chat, message })
+    assert s.open.is_some()
+}
+
+/// Puts a message of ours into the open chat. Its place in the list may change with that.
+priv fn show_new(
+    mut s: State,
+    at: u64,
+    id: str,
+    move content: core.chat.Content,
+    is_forwarded: bool,
+) -> core.chat.Message {
     let quote: Option<core.chat.Quote> = if s.open is .Some(c) { c.reply.clone() } else { .None }
     let author: core.chat.Author = .Me { delivery: .Waiting }
-    let message = core.chat.Message { id: id.clone(), author, sent_at: s.now, content, quote }
+    let message = core.chat.Message {
+        id: id.clone(), author, sent_at: s.now, content, quote, is_forwarded,
+    }
     assert message.is_sound()
     assert message.author is .Me { delivery: .Waiting }
     stop_answering(mut s)
     let chat = s.chats[at].address.clone()
     take_message(mut s, chat, message.clone())
-    send(mut s, .Send { chat, message })
-    assert s.open.is_some()
+    message
 }
 
 priv fn stop_answering(mut s: State) {

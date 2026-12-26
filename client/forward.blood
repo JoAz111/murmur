@@ -1,0 +1,36 @@
+/// Passes a message on to another chat. After `prepare_for_forward` in
+/// `wacore/src/proto_helpers.rs` in whatsapp-rust v0.9.0.
+namespace client
+
+/// WhatsApp keeps a file for about a month. An older one leaves again as a new one, if it is here.
+priv const FILE_SECONDS_MAX: u64 = 14 * 86_400
+
+/// `message` is the new one. What it says comes from the old one in `chat`, as storage has it.
+priv fn forward(
+    mut c: Client,
+    from: wire.Address,
+    id: str,
+    chat: wire.Address,
+    message: core.chat.Message,
+) needs { sql.Db, std.sys.Random } fails { sql.Error } {
+    let (source, to) = (store.chat_address(from)?, store.chat_address(chat)?)
+    let .Some(old) = store.message_of(source, id)? else { return }
+    let plain = core.chat.Message { quote: .None, ..message.clone() }
+    let letter = match store.said_of(source, id)? {
+        .Text { text, around } => {
+            plain.content = .Text { text: text.clone() }
+            wire.text_letter(text, around.passed_on())
+        }
+        .File { file, around } => {
+            plain.content = old.content.clone()
+            let is_old = c.now > old.sent_at + FILE_SECONDS_MAX
+            let is_here = old.content is .File { file: shown } && shown.state is .Here { .. }
+            let new = file.clone()
+            if is_old && is_here { new.locked = new_lock(file.locked.kind, file.locked.size) }
+            wire.attachment_letter(new, around.passed_on())
+        }
+        _ => return
+    }
+    post(mut c, to, plain, letter, true)?
+    tell_message(mut c, to, message.id, false)?
+}

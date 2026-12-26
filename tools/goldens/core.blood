@@ -45,6 +45,8 @@ priv fn play_line(mut s: core.state.State, line: str) -> bool {
         "behind" => core.state.update(mut s, .Focus { is_focused: false })
         "draft" => core.state.update(mut s, .Draft { text: rest })
         "send" => core.state.update(mut s, .Send { id: rest })
+        "forward" => core.state.update(mut s, .Forward { id: .Some(rest) })
+        "pass" => core.state.update(mut s, .SendForward { id: rest })
         "retry" => core.state.update(mut s, .Retry { id: rest })
         "pin" => core.state.update(mut s, .Toggle { chat: person(rest), switch: .Pin })
         "mute" => core.state.update(mut s, .Toggle { chat: person(rest), switch: .Mute })
@@ -154,6 +156,7 @@ priv fn show_message(m: core.chat.Message) -> str {
     let out = "${m.id}/$at/$from/$what"
     if m.quote is .Some(q) { out.push(" answers ${q.id} of ${q.author}: ${q.text}") }
     if m.is_edited { out.push(" edited") }
+    if m.is_forwarded { out.push(" forwarded") }
     for r in m.reactions { out.push(" $r") }
     if !m.our_reaction.is_empty() { out.push(" ours ${m.our_reaction}") }
     out
@@ -172,6 +175,9 @@ priv fn show_effect(effect: core.state.Effect) -> str {
             "for messages of ${chat.user}, visit $visit, $which"
         }
         .Send { chat, message } => "to send ${chat.user} ${show_message(message)}"
+        .Forward { id, chat, message, .. } => {
+            "to pass $id on to ${chat.user} as ${show_message(message)}"
+        }
         .Edit { chat, id, text } => "to change $id for ${chat.user} to $text"
         .Delete { chat, id } => "to delete $id for ${chat.user}"
         .React { chat, id, emoji } => "to react to $id for ${chat.user} with $emoji"

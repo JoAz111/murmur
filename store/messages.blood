@@ -21,7 +21,8 @@ priv struct MessageRow {
     kind: u8
     text: str
     delivery: u8
-    /// What WhatsApp says about it, when there is more than the text: a file, or a quote.
+    /// What WhatsApp says about it, when there is more than the text: a file, a quote, or that
+    /// somebody passed it on.
     letter: Vec<u8>
     path: Option<str>
     is_edited: bool
@@ -42,9 +43,9 @@ priv fn to_message(move row: MessageRow) -> core.chat.Message needs { sql.Db } f
     let said = if row.letter.is_empty() { wire.Said.Nothing } else {
         (try wire.read_said(row.letter)).ok() ?? wire.Said.Nothing
     }
-    let quoted: Option<wire.Quote> = match said {
-        .Text { quote, .. } | .File { quote, .. } => quote.clone()
-        _ => .None
+    let around = match said {
+        .Text { around, .. } | .File { around, .. } => around.clone()
+        _ => wire.Around {}
     }
     let content: core.chat.Content = match row.kind {
         KIND_TEXT => .Text { text: with_names(row.text)? }
@@ -64,7 +65,8 @@ priv fn to_message(move row: MessageRow) -> core.chat.Message needs { sql.Db } f
     let reactions: Vec<str> = if row.reactions is .Some(all) { all.split(" ") } else { [] }
     core.chat.Message {
         id: row.id, author, sent_at: to_second(row.sent_at), content, reactions,
-        quote: if quoted is .Some(q) { .Some(to_quote(q)?) } else { .None },
+        quote: if around.quote is .Some(q) { .Some(to_quote(q)?) } else { .None },
+        is_forwarded: around.forwards_count.is_some(),
         is_edited: row.is_edited, our_reaction: row.our_reaction ?? "",
     }
 }
@@ -199,15 +201,32 @@ pub fn set_path(chat: wire.Address, id: str, path: str) needs { sql.Db } fails {
         AND kind = $KIND_FILE".exec()?
 }
 
-/// The file that came with a message, as WhatsApp describes it.
+/// The text or the file of a message, as WhatsApp describes it.
+pub fn said_of(chat: wire.Address, id: str) -> wire.Said needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    let found = sql"SELECT kind, text, letter FROM messages WHERE chat = $address AND id = $id"
+        .query_opt<SaidRow>()?
+    let .Some(row) = found else { return .Nothing }
+    match row.kind {
+        KIND_TEXT => {
+            // The text may have changed since, so what WhatsApp said only counts for the rest.
+            let said = (try wire.read_said(row.letter)).ok() ?? wire.Said.Nothing
+            let around = if said is .Text { around, .. } { around.clone() } else { wire.Around {} }
+            .Text { text: row.text.clone(), around }
+        }
+        KIND_FILE => (try wire.read_said(row.letter)).ok() ?? wire.Said.Unknown
+        _ => .Nothing
+    }
+}
+
+@derive(sql.Row)
+priv struct SaidRow { kind: u8, text: str, letter: Vec<u8> }
+
+/// The file that came with a message.
 pub fn attachment_of(chat: wire.Address, id: str) -> Option<wire.Attachment> needs {
     sql.Db
 } fails { sql.Error } {
-    let address = chat.text()
-    let letter = sql"SELECT letter FROM messages WHERE chat = $address AND id = $id
-        AND kind = $KIND_FILE".scalar_opt<Vec<u8>>()? ?? return .None
-    let .Ok(.File { file, .. }) = try wire.read_said(letter) else { return .None }
-    .Some(file.clone())
+    if said_of(chat, id)? is .File { file, .. } { .Some(file.clone()) } else { .None }
 }
 
 /// Somebody reacted to a message, or we did if `who` is missing. Returns whether there is one.

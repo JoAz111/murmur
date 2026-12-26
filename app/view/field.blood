@@ -74,7 +74,8 @@ priv fn field_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
                     text_part(mut v, desk)
                 }
             }
-            let is_empty = w.doc.text().trim().is_empty() && desk.tray.is_empty()
+            let is_empty = w.doc.text().trim().is_empty() && desk.tray.is_empty() &&
+                desk.state.passing.is_none()
             send_button(mut v, look, is_empty)
         }
     }

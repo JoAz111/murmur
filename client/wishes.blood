@@ -11,6 +11,7 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
             tell(mut c, .Messages { visit, messages, has_older })
         }
         .Send { chat, message } => write(mut c, chat, message)?
+        .Forward { from, id, chat, message } => forward(mut c, from, id, chat, message)?
         .MarkRead { chat, until } => tell_read(mut c, chat, until)?
         .Store { chat } => {
             store.save_chat(chat, c.now)?

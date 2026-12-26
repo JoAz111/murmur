@@ -237,6 +237,16 @@ priv fn act_on_shelf(mut w: World, wires: Wires, at: u64, words: Vec<str>) -> bo
             let chat = chat_named(w.server, words[2])
             hand(mut w, wires, at, .Asked { effect: .FindMembers { chat } })
         }
+        "forward" => {
+            // From one chat, a message, to another chat, with a new id.
+            let (from, chat) = (chat_named(w.server, words[2]), chat_named(w.server, words[4]))
+            let message = core.chat.Message {
+                id: words[5].clone(), author: .Me { delivery: .Waiting },
+                sent_at: core.chat.Second(w.now), content: .Text { text: "" }, is_forwarded: true,
+            }
+            let effect: core.state.Effect = .Forward { from, id: words[3].clone(), chat, message }
+            hand(mut w, wires, at, .Asked { effect })
+        }
         "race" => w.server.is_racing = true
         "boast" => w.server.is_boasting = true
         "mark" => {

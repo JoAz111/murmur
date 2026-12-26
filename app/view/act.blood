@@ -150,6 +150,11 @@ priv fn Desk.tell(mut desk: Desk, move msg: core.state.Msg) {
         .Open { .. } | .OpenAt { .. } | .Begin { .. } | .Step { .. } => {
             desk.focus = .Some(field_id())
         }
+        // The next step is to find the chat for it.
+        .Forward { id } => {
+            desk.focus = .Some(if id.is_some() { search_id() } else { field_id() })
+            if id.is_some() { desk.uncover_list() }
+        }
         .Reply { .. } | .Edit { .. } | .React { .. } | .Delete { .. } => {
             desk.focus = .Some(field_id())
         }
@@ -201,6 +206,13 @@ priv fn Desk.send(mut desk: Desk) needs { std.sys.Random } {
             continue
         }
         core.state.update(mut desk.state, .SendFile { id, file })
+    }
+    if desk.state.passing.is_some() {
+        let .Some(id) = new_id() else {
+            desk.writing.notice = NO_RANDOMNESS
+            return
+        }
+        core.state.update(mut desk.state, .SendForward { id })
     }
     desk.talk.show_end()
     let .Some(c) = desk.state.open else { return }

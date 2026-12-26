@@ -19,3 +19,13 @@ delivery 2 M3 read
 messages 1 all X/1/-/wrong
 failed 2
 open 1
+open 2
+messages 4 all M1/1000/read/hello
+forward M1
+open 1
+draft And this
+pass F1
+send F2
+pass F3
+forward M9
+pass F4

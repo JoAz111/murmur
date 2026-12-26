@@ -85,3 +85,19 @@ priv fn tail_part(mut v: ui.View<Msg>, color: app.look.Ink, is_mine: bool) {
 priv fn tail_point(x: f32, y: f32, is_mine: bool) -> ui.canvas.Pt {
     ui.canvas.Pt { x: if is_mine { x } else { 2.0 * app.look.TAIL - x }, y }
 }
+
+priv const FORWARDED: str = "Forwarded"
+
+/// Stands above what somebody passed on and did not write.
+priv fn forwarded_part(mut v: ui.View<Msg>, look: app.look.Palette, is_mine: bool) {
+    let color = if is_mine { look.meta_mine } else { look.text_muted }
+    v.row("passed", ui.Box {
+        w: .Hug, h: .Fixed(app.look.META_HEIGHT + 2.0), align: .Center, gap: 4.0,
+        pad: ui.Insets.xy(app.look.BUBBLE_PAD_X, 0.0),
+    }) { mut v =>
+        let (side, size) = (app.look.SMALL_SYMBOL_SIDE, app.look.SMALL_SYMBOL_SIZE)
+        symbol(mut v, "arrow", "arrowshape.turn.up.right", side, size, color)
+        let style = ink(mut v, app.look.META, color)
+        v.text("label", FORWARDED, style)
+    }
+}

@@ -36,12 +36,14 @@ look
         arrow.down
         0:42
         +1
-        All of the | weekend | 11:40 | checkmark | checkmark
-        Where do I have to go? | 11:40 | ellipsis
         👍 | ❤️ | 😂 | 😮 | 😢 | 🙏
-        Sent you the address | 11:48 | checkmark | checkmark
         Reply
-        plus | Message | Copy | paperplane.fill
+        Forward…
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Copy
+        Where do I have to go? | 11:40 | ellipsis
+        Sent you the address | 11:48 | checkmark | checkmark
+        plus | Message | paperplane.fill
 picture answer-menu
 click Reply
 wait 100

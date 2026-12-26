@@ -47,6 +47,10 @@ pub enum Msg {
     /// The next message answers this one, or none any more.
     Reply { id: Option<str> }
     React { id: str, emoji: str }
+    /// Takes a message of the open chat along, to pass it on, or none any more.
+    Forward { id: Option<str> }
+    /// Passes it on to the chat that is open now.
+    SendForward { id: str }
     Delete { id: str }
     /// The draft becomes the text of a message of ours, and sending it changes that.
     Edit { id: str }
@@ -96,6 +100,8 @@ pub enum Effect {
     LoadMessages { chat: wire.Address, visit: u64, page: Page }
     /// Stores the message, sends it, and tells how far it comes.
     Send { chat: wire.Address, message: core.chat.Message }
+    /// Passes on what the message `id` of the chat `from` says, as the new `message`.
+    Forward { from: wire.Address, id: str, chat: wire.Address, message: core.chat.Message }
     /// Changes the text of a message of ours, for everybody.
     Edit { chat: wire.Address, id: str, text: str }
     /// Takes a message of ours back, for everybody.
@@ -264,6 +270,8 @@ pub struct State {
     /// Of those that were in sight.
     pub faces: Vec<Face> = []
     pub search: Option<Search> = .None
+    /// What is passed on with the next message, and the chat that it is from.
+    pub passing: Option<Hit> = .None
     /// The open chat, if it was only just begun.
     pub begun: Option<wire.Address> = .None
     pub shows_archived: bool = false

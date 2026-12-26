@@ -70,6 +70,8 @@ pub struct Message {
     pub content: Content
     pub quote: Option<Quote> = .None
     pub is_edited: bool = false
+    /// Whether somebody passed it on, and did not write it.
+    pub is_forwarded: bool = false
     /// The emojis of everybody, one for each.
     pub reactions: Vec<str> = []
     /// The one among them that is ours, or empty.

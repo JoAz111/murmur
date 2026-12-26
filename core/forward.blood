@@ -1,0 +1,28 @@
+/// Passing a message on: it is picked up in one chat, and goes to the next one that is opened, or
+/// to the same one.
+namespace core.state
+
+priv fn pick_up(mut s: State, id: Option<str>) {
+    s.passing = .None
+    let .Some(which) = id else { return }
+    assert !which.is_empty()
+    let .Some(c) = s.open else { return }
+    let .Some(message) = c.messages.find({ m => m.id == which }) else { return }
+    if !(message.content is .Text { .. } | .File { .. }) { return }
+    s.passing = .Some(Hit { chat: c.chat.clone(), message: message.clone() })
+    assert s.passing.is_some()
+}
+
+/// `id` is that of the new message.
+priv fn pass_on(mut s: State, id: str) {
+    let .Some(at) = place_of_open(s) else { return }
+    let .Some(old) = Option.take(mut s.passing) else { return }
+    assert !id.is_empty()
+    assert old.message.id != id
+    // The search was for this chat.
+    s.search = .None
+    let chat = s.chats[at].address.clone()
+    let message = show_new(mut s, at, id, old.message.content.clone(), true)
+    send(mut s, .Forward { from: old.chat.clone(), id: old.message.id.clone(), chat, message })
+    assert s.passing.is_none()
+}
