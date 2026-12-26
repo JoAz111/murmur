@@ -1,0 +1,6 @@
+/// How WhatsApp talks: bytes in, messages out, and back. Pure: no network, no files, no clock.
+Package {
+    name: "wire"
+    version: "0.0.1"
+    caps: []
+}

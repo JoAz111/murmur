@@ -1,0 +1,3 @@
+notes/utils/secret.pem
+See /Users/someone/file and someone@gmail.com. Hush now.
+token = 0123456789abcdef0123456789abcdef

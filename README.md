@@ -8,7 +8,7 @@ that the heart makes.
 
 **The bet:** messages, voice and video calls in under 30,000 lines of code. The check counts them.
 
-**Status:** a name, an icon and a plan. There is no app yet. See
+**Status:** the groundwork, and the first piece of the protocol. There is no app yet. See
 [the architecture](docs/architecture.md).
 
 ## Before you use it
@@ -21,8 +21,8 @@ that the heart makes.
 [Install Blood](https://github.com/anomalyco/blood#get-started), then:
 
 ```sh
-git config core.hooksPath .githooks
-blood run check.main
+git config core.hooksPath .githooks   # once per clone
+blood run check.main                  # our rules, the budget and the known answers
 ```
 
 The rules are in [AGENTS.md](AGENTS.md), for people too.

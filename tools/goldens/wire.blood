@@ -1,0 +1,47 @@
+/// Writes down what goes over the connection. Samples hold one piece a line, in hexadecimal.
+namespace goldens
+
+/// More than this is shown by its start and its size.
+priv const SHOWN_BYTES_MAX: u64 = 32
+
+/// Each line of the sample arrives as one chunk.
+priv fn describe_received(text: str) -> str fails { std.Malformed } {
+    let inbox = wire.Inbox.new()
+    let out = ""
+    for line in text.lines() {
+        out.push("< $line\n")
+        for payload in inbox.receive(bytes_of(line)?) { out.push("  ${show_bytes(payload)}\n") }
+        out.push("  ${inbox.waiting_count()} waiting\n")
+    }
+    out
+}
+
+/// Each line of the sample is a payload to send.
+priv fn describe_sent(text: str) -> str fails { std.Malformed } {
+    let out = ""
+    for line in text.lines() {
+        let payload = bytes_of(line)?
+        let answer = try { show_bytes(wire.to_frame(payload)?) } catch {
+            wire.TooLong { bytes_count } => "too long: $bytes_count bytes"
+        }
+        out.push("> \"$line\"\n  $answer\n")
+    }
+    out
+}
+
+/// `0aff`, or `zeros 300` for a long one. Anything else stops the run, as it is a mistake
+/// in the sample.
+priv fn bytes_of(line: str) -> Vec<u8> fails { std.Malformed } {
+    if line.starts_with("zeros ") {
+        let count = std.num.parse_u64(line[6..line.len()].clone()) ?? 0
+        assert count > 0
+        return Vec.filled(count, 0u8)
+    }
+    std.enc.hex_decode_vec(line)?
+}
+
+priv fn show_bytes(bytes: [u8]) -> str {
+    if bytes.len == 0 { return "(empty)" }
+    if bytes.len <= SHOWN_BYTES_MAX { return std.enc.hex_str(bytes) }
+    "${std.enc.hex_str(bytes[0..8])}.. ${bytes.len} bytes"
+}

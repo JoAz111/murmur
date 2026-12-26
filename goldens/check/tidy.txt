@@ -1,0 +1,13 @@
+core/tidy.blood
+/// Counts.
+namespace core
+
+/// Doubles `n`.
+pub fn double(n: u64) -> u64 {
+    assert n < 100
+    let twice = n * 2
+    assert twice >= n
+    twice
+}
+
+priv fn is_even(n: u64) -> bool { n % 2 == 0 }

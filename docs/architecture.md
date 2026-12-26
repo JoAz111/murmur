@@ -1,6 +1,6 @@
 # Architecture
 
-Draft 1, 26 December 2026. Nothing here is built yet, apart from the check and the icon.
+Draft 2, 26 December 2026. So far there is the check, the goldens, and the first file of `wire`.
 
 ## Goals
 
@@ -14,7 +14,7 @@ number. Murmur links to an account that a phone already has.
 
 ## The budget
 
-Tests, tools, comments and empty lines are free. Generated code is not.
+Tools, known answers, comments and empty lines are free. Generated code is not.
 These are guesses, to be replaced by counts. If one part needs more, another has to give.
 
 | Package | Does | Lines |
@@ -33,6 +33,38 @@ whatsapp-rust, before anything is left out.
 
 As in Lubdub and Atrium: the state asks with an `Effect` and hears back with `News`. `core`, `wire`,
 `crypt` and `call` never touch the network, the disk or the clock, so recorded data can test them.
+
+Where things go. Only what is marked with a star exists; the rest appears with its first code.
+
+```
+app/              opens the window, joins everything together
+  view/           what is drawn: chat list, conversation, search, settings, call
+  outside/        network, storage and media files, and the invented WhatsApp for demos
+  platform/       the Mac's own parts: microphone, camera, video, notifications, keychain
+core/
+  state/          the state, its Effects and its News
+call/             signals, relay, sound, video
+  voice/          the voice codec
+wire/ *           frames *, handshake, nodes, pairing
+  proto/          the Protobuf messages we use
+crypt/            sessions, groups, signatures, media, settings
+goldens/ *        samples and their known answers, a folder for each package
+tools/
+  check/ *        our rules and the budget
+  goldens/ *      compares the samples
+  scenarios/      drives the real window off screen
+docs/ *           this file
+```
+
+What may use what. `package.blood` holds everyone to it.
+
+| Package | Uses |
+|---|---|
+| `crypt` | nothing of ours |
+| `wire` | `crypt` |
+| `call` | `wire`, `crypt` |
+| `core` | `wire`, `crypt`, `call` |
+| `app` | all of them, and the system |
 
 ## Where the knowledge comes from
 

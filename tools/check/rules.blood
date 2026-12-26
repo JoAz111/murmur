@@ -7,7 +7,7 @@ pub const FILE_LINES_MAX: u64 = 400
 pub const FILE_BYTES_MAX: u64 = 1 << 20
 /// TigerStyle asks for two assertions for each function, on average.
 pub const ASSERTS_PER_FUNCTION_MIN: u64 = 2
-/// The whole client. Not counted: tests, tools, comments and empty lines.
+/// The whole client. Not counted: tools, known answers, comments and empty lines.
 pub const CODE_LINES_MAX: u64 = 30_000
 
 /// The packages that decide. They ask for what they need from outside, and never reach for it.
@@ -186,7 +186,7 @@ priv fn inspect_blood(mut found: Vec<Finding>, path: str, text: str) {
             report(mut found, .SystemCode, path, at)
         }
         if starts_function(line) { opened = if line.trim_end().ends_with("}") { 0 } else { at } }
-        if line.starts_with("}") && opened > 0 {
+        if ends_function(line) && opened > 0 {
             let count = at - opened + 1
             if count > FUNCTION_LINES_MAX { report(mut found, .LongFunction, path, opened) }
             opened = 0
@@ -262,6 +262,11 @@ priv fn character_count(line: str) -> u64 {
 priv fn starts_function(line: str) -> bool {
     line.starts_with("pub fn ") || line.starts_with("priv fn ") || line.starts_with("fn ")
         || line.starts_with("test ")
+}
+
+/// `} {` only ends a promise, `ensures { .. }`, and the function itself comes after it.
+pub fn ends_function(line: str) -> bool {
+    line.starts_with("}") && !line.trim_end().ends_with("{")
 }
 
 priv fn starts_loop(line: str) -> bool {

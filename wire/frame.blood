@@ -1,0 +1,65 @@
+/// Cuts the bytes of a connection into frames. A frame is three bytes of length, highest first,
+/// and then the payload. Ported from `wacore/noise/src/framing.rs` in whatsapp-rust v0.9.0.
+namespace wire
+
+pub const LENGTH_BYTES: u64 = 3
+/// The most that three bytes can count. So nothing that arrives can claim to be longer.
+pub const PAYLOAD_BYTES_MAX: u64 = (1 << 24) - 1
+
+/// A payload that does not fit in one frame.
+@derive(Copy, Eq, Show)
+pub struct TooLong { pub bytes_count: u64 }
+
+/// `payload` as a frame, ready to send.
+pub fn to_frame(payload: [u8]) -> Vec<u8> fails { TooLong } ensures {
+    r => r.len() == LENGTH_BYTES + payload.len
+} {
+    if payload.len > PAYLOAD_BYTES_MAX { fail TooLong { bytes_count: payload.len } }
+    let frame = Vec.with_capacity<u8>(LENGTH_BYTES + payload.len)
+    frame.push_u24_be(payload.len.to_u32())
+    assert frame.len() == LENGTH_BYTES
+    frame.push_bytes(payload)
+    frame
+}
+
+/// Gathers what arrives until a frame is whole. The network cuts wherever it likes.
+pub struct Inbox { priv waiting: Vec<u8> }
+
+pub fn Inbox.new() -> Inbox ensures { r => r.waiting.is_empty() } { Inbox { waiting: [] } }
+
+/// Whether `waiting` is less than one frame. If not, a message was forgotten.
+priv fn is_partial(waiting: Vec<u8>) -> bool {
+    if waiting.len() < LENGTH_BYTES { return true }
+    waiting.len() < LENGTH_BYTES + std.bytes.load_u24_be(waiting, 0).to_u64()
+}
+
+/// Takes in `chunk`, and gives the payloads that are whole now, in order. Memory grows only with
+/// what has really arrived, never with the length that a frame claims.
+pub fn Inbox.receive(mut inbox: Inbox, chunk: [u8]) -> Vec<Vec<u8>> {
+    assert is_partial(inbox.waiting)
+    inbox.waiting.push_bytes(chunk)
+    let payloads: Vec<Vec<u8>> = []
+    let count = inbox.waiting.len()
+    let at: u64 = 0
+    // Ends: each round moves past a whole frame, or stops.
+    while count - at >= LENGTH_BYTES {
+        let from = at + LENGTH_BYTES
+        let to = from + std.bytes.load_u24_be(inbox.waiting, at).to_u64()
+        if to > count { break }
+        payloads.push(inbox.waiting.slice(from, to))
+        at = to
+    }
+    assert at <= count
+    // Copying what is left would be wasted while a long frame is still arriving.
+    if at > 0 { inbox.waiting = inbox.waiting.slice(at, count) }
+    assert inbox.waiting.len() == count - at
+    assert is_partial(inbox.waiting)
+    payloads
+}
+
+/// How many bytes wait for the rest of their frame.
+pub fn Inbox.waiting_count(inbox: Inbox) -> u64 ensures {
+    r => r <= LENGTH_BYTES + PAYLOAD_BYTES_MAX
+} {
+    inbox.waiting.len()
+}

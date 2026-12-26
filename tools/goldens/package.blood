@@ -1,0 +1,11 @@
+/// Compares what the client and the check answer with what they are known to answer.
+Package {
+    name: "goldens"
+    version: "0.0.1"
+    entry: "goldens.main"
+    caps: [.Fs, .Stdio, .Env, .Process]
+    deps: [
+        Dep { name: "check", caps: [.Fs, .Stdio, .Env, .Process] }
+        Dep { name: "wire", caps: [] }
+    ]
+}
