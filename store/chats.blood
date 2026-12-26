@@ -1,6 +1,9 @@
 /// The chats, and what is read in them.
 namespace store
 
+/// Until when a chat is muted that will never speak up again.
+pub const MUTED_ALWAYS: u64 = core.chat.SECOND_MAX
+
 @derive(sql.Row)
 priv struct ChatRow {
     address: str
@@ -14,11 +17,14 @@ priv struct ChatRow {
     draft: str
 }
 
-/// All chats, the ones in use first.
-pub fn load_chats() -> Vec<core.chat.Chat> needs { sql.Db } fails { sql.Error } {
+/// All chats, the ones in use first. Nobody wants to see people without a word from them, whom the
+/// phone names as well.
+pub fn load_chats(now: u64) -> Vec<core.chat.Chat> needs { sql.Db } fails { sql.Error } {
     let count = core.chat.CHATS_COUNT_MAX
     let rows = sql"SELECT address, name, last_id, unread_count, is_marked_unread, is_pinned,
-        is_muted, is_archived, draft FROM chats ORDER BY last_at DESC LIMIT $count"
+        muted_until > $now AS is_muted, is_archived, draft FROM chats
+        WHERE last_id IS NOT NULL OR draft <> '' OR address LIKE '%@g.us'
+        ORDER BY last_at DESC LIMIT $count"
         .query_as<ChatRow>()?
     let chats: Vec<core.chat.Chat> = []
     for row in move rows {
@@ -41,11 +47,13 @@ pub fn load_chats() -> Vec<core.chat.Chat> needs { sql.Db } fails { sql.Error } 
 }
 
 /// Stores what the person at the window changes. The rest comes from WhatsApp.
-pub fn save_chat(chat: core.chat.Chat) needs { sql.Db } fails { sql.Error } {
+pub fn save_chat(chat: core.chat.Chat, now: u64) needs { sql.Db } fails { sql.Error } {
     let address = chat.address.text()
     let _ = sql"INSERT OR IGNORE INTO chats(address) VALUES($address)".exec()?
     let _ = sql"UPDATE chats SET is_marked_unread = ${chat.is_marked_unread},
-        is_pinned = ${chat.is_pinned}, is_muted = ${chat.is_muted},
+        is_pinned = ${chat.is_pinned}, muted_until = CASE
+            WHEN (muted_until > $now) = ${chat.is_muted} THEN muted_until
+            WHEN ${chat.is_muted} THEN $MUTED_ALWAYS ELSE 0 END,
         is_archived = ${chat.is_archived}, draft = ${chat.draft} WHERE address = $address".exec()?
 }
 

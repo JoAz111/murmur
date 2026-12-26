@@ -1,0 +1,20 @@
+account ada 4912340000001
+account bo 4912340000002
+account cy 4912340000003
+group 700 hidden Rowing ada bo cy
+link 1 ada
+past 1 first inside
+open 1 bo
+open 1 700
+read 1 bo P4
+past 1 second away
+wait 1
+open 1 bo
+past 1 names inside
+past 1 broken inside
+past 1 first lost
+wait 1
+past 1 names away
+wait 1
+wait 300
+chats 1

@@ -1,0 +1,162 @@
+/// What was said before we were linked. Our phone sends it in pieces: small ones inside a message,
+/// the others by way of a media server. After `src/history_sync.rs` in whatsapp-rust v0.9.0.
+namespace client
+
+priv const PIECE_WAIT_SECONDS: u64 = 60
+/// Later than any date in seconds, and earlier than any in milliseconds.
+priv const SECONDS_MAX: u64 = 100_000_000_000
+
+priv fn take_history_notice(mut c: Client, id: str, notice: wire.HistoryNotice) needs {
+    sql.Db
+} fails { sql.Error } {
+    if notice.piece is .Some(piece) { return take_piece(mut c, id, piece)? }
+    // The phone also tells when there is nothing to get.
+    if notice.file().is_none() { return confirm_piece(mut c, id) }
+    store.add_piece(id, notice)?
+    c.piece_at = .Some(c.now)
+}
+
+/// Gets the next piece. One at a time, since each can be large.
+priv fn fetch_piece(mut c: Client) needs { sql.Db } fails { sql.Error } {
+    let .Some(at) = c.piece_at else { return }
+    let is_busy = c.transfers.view_of().any { t => t.what is .History }
+    if is_busy || !c.is_online || c.now < at { return }
+    c.piece_at = .None
+    let .Some(id) = store.next_piece()? else { return }
+    c.transfers.push(Transfer { chat: whatsapp(), id, what: .History })
+    order_transfers(mut c)?
+}
+
+priv fn take_fetched_piece(mut c: Client, transfer: Transfer, piece: [u8]) needs { sql.Db } fails {
+    sql.Error
+} {
+    assert transfer.what is .History
+    forget_transfer(mut c, transfer)
+    store.remove_piece(transfer.id)?
+    c.piece_at = .Some(c.now)
+    take_piece(mut c, transfer.id, piece)?
+}
+
+/// Stores a piece. One that cannot be read will not get better, so the phone hears the same.
+priv fn take_piece(mut c: Client, id: str, piece: [u8]) needs { sql.Db } fails { sql.Error } {
+    confirm_piece(mut c, id)
+    let .Ok(history) = try wire.read_history(piece) else { return }
+    // First who is who, so that nothing has to move afterwards.
+    for pair in history.pairs { learn_texts(pair.phone, pair.hidden)? }
+    for bytes in history.chats {
+        if (try wire.read_past_chat(bytes)) is .Ok(past) { take_past_chat(mut c, past)? }
+    }
+    for person in history.names {
+        let .Some(who) = wire.parse_address(person.person.clone() ?? "") else { continue }
+        let name = person.name.clone() ?? ""
+        if name.is_empty() || name == wire.NO_NAME { continue }
+        if !is_us(c, who) { store.learn_name(who, name, false)? } else {
+            store.keep(OUR_NAME, std.bytes.of_str(name))?
+            show_presence(mut c)?
+        }
+    }
+    tell(mut c, .Chats { chats: store.load_chats(c.now)? })
+}
+
+priv fn confirm_piece(mut c: Client, id: str) {
+    let .Some(account) = c.account else { return }
+    send(mut c, wire.parent_node("receipt", [
+        wire.text_attribute("id", id), wire.text_attribute("type", "hist_sync"),
+        wire.address_attribute("to", account.address.account()),
+    ], []))
+}
+
+priv fn learn_texts(one: Option<str>, other: Option<str>) needs { sql.Db } fails { sql.Error } {
+    let .Some(a) = wire.parse_address(one.clone() ?? "") else { return }
+    let .Some(b) = wire.parse_address(other.clone() ?? "") else { return }
+    store.learn_pair(a, b)?
+}
+
+priv fn take_past_chat(mut c: Client, past: wire.PastChat) needs { sql.Db } fails { sql.Error } {
+    let .Some(named) = wire.parse_address(past.chat.clone() ?? "") else { return }
+    let account = named.account()
+    if !(account.server is .Phone | .Hidden | .Group) || account.user.is_empty() { return }
+    learn_texts(past.chat, past.phone)?
+    learn_texts(past.chat, past.hidden)?
+    let chat = store.chat_address(account)?
+    let is_group = chat.server is .Group
+    if past.name is .Some(name) && !name.is_empty() {
+        // For a person, this is what our own address book calls them.
+        if is_group { store.set_group_name(chat, name)? } else {
+            store.learn_name(chat, name, true)?
+        }
+    }
+    let changes: Vec<(Envelope, wire.Said)> = []
+    for item in past.letters {
+        let .Some(letter) = item.letter else { continue }
+        take_past_letter(mut c, chat, letter, mut changes)?
+    }
+    // Now everything is there that they are about.
+    for (envelope, said) in move changes { let _ = apply(mut c, envelope, said)? }
+    let until = past.muted_until ?? 0
+    store.set_standing(chat, store.Standing {
+        unread_count: (past.unread_count ?? 0).to_u64(),
+        is_marked_unread: past.is_marked_unread ?? false, is_archived: past.is_archived ?? false,
+        is_pinned: (past.pinned_at ?? 0) > 0,
+        muted_until: if until > SECONDS_MAX { until / 1_000 } else { until },
+    })?
+}
+
+/// Stores one message. What is only about others goes to `changes`.
+priv fn take_past_letter(
+    mut c: Client,
+    chat: wire.Address,
+    past: wire.PastLetter,
+    mut changes: Vec<(Envelope, wire.Said)>,
+) needs { sql.Db } fails { sql.Error } {
+    let .Some(which) = past.which else { return }
+    let author = if past.author.is_some() { past.author.clone() } else { which.author.clone() }
+    let id = which.id.clone() ?? ""
+    let .Some(envelope) = past_envelope(chat, id, which.is_ours, author, past) else { return }
+    if past.author_name is .Some(name) && !envelope.is_ours && name != wire.NO_NAME {
+        store.learn_name(envelope.sender, name, false)?
+    }
+    let .Some(bytes) = past.letter else {
+        // Without words, somebody joined or the like. Only a message that is gone left a trace.
+        if past.stub != .Some(wire.STUB_DELETED) { return }
+        let _ = apply(mut c, envelope, .Unknown)?
+        return changes.push((envelope, .Deleted { id, author: .None }))
+    }
+    let said = (try wire.read_said(bytes)).ok() ?? wire.Said.Unknown
+    for r in past.reactions {
+        let by = if r.about is .Some(about) { (about.is_ours, about.author.clone()) } else {
+            continue
+        }
+        let .Some(from) = past_envelope(chat, id, by.0, by.1, past) else { continue }
+        changes.push((from, .Reacted { id: id.clone(), emoji: r.text.clone() ?? "" }))
+    }
+    if said is .Edited { .. } | .Deleted { .. } | .Reacted { .. } {
+        changes.push((envelope, said))
+    } else { let _ = apply(mut c, envelope, said)? }
+}
+
+/// In a group, nobody can tell who wrote something without an author.
+priv fn past_envelope(
+    chat: wire.Address,
+    id: str,
+    is_ours: Option<bool>,
+    author: Option<str>,
+    past: wire.PastLetter,
+) -> Option<Envelope> {
+    let is_group = chat.server is .Group
+    let is_mine = is_ours ?? false
+    if id.is_empty() { return .None }
+    let sender = if is_group && !is_mine { wire.parse_address(author.clone() ?? "")?.account() }
+        else { chat.clone() }
+    .Some(Envelope {
+        id: id.clone(), chat: chat.clone(), sender, is_ours: is_mine, is_group, is_peer: false,
+        recipient: .None, sent_at: past.sent_at ?? 0,
+        delivery: match past.delivery ?? wire.PastDelivery.Sent {
+            .Failed => .Failed
+            // The phone still tries.
+            .Waiting | .Sent => .Sent
+            .Delivered => .Delivered
+            .Read | .Played => .Read
+        },
+    })
+}

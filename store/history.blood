@@ -1,0 +1,55 @@
+/// The history from before we were linked: which pieces are still to come, and what the phone says
+/// about its chats.
+namespace store
+
+/// A piece that cannot be had after so many tries is lost.
+priv const PIECE_TRIES_COUNT_MAX: u64 = 5
+
+/// Remembers a piece that waits on a media server. WhatsApp tells us about each only once.
+pub fn add_piece(id: str, notice: wire.HistoryNotice) needs { sql.Db } fails { sql.Error } {
+    let bytes = wire.proto.encode(notice)
+    let _ = sql"INSERT OR IGNORE INTO pieces(id, notice) VALUES($id, $bytes)".exec()?
+}
+
+/// The next one to get. Those that failed before come last.
+pub fn next_piece() -> Option<str> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT id FROM pieces ORDER BY tries_count, rowid LIMIT 1".scalar_opt<str>()?
+}
+
+pub fn piece_file(id: str) -> Option<wire.Locked> needs { sql.Db } fails { sql.Error } {
+    let bytes = sql"SELECT notice FROM pieces WHERE id = $id".scalar_opt<Vec<u8>>()?
+        ?? return .None
+    let .Ok(notice) = try wire.read_history_notice(bytes) else { return .None }
+    notice.file()
+}
+
+pub fn remove_piece(id: str) needs { sql.Db } fails { sql.Error } {
+    let _ = sql"DELETE FROM pieces WHERE id = $id".exec()?
+}
+
+pub fn fail_piece(id: str) needs { sql.Db } fails { sql.Error } {
+    let _ = sql"UPDATE pieces SET tries_count = tries_count + 1 WHERE id = $id".exec()?
+    let _ = sql"DELETE FROM pieces WHERE tries_count >= $PIECE_TRIES_COUNT_MAX".exec()?
+}
+
+/// How a chat stands on the phone.
+@derive(Copy)
+pub struct Standing {
+    pub unread_count: u64
+    pub is_marked_unread: bool
+    pub is_pinned: bool
+    pub is_archived: bool
+    /// In seconds since 1970.
+    pub muted_until: u64
+}
+
+/// Takes that over, once. Later pieces are about older messages, and somebody may have read or
+/// moved the chat here since.
+pub fn set_standing(chat: wire.Address, s: Standing) needs { sql.Db } fails { sql.Error } {
+    let (address, until) = (chat.text(), std.num.min(s.muted_until, MUTED_ALWAYS))
+    let _ = sql"INSERT OR IGNORE INTO chats(address) VALUES($address)".exec()?
+    let _ = sql"UPDATE chats SET has_standing = 1, muted_until = $until,
+        unread_count = max(unread_count, ${s.unread_count}), is_pinned = ${s.is_pinned},
+        is_marked_unread = ${s.is_marked_unread}, is_archived = ${s.is_archived}
+        WHERE address = $address AND has_standing = 0".exec()?
+}

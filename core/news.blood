@@ -73,15 +73,28 @@ priv fn forget_typist(mut s: State) {
     assert s.open.is_some()
 }
 
-/// What arrived before storage answered is newer, and stays. Later answers only bring new names.
+/// Storage knows what each chat is called and where it belongs. What arrived before it answered is
+/// newer than its last message, and stays, and so does the draft.
 priv fn take_chats(mut s: State, move chats: Vec<core.chat.Chat>) {
     for chat in move chats {
         if s.chats.len() == core.chat.CHATS_COUNT_MAX { break }
-        if s.find(chat.address) is .Some(at) { s.chats[at].name = chat.name } else {
+        let .Some(at) = s.find(chat.address) else {
             s.chats.push(chat)
+            continue
         }
+        let ours = s.chats[at].clone()
+        let is_newer = chat.active_at() > ours.active_at()
+        s.chats[at] = core.chat.Chat { draft: ours.draft.clone(), ..chat }
+        if is_newer { continue }
+        s.chats[at].last = ours.last.clone()
+        s.chats[at].unread_count = ours.unread_count
+        s.chats[at].is_marked_unread = ours.is_marked_unread
     }
     s.load = .Ready
+    // Older messages may have come from the phone, for the open one too.
+    if s.open is .Some(c) && c.load is .Ready {
+        send(mut s, .LoadMessages { chat: c.chat.clone(), visit: c.visit, page: .Newest })
+    }
     sort(mut s)
     assert s.load is .Ready
     assert s.chats.len() <= core.chat.CHATS_COUNT_MAX

@@ -173,4 +173,14 @@ pub struct PastLetter {
     @wire.proto.Protobuf(number: 4) pub delivery: Option<PastDelivery> = .None
     @wire.proto.Protobuf(number: 5) pub author: Option<str> = .None
     @wire.proto.Protobuf(number: 19) pub author_name: Option<str> = .None
+    /// `messageStubType`: what happened, when there are no words.
+    @wire.proto.Protobuf(number: 24) pub stub: Option<u32> = .None
+    @wire.proto.Protobuf(number: 41) pub reactions: Vec<PastReaction> = []
+}
+
+/// `Reaction`. `about` says who reacted.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct PastReaction {
+    @wire.proto.Protobuf(number: 1) pub about: Option<Which> = .None
+    @wire.proto.Protobuf(number: 2) pub text: Option<str> = .None
 }

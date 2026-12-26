@@ -5,14 +5,14 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
     sql.Db, std.sys.Random
 } fails { sql.Error } {
     match effect {
-        .LoadChats => tell(mut c, .Chats { chats: store.load_chats()? })
+        .LoadChats => tell(mut c, .Chats { chats: store.load_chats(c.now)? })
         .LoadMessages { chat, visit, page } => {
             let (messages, has_older) = store.load_page(chat, page)?
             tell(mut c, .Messages { visit, messages, has_older })
         }
         .Send { chat, message } => write(mut c, chat, message)?
         .MarkRead { chat, until } => tell_read(mut c, chat, until)?
-        .Store { chat } => store.save_chat(chat)?
+        .Store { chat } => store.save_chat(chat, c.now)?
         .Search { visit, query } => tell(mut c, .Found { visit, hits: store.search(query)? })
         .Edit { chat, id, text } => change(mut c, chat, id, .Edit { text: text.clone() })?
         .Delete { chat, id } => change(mut c, chat, id, .Delete)?
@@ -21,7 +21,7 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
         }
         .Fetch { chat, id } => {
             let to = store.chat_address(chat)?
-            transfer(mut c, Transfer { chat: to, id: id.clone(), is_upload: false })?
+            transfer(mut c, Transfer { chat: to, id: id.clone(), what: .Download })?
         }
         .Type { chat, is_typing } => show_typing(mut c, chat, is_typing)?
         .Appear { is_here } => {

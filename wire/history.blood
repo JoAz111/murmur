@@ -1,0 +1,55 @@
+/// What was said before this device was linked. The phone sends it in pieces, and each of them is
+/// compressed. After `wacore/src/history_sync.rs` in whatsapp-rust v0.9.0.
+namespace wire
+
+/// The most that a piece may grow to.
+pub const HISTORY_BYTES_MAX: u64 = 64 << 20
+priv const HISTORY_LIMITS: proto.Options = proto.Options {
+    max_message_bytes: HISTORY_BYTES_MAX, max_depth: 8, max_fields: 1 << 20,
+}
+/// `REVOKE` in WhatsApp's list of messages without words.
+pub const STUB_DELETED: u32 = 1
+/// What the phone says when somebody has no name.
+pub const NO_NAME: str = "-"
+
+pub fn read_history(piece: [u8]) -> History fails { BadLetter } {
+    let .Ok(plain) = try unpack(piece, HISTORY_BYTES_MAX) else { fail BadLetter {} }
+    assert plain.len() <= HISTORY_BYTES_MAX
+    let history: History = read_past(plain)?
+    // Each of them takes at least a mark and a length.
+    assert history.chats.len() * 2 <= plain.len()
+    assert history.names.len() * 2 <= plain.len()
+    history
+}
+
+pub fn read_past_chat(bytes: [u8]) -> PastChat fails { BadLetter } {
+    assert bytes.len <= HISTORY_BYTES_MAX
+    let past: PastChat = read_past(bytes)?
+    assert past.letters.len() * 2 <= bytes.len
+    past
+}
+
+priv fn read_past<T: wire.proto.Protobuf + Default>(bytes: [u8]) -> T from {} fails { BadLetter } {
+    assert HISTORY_LIMITS.max_message_bytes == HISTORY_BYTES_MAX
+    assert bytes.len <= HISTORY_BYTES_MAX
+    try { wire.proto.decode(bytes, HISTORY_LIMITS)? } catch {
+        proto.Error { .. } => fail BadLetter {}
+    }
+}
+
+/// Where a piece waits that is too large for a message.
+pub fn HistoryNotice.file(n: HistoryNotice) -> Option<Locked> {
+    let file = to_locked(.History, n.path, n.size, [n.key.clone(), n.hash.clone(),
+        n.sealed_hash.clone()])?
+    assert file.kind is .History
+    assert file.size <= FILE_BYTES_MAX
+    .Some(file)
+}
+
+/// What [[wire.proto.encode]] made of a notice.
+pub fn read_history_notice(bytes: [u8]) -> HistoryNotice fails { BadLetter } {
+    assert bytes.len <= LETTER_BYTES_MAX
+    let notice: HistoryNotice = read_past(bytes)?
+    assert notice.piece.is_none()
+    notice
+}

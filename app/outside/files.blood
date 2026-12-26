@@ -24,6 +24,13 @@ pub fn move_files(
     // Ends: the engine closes the channel when the window is gone.
     while (try orders.recv()).ok() is .Some(order) {
         let what: client.Event = match order {
+            .Download { transfer, file, hosts, .. } if transfer.what is .History => {
+                let got: Option<Vec<u8>> = try get(file, hosts)
+                match got {
+                    .Some(piece) => .PieceCame { transfer: transfer.clone(), piece }
+                    .None => .TransferFailed { transfer: transfer.clone() }
+                }
+            }
             .Download { transfer, file, name, hosts } => {
                 let got: Option<str> = try fetch(file, hosts, std.path.join(folder, "files"), name)
                 match got {
@@ -52,20 +59,27 @@ priv struct NoServer {}
 priv fn fetch(file: wire.Locked, hosts: wire.MediaHosts, folder: str, name: str) -> str needs {
     std.sys.Fs, http.Client
 } fails { NoServer, wire.FileFault, std.sys.IoError } {
-    if file.size > TRANSFER_BYTES_MAX { fail NoServer {} }
     let own = std.path.join(folder, std.enc.hex_str(file.sealed_hash[0..16]))
     let path = std.path.join(own, name)
     if std.sys.Fs.exists(path)? { return path }
+    let plain = get(file, hosts)?
+    std.sys.Fs.make_dir_all(own)?
+    std.sys.Fs.write_atomic(path, plain)?
+    path
+}
+
+/// Gets a file from the first server that has it, and decrypts it.
+priv fn get(file: wire.Locked, hosts: wire.MediaHosts) -> Vec<u8> needs { http.Client } fails {
+    NoServer, wire.FileFault
+} {
+    if file.size > TRANSFER_BYTES_MAX { fail NoServer {} }
     for host in hosts.names {
         let url = file.download_url(host) ?? fail NoServer {}
         let request = http.ClientRequest.get(url).with_timeout(PATIENCE)
             .with_max_response_bytes(TRANSFER_BYTES_MAX + SEAL_BYTES_MAX)
         let .Ok(answer) = try http.Client.execute(request) else { continue }
         if !answer.is_ok() { continue }
-        let plain = file.unlock(answer.body)?
-        std.sys.Fs.make_dir_all(own)?
-        std.sys.Fs.write_atomic(path, plain)?
-        return path
+        return file.unlock(answer.body)?
     }
     fail NoServer {}
 }

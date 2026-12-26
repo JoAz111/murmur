@@ -1,0 +1,56 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> account cy 4912340000003
+> group 700 hidden Rowing ada bo cy
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Linking { code: FFLEBPAL }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is Connection.Online
+  1 chats: 700@g.us/Rowing/0
+> past 1 first inside
+  1 chats: 4912340000002@s.whatsapp.net/Bo Boat/1/pinned 700@g.us/Rowers/0/marked/muted/archived
+  - receipt hist_sync first-inside to 4912340000001@s.whatsapp.net
+  - receipt peer_msg first-inside to 94912340000001@lid
+> open 1 bo
+  1 messages: P1/1797292800/-/Is the boat ready? edited P2/1797379200/read/The boat is ready 🎉 P3/1797465600/-/! P4/1797552000/-/See you there
+> open 1 700
+  1 messages: G2/1797206400/-/I bring the oars
+> read 1 bo P4
+  - receipt read P4 to 94912340000002@lid
+> past 1 second away
+  - receipt peer_msg second-away to 94912340000001@lid
+> wait 1
+  2 is Connection.Unlinked
+  3 is Connection.Unlinked
+  4 is Connection.Unlinked
+  1 chats: 4912340000002@s.whatsapp.net/Bo Boat/0/pinned 700@g.us/Rowers/0/marked/muted/archived
+  - receipt hist_sync second-away to 4912340000001@s.whatsapp.net
+> open 1 bo
+  1 messages: P0/1796860800/read/I painted the boat P1/1797292800/-/Is the boat ready? edited P2/1797379200/read/The boat is ready 🎉 P3/1797465600/-/! P4/1797552000/-/See you there
+> past 1 names inside
+  1 chats: 4912340000002@s.whatsapp.net/Bo Boat/0/pinned 700@g.us/Rowers/0/marked/muted/archived
+  - receipt hist_sync names-inside to 4912340000001@s.whatsapp.net
+  - ada the rower is unavailable
+  - receipt peer_msg names-inside to 94912340000001@lid
+> past 1 broken inside
+  - receipt hist_sync broken-inside to 4912340000001@s.whatsapp.net
+  - receipt peer_msg broken-inside to 94912340000001@lid
+> past 1 first lost
+  - receipt peer_msg first-lost to 94912340000001@lid
+> wait 1
+  - no such file
+> past 1 names away
+  - receipt peer_msg names-away to 94912340000001@lid
+> wait 1
+  1 chats: 4912340000002@s.whatsapp.net/Bo Boat/0/pinned 700@g.us/Rowers/0/marked/muted/archived
+  - receipt hist_sync names-away to 4912340000001@s.whatsapp.net
+  - ada the rower is unavailable
+> wait 300
+  - no such file
+  - no such file
+  - no such file
+  - no such file
+> chats 1
+  1 chats: 4912340000002@s.whatsapp.net/Bo Boat/0/pinned 700@g.us/Rowers/0/marked/muted/archived

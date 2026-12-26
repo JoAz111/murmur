@@ -118,7 +118,8 @@ priv fn signal_account(account: wire.Account) -> crypt.Account {
     }
 }
 
-priv fn read_bundle(node: wire.Node) -> Option<crypt.Bundle> {
+/// The keys of a device, with which we can write to it first.
+pub fn read_bundle(node: wire.Node) -> Option<crypt.Bundle> {
     let signed = node.child("skey")?
     let signature: [u8; 64] = [0; 64]
     let bytes = wire.child_bytes(signed, "signature")?
@@ -160,7 +161,7 @@ priv fn take_groups(mut c: Client, answer: wire.Node) needs { sql.Db } fails { s
     let groups = if answer.child("groups") is .Some(list) { list.children() } else { [] }
     for group in groups { take_group(group)? }
     store.keep("has_groups", [1])?
-    tell(mut c, .Chats { chats: store.load_chats()? })
+    tell(mut c, .Chats { chats: store.load_chats(c.now)? })
 }
 
 /// Learns the name and the members of one group.

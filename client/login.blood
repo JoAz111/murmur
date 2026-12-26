@@ -131,6 +131,7 @@ priv fn take_success(mut c: Client, node: wire.Node) needs { sql.Db, std.sys.Ran
     c.account = .Some(account)
     c.is_online = true
     c.failures_count = 0
+    c.piece_at = .Some(c.now)
     question(mut c, "encrypt", "get", whatsapp(), [wire.parent_node("count", [], [])], .CountKeys)
     question(mut c, "passive", "set", whatsapp(), [wire.parent_node("active", [], [])], .Activate)
     if store.kept("has_groups")?.is_none() { ask_all_groups(mut c) }

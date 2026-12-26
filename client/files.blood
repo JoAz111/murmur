@@ -11,7 +11,7 @@ priv fn needs_upload(mut c: Client, parcel: store.Parcel) -> bool needs { sql.Db
 } {
     let .Ok(.File { file, .. }) = try wire.read_said(parcel.letter) else { return false }
     if !file.locked.path.is_empty() { return false }
-    transfer(mut c, Transfer { chat: parcel.chat.clone(), id: parcel.id.clone(), is_upload: true })?
+    transfer(mut c, Transfer { chat: parcel.chat.clone(), id: parcel.id.clone(), what: .Upload })?
     true
 }
 
@@ -21,7 +21,7 @@ priv fn transfer(mut c: Client, move new: Transfer) needs { sql.Db } fails { sql
     if is_there { return }
     let is_known = store.attachment_of(new.chat, new.id)?.is_some()
     if c.transfers.len() >= TRANSFERS_COUNT_MAX || !c.is_online || !is_known {
-        if !new.is_upload { tell(mut c, .FileFailed { chat: new.chat, id: new.id }) }
+        if new.what is .Download { tell(mut c, .FileFailed { chat: new.chat, id: new.id }) }
         return
     }
     c.transfers.push(new)
@@ -39,8 +39,13 @@ priv fn order_transfers(mut c: Client) needs { sql.Db } fails { sql.Error } {
         if c.transfers[at].is_ordered { continue }
         c.transfers[at].is_ordered = true
         let t = c.transfers[at].clone()
+        if t.what is .History {
+            let .Some(file) = store.piece_file(t.id)? else { continue }
+            c.orders.push(.Download { transfer: t, file, name: "history", hosts: hosts.clone() })
+            continue
+        }
         let .Some(file) = store.attachment_of(t.chat, t.id)? else { continue }
-        if !t.is_upload {
+        if t.what is .Download {
             let locked = file.locked.clone()
             let name = file_name(file)
             c.orders.push(.Download { transfer: t, file: locked, name, hosts: hosts.clone() })
@@ -113,7 +118,15 @@ priv fn fail_transfer(mut c: Client, transfer: Transfer) needs { sql.Db } fails 
     // The word that lets us in may be old.
     c.hosts = .None
     let (chat, id) = (transfer.chat.clone(), transfer.id.clone())
-    if !transfer.is_upload { return tell(mut c, .FileFailed { chat, id }) }
-    store.mark_sent(id)?
-    deliver(mut c, chat, id, .Failed)?
+    match transfer.what {
+        .Download => tell(mut c, .FileFailed { chat, id })
+        .Upload => {
+            store.mark_sent(id)?
+            deliver(mut c, chat, id, .Failed)?
+        }
+        .History => {
+            store.fail_piece(id)?
+            c.piece_at = .Some(c.now + PIECE_WAIT_SECONDS)
+        }
+    }
 }

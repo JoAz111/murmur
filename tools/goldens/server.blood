@@ -105,6 +105,10 @@ priv fn Server.take(mut s: Server, line: u64, node: wire.Node) {
         "message" => pass_message(mut s, line, node)
         "receipt" => pass_receipt(mut s, line, node)
         "ack" => {}
+        "presence" => {
+            let name = node.attribute("name") ?? ""
+            s.log.push("$name is ${node.attribute("type") ?? "?"}")
+        }
         tag => s.log.push("? $tag")
     }
 }
@@ -179,12 +183,12 @@ priv fn Server.take_keys(mut s: Server, line: u64, node: wire.Node) -> Vec<wire.
     for user in asked.children() {
         let .Some(address) = user.address("jid") else { continue }
         users.push(wire.parent_node("user", [wire.address_attribute("jid", address)],
-            s.keys_of(address)))
+            keys_of(mut s, address)))
     }
     [wire.parent_node("list", [], users)]
 }
 
-priv fn Server.keys_of(mut s: Server, address: wire.Address) -> Vec<wire.Node> {
+priv fn keys_of(mut s: Server, address: wire.Address) -> Vec<wire.Node> {
     let .Some(at) = phone_of(s, address) else { return [] }
     if address.device == 0 {
         let keys = s.phones[at].keys

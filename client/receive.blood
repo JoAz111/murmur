@@ -21,6 +21,8 @@ priv struct Envelope {
     /// Whom another device of ours wrote to.
     recipient: Option<wire.Address>
     sent_at: u64
+    /// How far it got, if it is ours.
+    delivery: core.chat.Delivery = .Sent
 }
 
 /// Reads the outside. Status posts, channels and lists have no place here.
@@ -163,7 +165,7 @@ priv fn take_plain(mut c: Client, envelope: Envelope, plain: [u8]) needs { sql.D
         }
     }
     if envelope.is_ours && letter.note is .Some(note) && envelope.is_peer {
-        take_peer_note(mut c, envelope, note)
+        take_peer_note(mut c, envelope, note)?
     }
     if letter.copy is .Some(copy) {
         // Only our own devices can say what we wrote.
@@ -180,7 +182,7 @@ priv fn Envelope.to(e: Envelope, move chat: wire.Address) -> Envelope {
     Envelope {
         id: e.id.clone(), chat, sender: e.sender.clone(), is_ours: e.is_ours,
         is_group: e.is_group, is_peer: e.is_peer, recipient: e.recipient.clone(),
-        sent_at: e.sent_at,
+        sent_at: e.sent_at, delivery: e.delivery,
     }
 }
 
@@ -188,22 +190,32 @@ priv fn Envelope.to(e: Envelope, move chat: wire.Address) -> Envelope {
 priv fn arrive(mut c: Client, envelope: Envelope, move said: wire.Said) needs {
     sql.Db
 } fails { sql.Error } {
+    let .Some((id, is_new)) = apply(mut c, envelope, said)? else { return }
+    let chat = store.chat_address(envelope.chat)?
+    if is_new && !envelope.is_ours { store.count_unread(chat)? }
+    tell_message(mut c, chat, id, is_new)?
+}
+
+/// Stores what somebody said. Gives the message that this changed, and whether it is new.
+priv fn apply(mut c: Client, envelope: Envelope, move said: wire.Said) -> Option<(
+    str, bool,
+)> needs { sql.Db } fails { sql.Error } {
     let chat = store.chat_address(envelope.chat)?
     let author: Option<wire.Address> = if envelope.is_ours { .None } else {
         .Some(store.chat_address(envelope.sender)?)
     }
-    let (id, is_new) = match move said {
-        .Nothing => return
+    .Some(match move said {
+        .Nothing => return .None
         .Edited { id, text } => {
-            if !store.edit_message(chat, id, author, text)? { return }
+            if !store.edit_message(chat, id, author, text)? { return .None }
             (id, false)
         }
         .Deleted { id, .. } => {
-            if !store.delete_message(chat, id, author)? { return }
+            if !store.delete_message(chat, id, author)? { return .None }
             (id, false)
         }
         .Reacted { id, emoji } => {
-            if !store.react(chat, id, author, emoji)? { return }
+            if !store.react(chat, id, author, emoji)? { return .None }
             (id, false)
         }
         .Text { text, quote } => {
@@ -221,8 +233,7 @@ priv fn arrive(mut c: Client, envelope: Envelope, move said: wire.Said) needs {
             (envelope.id.clone(), add(mut c, envelope, chat, content, letter)?)
         }
         .Unknown => (envelope.id.clone(), add(mut c, envelope, chat, .Unknown, [])?)
-    }
-    tell_message(mut c, chat, id, is_new)?
+    })
 }
 
 /// Shows the window a message as storage has it now.
@@ -242,13 +253,13 @@ priv fn add(
     move content: core.chat.Content,
     letter: [u8],
 ) -> bool needs { sql.Db } fails { sql.Error } {
-    let author: core.chat.Author = if envelope.is_ours { .Me { delivery: .Sent } } else {
+    let delivery = envelope.delivery
+    let author: core.chat.Author = if envelope.is_ours { .Me { delivery } } else {
         .Other { name: "", address: store.chat_address(envelope.sender)? }
     }
     let is_new = store.add_message(chat, core.chat.Message {
         id: envelope.id.clone(), author, content, sent_at: store.to_second(envelope.sent_at),
     }, letter)?
-    if is_new && !envelope.is_ours { store.count_unread(chat)? }
     // What we could not decrypt before is here now.
     c.missed.retain { m => m.id != envelope.id }
     is_new
@@ -350,4 +361,8 @@ priv fn failure_code(why: crypt.Failure) -> str {
 }
 
 /// Our phone has something for this device alone: keys for the settings, or a piece of history.
-priv fn take_peer_note(mut _c: Client, _envelope: Envelope, _note: wire.Note) {}
+priv fn take_peer_note(mut c: Client, envelope: Envelope, note: wire.Note) needs { sql.Db } fails {
+    sql.Error
+} {
+    if note.history is .Some(notice) { take_history_notice(mut c, envelope.id, notice)? }
+}

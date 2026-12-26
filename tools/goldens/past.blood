@@ -1,0 +1,144 @@
+/// What the invented phones remember, and how they send it to a device that they linked.
+namespace goldens
+
+priv const DAY: u64 = 86_400
+
+/// A message from before, `days` ago. `by` is who wrote it, or empty for one of our own.
+priv fn past_item(
+    id: str,
+    by: str,
+    days: u64,
+    move letter: Option<Vec<u8>>,
+    stub: Option<u32> = .None,
+    move reactions: Vec<wire.PastReaction> = [],
+) -> wire.PastItem {
+    wire.PastItem { letter: .Some(wire.PastLetter {
+        which: .Some(wire.Which { id: .Some(id.clone()), is_ours: .Some(by.is_empty()) }),
+        author: if by.is_empty() { .None } else { .Some(by.clone()) }, letter,
+        sent_at: .Some(POST_START - days * DAY), delivery: .Some(.Read),
+        author_name: .Some("Cy C."), stub, reactions,
+    }) }
+}
+
+priv fn past_text(text: str) -> Option<Vec<u8>> { .Some(wire.text_letter(text, .None)) }
+
+/// With Bo: something of everything that can happen to a message. The newest comes first.
+priv fn past_with_bo(bo: Phone) -> wire.PastChat {
+    let hidden = device_at(bo, 0, true).text()
+    let party = wire.PastReaction {
+        about: .Some(wire.Which { is_ours: .Some(false) }), text: .Some("🎉"),
+    }
+    let reacted = past_item("P2", "", 3, past_text("The boat is ready"), .None, [party])
+    let about = wire.Which { id: .Some("P1"), is_ours: .Some(false) }
+    let edit = wire.proto.encode(wire.Letter { note: .Some(wire.Note {
+        about: .Some(about), kind: .Some(.Edit), letter: past_text("Is the boat ready?"),
+    }) })
+    let gone = past_item("P3", hidden, 2, .None, .Some(wire.STUB_DELETED))
+    let joined = past_item("P5", hidden, 1, .None)
+    wire.PastChat {
+        chat: .Some(hidden.clone()), phone: .Some(device_at(bo, 0, false).text()),
+        name: .Some("Bo Boat"),
+        letters: [
+            joined, past_item("P4", hidden, 1, past_text("See you there")), gone,
+            past_item("E1", hidden, 3, .Some(edit)), reacted,
+            past_item("P1", hidden, 4, past_text("Is teh boat ready")),
+        ],
+        unread_count: .Some(1), pinned_at: .Some(5),
+    }
+}
+
+priv fn first_past(s: Server) -> wire.History {
+    let cy = s.phones[owner(s, "cy")]
+    let person = device_at(cy, 0, true).text()
+    let until = (POST_START + DAY) * 1_000
+    let group = wire.PastChat {
+        chat: .Some("700@g.us"), name: .Some("Rowers"), muted_until: .Some(until),
+        is_archived: .Some(true), is_marked_unread: .Some(true), letters: [
+            past_item("G2", person, 5, past_text("I bring the oars")),
+            // Nobody knows who wrote this one.
+            past_item("G1", "?", 6, past_text("Hello?")),
+        ],
+    }
+    let silent = wire.PastChat { chat: .Some("4912340000009@s.whatsapp.net"), name: .Some("Di") }
+    let status = wire.PastChat {
+        chat: .Some("status@broadcast"), letters: [past_item("S1", "", 1, past_text("Sun!"))],
+    }
+    let chats = [past_with_bo(s.phones[owner(s, "bo")]), group, silent, status]
+    let encoded = [wire.proto.encode(c) for c in chats]
+    encoded.push([0xff, 0xff, 0xff])
+    wire.History {
+        chats: encoded,
+        pairs: [wire.NumberPair {
+            phone: .Some(device_at(cy, 0, false).text()), hidden: .Some(person),
+        }],
+    }
+}
+
+/// Older messages with Bo. The chat was read here since, and this must not undo it.
+priv fn second_past(s: Server) -> wire.History {
+    let bo = device_at(s.phones[owner(s, "bo")], 0, false).text()
+    let older = wire.PastChat {
+        chat: .Some(bo.clone()), unread_count: .Some(9),
+        letters: [past_item("P0", "", 9, past_text("I painted the boat"))],
+    }
+    wire.History { chats: [wire.proto.encode(older)] }
+}
+
+/// What everybody calls themselves, our own account too.
+priv fn past_names(s: Server) -> wire.History {
+    let names = [wire.PersonName {
+        person: .Some(device_at(p, 0, false).text()), name: .Some("${p.name} the rower"),
+    } for p in s.phones]
+    names.push(wire.PersonName { person: .Some("4912340000009@s.whatsapp.net"), name: .Some("-") })
+    wire.History { names }
+}
+
+/// `past M first|second|names|broken inside|away|lost`
+priv fn send_past(mut w: World, at: u64, what: str, way: str) {
+    let history = match what {
+        "first" => first_past(w.server)
+        "second" => second_past(w.server)
+        _ => past_names(w.server)
+    }
+    let piece = std.compress.deflate.deflate_zlib(wire.proto.encode(history))
+    if what == "broken" { piece[piece.len() - 1] ^= 1 }
+    let notice = wire.HistoryNotice {}
+    if way == "inside" { notice.piece = .Some(piece) } else {
+        let key = first_32(std.rand.stream_bytes(700 + w.files.len(), 32))
+        let (file, sealed) = wire.lock_file(.History, key, piece)
+        let path = "/h/${w.files.len()}"
+        notice = wire.HistoryNotice {
+            hash: .Some(file.hash.to_vec()), size: .Some(file.size), path: .Some(path.clone()),
+            key: .Some(key.to_vec()), sealed_hash: .Some(file.sealed_hash.to_vec()),
+        }
+        if way == "away" { w.files.push((path, sealed)) }
+    }
+    let note = wire.Note { kind: .Some(.History), history: .Some(notice) }
+    send_peer(mut w, at, "$what-$way", wire.proto.encode(wire.Letter { note: .Some(note) }))
+}
+
+/// Our phone writes to this device alone. It introduces itself each time, as if it forgot us.
+priv fn send_peer(mut w: World, at: u64, id: str, letter: [u8]) {
+    let .Some(owner) = w.server.lines[at].phone else { return }
+    let phone = w.server.phones[owner]
+    let device = device_at(phone, w.server.lines[at].device, true)
+    let number = device_at(phone, w.server.lines[at].device, false)
+    let keys = wire.parent_node("user", [], keys_of(mut w.server, number))
+    let session = crypt.Session.new()
+    let own = crypt.Account { identity: phone.keys.identity, registration: phone.keys.registration }
+    let seed = 900 + w.server.lines[at].one_time.len() * 2
+    let random = [first_32(std.rand.stream_bytes(seed, 32)),
+        first_32(std.rand.stream_bytes(seed + 1, 32))]
+    let .Some(bundle) = client.read_bundle(keys) else { return }
+    let started = try session.start(own, bundle, random)
+    assert started is .Ok(_)
+    let .Ok(sealed) = try session.encrypt(wire.pad(letter, 3)) else { return }
+    assert sealed.is_introduction
+    send_to(mut w.server, at, wire.parent_node("message", [
+        wire.text_attribute("id", id), wire.text_attribute("t", "${w.now}"),
+        wire.text_attribute("type", "protocol"), wire.text_attribute("category", "peer"),
+        wire.address_attribute("from", device.account()),
+    ], [wire.Node { tag: "enc", attributes: [
+        wire.text_attribute("v", "2"), wire.text_attribute("type", "pkmsg"),
+    ], content: .Bytes { bytes: sealed.bytes } }]))
+}

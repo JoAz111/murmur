@@ -45,13 +45,13 @@ pub fn decode_node(bytes: [u8]) -> Node fails { BadNode } ensures { r => !r.tag.
     if bytes.len == 0 { fail .CutShort }
     assert FORMAT_PLAIN & FORMAT_COMPRESSED == 0
     if bytes[0] & FORMAT_COMPRESSED == 0 { return read_tree(bytes[1..bytes.len])? }
-    read_tree(unpack(bytes[1..bytes.len])?)?
+    read_tree(unpack(bytes[1..bytes.len], NODE_BYTES_MAX)?)?
 }
 
-priv fn unpack(bytes: [u8]) -> Vec<u8> fails { BadNode }
-    ensures { r => r.len() <= NODE_BYTES_MAX }
+priv fn unpack(bytes: [u8], bytes_max: u64) -> Vec<u8> fails { BadNode }
+    ensures { r => r.len() <= bytes_max }
 {
-    let options = std.compress.deflate.Options { max_out: NODE_BYTES_MAX }
+    let options = std.compress.deflate.Options { max_out: bytes_max }
     let plain: Vec<u8> = []
     try {
         let size = std.compress.deflate.inflate_zlib_consumed_into(bytes, options, mut plain)?
