@@ -1,0 +1,21 @@
+/// The window, and everything that touches the computer.
+Package {
+    name: "app"
+    version: "0.0.1"
+    entry: "app.main"
+    caps: [.Clock, .Env, .Fs, .Process, .Random, .Scheduler, .Stdio]
+    deps: [
+        Dep { name: "core", caps: [] }
+        Dep { name: "wire", caps: [] }
+        Dep { name: "svg", source: .Blood }
+        Dep {
+            name: "ui"
+            source: .Blood
+            allow_ffi: true
+            allow_callbacks: ["blood_ui_live_relayout_cb"]
+        }
+        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
+        Dep { name: "ui.desktop", source: .Blood, allow_ffi: true }
+        Dep { name: "ui.tokens", source: .Blood }
+    ]
+}

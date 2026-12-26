@@ -1,0 +1,11 @@
+dark
+wait 1000
+click Noa Lindqvist
+wait 500
+look
+type Packing it now
+picture talk-dark
+press enter
+wait 3000
+look
+picture sent-dark

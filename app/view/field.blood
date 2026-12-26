@@ -1,0 +1,146 @@
+/// Draws the field for a message and the button in it.
+namespace app.view
+
+pub fn field_id() -> ui.Id { field_scroll_id().child("sheet").child("text") }
+
+pub fn field_scroll_id() -> ui.Id {
+    ui.key("root").child("panes").child("talk").child("write").child("box").child("scroll")
+}
+
+/// How wide the lines in the field are, in a window of `width` points.
+pub fn writing_width(width: f32) -> f32 { field_width(talk_width(width)) - app.look.FIELD_PAD_X }
+
+/// The field without the button in it.
+priv fn field_width(width: f32) -> f32 {
+    column_width(width) - app.look.BUTTON_SIDE - 2.0 * app.look.SEND_INSET
+}
+
+pub fn text_height(w: Writing) -> f32 {
+    std.num.max(w.lines.len(), 1).to_f32() * app.look.LINE_HEIGHT + 2.0 * app.look.FIELD_PAD_Y
+}
+
+priv fn field_height(w: Writing) -> f32 {
+    std.num.min(text_height(w), app.look.FIELD_HEIGHT_MAX)
+}
+
+/// With the room below, and the line that says what is wrong.
+priv fn field_part_height(w: Writing) -> f32 {
+    let notice = if w.notice.is_empty() { 0.0 } else { app.look.META_HEIGHT + 4.0 }
+    field_height(w) + app.look.FIELD_BELOW + notice
+}
+
+priv fn field_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
+    let look = desk.look
+    let w = desk.writing
+    let height = field_height(w)
+    v.col("write", ui.Box {
+        h: .Fill, align: .Center, justify: .End, pad: spread(0.0, 0.0, 0.0, app.look.FIELD_BELOW),
+    }) { mut v =>
+        if !w.notice.is_empty() {
+            v.row("notice", ui.Box {
+                w: .Fixed(column_width(width)),
+                h: .Fixed(app.look.META_HEIGHT + 4.0),
+                pad: ui.Insets.xy(app.look.FIELD_PAD_X, 0.0),
+            }) { mut v =>
+                let style = ink(mut v, app.look.SMALL, look.error)
+                v.text("text", w.notice, style)
+            }
+        }
+        let shape = v.style(ui.Style {
+            bg: .Some(look.glass.color()),
+            radius: app.look.FIELD_RADIUS,
+            clip_children: true,
+            overlay: true,
+            blocks_input: false,
+            frost: 1.0,
+            border_w: 1.0,
+            border: .Some(look.line.color()),
+        })
+        v.row("box", ui.Box {
+            w: .Fixed(column_width(width)), h: .Fixed(height), align: .End, style: shape,
+        }) { mut v =>
+            v.scroll("scroll", ui.Box {
+                w: .Fixed(field_width(width)), h: .Fixed(height),
+            }) { mut v =>
+                v.stack("sheet", ui.Box { h: .Fixed(text_height(w)) }) { mut v =>
+                    marks(mut v, look, w)
+                    text_part(mut v, look, w)
+                }
+            }
+            send_button(mut v, look, w.doc.text().trim().is_empty())
+        }
+    }
+}
+
+priv fn text_part(mut v: ui.View<Msg>, look: app.look.Palette, w: Writing) {
+    let text = w.shown()
+    let clear = ui.Color.clear()
+    let style = v.style(ui.Style {
+        font: app.look.BODY,
+        color: .Some((if text.is_empty() { look.text_muted } else { look.text }).color()),
+        bg: .Some(clear),
+        hover_bg: .Some(clear),
+        pressed_bg: .Some(clear),
+        pad: spread(app.look.FIELD_PAD_X, app.look.FIELD_PAD_Y, 0.0, app.look.FIELD_PAD_Y),
+    })
+    let spec = ui.FieldSpec { h: .Fill, style }
+    let (name, rev) = ("Message", w.doc.rev())
+    v.platform_field_with_hint("text", name, name, text, w.selection, rev, true, spec)
+    v.on_input { move e => w.answer(move e) }
+}
+
+/// The selection, and the caret.
+priv fn marks(mut v: ui.View<Msg>, look: app.look.Palette, w: Writing) {
+    if !w.is_focused { return }
+    let (from, to) = (w.selection.start(), w.selection.end())
+    if from < to && w.composed.is_empty() {
+        let style = fill(mut v, look.marked)
+        for i in 0..w.lines.len() {
+            let line = w.lines[i]
+            if line.start >= to || line.end < from { continue }
+            let a = line.place(std.num.max(from, line.start))
+            let b = line.place(std.num.min(to, line.end))
+            // An empty line in between shows a little of the selection too.
+            let width = std.num.max(std.f32.abs(b - a), 4.0)
+            mark(mut v, "marked$i", std.num.min(a, b), i, width, style)
+        }
+        return
+    }
+    let at = w.line_of(w.caret())
+    let x = if w.lines.is_empty() { 0.0 } else { w.lines[at].place(w.caret()) }
+    let style = fill(mut v, look.accent)
+    mark(mut v, "caret", x - 1.0, at, app.look.CARET_WIDTH, style)
+}
+
+priv fn mark(mut v: ui.View<Msg>, key: str, x: f32, line: u64, width: f32, style: ui.StyleId) {
+    let top = app.look.FIELD_PAD_Y + line.to_f32() * app.look.LINE_HEIGHT
+    v.row(key, ui.Box { pad: spread(app.look.FIELD_PAD_X + x, top, 0.0, 0.0) }) { mut v =>
+        v.decorative()
+        v.rect("mark", ui.Box { w: .Fixed(width), h: .Fixed(app.look.LINE_HEIGHT), style })
+    }
+}
+
+priv fn send_button(mut v: ui.View<Msg>, look: app.look.Palette, is_empty: bool) {
+    let clear = ui.Color.clear()
+    let (rest, down) = if is_empty { (clear, clear) } else {
+        (look.green.color(), look.green_pressed.color())
+    }
+    let hit = v.style(ui.Style {
+        font: ui.Font.sized(0.0, 0),
+        corners: .Circle,
+        bg: .Some(rest),
+        hover_bg: .Some(rest),
+        pressed_bg: .Some(down),
+    })
+    let side = app.look.BUTTON_SIDE
+    v.col("around", ui.Box { w: .Hug, pad: ui.Insets.all(app.look.SEND_INSET) }) { mut v =>
+        v.stack("send", ui.Box { w: .Fixed(side), h: .Fixed(side) }) { mut v =>
+            v.button_box("hit", "Send", .Fill, .Fill, hit, .Send)
+            v.row("mark", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                v.decorative()
+                let color = if is_empty { look.text_muted } else { look.on_green }
+                symbol(mut v, "symbol", "paperplane.fill", 20.0, app.look.PREVIEW_SIZE, color)
+            }
+        }
+    }
+}

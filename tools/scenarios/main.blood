@@ -1,0 +1,60 @@
+/// `blood run scenarios.main` drives the real window through every script in `goldens/window/`, off
+/// screen and against invented chats, and compares what can be read on it with the `.golden` file
+/// beside the script. `-- --update` writes the answers down instead, to be read in the diff.
+namespace scenarios
+
+/// Drives the real window off screen and compares what it shows with what is known to be right.
+@derive(cli.Command)
+@cli.Command(name: "scenarios")
+priv struct Options {
+    @cli.Command(help: "Write the answers down instead of comparing them")
+    update: bool,
+    @cli.Command(help: "Play only the scripts with this in their name")
+    only: str = "",
+    @cli.Command(help: "Save the pictures that scripts ask for in this folder")
+    pictures: str = "",
+}
+
+priv const FOLDER: str = "goldens/window"
+
+priv fn run_all(o: Options) -> u8 needs { std.sys.Fs, std.sys.Stdio, ui.WindowHost } fails {
+    std.sys.IoError, std.Malformed, Wrong
+} {
+    let names = [e.name.clone() for e in std.sys.Fs.list(FOLDER)?]
+    names.sort()
+    let (scripts_count, wrong_count): (u64, u64) = (0, 0)
+    for name in names {
+        if !name.ends_with(".steps") || !name.contains(o.only) { continue }
+        let path = "$FOLDER/$name"
+        let got = play(path, std.sys.Fs.read_text(path)?, o.pictures)?
+        scripts_count += 1
+        let golden = "$path.golden"
+        if o.update {
+            std.sys.write_text(golden, got)?
+            continue
+        }
+        let want = if std.sys.Fs.exists(golden)? { std.sys.Fs.read_text(golden)? } else { "" }
+        if got == want { continue }
+        wrong_count += 1
+        let line = goldens.first_difference(want, got)
+        std.sys.Stdio.write_out("$path: line $line of the answer differs\n$got\n")?
+    }
+    std.sys.Stdio.write_out("$scripts_count scenarios, $wrong_count wrong\n")?
+    if wrong_count == 0 && scripts_count > 0 { 0 } else { 1 }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, ui.WindowHost } {
+        try { run_all(cli.parse<Options>(std.os.args())?)? } catch {
+            std.sys.IoError { path, .. } => stop("cannot use $path")
+            std.Malformed { .. } => stop("a file is not UTF-8 text")
+            Wrong { why } => stop(why)
+            u => cli.report(u)
+        }
+    }
+}
+
+priv fn stop(why: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("scenarios: $why")
+    2
+}

@@ -1,0 +1,13 @@
+/// Everything outside the window, as one service: storage and WhatsApp. The demo in this folder is
+/// one layer for it, and the real one will be another. The window cannot tell which one it has.
+/// `now_ns` is the time on the clock of the window.
+namespace app
+
+pub service Outside {
+    /// Hands over what the state asks for. It returns at once, and the answer comes later, through
+    /// `collect`, or never.
+    fn ask(move effect: core.state.Effect, now_ns: u64)
+    /// Everything that came in since the last call, the oldest first. The window calls it many
+    /// times a second, so it never waits.
+    fn collect(now_ns: u64) -> Vec<core.state.News>
+}

@@ -1,0 +1,266 @@
+/// Every color, size and type of the window. They follow the design, and nothing else in the window
+/// makes up its own.
+namespace app.look
+
+pub const WINDOW_WIDTH: f32 = 1080.0
+pub const WINDOW_HEIGHT: f32 = 740.0
+pub const WINDOW_WIDTH_MIN: f32 = 420.0
+pub const WINDOW_HEIGHT_MIN: f32 = 420.0
+/// A narrower window shows the list or the conversation, and not both.
+pub const BOTH_WIDTH_MIN: f32 = 720.0
+/// From here on the list has all the room it wants.
+pub const WIDE_WIDTH_MIN: f32 = 960.0
+
+pub const SIDE_WIDTH: f32 = 330.0
+pub const SIDE_WIDTH_SMALL: f32 = 280.0
+pub const SEARCH_HEIGHT: f32 = 34.0
+pub const CHIP_HEIGHT: f32 = 28.0
+pub const ARCHIVE_HEIGHT: f32 = 44.0
+pub const HEAD_HEIGHT: f32 = 52.0
+/// What the buttons of a macOS window take from the left.
+pub const LIGHTS_WIDTH: f32 = 84.0
+pub const PAD: f32 = 12.0
+pub const GAP: f32 = 8.0
+
+pub const BUTTON_SIDE: f32 = 30.0
+pub const BUTTON_RADIUS: f32 = 8.0
+pub const SYMBOL_SIZE: f32 = 15.0
+pub const SMALL_SYMBOL_SIZE: f32 = 11.0
+pub const SMALL_SYMBOL_SIDE: f32 = 14.0
+
+pub const ROW_HEIGHT: f32 = 64.0
+pub const ROW_RADIUS: f32 = 10.0
+pub const ROWS_PAD: f32 = 8.0
+pub const HEADING_HEIGHT: f32 = 32.0
+pub const STRIP_HEIGHT: f32 = 36.0
+pub const COUNT_SIDE: f32 = 18.0
+pub const DOT_SIDE: f32 = 10.0
+pub const TICKS_WIDTH: f32 = 17.0
+
+pub const AVATAR: f32 = 40.0
+pub const AVATAR_SMALL: f32 = 28.0
+
+/// The conversation stays this narrow in a wide window, since longer lines are hard to read.
+pub const COLUMN_WIDTH_MAX: f32 = 860.0
+pub const COLUMN_PAD: f32 = 24.0
+pub const BUBBLE_WIDTH_MAX: f32 = 520.0
+pub const BUBBLE_SHARE_MAX: f32 = 0.76
+pub const BUBBLE_PAD_X: f32 = 12.0
+pub const BUBBLE_PAD_Y: f32 = 7.0
+pub const BUBBLE_RADIUS: f32 = 16.0
+/// Where the tail begins.
+pub const BUBBLE_RADIUS_TAIL: f32 = 3.0
+/// How far the tail of the last bubble of a run stands out.
+pub const TAIL: f32 = 7.0
+pub const BUBBLE_GAP: f32 = 3.0
+/// Between what different people say.
+pub const RUN_GAP: f32 = 12.0
+/// The time in a bubble, and how far it stands from the last word.
+pub const META_HEIGHT: f32 = 16.0
+pub const META_GAP: f32 = 10.0
+pub const DAY_HEIGHT: f32 = 44.0
+pub const CAPSULE_HEIGHT: f32 = 26.0
+/// The end counts as in sight this close to it.
+pub const NEAR_END: f32 = 40.0
+/// After so many points and so many points down, the pattern repeats.
+pub const PATTERN_SIDE: f32 = 640.0
+/// Below the last message.
+pub const TALK_END: f32 = 12.0
+
+pub const FIELD_HEIGHT_MIN: f32 = 38.0
+/// Between the field and the edge of the window.
+pub const FIELD_BELOW: f32 = 14.0
+pub const FIELD_RADIUS: f32 = 19.0
+pub const FIELD_PAD_X: f32 = 16.0
+pub const FIELD_PAD_Y: f32 = 9.0
+/// Eight lines. More of them scroll.
+pub const FIELD_HEIGHT_MAX: f32 = 178.0
+pub const SEND_INSET: f32 = 4.0
+
+pub const LINK_WIDTH: f32 = 360.0
+pub const LINK_FIELD_HEIGHT: f32 = 38.0
+pub const CARET_WIDTH: f32 = 1.5
+pub const MENU_WIDTH: f32 = 210.0
+pub const MENU_ROW_HEIGHT: f32 = 28.0
+pub const MENU_ROW_RADIUS: f32 = 6.0
+pub const MENU_RADIUS: f32 = 10.0
+pub const MENU_PAD: f32 = 5.0
+pub const MENU_GAP: f32 = 4.0
+/// The mark that shows how far a list is scrolled.
+pub const PLACE_WIDTH: f32 = 5.0
+pub const PLACE_LENGTH_MIN: f32 = 28.0
+/// Rows this far out of sight are drawn too, so that they are measured before they are seen.
+pub const BEYOND: f32 = 600.0
+
+/// A longer message shows its start, and the rest when asked.
+pub const FOLDED_BYTES_MAX: u64 = 1_600
+pub const FOLDED_LINES_MAX: u64 = 24
+/// About as much fits on a line of a bubble. Only a first guess depends on it.
+pub const LINE_BYTES_USUAL: u64 = 68
+/// As many emoji without words are drawn large.
+pub const LARGE_EMOJI_COUNT_MAX: u64 = 3
+
+pub const LINE_HEIGHT: f32 = 20.0
+pub const SMALL_LINE_HEIGHT: f32 = 16.0
+pub const REGULAR: u8 = ui.FACE_REGULAR
+pub const MEDIUM: u8 = ui.FACE_MEDIUM
+pub const SEMIBOLD: u8 = ui.FACE_SEMIBOLD
+pub const TEXT_SIZE: f32 = 14.0
+pub const PREVIEW_SIZE: f32 = 13.0
+pub const SMALL_SIZE: f32 = 12.0
+pub const COUNT_SIZE: f32 = 11.0
+
+pub const BODY: ui.Font = type_of(TEXT_SIZE, REGULAR, LINE_HEIGHT)
+pub const NAME: ui.Font = type_of(TEXT_SIZE, MEDIUM, LINE_HEIGHT)
+pub const NAME_NEW: ui.Font = type_of(TEXT_SIZE, SEMIBOLD, LINE_HEIGHT)
+pub const TITLE: ui.Font = type_of(17.0, SEMIBOLD, 22.0)
+pub const HEAD: ui.Font = type_of(15.0, SEMIBOLD, LINE_HEIGHT)
+pub const PREVIEW: ui.Font = type_of(PREVIEW_SIZE, REGULAR, LINE_HEIGHT)
+pub const DRAFT: ui.Font = type_of(PREVIEW_SIZE, MEDIUM, LINE_HEIGHT)
+pub const SMALL: ui.Font = type_of(SMALL_SIZE, REGULAR, SMALL_LINE_HEIGHT)
+pub const META: ui.Font = type_of(COUNT_SIZE, REGULAR, 14.0)
+pub const SMALL_MEDIUM: ui.Font = type_of(SMALL_SIZE, MEDIUM, SMALL_LINE_HEIGHT)
+pub const SMALL_STRONG: ui.Font = type_of(SMALL_SIZE, SEMIBOLD, SMALL_LINE_HEIGHT)
+pub const COUNT: ui.Font = type_of(COUNT_SIZE, SEMIBOLD, 0.0)
+pub const LARGE_EMOJI: ui.Font = type_of(40.0, REGULAR, 48.0)
+pub const PAGE_TITLE: ui.Font = type_of(24.0, SEMIBOLD, 30.0)
+pub const PHONE: ui.Font = type_of(15.0, REGULAR, LINE_HEIGHT)
+pub const CODE: ui.Font = ui.Font { letter_spacing: 4.0, ..type_of(34.0, ui.FACE_MONO, 44.0) }
+
+/// `line_height` is for every line, also the first and the last. Without one, the font decides.
+priv fn type_of(size: f32, face: u8, line_height: f32) -> ui.Font {
+    ui.Font { line_height, trim_line_height: false, ..ui.Font.sized(size, face) }
+}
+
+/// A color and how much of it covers what is below.
+@derive(Copy)
+pub struct Ink { pub rgb: u32, pub alpha: f32 = 1.0 }
+
+/// Every color, for a light or a dark window.
+pub struct Palette {
+    pub is_dark: bool
+    /// Behind the conversation.
+    pub ground: Ink
+    pub sidebar: Ink
+    pub hover: Ink
+    pub selected: Ink
+    pub search: Ink
+    /// Behind what someone writes.
+    pub field: Ink
+    pub theirs: Ink
+    pub mine: Ink
+    pub text: Ink
+    pub text_mine: Ink
+    /// Symbols on buttons, and names in groups.
+    pub text_second: Ink
+    /// Previews, times and hints.
+    pub text_muted: Ink
+    /// The time in our own bubbles, and the ticks of what was read.
+    pub meta_mine: Ink
+    pub read: Ink
+    /// WhatsApp's green, dark or bright enough to write with.
+    pub accent: Ink
+    /// The same behind selected text.
+    pub marked: Ink
+    /// WhatsApp's green, to fill things with. `on_green` can be read on it.
+    pub green: Ink = Ink { rgb: 0x18e15f }
+    pub green_pressed: Ink = Ink { rgb: 0x12c552 }
+    pub on_green: Ink = Ink { rgb: 0x06210f }
+    /// Behind the count of a muted chat.
+    pub quiet_count: Ink
+    pub on_quiet_count: Ink
+    pub error: Ink
+    pub line: Ink
+    /// Behind what floats above the rest.
+    pub raised: Ink
+    /// What floats over the messages. The system blurs what is below it.
+    pub glass: Ink
+    /// The lines of the pattern behind the messages. It is solid, since what can be seen through
+    /// is mixed as light, which makes white on black far too strong.
+    pub pattern: Ink
+}
+
+pub const LIGHT: Palette = Palette {
+    is_dark: false,
+    ground: Ink { rgb: 0xf2f0eb },
+    sidebar: Ink { rgb: 0xf5f5f7 },
+    hover: Ink { rgb: 0xecedef },
+    selected: Ink { rgb: 0xe2e3e6 },
+    search: Ink { rgb: 0xe9e9ec },
+    field: Ink { rgb: 0xf0f0f2 },
+    theirs: Ink { rgb: 0xffffff },
+    mine: Ink { rgb: 0xd3f7de },
+    text: Ink { rgb: 0x292929 },
+    text_mine: Ink { rgb: 0x14301f },
+    text_second: Ink { rgb: 0x5d5d5d },
+    text_muted: Ink { rgb: 0x5f5f64 },
+    meta_mine: Ink { rgb: 0x3d6149 },
+    read: Ink { rgb: 0x0b62c4 },
+    accent: Ink { rgb: 0x0a7234 },
+    marked: Ink { rgb: 0x18e15f, alpha: 0.35 },
+    quiet_count: Ink { rgb: 0x6b6b70 },
+    on_quiet_count: Ink { rgb: 0xffffff },
+    error: Ink { rgb: 0xb3261e },
+    line: Ink { rgb: 0xe0e0e2 },
+    raised: Ink { rgb: 0xffffff },
+    glass: Ink { rgb: 0xf7f7f8, alpha: 0.80 },
+    pattern: Ink { rgb: 0xe4e0d7 },
+}
+
+pub const DARK: Palette = Palette {
+    is_dark: true,
+    ground: Ink { rgb: 0x131315 },
+    sidebar: Ink { rgb: 0x232326 },
+    hover: Ink { rgb: 0x2d2d31 },
+    selected: Ink { rgb: 0x3a3a3f },
+    search: Ink { rgb: 0x303034 },
+    field: Ink { rgb: 0x2c2c2f },
+    theirs: Ink { rgb: 0x262629 },
+    mine: Ink { rgb: 0x144a2b },
+    text: Ink { rgb: 0xf4f4f5 },
+    text_mine: Ink { rgb: 0xf1fbf4 },
+    text_second: Ink { rgb: 0xd0d0d3 },
+    text_muted: Ink { rgb: 0xababb1 },
+    meta_mine: Ink { rgb: 0xa9cdb6 },
+    read: Ink { rgb: 0x6cc6ff },
+    accent: Ink { rgb: 0x18e15f },
+    marked: Ink { rgb: 0x18e15f, alpha: 0.35 },
+    quiet_count: Ink { rgb: 0x8e8e94 },
+    on_quiet_count: Ink { rgb: 0x1c1c1e },
+    error: Ink { rgb: 0xff8a80 },
+    line: Ink { rgb: 0x3e3e42 },
+    raised: Ink { rgb: 0x2c2c2f },
+    glass: Ink { rgb: 0x1f1f22, alpha: 0.80 },
+    pattern: Ink { rgb: 0x242427 },
+}
+
+pub fn Ink.color(ink: Ink) -> ui.Color { ui.Color.from_rgb(ink.rgb, ink.alpha) }
+
+priv const PEOPLE: [u32; 8] = [
+    0xa8461f, 0x7d5710, 0x1a6b6b, 0x2563a8, 0x5055bd, 0x8046ad, 0xab3a6b, 0x5b5f67,
+]
+
+/// One of [[PEOPLE]] on the ground of a light or a dark window, and letters to read on it.
+pub fn avatar_inks(address: wire.Address, is_dark: bool) -> (Ink, Ink) {
+    // The same color for the same person or group, everywhere.
+    let hash: u64 = 0
+    for c in address.user.chars() { hash = (hash * 31 + c.to_u64()) % 1_000_003 }
+    let own = PEOPLE[hash % PEOPLE.len()]
+    if is_dark { (mix(0x1c1c1e, own, 0.62), mix(own, 0xffffff, 0.72)) } else {
+        (mix(0xffffff, own, 0.30), mix(own, 0x000000, 0.30))
+    }
+}
+
+/// The name of someone in a group, in their own color, on their bubble.
+pub fn name_ink(address: wire.Address, is_dark: bool) -> Ink { avatar_inks(address, is_dark).1 }
+
+/// `share` of `over`, and the rest of `below`.
+priv fn mix(below: u32, over: u32, share: f32) -> Ink {
+    let rgb: u32 = 0
+    for shift in [16u32, 8, 0] {
+        let from = (below >> shift & 255).to_f32()
+        let to = (over >> shift & 255).to_f32()
+        rgb = rgb | std.f32.round(from + (to - from) * share).to_u32() << shift
+    }
+    Ink { rgb }
+}

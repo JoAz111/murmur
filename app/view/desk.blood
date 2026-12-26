@@ -1,0 +1,202 @@
+/// What is drawn: the state, and what only the window knows, such as how far a list is scrolled.
+namespace app.view
+
+/// What the person at the window did. Most of it is for the state.
+pub enum Msg {
+    State(core.state.Msg)
+    Roll { pane: Pane, distance: f32 }
+    /// Back to the newest message.
+    ShowEnd
+    Write(Stroke)
+    /// Sends the draft, with an id made from randomness.
+    Send
+    /// The whole text in the field for a phone number.
+    Phone(str)
+    FocusSearch
+    /// To the next thing that the search found, or the one before.
+    StepFound { is_down: bool }
+    OpenMenu(Menu)
+    CloseMenu
+    Copy { text: str }
+    /// Takes the last chat out of the archive again.
+    UndoArchive
+    /// Shows all of a long message, or only its start again.
+    Unfold { id: str }
+    /// Makes everything larger or smaller. None is the normal size.
+    Scale { step: Option<bool> }
+}
+
+@derive(Copy, Eq, Show)
+pub enum Pane { List, Talk }
+
+/// What a menu is about.
+@derive(Eq)
+pub enum Subject {
+    Chat { chat: wire.Address }
+    Message { id: str }
+}
+
+/// An open menu, below the button that opened it.
+pub struct Menu {
+    pub subject: Subject
+    pub button: ui.Id
+    /// Where the button is. Known once the window looked it up.
+    pub place: Option<ui.Rect> = .None
+}
+
+pub struct Desk {
+    pub state: core.state.State
+    pub look: app.look.Palette
+    pub list: Reel<Entry> = Reel<Entry> { is_at_end: false }
+    pub talk: Reel<Piece> = Reel<Piece> {}
+    pub writing: Writing = Writing {}
+    pub waits: Waits = Waits {}
+    /// The visit that `talk` and `writing` belong to.
+    visit: u64 = 0
+    /// Whether the open chat was already scrolled to where it begins.
+    is_placed: bool = false
+    /// The newest message that was in sight. What came after it is new.
+    seen_id: str = ""
+    pub phone: str = ""
+    pub menu: Option<Menu> = .None
+    pub unfolded: Option<str> = .None
+    /// Which of the found rows Enter opens.
+    pub found: u64 = 0
+    /// The chat that went to the archive a moment ago.
+    pub archived: Option<wire.Address> = .None
+    /// The size of the window in points, after [[Desk.scale_milli]].
+    pub width: f32 = app.look.WINDOW_WIDTH
+    pub height: f32 = app.look.WINDOW_HEIGHT
+    pub scale_milli: u64 = 1_000
+    /// What should get the keys as soon as it is drawn.
+    pub focus: Option<ui.Id> = .None
+    pub errand: Errand = .None
+    /// The tile of the pattern, once the window has it.
+    pub pattern: Option<ui.ImageId> = .None
+    pub is_pattern_tried: bool = false
+}
+
+/// What the window itself has to do, since only it reaches what was copied elsewhere.
+pub enum Errand {
+    None
+    Copy { text: str, is_cut: bool }
+    Paste
+}
+
+/// Lines the rows up with the state. To be called whenever the state changed.
+pub fn Desk.refresh(mut desk: Desk) needs { std.sys.Clock } {
+    desk.waits.follow(desk.waiting())
+    if desk.archived.is_some() && desk.waits.has_passed(ARCHIVED) { desk.archived = .None }
+    let (entries, names) = entries_of(desk.state)
+    desk.list.set(entries, names, .Offset) { entry => match entry {
+        .Heading(_) | .Note(_) => app.look.HEADING_HEIGHT
+        .Archive { .. } => app.look.ARCHIVE_HEIGHT
+        .Chat { .. } | .Hit { .. } => app.look.ROW_HEIGHT
+    } }
+    let .Some(c) = desk.state.open else {
+        desk.visit = 0
+        desk.talk = Reel<Piece> {}
+        return
+    }
+    if c.visit != desk.visit { desk.turn_to(c.visit, c.chat) }
+    if desk.state.find(c.chat) is .Some(at) { desk.writing.follow(desk.state.chats[at].draft) }
+    let (pieces, keys) = pieces_of(c)
+    desk.talk.set(pieces, keys, .Rows) { piece => likely_height(c, piece) }
+    if !(c.load is .Ready) { return }
+    if !desk.is_placed {
+        desk.is_placed = true
+        // A found message comes first, then the first new one, and else the newest.
+        if c.target is .Some(id) { desk.talk.want("message $id") } else if c.divider.is_some() {
+            desk.talk.want("new")
+        }
+    }
+    desk.look_at_end()
+}
+
+/// Remembers the newest message while the end is in sight.
+pub fn Desk.look_at_end(mut desk: Desk) {
+    let .Some(c) = desk.state.open else { return }
+    if !desk.talk.is_near_end() || c.messages.is_empty() { return }
+    desk.seen_id = c.messages[c.messages.len() - 1].id.clone()
+}
+
+/// How many messages from others came since the end was in sight.
+pub fn Desk.unseen_count(desk: Desk) -> u64 {
+    let .Some(c) = desk.state.open else { return 0 }
+    let count: u64 = 0
+    for i in 0..c.messages.len() {
+        let message = c.messages[c.messages.len() - 1 - i]
+        if message.id == desk.seen_id { return count }
+        if message.author is .Other { .. } { count += 1 }
+    }
+    // It is not there any more, so nobody knows.
+    0
+}
+
+/// Starts afresh for another chat, or for the same one at another message.
+priv fn Desk.turn_to(mut desk: Desk, visit: u64, chat: wire.Address) {
+    let view = desk.talk.list.view
+    desk.visit = visit
+    desk.talk = Reel<Piece> {}
+    desk.talk.list.view = view
+    desk.is_placed = false
+    desk.seen_id = ""
+    desk.unfolded = .None
+    desk.menu = .None
+    desk.writing = Writing { is_focused: desk.writing.is_focused }
+    for row in 0..desk.list.rows.len() {
+        let .Chat { index } = desk.list.rows[row] else { continue }
+        if desk.state.chats[index].address == chat { desk.list.show_row(row) }
+    }
+}
+
+pub const OPENING: str = "opening"
+pub const CONNECTING: str = "connecting"
+pub const SEARCHING: str = "searching"
+pub const LOADING: str = "loading"
+pub const ARCHIVED: str = "archived"
+
+/// What is waited for now, and for how many milliseconds before the window says so.
+pub fn Desk.waiting(desk: Desk) -> Vec<(str, u64)> {
+    let s = desk.state
+    let out: Vec<(str, u64)> = []
+    if s.load is .Waiting { out.push((OPENING, 1_000)) }
+    if s.connection is .Connecting { out.push((CONNECTING, 2_000)) }
+    if s.search is .Some(search) && search.load is .Waiting { out.push((SEARCHING, 300)) }
+    if s.open is .Some(c) && c.load is .Waiting { out.push((LOADING, 300)) }
+    if desk.archived.is_some() { out.push((ARCHIVED, 6_000)) }
+    out
+}
+
+/// Things that take a moment. Whatever is quick is never announced, so that nothing flickers.
+pub struct Waits { rows: Vec<Wait> = [], now_ns: u64 = 0 }
+
+priv struct Wait { name: str, passes_ns: u64, has_passed: bool = false }
+
+/// Starts to count for what is new in `names`, and forgets what is over.
+pub fn Waits.follow(mut waits: Waits, names: Vec<(str, u64)>) {
+    let next: Vec<Wait> = []
+    for name in names {
+        let passes_ns = waits.now_ns + name.1 * 1_000_000
+        let fresh = Wait { name: name.0.clone(), passes_ns }
+        for row in waits.rows { if row.name == name.0 { fresh = row.clone() } }
+        next.push(fresh)
+    }
+    waits.rows = next
+}
+
+/// Takes in the time. Returns whether something has now taken long enough to be mentioned.
+pub fn Waits.tick(mut waits: Waits, now_ns: u64) -> bool {
+    waits.now_ns = now_ns
+    let has_news = false
+    for i in 0..waits.rows.len() {
+        if waits.rows[i].has_passed || waits.rows[i].passes_ns > now_ns { continue }
+        waits.rows[i].has_passed = true
+        has_news = true
+    }
+    has_news
+}
+
+pub fn Waits.has_passed(waits: Waits, name: str) -> bool {
+    waits.rows.any({ row => row.name == name && row.has_passed })
+}

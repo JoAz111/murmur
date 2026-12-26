@@ -1,0 +1,38 @@
+size 520 640
+wait 1000
+look
+        Chats
+        Search | magnifyingglass
+        All | Unread 7 | Groups
+        archivebox | Archived | 2
+        Noa Lindqvist | 14:32
+        N
+        And the stove, if there’s room | pin.fill | 2
+        טיול לגליל ⛺️ | 14:40
+        ט
+        דפנה: מתי אתם מגיעים? | 4
+        Sunday climbers | 14:20
+        S
+        Idris: Who has the long rope? | 12
+        Vera Lindgren | 13:05
+        V
+        Tell me when you’re back | 2
+        Theo Marchetti | 11:48
+        T
+        checkmark | checkmark | Sent you the address
+        Flat 4B | 10:15
+        F
+        Priya: The plumber comes at nine | bell.slash | 38
+        Office 3rd floor, printers & keys | 9:14
+        O
+        Yael Ben-Ami: Can’t be shown yet
+picture narrow-list
+click Theo Marchetti
+wait 500
+look
+        chevron.left | T | Theo Marchetti | ellipsis
+        Today
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        Message | paperplane.fill
+picture narrow-talk

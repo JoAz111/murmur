@@ -1,0 +1,315 @@
+/// The invented WhatsApp behind the demo: what is stored there, and what happens next.
+namespace app.demo
+
+/// 14:41 on Saturday, 19 December 2026. The demo always starts then.
+pub const START: u64 = 1_797_691_260
+priv const DAY_SECONDS: u64 = 86_400
+priv const NUMBER_FIRST: u64 = 447_700_900_100
+priv const PAGE_COUNT: u64 = 40
+/// Of the climbers.
+priv const HISTORY_COUNT: u64 = 300
+priv const HISTORY_STEP_SECONDS: u64 = 5_400
+priv const OFFLINE_MS: u64 = 15_000
+
+/// The chats in which something is meant to happen.
+priv const CLIMBERS_AT: u64 = 2
+priv const OFFICE_AT: u64 = 6
+priv const TUNNEL_AT: u64 = 15
+priv const STORAGE_ROOM_AT: u64 = 18
+
+priv struct Shelf { chat: core.chat.Chat, messages: Vec<core.chat.Message> }
+
+/// Something that is told later.
+priv struct Due { at_ms: u64, news: core.state.News }
+
+pub struct Store {
+    opened_ns: u64
+    shelves: Vec<Shelf>
+    due: Vec<Due> = []
+    is_linked: bool
+    is_online: bool = false
+    /// Written while there was no connection.
+    waiting: Vec<(wire.Address, core.chat.Message)> = []
+    has_failed_load: bool = false
+    failed_ids: Vec<str> = []
+    replies_count: u64 = 0
+    /// The last second that was told.
+    second: u64 = 0
+}
+
+priv fn address_of(at: u64) -> wire.Address {
+    let server: wire.Server = if SEEDS[at].kind is .Group { .Group } else { .Phone }
+    wire.Address { user: "${NUMBER_FIRST + at}", server }
+}
+
+/// Members of groups who have no chat of their own get a number that depends on their name.
+priv fn author_of(chat: u64, who: str, delivery: core.chat.Delivery) -> core.chat.Author {
+    if who == ME { return .Me { delivery } }
+    if who.is_empty() {
+        return .Other { address: address_of(chat), name: SEEDS[chat].name.clone() }
+    }
+    for at in 0..SEEDS.len() {
+        if SEEDS[at].name == who { return .Other { address: address_of(at), name: who.clone() } }
+    }
+    let sum: u64 = 0
+    for c in who.chars() { sum += c.to_u64() }
+    let user = "${NUMBER_FIRST + 100 + sum % 700}"
+    .Other { address: wire.Address { user, server: .Phone }, name: who.clone() }
+}
+
+priv fn message_of(
+    id: str,
+    line: (u64, str, u64, u64, str),
+    delivery: core.chat.Delivery,
+) -> core.chat.Message {
+    let seconds = line.3 / 100 * 3_600 + line.3 % 100 * 60
+    let midnight = START - START % DAY_SECONDS
+    let content: core.chat.Content = if line.4 == DELETED { .Deleted } else if
+        line.4 == UNKNOWN { .Unknown } else { .Text { text: line.4.clone() } }
+    core.chat.Message {
+        id: id.clone(),
+        author: author_of(line.0, line.1, delivery),
+        sent_at: core.chat.Second(midnight - line.2 * DAY_SECONDS + seconds),
+        content,
+    }
+}
+
+priv fn history(before: u64) -> Vec<core.chat.Message> {
+    let out: Vec<core.chat.Message> = []
+    for i in 0..HISTORY_COUNT {
+        let who = CLIMBERS[i * 7 / 3 % CLIMBERS.len()]
+        out.push(core.chat.Message {
+            id: "history$i",
+            author: author_of(CLIMBERS_AT, who, .Read),
+            sent_at: core.chat.Second(before - (HISTORY_COUNT - i) * HISTORY_STEP_SECONDS),
+            content: .Text { text: "${i + 1}. ${TALK[i % TALK.len()]}" },
+        })
+    }
+    out
+}
+
+priv fn open_store(is_linked: bool, opened_ns: u64) -> Store {
+    let shelves: Vec<Shelf> = []
+    for at in 0..SEEDS.len() {
+        let seed = SEEDS[at]
+        let messages = [
+            message_of("seed$i", LINES[i], seed.delivery) for i in 0..LINES.len()
+            if LINES[i].0 == at
+        ]
+        messages.sort_by { a, b =>
+            if core.chat.is_later(a, b) { std.Ordering.Greater } else { std.Ordering.Less }
+        }
+        if at == CLIMBERS_AT {
+            let all = history(messages[0].sent_at)
+            all.append_move(move messages)
+            messages = move all
+        }
+        shelves.push(Shelf {
+            chat: core.chat.Chat {
+                address: address_of(at),
+                name: seed.name.clone(),
+                last: .Some(messages[messages.len() - 1].clone()),
+                unread_count: seed.unread_count,
+                is_marked_unread: seed.is_marked_unread,
+                is_pinned: seed.is_pinned,
+                is_muted: seed.is_muted,
+                is_archived: seed.is_archived,
+                draft: seed.draft.clone(),
+            },
+            messages,
+        })
+    }
+    Store { opened_ns, shelves, is_linked }
+}
+
+pub fn Store.elapsed_ms(s: Store, now_ns: u64) -> u64 { (now_ns - s.opened_ns) / 1_000_000 }
+
+pub fn Store.find(s: Store, chat: wire.Address) -> Option<u64> {
+    s.shelves.find_index({ shelf => shelf.chat.address == chat })
+}
+
+pub fn Store.later(mut s: Store, at_ms: u64, move news: core.state.News) {
+    s.due.push(Due { at_ms, news })
+}
+
+pub fn Store.connect(mut s: Store, now_ms: u64) {
+    s.later(now_ms + 50, .Connection { connection: .Connecting })
+    s.later(now_ms + 600, .Connection { connection: .Online })
+}
+
+/// Answers a question, later.
+pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
+    match move effect {
+        .LoadChats => {
+            if !s.is_linked {
+                s.later(now_ms, .Connection { connection: .Unlinked })
+                return
+            }
+            s.later(now_ms + 100, .Chats { chats: [shelf.chat.clone() for shelf in s.shelves] })
+            s.connect(now_ms)
+        }
+        .LoadMessages { chat, visit, page } => s.load(now_ms, chat, visit, page)
+        .Send { chat, message } => {
+            let .Some(at) = s.find(chat) else { return }
+            if !s.shelves[at].messages.any({ m => m.id == message.id }) {
+                s.shelves[at].messages.push(message.clone())
+            }
+            if s.is_online { s.send(now_ms, chat, message) } else {
+                s.waiting.push((chat, message))
+            }
+        }
+        .MarkRead { chat, .. } => {
+            if s.find(chat) is .Some(at) { s.shelves[at].chat.unread_count = 0 }
+        }
+        .Store { chat } => if s.find(chat.address) is .Some(at) { s.shelves[at].chat = chat }
+        .Search { visit, query } => {
+            let hits = s.search(query)
+            s.later(now_ms + 200, .Found { visit, hits })
+        }
+        .Link { phone } => s.link(now_ms, phone)
+        .StopLinking => s.due = []
+    }
+}
+
+pub fn Store.load(
+    mut s: Store,
+    now_ms: u64,
+    chat: wire.Address,
+    visit: u64,
+    page: core.state.Page,
+) {
+    let .Some(at) = s.find(chat) else { return s.later(now_ms, .MessagesFailed { visit }) }
+    if at == STORAGE_ROOM_AT && !s.has_failed_load {
+        s.has_failed_load = true
+        s.later(now_ms + 300, .MessagesFailed { visit })
+        return
+    }
+    let all = s.shelves[at].messages
+    let end = if page is .Before { message } {
+        all.find_index({ m => m.id == message }) ?? 0
+    } else { all.len() }
+    let start = end.saturating_sub(PAGE_COUNT)
+    if page is .Since { message } { start = all.find_index({ m => m.id == message }) ?? start }
+    let messages = [all[i].clone() for i in start..end]
+    s.later(now_ms + 150, .Messages { visit, messages, has_older: start > 0 })
+}
+
+/// The newest first.
+pub fn Store.search(s: Store, query: str) -> Vec<core.state.Hit> {
+    let hits: Vec<core.state.Hit> = []
+    for shelf in s.shelves {
+        for m in shelf.messages {
+            let .Text { text } = m.content else { continue }
+            if !text.lower().contains(query.lower()) { continue }
+            hits.push(core.state.Hit { chat: shelf.chat.address.clone(), message: m.clone() })
+        }
+    }
+    hits.sort_by { a, b =>
+        if core.chat.is_later(b.message, a.message) { std.Ordering.Greater } else {
+            std.Ordering.Less
+        }
+    }
+    hits.truncate(core.state.HITS_COUNT_MAX)
+    hits
+}
+
+priv const REPLIES: [str; 3] = [
+    "Sounds good!", "Ha, I knew it", "Let me check and tell you tonight",
+]
+
+pub fn Store.send(mut s: Store, now_ms: u64, chat: wire.Address, message: core.chat.Message) {
+    let .Some(at) = s.find(chat) else { return }
+    let id = message.id.clone()
+    // The first try from the office always fails, and the second one works.
+    if at == OFFICE_AT && !s.failed_ids.contains(id) {
+        s.failed_ids.push(id.clone())
+        s.later(now_ms + 400, .Delivery { chat: chat.clone(), id, delivery: .Failed })
+        return
+    }
+    let steps: [(u64, core.chat.Delivery); 3] = [(300, .Sent), (900, .Delivered), (2_000, .Read)]
+    for step in steps {
+        s.later(now_ms + step.0, .Delivery { chat: chat.clone(), id: id.clone(), delivery: step.1 })
+    }
+    if at == TUNNEL_AT {
+        s.later(now_ms + 1_000, .Connection { connection: .Offline })
+        s.connect(now_ms + OFFLINE_MS)
+        return
+    }
+    if SEEDS[at].kind is .Group { return }
+    s.replies_count += 1
+    let reply = core.chat.Message {
+        id: "reply${s.replies_count}",
+        author: author_of(at, "", .Read),
+        sent_at: core.chat.Second(START + (now_ms + 3_000) / 1_000),
+        content: .Text { text: REPLIES[s.replies_count % REPLIES.len()].clone() },
+    }
+    s.later(now_ms + 3_000, .Arrived {
+        chat: chat.clone(), name: SEEDS[at].name.clone(), message: reply, is_new: true,
+    })
+}
+
+/// The last digit of the number decides what happens, so that every answer can be seen.
+pub fn Store.link(mut s: Store, now_ms: u64, phone: str) {
+    let digits = [c for c in phone.chars() if c >= '0' && c <= '9']
+    let failure: Option<core.state.LinkFailure> = if digits.len() < 8 { .Some(.BadNumber) } else {
+        match digits[digits.len() - 1] {
+            '1' => .Some(.Refused)
+            '2' => .Some(.Expired)
+            '3' => .Some(.NoNetwork)
+            _ => .None
+        }
+    }
+    if failure is .Some(why) && why != .Expired {
+        s.later(now_ms + 300, .Connection { connection: .LinkFailed { why } })
+        return
+    }
+    s.later(now_ms + 300, .Connection { connection: .Linking { code: "K7QF-3MXT" } })
+    if failure is .Some(why) {
+        s.later(now_ms + 5_000, .Connection { connection: .LinkFailed { why } })
+        return
+    }
+    s.is_linked = true
+    s.later(now_ms + 8_000, .Chats { chats: [shelf.chat.clone() for shelf in s.shelves] })
+    s.connect(now_ms + 8_000)
+}
+
+/// Everything that is due by now, the earliest first.
+pub fn Store.collect(mut s: Store, now_ms: u64) -> Vec<core.state.News> {
+    let out: Vec<core.state.News> = []
+    let second = START + now_ms / 1_000
+    if second != s.second {
+        s.second = second
+        out.push(.Clock { now: core.chat.Second(second) })
+    }
+    let all = std.mem.take(mut s.due)
+    all.sort_by { a, b => a.at_ms.cmp(b.at_ms) }
+    for due in move all {
+        if due.at_ms > now_ms { s.due.push(due) } else {
+            s.keep(now_ms, due.news)
+            out.push(due.news)
+        }
+    }
+    out
+}
+
+/// What is told is also stored.
+pub fn Store.keep(mut s: Store, now_ms: u64, news: core.state.News) {
+    match news {
+        .Connection { connection } => {
+            s.is_online = connection is .Online
+            if !s.is_online { return }
+            for row in move std.mem.take(mut s.waiting) { s.send(now_ms, row.0, row.1) }
+        }
+        .Arrived { chat, message, .. } => if s.find(chat) is .Some(at) {
+            s.shelves[at].messages.push(message.clone())
+        }
+        .Delivery { chat, id, delivery } => if s.find(chat) is .Some(at) {
+            for i in 0..s.shelves[at].messages.len() {
+                if s.shelves[at].messages[i].id == id {
+                    s.shelves[at].messages[i].author = .Me { delivery }
+                }
+            }
+        }
+        _ => {}
+    }
+}

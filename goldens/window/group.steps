@@ -1,0 +1,10 @@
+light
+wait 1000
+look
+click Sunday climbers
+wait 500
+look
+picture group-light
+scroll -600
+wait 300
+picture group-up

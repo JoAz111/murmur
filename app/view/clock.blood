@@ -1,0 +1,47 @@
+/// Says when something happened, in the time zone of this computer.
+namespace app.view
+
+priv const DAY_SECONDS: u64 = 86_400
+priv const NANOSECONDS: u64 = 1_000_000_000
+
+/// Seconds since 1970 as a clock on the wall here shows them. A message may claim any time up to
+/// the year 9999, which is more than Blood's own timestamps hold, so only the zone is asked of
+/// them.
+priv fn wall_seconds(at: core.chat.Second) -> u64 needs { std.sys.Clock } {
+    let seconds: u64 = at
+    let stamp = std.time.Timestamp {
+        ns: (std.num.min(seconds, std.i64.MAX.to_u64() / NANOSECONDS) * NANOSECONDS).to_i64()
+    }
+    let zone = std.sys.Clock.zone_offset(stamp) catch { std.sys.IoError { .. } => 0 }
+    std.num.max(seconds.to_i64() + zone, 0).to_u64()
+}
+
+/// Counts days since 1970, by the clock here.
+pub fn day_of(at: core.chat.Second) -> u64 needs { std.sys.Clock } {
+    wall_seconds(at) / DAY_SECONDS
+}
+
+priv fn two_digits(number: u64) -> str { if number < 10 { "0$number" } else { "$number" } }
+
+pub fn time_label(at: core.chat.Second) -> str needs { std.sys.Clock } {
+    let minute = wall_seconds(at) % DAY_SECONDS / 60
+    "${minute / 60}:${two_digits(minute % 60)}"
+}
+
+/// A day in words: the nearer, the shorter.
+pub fn day_label(day: u64, today: u64) -> str {
+    let last = core.chat.SECOND_MAX / DAY_SECONDS
+    let date = std.time.civil_from_days(std.num.min(day, last).to_i64())
+    if day == today { return "Today" }
+    if day + 1 == today { return "Yesterday" }
+    if day < today && today - day < 7 { return std.time.weekday_long(std.time.weekday(date)) }
+    let this_year = std.time.civil_from_days(std.num.min(today, last).to_i64()).year
+    let short = "${date.day.to_u64()} ${std.time.month_long(date.month)}"
+    if date.year == this_year { short } else { "$short ${date.year}" }
+}
+
+/// The time of today, or else the day.
+pub fn moment_label(at: core.chat.Second, now: core.chat.Second) -> str needs { std.sys.Clock } {
+    let (day, today) = (day_of(at), day_of(now))
+    if day == today { time_label(at) } else { day_label(day, today) }
+}

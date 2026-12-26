@@ -1,0 +1,181 @@
+/// The small parts that everything in the window is made of.
+namespace app.view
+
+priv fn ink(mut v: ui.View<Msg>, font: ui.Font, color: app.look.Ink) -> ui.StyleId {
+    v.style(ui.Style { font, color: .Some(color.color()) })
+}
+
+priv fn fill(mut v: ui.View<Msg>, color: app.look.Ink) -> ui.StyleId {
+    v.style(ui.Style { bg: .Some(color.color()) })
+}
+
+/// No line of the window has room for more than this.
+priv const LINE_BYTES_MAX: u64 = 512
+
+/// The start of `text` that fits on a line of `width` points, with an ellipsis if there is more.
+priv fn fit(mut v: ui.View<Msg>, text: str, width: f32, f: ui.Font) -> str {
+    let end = text.floor_char_boundary(std.num.min(text.len(), LINE_BYTES_MAX))
+    // Line breaks and the like would make it taller than one line.
+    let whole = std.text.join(text[0..end].split_whitespace(), " ")
+    if end == text.len() && v.measure_text(whole, f) <= width { return whole }
+    let bytes = std.bytes.of_str(whole)
+    let room = width - v.measure_text("…", f)
+    let (low, high): (u64, u64) = (0, whole.len())
+    // Ends: the distance between `low` and `high` halves in every round.
+    while low < high {
+        let middle = (low + high + 1) / 2
+        let cut = ui.snap_utf8_cluster(bytes.view_of(), 0, whole.len(), middle)
+        if v.measure_text(whole[0..cut], f) <= room { low = middle } else { high = middle - 1 }
+    }
+    let cut = ui.snap_utf8_cluster(bytes.view_of(), 0, whole.len(), low)
+    "${whole[0..cut].trim_end()}…"
+}
+
+/// One line of text, cut where it does not fit.
+priv fn line(
+    mut v: ui.View<Msg>,
+    key: str,
+    text: str,
+    width: f32,
+    font: ui.Font,
+    color: app.look.Ink,
+) {
+    let shown = fit(mut v, text, width, font)
+    let style = ink(mut v, font, color)
+    v.text(key, shown, style)
+}
+
+/// A symbol in the middle of a square. All symbols go through here.
+priv fn symbol(
+    mut v: ui.View<Msg>,
+    key: str,
+    name: str,
+    side: f32,
+    size: f32,
+    color: app.look.Ink,
+) {
+    v.system_symbol(key, name, side, size, 0, .Color { color: color.color() })
+}
+
+/// What a button that is only a symbol looks like and says.
+priv struct Face {
+    symbol: str
+    /// Read out by a screen reader.
+    label: str
+    color: app.look.Ink
+    is_on: bool = false
+}
+
+priv fn icon_button(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    key: str,
+    face: Face,
+    move msg: Msg,
+) {
+    let rest = if face.is_on { look.selected.color() } else { ui.Color.clear() }
+    let hit = v.style(ui.Style {
+        font: ui.Font.sized(0.0, 0),
+        radius: app.look.BUTTON_RADIUS,
+        bg: .Some(rest),
+        hover_bg: .Some((if face.is_on { look.selected } else { look.hover }).color()),
+        pressed_bg: .Some(look.selected.color()),
+    })
+    let side = app.look.BUTTON_SIDE
+    v.stack(key, ui.Box { w: .Fixed(side), h: .Fixed(side) }) { mut v =>
+        v.button_box("hit", face.label, .Fill, .Fill, hit, move msg)
+        v.row("mark", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.decorative()
+            symbol(mut v, "symbol", face.symbol, 20.0, app.look.SYMBOL_SIZE, face.color)
+        }
+    }
+}
+
+/// The first letter of a name, on a color that belongs to the person or group.
+priv fn avatar(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    name: str,
+    address: wire.Address,
+    side: f32,
+) {
+    let word = name.trim_start()
+    let bytes = std.bytes.of_str(word)
+    let letter = word[0..ui.next_utf8_cluster(bytes.view_of(), 0, word.len())].upper()
+    let (below, over) = app.look.avatar_inks(address, look.is_dark)
+    let shape = v.style(ui.Style { bg: .Some(below.color()), corners: .Circle })
+    v.row("avatar", ui.Box {
+        w: .Fixed(side), h: .Fixed(side), align: .Center, justify: .Center, style: shape,
+    }) { mut v =>
+        v.decorative()
+        let style = ink(mut v, ui.Font.sized(side * 0.4, app.look.SEMIBOLD), over)
+        v.text("letter", if letter.is_empty() { "?" } else { letter }, style)
+    }
+}
+
+/// Words that can be clicked.
+priv fn text_button(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    font: ui.Font,
+    color: app.look.Ink,
+    move msg: Msg,
+) {
+    let clear = ui.Color.clear()
+    let style = v.style(ui.Style {
+        font,
+        color: .Some(color.color()),
+        bg: .Some(clear),
+        hover_bg: .Some(clear),
+        pressed_bg: .Some(clear),
+        pressed_opacity: .Some(0.6),
+        pad: ui.Insets.all(0.0),
+    })
+    let width = v.measure_text(label, font) + 1.0
+    v.button_box(key, label, .Fixed(width), .Fixed(font.line_height), style, move msg)
+}
+
+/// The one thing to do on a page.
+priv fn main_button(mut v: ui.View<Msg>, look: app.look.Palette, label: str, move msg: Msg) {
+    let style = v.style(ui.Style {
+        font: ui.Font { align: .Center, ..app.look.NAME_NEW },
+        color: .Some(look.on_green.color()),
+        radius: app.look.ROW_RADIUS,
+        bg: .Some(look.green.color()),
+        hover_bg: .Some(look.green.color()),
+        pressed_bg: .Some(look.green_pressed.color()),
+    })
+    v.button_box("main", label, .Fill, .Fixed(app.look.LINK_FIELD_HEIGHT), style, move msg)
+}
+
+/// A few words in the middle of an empty place.
+priv fn quiet_words(mut v: ui.View<Msg>, look: app.look.Palette, text: str) {
+    v.col("words", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        let style = ink(mut v, ui.Font { align: .Center, ..app.look.BODY }, look.text_muted)
+        v.text_box("text", text, .Fixed(260.0), .Hug, style)
+    }
+}
+
+priv fn spread(left: f32, top: f32, right: f32, bottom: f32) -> ui.Insets {
+    ui.Insets { left, top, right, bottom }
+}
+
+/// A thin line across.
+priv fn rule(mut v: ui.View<Msg>, key: str, color: app.look.Ink) {
+    let style = fill(mut v, color)
+    v.rect(key, ui.Box { w: .Fill, h: .Fixed(1.0), style })
+}
+
+/// Behind what floats above the rest and can be read through nothing.
+priv fn raised(mut v: ui.View<Msg>, look: app.look.Palette, radius: f32) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(look.raised.color()),
+        radius,
+        border_w: 1.0,
+        border: .Some(look.line.color()),
+        shadow_blur: 24.0,
+        shadow_dy: 8.0,
+        shadow_alpha: if look.is_dark { 0.44 } else { 0.16 },
+    })
+}

@@ -15,6 +15,10 @@ pub const WATCH_SECONDS_MIN: u64 = 2
 @derive(Copy, Eq, Show)
 pub enum Switch { Pin, Mute, Archive, Unread }
 
+/// Which chats the list shows, apart from the archive.
+@derive(Copy, Eq, Show, std.Name)
+pub enum Filter { All, Unread, Groups }
+
 /// What the person at the window did.
 @derive(Eq, Show)
 pub enum Msg {
@@ -39,6 +43,7 @@ pub enum Msg {
     /// The whole text in the search field. Empty ends the search.
     Search { query: str }
     ShowArchived { is_shown: bool }
+    ShowOnly { filter: Filter }
     /// Asks for a code to link with, for this phone number.
     Link { phone: str }
     /// Back from the code, or from a failure, to the phone number.
@@ -87,6 +92,11 @@ pub enum Connection {
     Connecting
     Online
     Offline
+}
+
+/// Whether a phone has yet to be linked, so that there is nothing else to show.
+pub fn Connection.needs_phone(connection: Connection) -> bool {
+    connection is .Unlinked | .AskingForCode | .Linking { .. } | .LinkFailed { .. }
 }
 
 @derive(Copy, Eq, Show, std.Name)
@@ -164,6 +174,7 @@ pub struct State {
     pub open: Option<Conversation> = .None
     pub search: Option<Search> = .None
     pub shows_archived: bool = false
+    pub filter: Filter = .All
     pub is_focused: bool = true
     /// Counts what was asked, so that a late answer is recognized.
     pub visit: u64 = 0
@@ -211,8 +222,23 @@ pub fn State.visible(s: State) -> Vec<u64> {
 
 /// A search looks through the archive too.
 priv fn shows(s: State, chat: core.chat.Chat, query: str) -> bool {
-    if query.is_empty() { return chat.is_archived == s.shows_archived }
-    chat.name.lower().contains(query)
+    if !query.is_empty() { return chat.name.lower().contains(query) }
+    if chat.is_archived != s.shows_archived { return false }
+    // The open one stays, or it would vanish from under the pointer once it was read.
+    let is_open = s.open is .Some(c) && c.chat == chat.address
+    if s.shows_archived || is_open { return true }
+    match s.filter {
+        .All => true
+        .Unread => chat.is_unread()
+        .Groups => chat.is_group()
+    }
+}
+
+pub fn State.archived_count(s: State) -> u64 {
+    let archived = [c.address.user.len() for c in s.chats if c.is_archived]
+    assert archived.len() <= s.chats.len()
+    assert s.chats.len() <= core.chat.CHATS_COUNT_MAX
+    archived.len()
 }
 
 /// How many chats have something new, for the icon in the Dock.

@@ -1,0 +1,33 @@
+/// Whether this computer is set to dark windows. Blood does not say, so each system is asked in
+/// its own way.
+namespace app.platform
+
+/// The window waits for the answer, so not for long.
+priv const WAIT_NS_MAX: u64 = 1_000_000_000
+
+/// Falls back to light when the system does not answer.
+pub fn is_dark() -> bool needs { std.sys.Process } {
+    match std.os.target() {
+        // The key exists only while windows are dark.
+        .MacOs => answer("defaults", ["read", "-g", "AppleInterfaceStyle"]).contains("Dark")
+        .Windows => answer("reg", [
+            "query",
+            "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+            "/v",
+            "AppsUseLightTheme",
+        ]).contains("0x0")
+        .Linux => answer("gsettings", ["get", "org.gnome.desktop.interface", "color-scheme"])
+            .contains("dark")
+        _ => false
+    }
+}
+
+/// What a program prints, or that it did not, when it is missing or takes too long.
+priv fn answer(program: str, arguments: Vec<str>) -> str needs { std.sys.Process } {
+    let command = std.sys.command(program)
+    for argument in arguments { std.sys.arg(mut command, argument) }
+    std.sys.timeout(mut command, WAIT_NS_MAX)
+    try { std.sys.Process.run_status(command)?.stdout } catch {
+        std.sys.IoError { .. } => "$program did not answer"
+    }
+}

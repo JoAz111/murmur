@@ -1,0 +1,9 @@
+light
+wait 1000
+click טיול לגליל ⛺️
+wait 500
+look
+picture rtl-light
+click كريم الحداد
+wait 500
+picture emoji-light

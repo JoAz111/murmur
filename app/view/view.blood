@@ -1,0 +1,78 @@
+/// The window as a whole, and its keys.
+namespace app.view
+
+/// How wide the list is in a window of `width` points. In a narrow one there is only room for the
+/// list or the conversation.
+pub fn side_width(width: f32) -> Option<f32> {
+    if width >= app.look.WIDE_WIDTH_MIN { return .Some(app.look.SIDE_WIDTH) }
+    if width >= app.look.BOTH_WIDTH_MIN { .Some(app.look.SIDE_WIDTH_SMALL) } else { .None }
+}
+
+/// How wide the conversation is. A line of one point stands between it and the list.
+pub fn talk_width(width: f32) -> f32 {
+    if side_width(width) is .Some(side) { width - side - 1.0 } else { width }
+}
+
+pub fn draw(desk: Desk, mut v: ui.View<Msg>) needs { std.sys.Clock } {
+    let look = desk.look
+    let ground = fill(mut v, look.ground)
+    v.stack("root", ui.Box { h: .Fill, style: ground }) { mut v =>
+        if desk.state.connection.needs_phone() {
+            link_page(mut v, desk)
+            return
+        }
+        keys(mut v, desk)
+        v.row("panes", ui.Box { h: .Fill }) { mut v =>
+            let wide = side_width(desk.width)
+            if wide is .Some(width) {
+                side(mut v, desk, width)
+                let line = fill(mut v, look.line)
+                v.rect("line", ui.Box { w: .Fixed(1.0), h: .Fill, style: line })
+            } else if desk.state.open.is_none() { side(mut v, desk, desk.width) }
+            if wide.is_some() || desk.state.open.is_some() {
+                talk(mut v, desk, talk_width(desk.width))
+            }
+        }
+        menu_part(mut v, desk)
+    }
+}
+
+priv const COMMAND: ui.Mods = ui.Mods { cmd: true }
+priv const SHIFT_COMMAND: ui.Mods = ui.Mods { cmd: true, shift: true }
+
+priv fn keys(mut v: ui.View<Msg>, desk: Desk) {
+    let s = desk.state
+    v.key(.Char { ch: 'k' }, COMMAND, .FocusSearch)
+    v.key(.Char { ch: 'f' }, COMMAND, .FocusSearch)
+    let (down, up): (core.state.Msg, core.state.Msg) = (
+        .Step { is_down: true },
+        .Step { is_down: false },
+    )
+    v.key(.Down, ui.Mods { cmd: true, opt: true }, .State(down.clone()))
+    v.key(.Up, ui.Mods { cmd: true, opt: true }, .State(up.clone()))
+    v.key(.Tab, ui.Mods { ctrl: true }, .State(down))
+    v.key(.Tab, ui.Mods { ctrl: true, shift: true }, .State(up))
+    let page = desk.talk.view_height() * 0.8
+    v.key(.PageUp, ui.Mods {}, .Roll { pane: .Talk, distance: -page })
+    v.key(.PageDown, ui.Mods {}, .Roll { pane: .Talk, distance: page })
+    v.key(.Down, COMMAND, .ShowEnd)
+    v.key(.Char { ch: 'a' }, SHIFT_COMMAND, .State(.ShowArchived { is_shown: !s.shows_archived }))
+    // The key with the plus has an equals sign on it.
+    v.key(.Char { ch: '=' }, COMMAND, .Scale { step: .Some(true) })
+    v.key(.Char { ch: '+' }, COMMAND, .Scale { step: .Some(true) })
+    v.key(.Char { ch: '-' }, COMMAND, .Scale { step: .Some(false) })
+    v.key(.Char { ch: '0' }, COMMAND, .Scale { step: .None })
+    if s.open is .Some(c) && s.find(c.chat) is .Some(at) {
+        for row in switches(s.chats[at]) {
+            let msg: Msg = .State(.Toggle { chat: c.chat.clone(), switch: row.0 })
+            v.key(.Char { ch: row.2.to_u32() }, SHIFT_COMMAND, msg)
+        }
+    }
+    // An open menu takes Escape before this.
+    if s.search.is_some() { v.key(.Escape, ui.Mods {}, .State(.Search { query: "" })) } else if
+        s.open.is_some() && side_width(desk.width).is_none() {
+        v.key(.Escape, ui.Mods {}, .State(.Close))
+    } else if s.shows_archived {
+        v.key(.Escape, ui.Mods {}, .State(.ShowArchived { is_shown: false }))
+    }
+}

@@ -1,0 +1,27 @@
+> chats 1 g2 3
+  asks for the chats
+  chat1
+  chatg2
+  chat3
+> arrived 3 A/10/-/a
+  chat3 new=1 last=A/10/-/a
+  chat1
+  chatg2
+> only unread
+  chat3 new=1 last=A/10/-/a
+> only groups
+  chatg2
+> open g2
+  asks for messages of g2, visit 1, before now
+  chatg2
+  open g2:
+> only unread
+  chat3 new=1 last=A/10/-/a
+  chatg2
+  open g2:
+> close
+  chat3 new=1 last=A/10/-/a
+> only all
+  chat3 new=1 last=A/10/-/a
+  chat1
+  chatg2

@@ -1,0 +1,352 @@
+/// The left side: search, and the chats or what was found.
+namespace app.view
+
+pub fn search_id() -> ui.Id { side_id().child("find").child("search").child("field") }
+
+pub fn list_id() -> ui.Id { side_id().child("pane").child("list").child("rows") }
+
+priv fn side_id() -> ui.Id { ui.key("root").child("panes").child("side") }
+
+priv fn side(mut v: ui.View<Msg>, desk: Desk, width: f32) needs { std.sys.Clock } {
+    let s = desk.state
+    let look = desk.look
+    let ground = fill(mut v, look.sidebar)
+    v.col("side", ui.Box { w: .Fixed(width), h: .Fill, style: ground }) { mut v =>
+        side_head(mut v, desk)
+        v.col("pane", ui.Box { h: .Fill, pad: spread(0.0, 4.0, 0.0, 0.0) }) { mut v =>
+            if desk.list.rows.is_empty() {
+                quiet_words(mut v, look, match s.load {
+                    .Waiting if desk.waits.has_passed(OPENING) => "Opening your chats…"
+                    .Waiting => ""
+                    .Failed => "Your chats did not load. Start Murmur again."
+                    .Ready => nothing_there(s)
+                })
+                return
+            }
+            desk.list.draw_rows(mut v, "list", look, .Fill) { mut v, entry =>
+                entry_row(mut v, desk, entry, width)
+            }
+        }
+        v.on_input { move e => rolled(e, .List) }
+        strip(mut v, desk)
+    }
+}
+
+/// Why the list is empty.
+priv fn nothing_there(s: core.state.State) -> str {
+    if s.search is .Some(search) { return "Nothing found for “${search.query}”." }
+    if s.shows_archived { return "The archive is empty." }
+    match s.filter {
+        .All => "No chats yet. New messages appear here."
+        .Unread => "Everything is read."
+        .Groups => "No groups yet."
+    }
+}
+
+/// A wheel or a trackpad moves the rows. Everything else is left alone.
+priv fn rolled(e: ui.InputEvent, pane: Pane) -> ui.Reply<Msg> {
+    let .Wheel { dy, .. } = e.kind else { return .Pass }
+    .Send(.Roll { pane, distance: dy })
+}
+
+/// Leads to the chats that were put away.
+priv fn archive_row(mut v: ui.View<Msg>, look: app.look.Palette, count: u64) {
+    let clear = ui.Color.clear()
+    let lit = v.style(ui.Style {
+        font: ui.Font.sized(0.0, 0),
+        radius: app.look.ROW_RADIUS,
+        bg: .Some(clear),
+        hover_bg: .Some(look.hover.color()),
+        pressed_bg: .Some(look.selected.color()),
+    })
+    v.stack("archive", ui.Box {
+        h: .Fixed(app.look.ARCHIVE_HEIGHT), pad: ui.Insets.xy(app.look.ROWS_PAD, 0.0),
+    }) { mut v =>
+        let msg: Msg = .State(.ShowArchived { is_shown: true })
+        v.button_box("hit", "Archived chats", .Fill, .Fill, lit, msg)
+        v.row("mark", ui.Box {
+            h: .Fill, align: .Center, pad: spread(8.0, 0.0, 14.0, 0.0),
+        }) { mut v =>
+            v.decorative()
+            v.row("place", ui.Box { w: .Fixed(app.look.AVATAR), justify: .Center }) { mut v =>
+                symbol(mut v, "symbol", "archivebox", 20.0, app.look.SYMBOL_SIZE, look.text_second)
+            }
+            v.spacer("gap", .Fixed(app.look.PAD), .Fixed(1.0))
+            let style = ink(mut v, app.look.NAME, look.text)
+            v.text("text", "Archived", style)
+            v.space()
+            let small = ink(mut v, app.look.SMALL, look.text_muted)
+            v.text("count", "$count", small)
+        }
+    }
+}
+
+/// Says below the list that messages wait. All is well when nothing is there.
+priv fn strip(mut v: ui.View<Msg>, desk: Desk) {
+    let look = desk.look
+    if desk.archived.is_some() {
+        rule(mut v, "undo_rule", look.line)
+        v.row("undo", ui.Box {
+            h: .Fixed(app.look.STRIP_HEIGHT),
+            align: .Center,
+            gap: 6.0,
+            pad: ui.Insets.xy(16.0, 0.0),
+        }) { mut v =>
+            let style = ink(mut v, app.look.SMALL, look.text_second)
+            v.text("text", "Archived.", style)
+            text_button(mut v, "back", "Undo", app.look.SMALL_STRONG, look.accent, .UndoArchive)
+        }
+    }
+    let (name, text) = match desk.state.connection {
+        .Offline => ("wifi.slash", "Offline. Trying again.")
+        .Connecting if desk.waits.has_passed(CONNECTING) => {
+            ("arrow.triangle.2.circlepath", "Connecting…")
+        }
+        _ => return
+    }
+    rule(mut v, "rule", look.line)
+    v.row("strip", ui.Box {
+        h: .Fixed(app.look.STRIP_HEIGHT),
+        align: .Center,
+        gap: app.look.GAP,
+        pad: ui.Insets.xy(16.0, 0.0),
+    }) { mut v =>
+        symbol(mut v, "symbol", name, 16.0, app.look.SMALL_SIZE, look.text_second)
+        let style = ink(mut v, app.look.SMALL, look.text_second)
+        v.text("text", text, style)
+    }
+}
+
+priv fn entry_row(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    entry: Entry,
+    width: f32,
+) needs { std.sys.Clock } {
+    match entry {
+        .Heading(text) | .Note(text) => {
+            let font = if entry is .Heading(_) { app.look.SMALL_STRONG } else { app.look.SMALL }
+            let style = ink(mut v, font, desk.look.text_muted)
+            v.row("words", ui.Box {
+                h: .Fixed(app.look.HEADING_HEIGHT), align: .End, pad: spread(16.0, 0.0, 16.0, 6.0),
+            }) { mut v =>
+                v.text("text", text, style)
+                if entry is .Heading(_) { v.describe_heading() }
+            }
+        }
+        .Archive { count } => archive_row(mut v, desk.look, count)
+        .Chat { index } => chat_row(mut v, desk, desk.state.chats[index], width)
+        .Hit { index } => if desk.state.search is .Some(search) && index < search.hits.len() {
+            hit_row(mut v, desk, search.hits[index], search.query, width)
+        }
+    }
+}
+
+/// What a row of the list shows, whether it is a chat or a message that was found.
+priv struct Card {
+    chat: wire.Address
+    name: str
+    when: str
+    is_new: bool = false
+    is_open: bool = false
+    /// Whether its menu is open.
+    has_menu: bool = false
+    opens: core.state.Msg
+}
+
+/// Draws a row. `below` draws its second line, and gets the width it has.
+priv fn card_row(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    card: Card,
+    width: f32,
+    below: |mut ui.View<Msg>, f32| -> (),
+) {
+    let rest = if card.is_open { look.selected.color() } else { ui.Color.clear() }
+    let over = if card.is_open { rest } else { look.hover.color() }
+    let lit = v.style(ui.Style {
+        radius: app.look.ROW_RADIUS, bg: .Some(rest), hover_bg: .Some(over), inherit_hover: true,
+    })
+    let inner = width - 2.0 * app.look.ROWS_PAD - 18.0 - app.look.AVATAR - app.look.PAD
+    v.stack("row", ui.Box {
+        h: .Fixed(app.look.ROW_HEIGHT), pad: ui.Insets.xy(app.look.ROWS_PAD, 0.0),
+    }) { mut v =>
+        let is_near = card.has_menu || v.hover_within(v.scope_id())
+        v.on_click(.State(card.opens.clone()))
+        v.describe(if card.is_open { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+        v.rect("lit", ui.Box { h: .Fill, style: lit })
+        v.row("content", ui.Box {
+            h: .Fill, align: .Center, gap: app.look.PAD, pad: spread(8.0, 0.0, 10.0, 0.0),
+        }) { mut v =>
+            avatar(mut v, look, card.name, card.chat, app.look.AVATAR)
+            v.col("lines", ui.Box { w: .Fixed(inner) }) { mut v =>
+                v.row("top", ui.Box { align: .Center }) { mut v =>
+                    let font = if card.is_new { app.look.NAME_NEW } else { app.look.NAME }
+                    let room = inner - v.measure_text(card.when, app.look.SMALL) - app.look.GAP
+                    line(mut v, "name", card.name, room, font, look.text)
+                    v.space()
+                    if is_near && card.opens is .Open { .. } {
+                        let subject: Subject = .Chat { chat: card.chat.clone() }
+                        let size = ui.Size { w: 24.0, h: 18.0 }
+                        menu_button(mut v, look, "Chat menu", size, card.has_menu, subject)
+                        return
+                    }
+                    let color = if card.is_new { look.accent } else { look.text_muted }
+                    let style = ink(mut v, app.look.SMALL, color)
+                    v.text("when", card.when, style)
+                }
+                v.row("bottom", ui.Box {
+                    h: .Fixed(app.look.LINE_HEIGHT), align: .Center, gap: app.look.GAP,
+                }) { mut v => below(mut v, inner) }
+            }
+        }
+    }
+}
+
+priv fn chat_row(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    chat: core.chat.Chat,
+    width: f32,
+) needs { std.sys.Clock } {
+    let s = desk.state
+    let look = desk.look
+    let card = Card {
+        chat: chat.address.clone(),
+        name: chat.name.clone(),
+        when: if chat.last is .Some(m) { moment_label(m.sent_at, s.now) } else { "" },
+        is_new: chat.is_unread(),
+        is_open: s.open is .Some(c) && c.chat == chat.address,
+        has_menu: desk.has_menu(.Chat { chat: chat.address.clone() }),
+        opens: .Open { chat: chat.address.clone() },
+    }
+    card_row(mut v, look, card, width) { mut v, room =>
+        let left = room
+        if chat.is_muted { left -= app.look.SMALL_SYMBOL_SIDE + app.look.GAP }
+        if chat.is_pinned { left -= app.look.SMALL_SYMBOL_SIDE + app.look.GAP }
+        if chat.is_unread() { left -= count_width(mut v, chat) + app.look.GAP }
+        preview(mut v, look, chat, !card.is_open, left)
+        v.space()
+        let (side, size) = (app.look.SMALL_SYMBOL_SIDE, app.look.SMALL_SYMBOL_SIZE)
+        if chat.is_muted { symbol(mut v, "muted", "bell.slash", side, size, look.text_muted) }
+        if chat.is_pinned { symbol(mut v, "pinned", "pin.fill", side, size, look.text_muted) }
+        if chat.is_unread() { count_badge(mut v, look, chat) }
+    }
+}
+
+priv fn count_label(chat: core.chat.Chat) -> str {
+    if chat.unread_count > 999 { "999+" } else { "${chat.unread_count}" }
+}
+
+/// The dot of a chat that was marked by hand has room beside it, to stand below the counts.
+priv fn count_width(mut v: ui.View<Msg>, chat: core.chat.Chat) -> f32 {
+    if chat.unread_count == 0 { return app.look.DOT_SIDE + 4.0 }
+    std.num.max(v.measure_text(count_label(chat), app.look.COUNT) + 11.0, app.look.COUNT_SIDE)
+}
+
+/// How many messages are new, or only a dot when the chat was marked by hand.
+priv fn count_badge(mut v: ui.View<Msg>, look: app.look.Palette, chat: core.chat.Chat) {
+    let (below, over) = if chat.is_muted { (look.quiet_count, look.on_quiet_count) } else {
+        (look.green, look.on_green)
+    }
+    let shape = v.style(ui.Style { corners: .Capsule, bg: .Some(below.color()) })
+    if chat.unread_count == 0 {
+        let side = app.look.DOT_SIDE
+        v.rect("dot", ui.Box { w: .Fixed(side), h: .Fixed(side), style: shape })
+        v.describe(0, "Unread")
+        v.spacer("beside", .Fixed(4.0 - app.look.GAP), .Fixed(1.0))
+        return
+    }
+    let width = count_width(mut v, chat)
+    v.row("count", ui.Box {
+        w: .Fixed(width),
+        h: .Fixed(app.look.COUNT_SIDE),
+        align: .Center,
+        justify: .Center,
+        style: shape,
+    }) { mut v =>
+        let style = ink(mut v, app.look.COUNT, over)
+        v.text("text", count_label(chat), style)
+    }
+}
+
+/// What was written and not sent yet, or else the last message.
+priv fn preview(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    chat: core.chat.Chat,
+    has_draft: bool,
+    width: f32,
+) {
+    let (font, color) = (app.look.PREVIEW, look.text_muted)
+    if has_draft && !chat.draft.trim().is_empty() {
+        let label = "Draft: "
+        let left = v.measure_text(label, app.look.DRAFT)
+        v.row("draft", ui.Box { w: .Hug }) { mut v =>
+            let style = ink(mut v, app.look.DRAFT, look.accent)
+            v.text("label", label, style)
+            line(mut v, "text", chat.draft, width - left, font, color)
+        }
+        return
+    }
+    let .Some(last) = chat.last else { return }
+    let text = summary(last)
+    match last.author {
+        .Me { delivery } => v.row("mine", ui.Box { w: .Hug, align: .Center, gap: 4.0 }) { mut v =>
+            ticks(mut v, look, delivery, look.text_muted)
+            line(mut v, "text", text, width - app.look.TICKS_WIDTH - 4.0, font, color)
+        }
+        .Other { name, .. } => {
+            let whole = if chat.is_group() { "$name: $text" } else { text }
+            line(mut v, "text", whole, width, font, color)
+        }
+    }
+}
+
+/// A message in one line.
+priv fn summary(message: core.chat.Message) -> str {
+    match message.content {
+        .Text { text } => text.clone()
+        .Deleted => "Message deleted"
+        .Unknown => "Can’t be shown yet"
+    }
+}
+
+priv fn hit_row(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    hit: core.state.Hit,
+    query: str,
+    width: f32,
+) needs { std.sys.Clock } {
+    let s = desk.state
+    let at = s.find(hit.chat)
+    let card = Card {
+        chat: hit.chat.clone(),
+        name: if at is .Some(i) { s.chats[i].name.clone() } else { hit.chat.user.clone() },
+        when: moment_label(hit.message.sent_at, s.now),
+        opens: .OpenAt { chat: hit.chat.clone(), message: hit.message.id.clone() },
+    }
+    card_row(mut v, desk.look, card, width) { mut v, room =>
+        let text = around(summary(hit.message), query)
+        let whole = match hit.message.author {
+            .Other { name, .. } if hit.chat.server is .Group => "$name: $text"
+            _ => text
+        }
+        line(mut v, "text", whole, room, app.look.PREVIEW, desk.look.text_muted)
+    }
+}
+
+/// How much of a message stands before what was found in it.
+priv const BEFORE_BYTES: u64 = 24
+
+/// `text` from shortly before `query`, so that what was found can be seen in one line.
+priv fn around(text: str, query: str) -> str {
+    let at = text.lower().find(query.lower()) ?? 0
+    // Lower case can move things a little, so the place is only about right.
+    if at <= BEFORE_BYTES || at > text.len() { return text.clone() }
+    let near = text[text.floor_char_boundary(at - BEFORE_BYTES)..text.len()]
+    // From the next whole word on, if one starts before what was searched.
+    let word = near.find(" ") ?? 0
+    "…${near[if word < BEFORE_BYTES { word } else { 0 }..near.len()].trim_start()}"
+}

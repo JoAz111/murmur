@@ -1,0 +1,179 @@
+/// A long list of rows of which only those in sight are drawn. Whatever is added above or changes
+/// its height there, the rows in sight stay where they are.
+namespace app.view
+
+/// What stays in place when rows come and go.
+@derive(Copy, Eq)
+pub enum Hold {
+    /// The distance from the top, as in a list that sorts itself.
+    Offset
+    /// The rows in sight, or the end if that is in sight.
+    Rows
+}
+
+pub struct Reel<Row> {
+    pub rows: Vec<Row> = []
+    /// Names each row, to find it again after a change.
+    keys: Vec<str> = []
+    list: ui.VList = ui.VList.from(0, 0, [], [], 0.0, app.look.BEYOND)
+    pub is_at_end: bool = true
+    /// The row to be shown first, until its place is known for sure.
+    wanted: Option<str> = .None
+}
+
+/// Takes in new rows. `guess` is how tall a row will probably be that was never drawn.
+pub fn Reel.set<Row>(
+    mut reel: Reel<Row>,
+    move rows: Vec<Row>,
+    move keys: Vec<str>,
+    hold: Hold,
+    guess: |Row| -> f32,
+) {
+    assert rows.len() == keys.len()
+    let is_same = keys == reel.keys
+    reel.rows = rows
+    if is_same { return }
+    let places: Map<str, u64> = Map.new()
+    for i in 0..reel.keys.len() { places.insert(reel.keys[i].clone(), i) }
+    let heights: Vec<i64> = []
+    for i in 0..keys.len() {
+        heights.push(try { reel.list.rows.height(places.get(keys[i])?) } catch {
+            std.NotFound { .. } => ui.engine.height_units(guess(reel.rows[i]))
+        })
+    }
+    let offset = reel.list.offset()
+    let view = reel.list.view
+    let known = Vec.filled(keys.len(), false)
+    let next = ui.VList.from(keys.len(), 0, heights, known, 0.0, app.look.BEYOND)
+    next.view = view
+    let still: Option<(u64, i64)> = .None
+    if hold is .Rows { still = reel.landmark(keys) }
+    if still is .Some((row, above)) {
+        next.anchor = ui.Anchor { row, within: above }
+    } else { let _ = next.scroll_to(offset) }
+    reel.list = next
+    reel.keys = keys
+    if hold is .Rows && reel.is_at_end { reel.show_end() }
+}
+
+/// A row in sight that is still there in `keys`, and how far its top is above the top of the view.
+/// The second one is better than the first: what comes above the first can change how it looks.
+pub fn Reel.landmark<Row>(reel: Reel<Row>, keys: Vec<str>) -> Option<(u64, i64)> {
+    let found: Option<(u64, i64)> = .None
+    let count: u64 = 0
+    let at = reel.list.shown()
+    for old in reel.list.anchor.row..at.end {
+        if old >= reel.keys.len() { break }
+        let .Some(row) = keys.find_index({ key => key == reel.keys[old] }) else { continue }
+        found = .Some((row, reel.list.offset() - reel.list.rows.top(old)))
+        count += 1
+        if count == 2 { break }
+    }
+    found
+}
+
+pub fn Reel.show_end<Row>(mut reel: Reel<Row>) {
+    let _ = reel.list.scroll_to(reel.list.rows.total())
+    reel.is_at_end = true
+}
+
+/// Shows the row with this name, a third from the top.
+pub fn Reel.want<Row>(mut reel: Reel<Row>, key: str) {
+    reel.wanted = .Some(key.clone())
+    reel.is_at_end = false
+    reel.show_wanted()
+}
+
+priv fn Reel.show_wanted<Row>(mut reel: Reel<Row>) {
+    let .Some(key) = reel.wanted else { return }
+    let .Some(row) = reel.keys.find_index({ k => k == key }) else { return }
+    let top = std.num.max(reel.list.rows.top(row) - reel.list.view / 3, 0)
+    let _ = reel.list.scroll_to(std.num.min(top, reel.end_offset()))
+    reel.is_at_end = reel.list.offset() >= reel.end_offset()
+}
+
+pub fn Reel.is_near_end<Row>(reel: Reel<Row>) -> bool {
+    reel.is_at_end || reel.list.offset() + ui.engine.units(app.look.NEAR_END) >= reel.end_offset()
+}
+
+pub fn Reel.end_offset<Row>(reel: Reel<Row>) -> i64 {
+    std.num.max(reel.list.rows.total() - reel.list.view, 0)
+}
+
+/// Moves by `distance` points, and no further than the ends.
+pub fn Reel.roll<Row>(mut reel: Reel<Row>, distance: f32, hold: Hold) {
+    reel.wanted = .None
+    let _ = reel.list.scroll_by(distance)
+    let is_end = reel.list.offset() + ui.engine.units(1.0) >= reel.end_offset()
+    // Only what holds on to its rows also follows its end.
+    reel.is_at_end = is_end && hold is .Rows
+}
+
+pub fn Reel.is_near_start<Row>(reel: Reel<Row>) -> bool {
+    reel.list.offset() < ui.engine.units(app.look.BEYOND)
+}
+
+pub fn Reel.view_height<Row>(reel: Reel<Row>) -> f32 { ui.engine.points(reel.list.view) }
+
+/// Moves just as far as it takes to see a whole row.
+pub fn Reel.show_row<Row>(mut reel: Reel<Row>, row: u64) {
+    if row >= reel.keys.len() { return }
+    let top = reel.list.rows.top(row)
+    let end = top + reel.list.rows.height(row)
+    if top < reel.list.offset() { let _ = reel.list.scroll_to(top) }
+    let view = reel.list.view
+    if end > reel.list.offset() + view { let _ = reel.list.scroll_to(end - view) }
+}
+
+/// Takes in how tall the list and its rows came out. Returns whether anything moved.
+pub fn Reel.measure<Row>(mut reel: Reel<Row>, scene: ui.Scene<Msg>, id: ui.Id) -> bool {
+    let .Some(node) = scene.slab.shown.find(id) else { return false }
+    let before = (reel.list.offset(), reel.list.rows.total(), reel.list.view)
+    reel.list.view = ui.engine.height_units(scene.slab.laid.target[node].h)
+    let _ = reel.list.measured(scene.slab.v.decl, scene.slab.laid, node.to_u32())
+    if reel.wanted.is_some() {
+        reel.show_wanted()
+        if before == (reel.list.offset(), reel.list.rows.total(), reel.list.view) {
+            reel.wanted = .None
+        }
+    }
+    if reel.is_at_end { reel.show_end() } else if reel.list.offset() > reel.end_offset() {
+        let _ = reel.list.scroll_to(reel.end_offset())
+    }
+    before != (reel.list.offset(), reel.list.rows.total(), reel.list.view)
+}
+
+/// How tall all rows are together.
+pub fn Reel.height<Row>(reel: Reel<Row>) -> f32 { ui.engine.points(reel.list.rows.total()) }
+
+/// Draws the rows in sight, and a thin mark that shows where in the list they are.
+pub fn Reel.draw_rows<Row>(
+    reel: Reel<Row>,
+    mut v: ui.View<Msg>,
+    key: str,
+    look: app.look.Palette,
+    height: ui.Sizing,
+    row: |mut ui.View<Msg>, Row| -> (),
+) {
+    let at = reel.list.shown()
+    v.stack(key, ui.Box { h: height }) { mut v =>
+        v.list("rows", ui.Box { h: .Fill }, at) { mut v =>
+            for i in at.first..at.end {
+                v.col(reel.keys[i], ui.Box {}) { mut v => row(mut v, reel.rows[i]) }
+            }
+        }
+        let (view, whole) = (reel.view_height(), reel.height())
+        if whole <= view || !v.hover_within(v.scope_id()) { return }
+        let length = std.num.max(view * view / whole, app.look.PLACE_LENGTH_MIN)
+        let top = (view - length) * ui.engine.points(reel.list.offset()) / (whole - view)
+        v.row("place", ui.Box {
+            h: .Fill, justify: .End, pad: spread(0.0, top, 3.0, 0.0),
+        }) { mut v =>
+            v.decorative()
+            let style = v.style(ui.Style {
+                corners: .Capsule, bg: .Some(look.text_muted.color()), opacity: 0.5,
+            })
+            v.rect("mark", ui.Box { w: .Fixed(app.look.PLACE_WIDTH), h: .Fixed(length), style })
+        }
+    }
+}

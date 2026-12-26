@@ -1,0 +1,87 @@
+/// Reads the window the way a person does: only what is really drawn, from top to bottom.
+namespace scenarios
+
+/// Something with words on it, or a symbol.
+priv struct Sight { text: str, place: ui.Rect, is_drawn: bool, line: u64 = 0 }
+
+/// Everything within the window that has a text, from top to bottom and left to right.
+priv fn seen(mut stage: Stage) -> Vec<Sight> {
+    let out: Vec<Sight> = []
+    let .Some(at) = stage.runner.find_slot(ui.app.MAIN) else { return out }
+    let leased = stage.runner.take_slot(at)
+    let .Some(slot) = move leased else { return out }
+    let shown = slot.session.scene.slab.shown
+    let decl = slot.session.scene.slab.v.decl
+    for i in 0..decl.len() {
+        let (from, count) = (decl.text_at[i].to_u64(), decl.text_len[i].to_u64())
+        if count == 0 || i >= shown.presented.len() { continue }
+        let is_text = decl.kind[i] is .Text | .Button
+        if !is_text && !(decl.kind[i] is .Icon) { continue }
+        let place = shown.presented[i]
+        let middle = place.y + place.h / 2.0
+        let clip = shown.clip[i]
+        // Scrolled out of sight.
+        if clip.h > 0.0 && (middle < clip.y || middle > clip.y + clip.h) { continue }
+        let text = std.text.from_utf8_lossy([decl.bytes[j] for j in from..from + count])
+        // The label of a button without a visible one has no size.
+        let is_drawn = !(decl.kind[i] is .Button) || decl.style_of(i).font.size_pt > 0.0
+        out.push(Sight { text, place, is_drawn })
+    }
+    stage.runner.restore_slot(at, move slot)
+    in_lines(mut out)
+    out
+}
+
+/// Things whose middles are this close to the highest one of a line stand on that line.
+priv const LINE_HEIGHT: f32 = 8.0
+/// Places are compared in whole parts of a point.
+priv const PARTS_COUNT: f32 = 16.0
+
+priv fn middle_of(place: ui.Rect) -> i64 { ((place.y + place.h / 2.0) * PARTS_COUNT).to_i64() }
+
+/// Numbers the lines from the top, and sorts by line and then from left to right.
+priv fn in_lines(mut sights: Vec<Sight>) {
+    sights.sort_by { a, b => middle_of(a.place).cmp(middle_of(b.place)) }
+    let (line, top): (u64, i64) = (0, 0)
+    for i in 0..sights.len() {
+        let middle = middle_of(sights[i].place)
+        if i == 0 || middle - top >= (LINE_HEIGHT * PARTS_COUNT).to_i64() {
+            line += 1
+            top = middle
+        }
+        sights[i].line = line
+    }
+    sights.sort_by { a, b =>
+        if a.line == b.line { a.place.x.to_i64().cmp(b.place.x.to_i64()) } else {
+            a.line.cmp(b.line)
+        }
+    }
+}
+
+priv fn find(sights: Vec<Sight>, name: str, count: u64) -> Option<ui.Rect> {
+    let left = count
+    for s in sights {
+        if s.text != name { continue }
+        left -= 1
+        if left == 0 { return .Some(s.place) }
+    }
+    .None
+}
+
+/// What can be read on the window: the list, then a line of its own for what is beside it.
+priv fn look(mut stage: Stage) -> str {
+    let edge = app.view.side_width(stage.desk.width) ?? 0.0
+    let sights = seen(mut stage)
+    let out = ""
+    for is_side in [true, false] {
+        let above: u64 = 0
+        for sight in sights {
+            if !sight.is_drawn || (sight.place.x < edge) != is_side { continue }
+            let line = sight.line
+            out.push(if line == above { " | " } else if is_side { "\n    " } else { "\n        " })
+            above = line
+            out.push(sight.text.replace("\u{a0}", "").trim().replace("\n", " / "))
+        }
+    }
+    "${out[1..out.len()]}\n"
+}

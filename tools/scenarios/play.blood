@@ -1,0 +1,165 @@
+/// Plays one script. The first line says `light` or `dark`, and `unlinked` to start before a phone
+/// is linked. Each other line is a step:
+///
+///     size 600 700    of the window, in points
+///     press cmd+s     a key, as a keyboard sends it
+///     type words      letters, one after the other
+///     click 2 Star    the second thing from the top that says so
+///     hover Stripe
+///     scroll -300     two fingers on a trackpad over the messages. Up is less than 0
+///     wait 1500       so many milliseconds go by
+///     look            writes down what can be read
+///     picture NAME    saves the window as `NAME.png`, if pictures are asked for
+namespace scenarios
+
+/// A script that asks for something that is not there.
+@derive(Show)
+priv struct Wrong { why: str }
+
+/// The window settles within this many turns after each step.
+priv const TURNS_COUNT: u64 = 6
+/// Longer waits are cut in pieces of this, since the window looks at the clock once a turn.
+priv const WAIT_MS: u64 = 100
+
+priv struct Stage {
+    desk: app.view.Desk
+    runner: ui.app.Runner<ui.app.Main, app.view.Msg>
+}
+
+priv fn play(path: str, script: str, pictures: str) -> str needs { ui.WindowHost } fails { Wrong } {
+    let options = script.lines()[0].split(" ")
+    let is_dark = options.contains("dark")
+    let stage = Stage {
+        desk: app.view.Desk {
+            state: core.state.State.start(core.chat.Second(app.demo.START)),
+            look: if is_dark { app.look.DARK } else { app.look.LIGHT },
+        },
+        runner: ui.app.Runner.open_headless<ui.app.Main, app.view.Msg>(.Retina2x),
+    }
+    defer stage.runner.close()
+    stage.runner.set_idle_wait_ms(1)
+    let out = ""
+    let store = app.demo.open(!options.contains("unlinked"), 0)
+    defer Shared.release_mutex(move store)
+    provide {
+        std.sys.Clock.Test, std.sys.Random.Fixed, ui.desktop.Host.Memory, app.Outside.Demo(store)
+    } {
+        settle(mut stage)
+        if !stage.runner.is_open(ui.app.MAIN) { fail Wrong { why: "no window opened off screen" } }
+        post(mut stage, ui.engine.EV_FOCUS, 0, 0, 0)
+        let steps = script.lines()
+        for step in steps[1..steps.len()] {
+            out.push("$step\n")
+            if step == "look" { out.push(look(mut stage)) } else if step.starts_with("picture ") {
+                if !pictures.is_empty() {
+                    picture(mut stage, "$pictures/${step[8..step.len()]}.png")?
+                }
+            } else { act(mut stage, path, step)? }
+            settle(mut stage)
+        }
+    }
+    out
+}
+
+priv fn settle(mut stage: Stage) needs {
+    app.Outside, std.sys.Clock, std.sys.Random, ui.WindowHost, ui.desktop.Host
+} {
+    for _ in 0..TURNS_COUNT {
+        stage.runner.wake_now()
+        let _ = app.window.turn(mut stage.desk, mut stage.runner)
+    }
+}
+
+priv fn picture(mut stage: Stage, path: str) needs { ui.WindowHost } fails { Wrong } {
+    let is_saved = false
+    let _ = stage.runner.with_window(ui.app.MAIN) { mut w => is_saved = w.screenshot(path) }
+    if !is_saved { fail Wrong { why: "cannot save a picture to $path" } }
+}
+
+/// Does one step the way a person or the system does.
+priv fn act(mut stage: Stage, path: str, step: str) needs {
+    app.Outside,
+    std.sys.Clock,
+    std.sys.Clock.TestControl,
+    std.sys.Random,
+    ui.WindowHost,
+    ui.desktop.Host,
+} fails { Wrong } {
+    let at = step.find(" ") ?? step.len()
+    let rest = step[at..step.len()].trim().clone()
+    match step[0..at] {
+        "press" => press(mut stage, rest)?
+        "type" => for c in rest.chars() { post(mut stage, ui.engine.EV_TEXT, 0, 0, c.to_i32()) }
+        "wait" => {
+            for _ in 0..(std.num.parse_u64(rest) ?? 0) / WAIT_MS {
+                std.sys.Clock.Test.advance(std.time.Duration { ns: (WAIT_MS * 1_000_000).to_i64() })
+                settle(mut stage)
+            }
+        }
+        "size" => {
+            let sides = [std.num.parse_u64(w) ?? 0 for w in rest.split(" ")]
+            let _ = stage.runner.with_window(ui.app.MAIN) { mut w =>
+                w.set_logical_size(sides[0].to_u32(), sides[1].to_u32())
+            }
+            // The system only tells of a size that a person chose.
+            let (wide, high) = ((sides[0] * 16).to_i32(), (sides[1] * 16).to_i32())
+            post(mut stage, ui.engine.EV_RESIZE, 0, wide, high)
+        }
+        "scroll" => {
+            let distance = std.num.parse_i64(rest) ?? 0
+            point(mut stage, stage.desk.width - 200.0, stage.desk.height / 2.0)
+            post(mut stage, ui.engine.EV_SCROLL, 0, 0, (distance * 16).to_i32())
+        }
+        "click" | "hover" => {
+            let space = rest.find(" ") ?? 0
+            // Without a number, the first one is meant.
+            let number = std.num.parse_u64(rest[0..space]) ?? 0
+            let name = rest[if number == 0 { 0 } else { space }..rest.len()].trim()
+            let .Some(place) = find(seen(mut stage), name, std.num.max(number, 1)) else {
+                fail Wrong { why: "$path: nothing on the window says: $name" }
+            }
+            let (x, y) = (place.x + place.w / 2.0, place.y + place.h / 2.0)
+            point(mut stage, x, y)
+            if step.starts_with("hover") { return }
+            let (a, b) = ((x * 16.0).to_i32(), (y * 16.0).to_i32())
+            post(mut stage, ui.engine.EV_DOWN, 0, a, b)
+            post(mut stage, ui.engine.EV_UP, 0, a, b)
+        }
+        _ => fail Wrong { why: "$path: no such step: $step" }
+    }
+}
+
+priv fn point(mut stage: Stage, x: f32, y: f32) needs { ui.WindowHost } {
+    post(mut stage, ui.engine.EV_MOVE, 0, (x * 16.0).to_i32(), (y * 16.0).to_i32())
+}
+
+priv fn post(mut stage: Stage, kind: u32, mods: u32, a: i32, b: i32) needs { ui.WindowHost } {
+    let _ = stage.runner.with_window(ui.app.MAIN) { mut w =>
+        let _ = w.post_event(kind, mods, a, b)
+    }
+}
+
+/// The keys that are not characters, by the numbers that systems send.
+priv const KEYS: [(str, i32); 7] = [
+    ("tab", 9), ("enter", 13), ("escape", 27), ("back", 127),
+    ("up", 63_232), ("down", 63_233), ("left", 63_234),
+]
+
+priv fn press(mut stage: Stage, chord: str) needs { ui.WindowHost } fails { Wrong } {
+    let mods = ui.Mods {
+        cmd: chord.contains("cmd+"), shift: chord.contains("shift+"), opt: chord.contains("opt+"),
+    }
+    let name = chord.replace("cmd+", "").replace("shift+", "").replace("opt+", "")
+    let bits = ui.engine.mac_mod_bits(mods)
+    for key in KEYS {
+        if key.0 == name {
+            post(mut stage, ui.engine.EV_KEY, bits, key.1, 0)
+            return
+        }
+    }
+    if name.len() != 1 { fail Wrong { why: "no such key: $chord" } }
+    let code = name.byte(0).to_i32()
+    if mods.cmd { post(mut stage, ui.engine.EV_KEY, bits, code, 0) } else {
+        post(mut stage, ui.engine.EV_TEXT, bits, 0, code)
+    }
+}

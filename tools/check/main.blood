@@ -98,7 +98,8 @@ priv fn run(o: Options) -> bool needs {
     std.sys.Stdio.write_out("our rules: ok\n")?
     if o.quick { return true }
     if !blood_passes(["check"])? || !blood_passes(["lint"])? { return false }
-    blood_passes(["run", "goldens.main"])?
+    if !blood_passes(["run", "goldens.main"])? { return false }
+    blood_passes(["run", "scenarios.main"])?
 }
 
 pub fn main() -> u8 {

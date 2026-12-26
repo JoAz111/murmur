@@ -1,0 +1,78 @@
+wait 1000
+click Unread 7
+wait 300
+look
+    Chats
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    Noa Lindqvist | 14:32
+    N
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    S
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    V
+    Tell me when you’re back | 2
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Maximiliane Oberhuber-… | Yesterday
+    M
+    Donaudampfschifffahrtsgesell… | 999+
+    +44 7700 900111 | Yesterday
+    +
+    Can’t be shown yet | 1
+    Ines Duarte | Wednesday
+    I
+    Let’s say half past seven
+        Pick a chat, or press ⌘F to search.
+picture unread
+click Groups
+wait 200
+click Flat 4B
+wait 400
+click Chat menu
+wait 200
+look
+    Chats
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    S
+    Idris: Who has the long rope? | 12
+    Flat 4B | ellipsis
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    Book club | Thursday
+    B
+    Theo Marchetti: Message deleted
+    Choir | 7 December
+    C
+    Lena Fischer: Altos, please be on ti… | bell.slash
+    Neighbours | 1 December
+    N
+    Lena Fischer: Not mine
+    Running, Tuesdays | 17 November
+    R
+    checkmark | checkmark | You said that last week
+        F | Flat 4B | bell.slash | ellipsis
+        Mark as read | ⇧⌘U
+        Pin | ⇧⌘P
+        Unmute | ⇧⌘M
+        Archive | ⇧⌘E
+        Today
+        38 new messages
+        Priya
+        P | The plumber comes at nine | 10:15
+        Message | paperplane.fill
+picture menu

@@ -1,0 +1,125 @@
+/// The menu of a chat or a message. Blood's own `ui.kit.menu_with` has colors of its own, and a
+/// click beside it only closes it when it lays a shade over the whole window.
+namespace app.view
+
+/// One thing that a menu offers.
+priv struct Offer { label: str, keys: str = "", msg: Msg }
+
+/// What can be switched for a chat, with the letter that does it together with Shift and Command.
+priv fn switches(chat: core.chat.Chat) -> [(core.state.Switch, str, u8); 4] {
+    [
+        (.Unread, if chat.is_unread() { "Mark as read" } else { "Mark as unread" }, 'u'),
+        (.Pin, if chat.is_pinned { "Unpin" } else { "Pin" }, 'p'),
+        (.Mute, if chat.is_muted { "Unmute" } else { "Mute" }, 'm'),
+        (.Archive, if chat.is_archived { "Move out of archive" } else { "Archive" }, 'e'),
+    ]
+}
+
+priv fn offers(desk: Desk, subject: Subject) -> Vec<Offer> {
+    match subject {
+        .Chat { chat } => {
+            let .Some(at) = desk.state.find(chat) else { return [] }
+            [
+                Offer {
+                    label: row.1.clone(),
+                    keys: "⇧⌘${std.text.from_scalar(row.2.to_u32()).upper()}",
+                    msg: .State(.Toggle { chat: chat.clone(), switch: row.0 }),
+                } for row in switches(desk.state.chats[at])
+            ]
+        }
+        .Message { id } => {
+            let .Some(c) = desk.state.open else { return [] }
+            let .Some(message) = c.messages.find({ m => m.id == id }) else { return [] }
+            let out: Vec<Offer> = []
+            if message.content is .Text { text } {
+                out.push(Offer { label: "Copy", msg: .Copy { text: text.clone() } })
+            }
+            if message.author is .Me { delivery: .Failed } {
+                out.push(Offer { label: "Try again", msg: .State(.Retry { id: id.clone() }) })
+            }
+            out
+        }
+    }
+}
+
+priv fn menu_part(mut v: ui.View<Msg>, desk: Desk) {
+    let .Some(menu) = desk.menu else { return }
+    let .Some(button) = menu.place else { return }
+    let look = desk.look
+    let rows = offers(desk, menu.subject)
+    let height = rows.len().to_f32() * app.look.MENU_ROW_HEIGHT + 2.0 * app.look.MENU_PAD
+    let below = button.y + button.h + app.look.MENU_GAP
+    // It goes above the button when there is no room below.
+    let y = if below + height <= v.height() { below } else { button.y - app.look.MENU_GAP - height }
+    let x = std.num.max(button.x + button.w - app.look.MENU_WIDTH, app.look.GAP)
+    let over = v.style(ui.Style { bg: .Some(ui.Color.clear()), overlay: true, blocks_input: true })
+    v.stack("menu", ui.Box { h: .Fill, style: over }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .CloseMenu)
+        v.rect("away", ui.Box { h: .Fill })
+        v.on_click(.CloseMenu)
+        v.decorative()
+        v.col("place", ui.Box { h: .Fill, pad: spread(x, y, 0.0, 0.0) }) { mut v =>
+            let panel = raised(mut v, look, app.look.MENU_RADIUS)
+            v.col("panel", ui.Box {
+                w: .Fixed(app.look.MENU_WIDTH), pad: ui.Insets.all(app.look.MENU_PAD), style: panel,
+            }) { mut v =>
+                for i in 0..rows.len() { offer_row(mut v, look, "offer$i", rows[i]) }
+            }
+        }
+    }
+}
+
+priv fn offer_row(mut v: ui.View<Msg>, look: app.look.Palette, key: str, offer: Offer) {
+    let hit = v.style(ui.Style {
+        font: app.look.PREVIEW,
+        color: .Some(look.text.color()),
+        radius: app.look.MENU_ROW_RADIUS,
+        bg: .Some(ui.Color.clear()),
+        hover_bg: .Some(look.hover.color()),
+        pressed_bg: .Some(look.selected.color()),
+        pad: ui.Insets.xy(9.0, 4.0),
+    })
+    v.stack(key, ui.Box { h: .Fixed(app.look.MENU_ROW_HEIGHT) }) { mut v =>
+        v.button_box("hit", offer.label, .Fill, .Fill, hit, offer.msg.clone())
+        v.row("keys", ui.Box {
+            h: .Fill, align: .Center, justify: .End, pad: ui.Insets.xy(9.0, 0.0),
+        }) { mut v =>
+            v.decorative()
+            let style = ink(mut v, app.look.PREVIEW, look.text_muted)
+            v.text("text", offer.keys, style)
+        }
+    }
+}
+
+/// The button that opens a menu, where the right mouse button would be used in other programs.
+/// Blood does not hand that button to an app.
+priv fn menu_button(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    label: str,
+    size: ui.Size,
+    is_open: bool,
+    move subject: Subject,
+) {
+    v.stack("more", ui.Box { w: .Fixed(size.w), h: .Fixed(size.h) }) { mut v =>
+        let button = v.scope_id()
+        let rest = if is_open { look.selected.color() } else { ui.Color.clear() }
+        let hit = v.style(ui.Style {
+            font: ui.Font.sized(0.0, 0),
+            radius: std.num.min(size.h * 0.3, app.look.BUTTON_RADIUS),
+            bg: .Some(rest),
+            hover_bg: .Some(look.selected.color()),
+            pressed_bg: .Some(look.selected.color()),
+        })
+        v.button_box("hit", label, .Fill, .Fill, hit, .OpenMenu(Menu { subject, button }))
+        v.row("mark", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.decorative()
+            symbol(mut v, "symbol", "ellipsis", 16.0, app.look.SYMBOL_SIZE, look.text_second)
+        }
+    }
+}
+
+/// Whether the menu that belongs to `subject` is open, so that its button stays in sight.
+pub fn Desk.has_menu(desk: Desk, subject: Subject) -> bool {
+    desk.menu is .Some(menu) && menu.subject == subject
+}

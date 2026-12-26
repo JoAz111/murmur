@@ -1,0 +1,126 @@
+/// Hands to the state what is for the state, and does the rest here.
+namespace app.view
+
+pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random } {
+    match move msg {
+        // Moving over the rows changes none of them.
+        .Roll { pane, distance } => return desk.roll(pane, distance)
+        .ShowEnd => {
+            desk.talk.show_end()
+            desk.look_at_end()
+            return
+        }
+        .State(own) => desk.tell(own)
+        .Write(stroke) => {
+            let is_marked = !desk.writing.selection.empty()
+            match stroke {
+                .Copy if is_marked => {
+                    desk.errand = .Copy { text: desk.writing.selected(), is_cut: false }
+                }
+                .Cut if is_marked => {
+                    desk.errand = .Copy { text: desk.writing.selected(), is_cut: true }
+                }
+                .Paste => desk.errand = .Paste
+                _ => {}
+            }
+            desk.writing.step(stroke)
+            let text = desk.writing.doc.text().to_owned()
+            core.state.update(mut desk.state, .Draft { text })
+        }
+        .Send => desk.send()
+        .Phone(text) => desk.phone = text
+        .FocusSearch => {
+            // In a narrow window, the conversation covers the search.
+            if side_width(desk.width) is .None { core.state.update(mut desk.state, .Close) }
+            desk.menu = .None
+            desk.focus = .Some(search_id())
+        }
+        .StepFound { is_down } => {
+            let rows = desk.found_rows()
+            if rows.is_empty() { return }
+            let next = if is_down { desk.found + 1 } else { desk.found.saturating_sub(1) }
+            desk.found = std.num.min(next, rows.len() - 1)
+            desk.list.show_row(rows[desk.found])
+        }
+        .OpenMenu(menu) => desk.menu = .Some(menu)
+        .CloseMenu => desk.menu = .None
+        .Copy { text } => {
+            desk.menu = .None
+            desk.errand = .Copy { text, is_cut: false }
+        }
+        .UndoArchive => {
+            let .Some(chat) = Option.take(mut desk.archived) else { return }
+            core.state.update(mut desk.state, .Toggle { chat, switch: .Archive })
+        }
+        .Unfold { id } => {
+            let is_whole = desk.unfolded is .Some(open) && open == id
+            desk.unfolded = if is_whole { .None } else { .Some(id) }
+        }
+        .Scale { step } => desk.scale_milli = next_scale(desk.scale_milli, step)
+    }
+    desk.refresh()
+}
+
+/// Passes on what the state decides, and does what the window has to do beside it.
+priv fn Desk.tell(mut desk: Desk, move msg: core.state.Msg) {
+    desk.menu = .None
+    match msg {
+        .Open { .. } | .OpenAt { .. } | .Step { .. } => desk.focus = .Some(field_id())
+        .Search { query } => {
+            desk.found = 0
+            if query.is_empty() { desk.focus = .Some(field_id()) }
+        }
+        .StopLinking => desk.focus = .Some(phone_id())
+        .Toggle { chat, switch: .Archive } => {
+            let at = desk.state.find(chat)
+            let is_going = at is .Some(i) && !desk.state.chats[i].is_archived
+            // One that was archived before has had its time.
+            desk.archived = .None
+            desk.waits.follow(desk.waiting())
+            if is_going { desk.archived = .Some(chat.clone()) }
+        }
+        _ => {}
+    }
+    core.state.update(mut desk.state, msg)
+}
+
+priv fn Desk.roll(mut desk: Desk, pane: Pane, distance: f32) {
+    if pane is .List { return desk.list.roll(distance, .Offset) }
+    desk.talk.roll(distance, .Rows)
+    desk.look_at_end()
+    // Only for someone who scrolls up, and not again by itself after a failure.
+    let has_more = desk.state.open is .Some(c) && c.older is .More
+    if distance < 0.0 && has_more && desk.talk.is_near_start() {
+        core.state.update(mut desk.state, .ShowOlder)
+    }
+}
+
+/// WhatsApp Web makes its ids of this start and so many random bytes.
+priv const ID_START: str = "3EB0"
+priv const ID_BYTES: u64 = 9
+
+priv fn Desk.send(mut desk: Desk) needs { std.sys.Random } {
+    if desk.writing.doc.text().trim().is_empty() { return }
+    let bytes = std.sys.Random.bytes(ID_BYTES) catch {
+        std.os.Errno { .. } => {
+            desk.writing.notice = "The system gave no randomness for this message. Send it again."
+            return
+        }
+    }
+    let id = std.bytes.of_str(ID_START)
+    for b in bytes { id.push_hex(b.to_u64(), 2, .Upper) }
+    core.state.update(mut desk.state, .Send { id: std.text.from_utf8_lossy(id) })
+    desk.talk.show_end()
+}
+
+priv const SCALES_MILLI: [u64; 5] = [900, 1_000, 1_150, 1_300, 1_500]
+
+priv fn next_scale(now: u64, step: Option<bool>) -> u64 {
+    let .Some(is_up) = step else { return 1_000 }
+    let next = now
+    for scale in SCALES_MILLI {
+        if is_up && scale > now { return scale }
+        if !is_up && scale < now { next = scale }
+    }
+    next
+}

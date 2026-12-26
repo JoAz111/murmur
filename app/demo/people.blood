@@ -1,0 +1,137 @@
+/// The invented people and groups of the demo, and what they wrote. No one here is real: the
+/// numbers are from the range that is kept free for films and books.
+namespace app.demo
+
+@derive(Copy, Eq) priv enum Kind { Person, Group }
+
+priv struct Seed {
+    name: str
+    kind: Kind = .Person
+    unread_count: u64 = 0
+    is_marked_unread: bool = false
+    is_pinned: bool = false
+    is_muted: bool = false
+    is_archived: bool = false
+    draft: str = ""
+    /// How far the messages that went there have come.
+    delivery: core.chat.Delivery = .Read
+}
+
+/// The place of someone in here is their number, after `NUMBER_FIRST`.
+priv const SEEDS: [Seed; 30] = [
+    Seed { name: "Noa Lindqvist", is_pinned: true, unread_count: 2 },
+    Seed { name: "טיול לגליל ⛺️", kind: .Group, unread_count: 4 },
+    Seed { name: "Sunday climbers", kind: .Group, unread_count: 12 },
+    Seed { name: "Vera Lindgren", unread_count: 2 },
+    Seed { name: "Theo Marchetti" },
+    Seed { name: "Flat 4B", kind: .Group, is_muted: true, unread_count: 38 },
+    Seed { name: "Office 3rd floor, printers & keys", kind: .Group, delivery: .Delivered },
+    Seed { name: "كريم الحداد" },
+    Seed { name: "Amira Haddad", draft: "see you at the station then?" },
+    Seed { name: "Jonas Weber", delivery: .Delivered },
+    Seed { name: "Maximiliane Oberhuber-Schönfeldt", unread_count: 1_204 },
+    Seed { name: "+44 7700 900111", unread_count: 1 },
+    Seed { name: "Book club", kind: .Group },
+    Seed { name: "Ines Duarte", is_marked_unread: true },
+    Seed { name: "👩‍🚀 Astro", delivery: .Delivered },
+    Seed { name: "Tunnel" },
+    Seed { name: "Garage" },
+    Seed { name: "Oskar Nyman" },
+    Seed { name: "Storage room" },
+    Seed { name: "Choir", kind: .Group, is_muted: true },
+    Seed { name: "Tent rental" },
+    Seed { name: "Lena Fischer" },
+    Seed { name: "Neighbours", kind: .Group },
+    Seed { name: "Dr Okafor’s practice" },
+    Seed { name: "Mateo Silva", delivery: .Sent },
+    Seed { name: "Running, Tuesdays", kind: .Group },
+    Seed { name: "Ruth Amsel" },
+    Seed { name: "Piano lessons" },
+    Seed { name: "Old school friends", kind: .Group, is_archived: true, unread_count: 3 },
+    Seed { name: "Moving out 2024", kind: .Group, is_archived: true },
+]
+
+/// Stands for ourselves.
+priv const ME: str = "me"
+priv const DELETED: str = "<deleted>"
+priv const UNKNOWN: str = "<unknown>"
+
+priv const TENT_FIRST: str = "Should I bring the small tent or the blue one?"
+priv const TENT_REST: str = "The small one is lighter, but the zip sticks and it might rain"
+priv const ROUTE_FIRST: str = "https://maps.example/route/from/the-old-station/to/the-new-station"
+priv const ROUTE_REST: str = "/via/every/single/bridge?walk=true"
+priv const LONG_WORD: str = "Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichenverordnung"
+
+/// The place of the chat in `SEEDS`, who wrote, how many days ago, at what time, and what. Nobody
+/// means the person that the chat is with.
+priv const LINES: [(u64, str, u64, u64, str); 57] = [
+    (0, "", 0, 1_357, "Are we still on for Sunday?"),
+    (0, "", 0, 1_358, "I found a place by the river that opens at eight"),
+    (0, ME, 0, 1_403, "Yes! Eight is early but I’ll survive"),
+    (0, "", 0, 1_404, "They have the good bread. You will survive very well"),
+    (0, ME, 0, 1_426, "Fine, convinced"),
+    (0, ME, 0, 1_427, "$TENT_FIRST $TENT_REST"),
+    (0, "", 0, 1_432, "The blue one please, I don’t trust that zip"),
+    (0, "", 0, 1_432, "And the stove, if there’s room"),
+    (1, "דפנה", 0, 1_440, "מתי אתם מגיעים?"),
+    (2, "Priya", 0, 1_402, "Weather looks good for the north wall"),
+    (2, "Idris", 0, 1_420, "Who has the long rope?"),
+    (3, "", 0, 1_303, "Did the parcel arrive?"),
+    (3, "", 0, 1_305, "Tell me when you’re back"),
+    (4, "", 0, 1_140, "Where do I have to go?"),
+    (4, ME, 0, 1_148, "Sent you the address"),
+    (5, "Priya", 0, 1_015, "The plumber comes at nine"),
+    (6, "Yael Ben-Ami", 1, 1_702, "שלום לכולם! מישהו ראה את ה-USB stick שלי?"),
+    (6, "Karim", 1, 1_710, "مرحبا، أعتقد أنه في الدرج الثاني. سأرسل صورة later today"),
+    (6, ME, 1, 1_721, "Found it 👏 it was in the drawer, thanks\nתודה רבה!"),
+    (6, "Maximiliane Oberhuber-Schönfeldt", 0, 911, "$ROUTE_FIRST$ROUTE_REST"),
+    (6, "Maximiliane Oberhuber-Schönfeldt", 0, 912, "$LONG_WORD is a real word"),
+    (6, "Karim", 0, 913, "🎉🎉"),
+    (6, "Yael Ben-Ami", 0, 914, DELETED),
+    (6, "Yael Ben-Ami", 0, 914, UNKNOWN),
+    (7, "", 0, 913, "🎉🎉"),
+    (8, "", 1, 1_930, "The train gets in at ten past six"),
+    (9, "", 1, 1_610, "Turn it off, wait a minute, turn it on"),
+    (9, ME, 1, 1_625, "Thanks, that worked"),
+    (10, "", 1, 1_102, LONG_WORD),
+    (11, "", 1, 901, UNKNOWN),
+    (12, "Ines Duarte", 2, 2_015, "Chapter nine is where it falls apart"),
+    (12, "Theo Marchetti", 2, 2_030, DELETED),
+    (13, "", 3, 1_845, "Let’s say half past seven"),
+    (14, ME, 4, 1_020, "תודה! see you at 10"),
+    (15, "", 5, 800, "Write to me, and the connection is gone for fifteen seconds"),
+    (16, "", 7, 1_500, "Your car is ready"),
+    (17, "", 21, 1_212, "My tent is yours if you want it"),
+    (17, ME, 10, 2_140, "Good luck tomorrow!"),
+    (18, "", 11, 1_000, "Unit 14 is paid until March"),
+    (19, "Lena Fischer", 12, 1_900, "Altos, please be on time"),
+    (20, "", 16, 1_130, "The deposit is back on your card"),
+    (21, "", 17, 1_330, "It snowed!! 🌨️"),
+    (22, "Jonas Weber", 18, 715, "Whose bicycle is in the hallway?"),
+    (23, "", 20, 900, "Your appointment is on Monday at 8:40"),
+    (24, ME, 25, 2_310, "Are you still in Porto?"),
+    (25, "Amira Haddad", 32, 1_830, "Ten easy ones today, promise"),
+    (26, "", 40, 1_100, "Such a lovely picture of the harbour"),
+    (27, "", 55, 1_715, "Practise bar 12 slowly"),
+    (28, "Mateo Silva", 60, 2_200, "Reunion in May? Who is in?"),
+    (29, ME, 420, 1_300, "Keys are with the agent. Done!"),
+    (21, "", 17, 1_331, "a\nb\nc"),
+    (22, "Lena Fischer", 18, 716, "Not mine"),
+    (26, ME, 40, 1_105, "Thank you ❤️"),
+    (23, ME, 20, 905, "I’ll be there"),
+    (25, ME, 32, 1_845, "You said that last week"),
+    (27, ME, 55, 1_720, "Again?"),
+    (20, ME, 16, 1_145, "Great, thanks for the quick help"),
+]
+
+/// The climbers talk a lot, so their chat has enough to scroll through.
+priv const CLIMBERS: [str; 4] = ["Priya", "Idris", "Noa Lindqvist", ME]
+priv const TALK: [str; 7] = [
+    "Who is in on Sunday?",
+    "Me!",
+    "I can take three people and the ropes, if someone brings a second set of quickdraws",
+    "Count me in",
+    "The hut was full last time, so we should call them before Friday",
+    "👍",
+    "Meeting at the usual place, seven sharp. The gate closes at eight",
+]

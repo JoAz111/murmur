@@ -46,6 +46,11 @@ priv fn play_line(mut s: core.state.State, line: str) -> bool {
         "mute" => core.state.update(mut s, .Toggle { chat: person(rest), switch: .Mute })
         "archive" => core.state.update(mut s, .Toggle { chat: person(rest), switch: .Archive })
         "unread" => core.state.update(mut s, .Toggle { chat: person(rest), switch: .Unread })
+        "only" => core.state.update(mut s, .ShowOnly { filter: match rest {
+            "unread" => .Unread
+            "groups" => .Groups
+            _ => .All
+        } })
         "older" => core.state.update(mut s, .ShowOlder)
         "search" => core.state.update(mut s, .Search { query: rest })
         "clock" => core.state.receive(mut s, .Clock { now: second(rest) })
@@ -94,7 +99,11 @@ priv fn number(text: str) -> u64 { std.num.parse_u64(text) ?? 0 }
 
 priv fn second(text: str) -> core.chat.Second { core.chat.Second(number(text)) }
 
-priv fn person(user: str) -> wire.Address { wire.Address { user: user.clone(), server: .Phone } }
+/// A name with a `g` in front is a group.
+priv fn person(user: str) -> wire.Address {
+    let server: wire.Server = if user.starts_with("g") { .Group } else { .Phone }
+    wire.Address { user: user.clone(), server }
+}
 
 priv fn stored(user: str) -> core.chat.Chat {
     core.chat.Chat { address: person(user), name: "chat$user" }

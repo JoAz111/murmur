@@ -1,0 +1,7 @@
+dark
+wait 1000
+press cmd+f
+type tent
+wait 800
+look
+picture search

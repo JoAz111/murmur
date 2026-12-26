@@ -1,0 +1,9 @@
+light
+size 520 640
+wait 1000
+look
+picture narrow-list
+click Theo Marchetti
+wait 500
+look
+picture narrow-talk

@@ -1,0 +1,201 @@
+/// An open conversation: the messages over the pattern, and above them the head and the field.
+namespace app.view
+
+pub fn talk_id() -> ui.Id {
+    ui.key("root").child("panes").child("talk").child("pane").child("list").child("rows")
+}
+
+/// How wide the messages and the field are, in a pane of `width` points.
+priv fn column_width(width: f32) -> f32 {
+    std.num.min(width - 2.0 * app.look.COLUMN_PAD, app.look.COLUMN_WIDTH_MAX)
+}
+
+priv fn talk(mut v: ui.View<Msg>, desk: Desk, width: f32) needs { std.sys.Clock } {
+    let s = desk.state
+    let look = desk.look
+    let ground = v.style(ui.Style { bg: .Some(look.ground.color()), clip_children: true })
+    v.stack("talk", ui.Box { w: .Fixed(width), h: .Fill, style: ground }) { mut v =>
+        pattern_part(mut v, desk, width, desk.height)
+        let .Some(c) = s.open else {
+            words_on_pattern(mut v, look, "Pick a chat, or press ⌘F to search.")
+            return
+        }
+        let .Some(at) = s.find(c.chat) else { return }
+        v.col("pane", ui.Box { h: .Fill, justify: .End }) { mut v =>
+            messages(mut v, desk, c, s.chats[at].is_group(), width)
+        }
+        v.on_input { move e => rolled(e, .Talk) }
+        talk_head(mut v, desk, s.chats[at], width)
+        if c.load is .Ready && !desk.talk.is_near_end() { end_button(mut v, desk) }
+        field_part(mut v, desk, width)
+    }
+}
+
+priv fn messages(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    c: core.state.Conversation,
+    is_group: bool,
+    width: f32,
+) needs { std.sys.Clock } {
+    let look = desk.look
+    match c.load {
+        .Waiting if desk.waits.has_passed(LOADING) => words_on_pattern(mut v, look, "Loading…")
+        .Waiting => {}
+        .Failed => v.col("failed", ui.Box {
+            h: .Fill, align: .Center, justify: .Center, gap: app.look.GAP,
+        }) { mut v =>
+            capsule(mut v, look, "text", "These messages did not load.", look.text)
+            let again: Msg = .State(.Open { chat: c.chat.clone() })
+            text_button(mut v, "again", "Try again", app.look.NAME_NEW, look.accent, again)
+        }
+        .Ready if c.messages.is_empty() => words_on_pattern(mut v, look, "No messages yet.")
+        .Ready => {
+            // A short conversation stands at the bottom, where the next message comes.
+            let height = std.num.min(desk.talk.height(), desk.height)
+            desk.talk.draw_rows(mut v, "list", look, .Fixed(height)) { mut v, piece =>
+                piece_row(mut v, desk, c, is_group, piece, width)
+            }
+        }
+    }
+}
+
+/// Words in a small shape of their own, since the pattern would run through them.
+priv fn capsule(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    key: str,
+    text: str,
+    color: app.look.Ink,
+) {
+    let shape = v.style(ui.Style {
+        corners: .Capsule, bg: .Some(look.theirs.color()), pad: ui.Insets.xy(12.0, 0.0),
+    })
+    v.row(key, ui.Box {
+        w: .Hug, h: .Fixed(app.look.CAPSULE_HEIGHT), align: .Center, style: shape,
+    }) { mut v =>
+        let style = ink(mut v, app.look.SMALL_MEDIUM, color)
+        v.text("text", text, style)
+    }
+}
+
+priv fn words_on_pattern(mut v: ui.View<Msg>, look: app.look.Palette, text: str) {
+    v.col("words", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        capsule(mut v, look, "capsule", text, look.text_second)
+    }
+}
+
+priv fn talk_head(mut v: ui.View<Msg>, desk: Desk, chat: core.chat.Chat, width: f32) {
+    let look = desk.look
+    let is_alone = side_width(desk.width).is_none()
+    let left: f32 = if is_alone { app.look.LIGHTS_WIDTH } else { 16.0 }
+    let bar = v.style(ui.Style {
+        bg: .Some(look.glass.color()), overlay: true, blocks_input: false, frost: 1.0,
+    })
+    v.row("head", ui.Box {
+        w: .Fixed(width),
+        h: .Fixed(app.look.HEAD_HEIGHT),
+        align: .Center,
+        gap: 10.0,
+        pad: spread(left, 0.0, app.look.PAD, 0.0),
+        style: bar,
+    }) { mut v =>
+        if is_alone {
+            let back = Face { symbol: "chevron.left", label: "Back", color: look.text_second }
+            icon_button(mut v, look, "back", back, .State(.Close))
+        }
+        avatar(mut v, look, chat.name, chat.address, app.look.AVATAR_SMALL)
+        // The buttons, the picture and the gaps between all of them.
+        let taken = left + app.look.PAD + 4.0 * app.look.BUTTON_SIDE + 40.0
+        line(mut v, "name", chat.name, width - taken, app.look.HEAD, look.text)
+        if chat.is_muted {
+            symbol(mut v, "muted", "bell.slash", 16.0, app.look.PREVIEW_SIZE, look.text_muted)
+        }
+        v.space()
+        let subject: Subject = .Chat { chat: chat.address.clone() }
+        let size = ui.Size { w: app.look.BUTTON_SIDE, h: app.look.BUTTON_SIDE }
+        let is_open = desk.has_menu(subject)
+        menu_button(mut v, look, "Chat menu", size, is_open, subject)
+    }
+}
+
+/// Leads back to the newest message, and says how many came since.
+priv fn end_button(mut v: ui.View<Msg>, desk: Desk) {
+    let look = desk.look
+    let count = desk.unseen_count()
+    let label = if count == 0 { "↓" } else { "↓ $count new" }
+    let below = field_part_height(desk.writing) + app.look.TALK_END
+    v.col("end", ui.Box {
+        h: .Fill, align: .Center, justify: .End, pad: spread(0.0, 0.0, 0.0, below),
+    }) { mut v =>
+        let shape = ui.Style {
+            font: ui.Font { align: .Center, ..app.look.SMALL_STRONG },
+            color: .Some((if count == 0 { look.text } else { look.accent }).color()),
+            corners: .Capsule,
+            bg: .Some(look.raised.color()),
+            hover_bg: .Some(look.raised.color()),
+            pressed_bg: .Some(look.field.color()),
+            shadow_blur: 14.0,
+            shadow_dy: 3.0,
+            shadow_alpha: 0.20,
+        }
+        let width = std.num.max(v.measure_text(label, app.look.SMALL_STRONG) + 26.0, 36.0)
+        let style = v.style(shape)
+        v.button_box("newest", label, .Fixed(width), .Fixed(32.0), style, .ShowEnd)
+    }
+}
+
+priv fn piece_row(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    c: core.state.Conversation,
+    is_group: bool,
+    piece: Piece,
+    width: f32,
+) needs { std.sys.Clock } {
+    let look = desk.look
+    match piece {
+        .Start => v.spacer("start", .Fill, .Fixed(app.look.HEAD_HEIGHT + 4.0))
+        .Older => middle(mut v) { mut v => older_part(mut v, look, c) }
+        .Day(day) => middle(mut v) { mut v =>
+            capsule(mut v, look, "day", day_label(day, day_of(desk.state.now)), look.text_second)
+        }
+        .Divider { count } => middle(mut v) { mut v =>
+            let text = if count == 1 { "1 new message" } else { "$count new messages" }
+            capsule(mut v, look, "new", text, look.accent)
+        }
+        .Message { index, run } => {
+            if index >= c.messages.len() { return }
+            v.row("place", ui.Box { justify: .Center }) { mut v =>
+                bubble_row(mut v, desk, c.messages[index], is_group, run, column_width(width))
+            }
+        }
+        .End => {
+            let height = field_part_height(desk.writing) + app.look.TALK_END
+            v.spacer("end", .Fill, .Fixed(height))
+        }
+    }
+}
+
+priv fn middle(mut v: ui.View<Msg>, inside: |mut ui.View<Msg>| -> ()) {
+    v.row("middle", ui.Box {
+        h: .Fixed(app.look.DAY_HEIGHT), align: .Center, justify: .Center,
+    }) { mut v => inside(mut v) }
+}
+
+priv fn older_part(mut v: ui.View<Msg>, look: app.look.Palette, c: core.state.Conversation) {
+    if c.messages.len() >= core.chat.MESSAGES_COUNT_MAX {
+        return capsule(mut v, look, "full", "Older messages are on your phone.", look.text_second)
+    }
+    match c.older {
+        .Nothing => {}
+        .More | .Loading => {
+            capsule(mut v, look, "loading", "Loading older messages…", look.text_second)
+        }
+        .Failed => {
+            let font = app.look.SMALL_STRONG
+            let label = "Older messages did not load. Try again"
+            text_button(mut v, "again", label, font, look.error, .State(.ShowOlder))
+        }
+    }
+}

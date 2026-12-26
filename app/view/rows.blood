@@ -1,0 +1,178 @@
+/// Which rows the two lists have.
+namespace app.view
+
+/// A row of the list on the left.
+pub enum Entry {
+    /// Leads to the archive, or back out of it.
+    Archive { count: u64 }
+    Chat { index: u64 }
+    Heading(str)
+    Hit { index: u64 }
+    Note(str)
+}
+
+/// A row of a conversation.
+@derive(Copy)
+pub enum Piece {
+    /// The room that the head covers.
+    Start
+    /// There is more in storage.
+    Older
+    Day(u64)
+    /// Above the first new message.
+    Divider { count: u64 }
+    Message { index: u64, run: Run }
+    /// The room that the field covers.
+    End
+}
+
+/// Where a message stands in what one person sent in a row.
+@derive(Copy)
+pub struct Run {
+    pub is_first: bool
+    pub is_last: bool
+}
+
+/// Messages of one person closer together than this belong together.
+priv const RUN_SECONDS_MAX: u64 = 600
+
+priv fn entries_of(s: core.state.State) -> (Vec<Entry>, Vec<str>) {
+    let entries: Vec<Entry> = []
+    let names: Vec<str> = []
+    let shown = s.visible()
+    let .Some(search) = s.search else {
+        let count = s.archived_count()
+        if count > 0 && !s.shows_archived && s.filter is .All {
+            entries.push(.Archive { count })
+            names.push("archive")
+        }
+        for index in shown {
+            entries.push(.Chat { index })
+            names.push(s.chats[index].address.text())
+        }
+        return (entries, names)
+    }
+    if !shown.is_empty() {
+        entries.push(.Heading("Chats"))
+        names.push("heading chats")
+    }
+    for index in shown {
+        entries.push(.Chat { index })
+        names.push(s.chats[index].address.text())
+    }
+    if search.load is .Ready && search.hits.is_empty() { return (entries, names) }
+    entries.push(.Heading("Messages"))
+    names.push("heading messages")
+    if !(search.load is .Ready) {
+        entries.push(.Note(if search.load is .Failed { "The search did not work." } else {
+            "Searching…"
+        }))
+        names.push("note")
+    }
+    for index in 0..search.hits.len() {
+        entries.push(.Hit { index })
+        names.push("hit $index")
+    }
+    (entries, names)
+}
+
+/// What Enter or a click opens, or nothing for a row that is only words.
+pub fn Desk.leads_to(desk: Desk, row: u64) -> Option<core.state.Msg> {
+    if row >= desk.list.rows.len() { return .None }
+    match desk.list.rows[row] {
+        .Chat { index } => .Some(.Open { chat: desk.state.chats[index].address.clone() })
+        .Hit { index } => {
+            let .Some(search) = desk.state.search else { return .None }
+            let hit = search.hits[index]
+            .Some(.OpenAt { chat: hit.chat.clone(), message: hit.message.id.clone() })
+        }
+        .Archive { .. } | .Heading(_) | .Note(_) => .None
+    }
+}
+
+/// The rows that a search can open, from the top.
+pub fn Desk.found_rows(desk: Desk) -> Vec<u64> {
+    if desk.state.search.is_none() { return [] }
+    [row for row in 0..desk.list.rows.len() if desk.leads_to(row).is_some()]
+}
+
+priv fn pieces_of(c: core.state.Conversation) -> (Vec<Piece>, Vec<str>) needs { std.sys.Clock } {
+    let pieces: Vec<Piece> = []
+    let keys: Vec<str> = []
+    if c.messages.is_empty() { return (pieces, keys) }
+    pieces.push(.Start)
+    keys.push("start")
+    if !(c.older is .Nothing) {
+        pieces.push(.Older)
+        keys.push("older")
+    }
+    let count = c.messages.len()
+    let days = [day_of(m.sent_at) for m in c.messages]
+    // Whether each message starts a run. There is one more, so that the last one ends there.
+    let starts = [starts_run(c, days, index) for index in 0..count + 1]
+    for index in 0..count {
+        let message = c.messages[index]
+        if index == 0 || days[index] != days[index - 1] {
+            pieces.push(.Day(days[index]))
+            keys.push("day ${days[index]}")
+        }
+        if c.divider is .Some(divider) && divider.before == message.id {
+            pieces.push(.Divider { count: divider.count })
+            keys.push("new")
+        }
+        let is_last = starts[index + 1]
+        pieces.push(.Message { index, run: Run { is_first: starts[index], is_last } })
+        keys.push("message ${message.id}")
+    }
+    pieces.push(.End)
+    keys.push("end")
+    (pieces, keys)
+}
+
+priv fn starts_run(c: core.state.Conversation, days: Vec<u64>, index: u64) -> bool {
+    if index == 0 || index == c.messages.len() { return true }
+    let before = c.messages[index - 1]
+    let message = c.messages[index]
+    if days[index] != days[index - 1] { return true }
+    if c.divider is .Some(divider) && divider.before == message.id { return true }
+    let is_same = match (before.author, message.author) {
+        // What failed has a line of its own, to try again.
+        (.Me { delivery: .Failed }, _) | (_, .Me { delivery: .Failed }) => false
+        (.Me { .. }, .Me { .. }) => true
+        (.Other { address, .. }, .Other { address: other, .. }) => address == other
+        _ => false
+    }
+    let from: u64 = before.sent_at
+    let to: u64 = message.sent_at
+    !is_same || to.saturating_sub(from) > RUN_SECONDS_MAX
+}
+
+/// How tall a row of a conversation probably is, before it was ever drawn.
+priv fn likely_height(c: core.state.Conversation, piece: Piece) -> f32 {
+    let (index, run) = match piece {
+        .Start => return app.look.HEAD_HEIGHT
+        .Older | .Day(_) | .Divider { .. } => return app.look.DAY_HEIGHT
+        .End => return app.look.FIELD_HEIGHT_MIN + app.look.FIELD_BELOW + app.look.TALK_END
+        .Message { index, run } => (index, run)
+    }
+    let height = 2.0 * app.look.BUBBLE_PAD_Y
+    height += if run.is_first { app.look.RUN_GAP } else { app.look.BUBBLE_GAP }
+    let .Text { text } = c.messages[index].content else { return height + app.look.LINE_HEIGHT }
+    let lines: u64 = 0
+    for line in shorten(text).lines() { lines += 1 + line.len() / app.look.LINE_BYTES_USUAL }
+    height + std.num.max(lines, 1).to_f32() * app.look.LINE_HEIGHT
+}
+
+/// What of a long message is shown before someone asks for the rest.
+pub fn shorten(text: str) -> str {
+    let end = std.num.min(text.len(), app.look.FOLDED_BYTES_MAX)
+    let lines: u64 = 0
+    for i in 0..end {
+        if text.byte(i) == '\n' { lines += 1 }
+        if lines == app.look.FOLDED_LINES_MAX {
+            end = i
+            break
+        }
+    }
+    text[0..text.floor_char_boundary(end)].clone()
+}

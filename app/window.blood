@@ -1,0 +1,200 @@
+/// Joins the state, what is drawn, and the outside, one turn of the window at a time.
+namespace app.window
+
+/// How often in a row an answer may lead to a new question before the window is drawn again.
+priv const ROUNDS_COUNT_MAX: u64 = 8
+
+priv fn shell(desk: app.view.Desk, mut sh: ui.app.Shell<ui.app.Main, app.view.Msg>) {
+    sh.window_with(ui.app.MAIN, "Murmur", ui.app.WindowSpec {
+        kind: .Standard {
+            initial_size: ui.app.Size { w: app.look.WINDOW_WIDTH, h: app.look.WINDOW_HEIGHT },
+            min: .Some(ui.app.Size {
+                w: app.look.WINDOW_WIDTH_MIN, h: app.look.WINDOW_HEIGHT_MIN,
+            }),
+            toolbar: .Unified { sidebar_w: 0.0 },
+        }
+        theme: if desk.look.is_dark { .Dark } else { .Light }
+        capacity: 4_096
+    })
+}
+
+/// One turn: answers what was asked, draws, and takes in what the person at the window does.
+/// Returns whether the window is still there.
+pub fn turn(
+    mut desk: app.view.Desk,
+    mut r: ui.app.Runner<ui.app.Main, app.view.Msg>,
+) -> bool needs {
+    app.Outside, std.sys.Clock, std.sys.Random, ui.WindowHost, ui.desktop.Host
+} {
+    let unread_count = desk.state.unread_count()
+    let has_news = false
+    for _ in 0..ROUNDS_COUNT_MAX {
+        if exchange(mut desk) { has_news = true }
+        if desk.state.outbox.is_empty() { break }
+    }
+    if look_at(mut desk, r) { has_news = true }
+    if desk.waits.tick(std.sys.Clock.now()) { has_news = true }
+    if !desk.is_pattern_tried { hang_pattern(mut desk, mut r) }
+    if has_news {
+        desk.refresh()
+        r.invalidate(ui.app.MAIN)
+    }
+    let width = app.view.writing_width(desk.width)
+    let _ = r.with_window(ui.app.MAIN) { mut w => desk.writing.lay_out(w, width) }
+    run_errand(mut desk, mut r)
+    let is_there = r.next(
+        mut desk,
+        { desk, mut sh => shell(desk, mut sh) },
+        { _, desk, mut v => app.view.draw(desk, mut v) },
+        { mut desk, move msg, mut _cmds => app.view.act(mut desk, msg) },
+    )
+    if settle(mut desk, mut r) { r.invalidate(ui.app.MAIN) }
+    tell_end(mut desk)
+    if desk.state.unread_count() != unread_count { badge(desk.state.unread_count()) }
+    is_there
+}
+
+/// Hands over what the state asked for, and takes in what came back. Returns whether anything did.
+priv fn exchange(mut desk: app.view.Desk) -> bool needs { app.Outside, std.sys.Clock } {
+    let now_ns = std.sys.Clock.now()
+    for effect in move std.mem.take(mut desk.state.outbox) {
+        app.Outside.ask(effect, now_ns)
+    }
+    let has_news = false
+    for news in move app.Outside.collect(now_ns) {
+        has_news = true
+        core.state.receive(mut desk.state, news)
+    }
+    has_news
+}
+
+/// Takes in the size of the window, and whether it is in front. Returns whether that changed.
+priv fn look_at(
+    mut desk: app.view.Desk,
+    r: ui.app.Runner<ui.app.Main, app.view.Msg>,
+) -> bool needs { ui.WindowHost } {
+    let .Some(info) = r.window(ui.app.MAIN) else { return false }
+    let is_same_size = info.w == desk.width && info.h == desk.height
+    let is_same = is_same_size && info.focused == desk.state.is_focused
+    desk.width = info.w
+    desk.height = info.h
+    if info.focused != desk.state.is_focused {
+        core.state.update(mut desk.state, .Focus { is_focused: info.focused })
+    }
+    !is_same
+}
+
+/// Hands the pattern to the window, once. Without it the ground is plain.
+priv fn hang_pattern(
+    mut desk: app.view.Desk,
+    mut r: ui.app.Runner<ui.app.Main, app.view.Msg>,
+) needs { ui.WindowHost } {
+    if r.window(ui.app.MAIN).is_none() { return }
+    desk.is_pattern_tried = true
+    let .Some(picture) = app.view.pattern_picture(desk.look.pattern) else { return }
+    let id = ui.ImageId.none()
+    let _ = r.with_window(ui.app.MAIN) { mut w =>
+        id = w.upload_image(picture.pixels, picture.width, picture.height)
+    }
+    if !id.is_none() { desk.pattern = .Some(id) }
+}
+
+/// Tells the state when the newest message comes into sight or leaves it.
+priv fn tell_end(mut desk: app.view.Desk) {
+    let .Some(c) = desk.state.open else { return }
+    let is_seen = c.load is .Ready && desk.talk.is_near_end()
+    if is_seen == c.sees_end { return }
+    core.state.update(mut desk.state, .SeeEnd { is_seen })
+}
+
+/// Copies and pastes for the field. Text is only cut when the system has it.
+priv fn run_errand(
+    mut desk: app.view.Desk,
+    mut r: ui.app.Runner<ui.app.Main, app.view.Msg>,
+) needs { std.sys.Clock, std.sys.Random, ui.WindowHost } {
+    let next: Option<str> = .None
+    match move std.mem.replace(mut desk.errand, .None) {
+        .None => return
+        .Copy { text, is_cut } => {
+            let is_copied = false
+            let _ = r.with_window(ui.app.MAIN) { mut w => is_copied = w.clipboard_write(text) }
+            if !is_copied { desk.writing.notice = "The system did not take the copy." }
+            if is_copied && is_cut { next = .Some("") }
+        }
+        .Paste => {
+            let _ = r.with_window(ui.app.MAIN) { mut w => next = w.clipboard_read() }
+        }
+    }
+    let .Some(text) = next else { return }
+    let selection = desk.writing.selection
+    app.view.act(mut desk, .Write(.Replace { selection, text }))
+    r.invalidate(ui.app.MAIN)
+}
+
+/// Takes in how the rows came out, and moves the keys and the field to where they belong. Returns
+/// whether it has to be drawn again.
+priv fn settle(
+    mut desk: app.view.Desk,
+    mut r: ui.app.Runner<ui.app.Main, app.view.Msg>,
+) -> bool needs { ui.WindowHost } {
+    let .Some(at) = r.find_slot(ui.app.MAIN) else { return false }
+    let leased = r.take_slot(at)
+    let .Some(slot) = move leased else { return false }
+    let has_moved = desk.list.measure(slot.session.scene, app.view.list_id())
+    if desk.talk.measure(slot.session.scene, app.view.talk_id()) { has_moved = true }
+    if desk.menu is .Some(menu) && menu.place.is_none() {
+        let place = slot.session.scene.rect_of(menu.button)
+        // A button that went away takes its menu along.
+        desk.menu = if place.is_none() { .None } else {
+            .Some(app.view.Menu { subject: menu.subject.clone(), button: menu.button, place })
+        }
+        has_moved = true
+    }
+    if desk.focus is .Some(id) && slot.session.scene.rect_of(id).is_some() {
+        let _ = slot.session.scene.eph.focus_to(id)
+        desk.focus = .None
+        has_moved = true
+    }
+    let is_focused = slot.session.scene.focused() == app.view.field_id()
+    if is_focused != desk.writing.is_focused { has_moved = true }
+    desk.writing.is_focused = is_focused
+    if show_caret(mut desk.writing, mut slot.session.scene) { has_moved = true }
+    r.restore_slot(at, move slot)
+    has_moved
+}
+
+/// Scrolls the field as far as it takes to see the caret, when that moved. Returns whether it did.
+priv fn show_caret(
+    mut w: app.view.Writing,
+    mut scene: ui.Scene<app.view.Msg>,
+) -> bool {
+    if w.shown_caret == w.caret() { return false }
+    w.shown_caret = w.caret()
+    let id = app.view.field_scroll_id()
+    let .Some(frame) = scene.rect_of(id) else { return false }
+    let top = w.line_of(w.caret()).to_f32() * app.look.LINE_HEIGHT
+    let bottom = top + app.look.LINE_HEIGHT + 2.0 * app.look.FIELD_PAD_Y
+    let offset = scene.scroll_of(id)
+    let distance = if top < offset { top - offset } else {
+        std.num.max(bottom - offset - frame.h, 0.0)
+    }
+    if distance == 0.0 { return false }
+    let most = std.num.max(app.view.text_height(w) - frame.h, 0.0)
+    let now = scene.now_ns
+    let _ = scene.eph.scroll_by(id, distance, most, now)
+    true
+}
+
+/// How many chats have something new, on the icon in the Dock.
+priv fn badge(count: u64) needs { ui.desktop.Host } {
+    let label: Option<str> = if count == 0 { .None } else { .Some("$count") }
+    // The list shows the same, so nothing is lost where there is no Dock.
+    let is_fine = try {
+        ui.desktop.set_dock_badge(label)?
+        true
+    } catch {
+        ui.desktop.Error.Unsupported | ui.desktop.Error.Failed { .. } => true
+        ui.desktop.Error.InvalidInput { .. } | ui.desktop.Error.InvalidUrl { .. } => false
+    }
+    assert is_fine
+}

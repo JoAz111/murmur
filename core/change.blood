@@ -20,6 +20,7 @@ pub fn update(mut s: State, move msg: Msg) {
         .ShowOlder => show_older(mut s)
         .Search { query } => search(mut s, query)
         .ShowArchived { is_shown } => s.shows_archived = is_shown
+        .ShowOnly { filter } => s.filter = filter
         .Link { phone } => {
             s.connection = .AskingForCode
             send(mut s, .Link { phone })

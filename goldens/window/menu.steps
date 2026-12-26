@@ -1,0 +1,14 @@
+light
+wait 1000
+click Unread 7
+wait 300
+look
+picture unread
+click Groups
+wait 200
+click Flat 4B
+wait 400
+click Chat menu
+wait 200
+look
+picture menu

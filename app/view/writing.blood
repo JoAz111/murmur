@@ -1,0 +1,329 @@
+/// The field for a message. Blood draws and wraps its text and keeps its history, but on a desktop
+/// it takes no keys for more than one line, and shows no caret. This adds those two.
+namespace app.view
+
+/// One step of writing.
+pub enum Stroke {
+    Replace { selection: ui.FieldSelection, text: str }
+    Select { selection: ui.FieldSelection, is_drag: bool }
+    /// What an input method has composed so far. It is not part of the text yet.
+    Compose { text: str }
+    Release
+    Undo
+    Redo
+    Copy
+    Cut
+    Paste
+}
+
+/// A line as it is broken on the screen.
+pub struct WrittenLine {
+    pub start: u64
+    pub end: u64
+    /// Where a caret can stand, and how far from the left that is.
+    pub stops: Vec<u64>
+    pub places: Vec<f32>
+}
+
+pub struct Writing {
+    doc: ui.doc.Document = ui.doc.Document.new("", ui.doc.HistoryLimit {})
+    pub selection: ui.FieldSelection = ui.FieldSelection { anchor: 0, caret: 0 }
+    pub composed: str = ""
+    pub is_focused: bool = false
+    is_dragging: bool = false
+    /// Where the caret was when the field last scrolled to it.
+    pub shown_caret: u64 = 0
+    /// Why the last step was refused.
+    pub notice: str = ""
+    pub lines: Vec<WrittenLine> = []
+    /// What `lines` was made for.
+    laid: str = ""
+    laid_width: f32 = 0.0
+}
+
+/// Takes over the draft that the state holds, when it is not what was written here: another chat
+/// was opened, or the message was sent.
+pub fn Writing.follow(mut w: Writing, draft: str) {
+    if w.doc.text() == draft { return }
+    w.doc = ui.doc.Document.new(draft.clone(), ui.doc.HistoryLimit {})
+    w.selection = ui.FieldSelection { anchor: draft.len(), caret: draft.len() }
+    w.composed = ""
+}
+
+/// The text as it is drawn, with what is being composed in its place.
+pub fn Writing.shown(w: Writing) -> str {
+    let text = w.doc.text()
+    if w.composed.is_empty() { return text.to_owned() }
+    "${text[0..w.selection.start()]}${w.composed}${text[w.selection.end()..text.len()]}"
+}
+
+/// Where the caret is in [[Writing.shown]].
+pub fn Writing.caret(w: Writing) -> u64 {
+    if w.composed.is_empty() { w.selection.caret } else { w.selection.start() + w.composed.len() }
+}
+
+/// Takes one step of writing.
+pub fn Writing.step(mut w: Writing, move stroke: Stroke) {
+    w.notice = ""
+    match move stroke {
+        .Replace { selection, text } => w.replace(selection, text)
+        .Select { selection, is_drag } => {
+            w.selection = selection
+            w.composed = ""
+            w.is_dragging = is_drag
+        }
+        .Compose { text } => w.composed = clean(text)
+        .Release => w.is_dragging = false
+        .Undo => w.apply(.Undo)
+        .Redo => w.apply(.Redo)
+        // These reach outside the field, so the desk does them.
+        .Copy | .Cut => {}
+        .Paste => {}
+    }
+}
+
+pub fn Writing.apply(mut w: Writing, edit: ui.doc.Edit) {
+    let .Some(delta) = w.doc.apply(w.doc.rev(), edit) else { return }
+    let at = delta.at + delta.inserted_len
+    w.selection = ui.FieldSelection { anchor: at, caret: at }
+    w.composed = ""
+}
+
+/// Text from outside, without what no one can see. A message has no other control characters.
+priv fn clean(text: str) -> str {
+    let out = ""
+    for c in text.replace("\r\n", "\n").replace("\r", "\n").chars() {
+        let code = c
+        if code >= 32 && code != 127 || code == 10 { out.push(std.text.from_scalar(code)) }
+        if code == 9 { out.push("    ") }
+    }
+    out
+}
+
+pub fn Writing.replace(mut w: Writing, selection: ui.FieldSelection, text: str) {
+    let next = clean(text)
+    let left = w.doc.len() - (selection.end() - selection.start())
+    if left + next.len() > core.chat.TEXT_BYTES_MAX {
+        w.notice = "That is too long for one message."
+        return
+    }
+    let span = ui.doc.Selection { anchor: selection.start(), caret: selection.end() }
+    w.apply(.Replace { selection: span, text: next })
+}
+
+pub fn Writing.selected(w: Writing) -> str {
+    w.doc.text()[w.selection.start()..w.selection.end()].clone()
+}
+
+/// Finds out from Blood where the lines break, and where in them a caret can stand.
+pub fn Writing.lay_out(mut w: Writing, window: ui.Window, width: f32) needs { ui.WindowHost } {
+    let text = w.shown()
+    if text == w.laid && width == w.laid_width && !w.lines.is_empty() { return }
+    let bytes = std.bytes.of_str(text)
+    let size = app.look.TEXT_SIZE
+    let whole = ui.engine.TextRun {
+        rect: std.simd.f32x4.from_array([0.0, 0.0, width, 1.0e7]),
+        clip: std.simd.f32x4.from_array([0.0, 0.0, 0.0, 0.0]),
+        byte_off: 0,
+        byte_len: bytes.len().to_u32(),
+        size_milli: (size * 16.0).to_u16(),
+        face: app.look.REGULAR,
+        align: 0,
+        rgba: [0, 0, 0, 255],
+        shift: std.simd.f32x2.from_array([0.0, 0.0]),
+        loose: 0.0,
+        fade_y: 0.0,
+    }
+    let runs: Vec<ui.engine.TextRun> = []
+    let _ = ui.engine.expand_single_line_runs(
+        window.host_text(), [whole], bytes.view_of(), [], 1.0e6, bytes.len() + 1, mut runs,
+    )
+    let starts = [r.byte_off.to_u64() for r in runs]
+    w.lines = []
+    let (from, next): (u64, u64) = (0, 0)
+    for paragraph in text.split("\n") {
+        let end = from + paragraph.len()
+        let first = next
+        // Ends: every round takes one of `starts`.
+        while next < starts.len() && starts[next] < end { next += 1 }
+        for i in first..std.num.max(next, first + 1) {
+            let start = if i == first { from } else { starts[i] }
+            let stop = if i + 1 < next { starts[i + 1] } else { end }
+            w.lines.push(written_line(window, text, start, stop, width))
+        }
+        from = end + 1
+    }
+    w.laid = text
+    w.laid_width = width
+}
+
+priv fn written_line(
+    window: ui.Window,
+    text: str,
+    start: u64,
+    end: u64,
+    width: f32,
+) -> WrittenLine needs { ui.WindowHost } {
+    let line = std.bytes.of_str(text[start..end])
+    let stops: Vec<u64> = [0]
+    let at: u64 = 0
+    // Ends: every round moves `at` forward, up to the end of the line.
+    while at < line.len() {
+        at = std.num.max(ui.next_utf8_cluster(line.view_of(), at, line.len()), at + 1)
+        stops.push(at)
+    }
+    let places: Vec<f32> = []
+    let count = ui.host_field_offsets(
+        window.core.host_handle(), line, app.look.TEXT_SIZE, app.look.REGULAR.to_u64(),
+        stops, mut places,
+    )
+    if count != stops.len() { places = Vec.filled(stops.len(), 0.0) }
+    // A line that starts from the right is drawn at the right.
+    let last = places[places.len() - 1]
+    let left = if places[0] > last { width - places[0] } else { 0.0 }
+    WrittenLine {
+        start, end, stops: [start + s for s in stops], places: [left + p for p in places],
+    }
+}
+
+/// The line that `at` is on. Where a line was broken, that is the start of the next one.
+pub fn Writing.line_of(w: Writing, at: u64) -> u64 {
+    let found: u64 = 0
+    for i in 0..w.lines.len() { if w.lines[i].start <= at { found = i } }
+    found
+}
+
+pub fn WrittenLine.place(line: WrittenLine, at: u64) -> f32 {
+    for i in 0..line.stops.len() { if line.stops[i] >= at { return line.places[i] } }
+    if line.places.is_empty() { 0.0 } else { line.places[line.places.len() - 1] }
+}
+
+/// The place in the text that is nearest to `x` on a line.
+pub fn Writing.nearest(w: Writing, line: u64, x: f32) -> u64 {
+    if w.lines.is_empty() { return 0 }
+    let l = w.lines[std.num.min(line, w.lines.len() - 1)]
+    let best: u64 = 0
+    for i in 0..l.stops.len() {
+        if std.f32.abs(l.places[i] - x) < std.f32.abs(l.places[best] - x) { best = i }
+    }
+    // The very end of a broken line is the start of the next, so the caret would jump there.
+    let is_broken = line + 1 < w.lines.len() && w.lines[line + 1].start == l.end
+    if is_broken && best > 0 && l.stops[best] == l.end { l.stops[best - 1] } else { l.stops[best] }
+}
+
+pub fn Writing.hit(w: Writing, x: f32, y: f32) -> u64 {
+    let line = std.num.max(y - app.look.FIELD_PAD_Y, 0.0) / app.look.LINE_HEIGHT
+    w.nearest(line.to_u64(), x - app.look.FIELD_PAD_X)
+}
+
+/// What an event in the field means.
+pub fn Writing.answer(w: Writing, move e: ui.InputEvent) -> ui.Reply<Msg> {
+    let here = w.selection
+    match move e.kind {
+        .Key { key, .. } => w.answer_key(key, e.mods)
+        .Text { text } => .Send(.Write(.Replace { selection: here, text: text.clone() }))
+        .Composing { text, .. } => .Send(.Write(.Compose { text: text.clone() }))
+        .Down { button: .Left, clicks } => {
+            let at = w.hit(e.x, e.y)
+            let selection = match clicks {
+                1 => ui.FieldSelection {
+                    anchor: if e.mods.shift { here.anchor } else { at }, caret: at,
+                }
+                2 => {
+                    let bytes = std.bytes.of_str(w.doc.text())
+                    let (from, to) = ui.edit_run(bytes.view_of(), 0, bytes.len(), at)
+                    ui.FieldSelection { anchor: from, caret: to }
+                }
+                _ => {
+                    let line = w.lines[w.line_of(at)]
+                    ui.FieldSelection { anchor: line.start, caret: line.end }
+                }
+            }
+            .Send(.Write(.Select { selection, is_drag: true }))
+        }
+        .Move => {
+            if !w.is_dragging { return .Pass }
+            let selection = ui.FieldSelection { anchor: here.anchor, caret: w.hit(e.x, e.y) }
+            .Send(.Write(.Select { selection, is_drag: true }))
+        }
+        .Up { .. } | .Cancel => .Send(.Write(.Release))
+        _ => .Pass
+    }
+}
+
+pub fn Writing.answer_key(w: Writing, key: ui.KeyIn, mods: ui.Mods) -> ui.Reply<Msg> {
+    let here = w.selection
+    let stroke: Stroke = match ui.edit_key(key, mods) {
+        .Move { unit, right, extend } => {
+            let is_word_or_letter = !(unit is .Line)
+            // Without Shift, a selection first collapses to the side that was asked for.
+            let caret = if is_word_or_letter && !extend && !here.empty() {
+                if right { here.end() } else { here.start() }
+            } else { w.reach(unit, right) }
+            .Select { selection: moved(here, caret, extend), is_drag: false }
+        }
+        .Delete { unit, right } => {
+            let selection = if !here.empty() { here } else {
+                ui.FieldSelection { anchor: here.caret, caret: w.reach(unit, right) }
+            }
+            .Replace { selection, text: "" }
+        }
+        .SelectAll => {
+            let selection = ui.FieldSelection { anchor: 0, caret: w.doc.len() }
+            .Select { selection, is_drag: false }
+        }
+        .Copy => .Copy
+        .Cut => .Cut
+        .Paste => .Paste
+        .Undo => .Undo
+        .Redo => .Redo
+        .Pass => return w.answer_plain(key, mods)
+    }
+    .Send(.Write(stroke))
+}
+
+/// The keys that Blood's table of editing keys leaves open.
+pub fn Writing.answer_plain(w: Writing, key: ui.KeyIn, mods: ui.Mods) -> ui.Reply<Msg> {
+    let here = w.selection
+    match key {
+        .Enter => {
+            // While something is being composed, Enter belongs to the input method.
+            if !w.composed.is_empty() { return .Pass }
+            if !mods.shift && !mods.opt { return .Send(.Send) }
+            .Send(.Write(.Replace { selection: here, text: "\n" }))
+        }
+        .Space if !mods.cmd && !mods.ctrl => .Send(.Write(.Replace { selection: here, text: " " }))
+        .Up | .Down if !mods.opt && !mods.ctrl => {
+            // An empty field has nowhere to go, so the arrows choose a chat.
+            if w.doc.len() == 0 { return .Pass }
+            let end = if key is .Down { w.doc.len() } else { 0 }
+            let caret = if mods.cmd { end } else { w.reach_line(key is .Down) }
+            .Send(.Write(.Select { selection: moved(here, caret, mods.shift), is_drag: false }))
+        }
+        _ => .Pass
+    }
+}
+
+priv fn moved(from: ui.FieldSelection, caret: u64, extends: bool) -> ui.FieldSelection {
+    ui.FieldSelection { anchor: if extends { from.anchor } else { caret }, caret }
+}
+
+/// Where one step of the caret leads.
+pub fn Writing.reach(w: Writing, unit: ui.CaretUnit, right: bool) -> u64 {
+    if unit is .Line {
+        if w.lines.is_empty() { return 0 }
+        let line = w.lines[w.line_of(w.selection.caret)]
+        return if right { line.end } else { line.start }
+    }
+    let bytes = std.bytes.of_str(w.doc.text())
+    ui.edit_step(bytes.view_of(), 0, bytes.len(), w.selection.caret, right, unit)
+}
+
+/// The place above or below the caret, or the start or end of everything if there is no such line.
+pub fn Writing.reach_line(w: Writing, is_down: bool) -> u64 {
+    let at = w.line_of(w.selection.caret)
+    let is_edge = if is_down { at + 1 >= w.lines.len() } else { at == 0 }
+    if is_edge { return if is_down { w.doc.len() } else { 0 } }
+    let x = w.lines[at].place(w.selection.caret)
+    w.nearest(if is_down { at + 1 } else { at - 1 }, x)
+}

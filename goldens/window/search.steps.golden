@@ -1,0 +1,20 @@
+wait 1000
+press cmd+f
+type tent
+wait 800
+look
+    Chats
+    tent | magnifyingglass
+    Chats
+    Tent rental | 3 December
+    T
+    checkmark | checkmark | Great, thanks for the quick help
+    Messages
+    Noa Lindqvist | 14:27
+    N
+    …I bring the small tent or the blue one…
+    Oskar Nyman | 28 November
+    O
+    My tent is yours if you want it
+        Pick a chat, or press ⌘F to search.
+picture search

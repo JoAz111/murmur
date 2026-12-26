@@ -1,0 +1,21 @@
+/// The outside, pretended. It answers the same [[core.state.Effect]] with the same
+/// [[core.state.News]] as the real one will, and as late. No network, and nothing is saved.
+namespace app.demo
+
+/// Opens the invented WhatsApp for [[app.Outside.Demo]]. Its time starts at `now_ns`.
+pub fn open(is_linked: bool, now_ns: u64) -> Shared<Mutex<Store>> {
+    Shared.new_mutex<Store>(open_store(is_linked, now_ns))
+}
+
+pub layer app.Outside.Demo(store: Shared<Mutex<Store>>): app.Outside {
+    fn ask(move effect: core.state.Effect, now_ns: u64) {
+        Shared.with_mutex<Store, ()>(store) { mut s =>
+            s.ask(s.elapsed_ms(now_ns), effect.clone())
+        }
+    }
+    fn collect(now_ns: u64) -> Vec<core.state.News> {
+        Shared.with_mutex<Store, Vec<core.state.News>>(store) { mut s =>
+            s.collect(s.elapsed_ms(now_ns))
+        }
+    }
+}

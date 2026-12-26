@@ -1,0 +1,94 @@
+/// What stands above the list: its title, the search, and which chats to show.
+namespace app.view
+
+/// The title beside the buttons of the window, then the search, and then what to show.
+priv fn side_head(mut v: ui.View<Msg>, desk: Desk) {
+    let s = desk.state
+    let look = desk.look
+    v.row("head", ui.Box {
+        h: .Fixed(app.look.HEAD_HEIGHT),
+        align: .Center,
+        gap: 4.0,
+        pad: spread(app.look.LIGHTS_WIDTH, 0.0, app.look.PAD, 0.0),
+    }) { mut v =>
+        if s.shows_archived {
+            let back = Face { symbol: "chevron.left", label: "Back", color: look.text_second }
+            icon_button(mut v, look, "back", back, .State(.ShowArchived { is_shown: false }))
+        }
+        let style = ink(mut v, app.look.TITLE, look.text)
+        v.text("title", if s.shows_archived { "Archived" } else { "Chats" }, style)
+        v.describe_heading()
+    }
+    v.col("find", ui.Box { pad: ui.Insets.xy(app.look.PAD, 0.0) }) { mut v =>
+        search_part(mut v, desk)
+    }
+    if s.search.is_some() || s.shows_archived { return }
+    v.row("chips", ui.Box {
+        gap: 6.0, pad: spread(app.look.PAD, 10.0, app.look.PAD, 4.0),
+    }) { mut v =>
+        let filters: [core.state.Filter; 3] = [.All, .Unread, .Groups]
+        for filter in filters { chip(mut v, look, s, filter) }
+    }
+}
+
+priv fn chip(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    s: core.state.State,
+    filter: core.state.Filter,
+) {
+    let label = match filter {
+        .All => "All"
+        .Groups => "Groups"
+        .Unread => {
+            let count = s.unread_count()
+            if count == 0 { "Unread" } else { "Unread $count" }
+        }
+    }
+    let is_on = s.filter == filter
+    let rest = (if is_on { look.mine } else { look.search }).color()
+    let style = v.style(ui.Style {
+        font: ui.Font { align: .Center, ..app.look.SMALL_MEDIUM },
+        color: .Some((if is_on { look.text_mine } else { look.text_second }).color()),
+        corners: .Capsule,
+        bg: .Some(rest),
+        hover_bg: .Some(rest),
+        pressed_bg: .Some(look.selected.color()),
+    })
+    let width = v.measure_text(label, app.look.SMALL_MEDIUM) + 24.0
+    let msg: Msg = .State(.ShowOnly { filter })
+    v.button_box(filter.name(), label, .Fixed(width), .Fixed(app.look.CHIP_HEIGHT), style, msg)
+}
+
+priv fn search_part(mut v: ui.View<Msg>, desk: Desk) {
+    let s = desk.state
+    let look = desk.look
+    let query = if s.search is .Some(search) { search.query.clone() } else { "" }
+    v.stack("search", ui.Box { h: .Fixed(app.look.SEARCH_HEIGHT) }) { mut v =>
+        let style = v.style(ui.Style {
+            font: app.look.PREVIEW,
+            color: .Some((if query.is_empty() { look.text_muted } else { look.text }).color()),
+            caret_ink: .Some(look.accent.color()),
+            bg: .Some(look.search.color()),
+            corners: .Capsule,
+            pad: spread(32.0, 7.0, 12.0, 7.0),
+        })
+        let hint = if s.shows_archived { "Search the archive too" } else { "Search" }
+        v.field("field", hint, query, ui.FieldSpec { h: .Fill, style }) { move text =>
+            .State(.Search { query: text })
+        }
+        v.on_key(.Down, ui.Mods {}, .StepFound { is_down: true })
+        v.on_key(.Up, ui.Mods {}, .StepFound { is_down: false })
+        let rows = desk.found_rows()
+        if desk.found < rows.len() && desk.leads_to(rows[desk.found]) is .Some(msg) {
+            v.on_key(.Enter, ui.Mods {}, .State(msg))
+        }
+        v.row("mark", ui.Box {
+            h: .Fill, align: .Center, pad: spread(12.0, 0.0, 0.0, 0.0),
+        }) { mut v =>
+            v.decorative()
+            let (side, size) = (app.look.SMALL_SYMBOL_SIDE, app.look.SMALL_SIZE)
+            symbol(mut v, "symbol", "magnifyingglass", side, size, look.text_muted)
+        }
+    }
+}
