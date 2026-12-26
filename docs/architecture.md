@@ -1,6 +1,7 @@
 # Architecture
 
-Draft 2, 26 December 2026. So far there is the check, the goldens, and the first file of `wire`.
+Draft 2, 26 December 2026. So far there is the check, the goldens, the frames of `wire`, and
+AES and signatures in `cipher`.
 
 ## Goals
 
@@ -9,18 +10,22 @@ Draft 2, 26 December 2026. So far there is the check, the goldens, and the first
   speakers, camera, video coding and notifications.
 - Under 30,000 lines.
 
+**Proposed, not decided.** These are the agent's choices, and wait for the owner: the list of what is
+left out below, and starting on the Mac alone.
+
 **Left out:** channels, communities, bots, business tools, payments, status posts, and registering a
 number. Murmur links to an account that a phone already has.
 
 ## The budget
 
 Tools, known answers, comments and empty lines are free. Generated code is not.
-These are guesses, to be replaced by counts. If one part needs more, another has to give.
+The numbers are first guesses and not limits: they show where we expect the weight to be, and move
+as we learn. Only the total is a goal.
 
 | Package | Does | Lines |
 |---|---|---|
 | `wire` | Handshake, binary message format, the Protobuf messages we use, pairing | 4,000 |
-| `crypt` | Signal sessions and groups, signatures, media and settings encryption | 4,000 |
+| `crypt`, `cipher` | Signal sessions and groups, signatures, media and settings encryption | 4,000 |
 | `core` | Chats, sending, receipts, retries, history, search. Decides, does no I/O | 6,000 |
 | `call` | Call signals, relay, encrypted audio and video, the voice codec | 7,500 |
 | `app` | The window, storage, network, and `app/platform` for the system's parts | 8,500 |
@@ -32,7 +37,7 @@ whatsapp-rust, before anything is left out.
 ## Shape
 
 As in Lubdub and Atrium: the state asks with an `Effect` and hears back with `News`. `core`, `wire`,
-`crypt` and `call` never touch the network, the disk or the clock, so recorded data can test them.
+`crypt`, `cipher` and `call` never touch the network, the disk or the clock, so recorded data can test them.
 
 Where things go. Only what is marked with a star exists; the rest appears with its first code.
 
@@ -47,7 +52,8 @@ call/             signals, relay, sound, video
   voice/          the voice codec
 wire/ *           frames *, handshake, nodes, pairing
   proto/          the Protobuf messages we use
-crypt/            sessions, groups, signatures, media, settings
+crypt/            sessions, groups, media, settings
+cipher/ *         AES in CBC mode, Signal's signatures: what Blood lacks
 goldens/ *        samples and their known answers, a folder for each package
 tools/
   check/ *        our rules and the budget
@@ -60,7 +66,8 @@ What may use what. `package.blood` holds everyone to it.
 
 | Package | Uses |
 |---|---|
-| `crypt` | nothing of ours |
+| `cipher` | nothing of ours |
+| `crypt` | `cipher` |
 | `wire` | `crypt` |
 | `call` | `wire`, `crypt` |
 | `core` | `wire`, `crypt`, `call` |
@@ -77,6 +84,22 @@ What may use what. `package.blood` holds everyone to it.
 
 Stay on v0.9.0. Versions up to 0.7.0 contain AGPL code. Its client layer, about sending, syncing and
 retrying, is not worth porting: we write our own.
+
+## What Blood brings, and what it lacks
+
+Read in its source at v0.0.23, on 26 December 2026.
+
+| We need | Blood has |
+|---|---|
+| X25519, HKDF, HMAC, SHA, AES-GCM | `std.crypto` |
+| AES-CBC, Signal's signatures | Nothing. Written in `cipher` |
+| Protobuf, WebSocket, TLS, SQLite | `proto`, `http`, `tls`, `bsqlite` |
+| Waiting before trying again, caches, search | `schedule`, `cache`, `fuzzy` |
+| Window, notifications, Keychain, file dialogs | `ui`, `ui.app`, `ui.desktop` |
+| Changing the rate of sound, hearing whether someone speaks | `audio` |
+| Microphone, speakers, camera, video coding | Nothing. Reach Apple's own through `objc` |
+| QR codes, for linking a phone | Nothing. WhatsApp can also link with an eight-letter code |
+| Opus, WebRTC, WhatsApp's voice codec | Nothing |
 
 ## Risks
 

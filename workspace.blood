@@ -1,5 +1,5 @@
 /// A chat client, and the tools that hold it to our rules, its size and its known answers.
 Workspace {
-    members: ["wire", "tools/check", "tools/goldens"]
+    members: ["cipher", "wire", "tools/check", "tools/goldens"]
     toolchain: "0.0.23"
 }

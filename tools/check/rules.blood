@@ -11,7 +11,7 @@ pub const ASSERTS_PER_FUNCTION_MIN: u64 = 2
 pub const CODE_LINES_MAX: u64 = 30_000
 
 /// The packages that decide. They ask for what they need from outside, and never reach for it.
-pub const LOGIC: [str; 4] = ["core", "wire", "crypt", "call"]
+pub const LOGIC: [str; 5] = ["core", "wire", "crypt", "cipher", "call"]
 
 /// What a commit message goes by, in place of a path.
 pub const COMMIT_MESSAGE: str = "commit message"

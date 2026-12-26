@@ -1,0 +1,1 @@
+few_asserts cipher Arithmetic without states. Answers from OpenSSL and whatsapp-rust prove it

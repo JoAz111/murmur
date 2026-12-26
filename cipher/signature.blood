@@ -1,0 +1,123 @@
+/// Signal's signatures, XEdDSA: Ed25519 made with a key that is otherwise used to agree on secrets.
+/// Blood's Ed25519 checks them, once the key is turned into its form. It cannot make them, as it
+/// only signs with a seed. After `wacore/libsignal/src/curve/xeddsa.rs` in whatsapp-rust v0.9.0.
+namespace cipher
+
+/// A point on the curve, as X/Z, Y/Z and T = XY/Z. All in the form that `multiply` works in.
+priv struct Point { x: [u64; 4], y: [u64; 4], z: [u64; 4], t: [u64; 4] }
+
+priv const BASE: Point = Point {
+    x: FIELD.enter([
+        0xc9562d608f25d51a, 0x692cc7609525a7b2, 0xc0a4e231fdd6dc5c, 0x216936d3cd6e53fe,
+    ]),
+    y: FIELD.enter([
+        0x6666666666666658, 0x6666666666666666, 0x6666666666666666, 0x6666666666666666,
+    ]),
+    z: FIELD.enter([1, 0, 0, 0]),
+    t: FIELD.enter([
+        0x6dde8ab3a5b7dda3, 0x20f09f80775152f5, 0x66ea4e8e64abe37d, 0x67875f0fd78b7665,
+    ]),
+}
+/// Twice the constant that gives the curve its shape.
+priv const SHAPE_TWICE: [u64; 4] = FIELD.enter([
+    0xebd69b9426b2f159, 0xe0149a8283b156, 0x198e80f2eef3d130, 0x2406d9dc56dffce7,
+])
+
+/// One way for any two points, equal ones too. From "Twisted Edwards Curves Revisited", 3.1.
+priv fn add_points(p: Point, q: Point) -> Point {
+    let f = FIELD
+    let a = f.multiply(f.subtract(p.y, p.x), f.subtract(q.y, q.x))
+    let b = f.multiply(f.add(p.y, p.x), f.add(q.y, q.x))
+    let c = f.multiply(f.multiply(p.t, SHAPE_TWICE), q.t)
+    let d = f.multiply(p.z, f.add(q.z, q.z))
+    let (e, h) = (f.subtract(b, a), f.add(b, a))
+    let (less, more) = (f.subtract(d, c), f.add(d, c))
+    Point {
+        x: f.multiply(e, less),
+        y: f.multiply(more, h),
+        z: f.multiply(less, more),
+        t: f.multiply(e, h),
+    }
+}
+
+/// `times` the base point, written down as Ed25519 does: y, and whether x is odd in the top bit.
+/// Every bit costs the same, whether it is set or not.
+priv fn multiply_base(times: [u64; 4]) -> [u8; 32] {
+    let sum = Point { x: ZERO, y: BASE.z, z: BASE.z, t: ZERO }
+    let power = BASE
+    for i in 0..256 {
+        let more = add_points(sum, power)
+        let bit = (times[i / 64] >> (i % 64)) & 1
+        sum = Point {
+            x: select(bit, more.x, sum.x),
+            y: select(bit, more.y, sum.y),
+            z: select(bit, more.z, sum.z),
+            t: select(bit, more.t, sum.t),
+        }
+        power = add_points(power, power)
+    }
+    let shrink = FIELD.invert(sum.z)
+    let x = FIELD.leave(FIELD.multiply(sum.x, shrink))
+    let y = FIELD.leave(FIELD.multiply(sum.y, shrink))
+    assert y[3] >> 63 == 0
+    y[3] = y[3] | (x[0] << 63)
+    bytes_of(y)
+}
+
+/// Signs `message`. `random` has to be new each time.
+pub fn sign(private: [u8; 32], message: [u8], random: [u8; 64]) -> [u8; 64] {
+    let clamped = private
+    clamped[0] = clamped[0] & 248
+    clamped[31] = (clamped[31] & 127) | 64
+    let public = multiply_base(words_of(clamped))
+    // The other side only knows a key whose x is even. The opposite key has that one.
+    let key = ORDER.reduce(words_of(clamped))
+    key = select((public[31] >> 7).to_u64(), ORDER.subtract(ZERO, key), key)
+    public[31] = public[31] & 127
+
+    let nonce = hash_to_number(NONCE_MARK, bytes_of(key), message, random)
+    let commitment = multiply_base(nonce)
+    let challenge = hash_to_number(commitment, public, message, b"")
+    let answer = ORDER.add(ORDER.multiply(ORDER.enter(challenge), key), nonce)
+
+    let signature: [u8; 64] = [0; 64]
+    std.simd.u8x32.store(std.simd.u8x32.load(commitment, 0), mut signature, 0)
+    std.simd.u8x32.store(std.simd.u8x32.load(bytes_of(answer), 0), mut signature, 32)
+    assert signature[63] >> 7 == 0
+    std.mem.volatile_zero(mut clamped)
+    signature
+}
+
+/// No point is written like this, so the hash for the nonce is never one of another use.
+priv const NONCE_MARK: [u8; 32] = build_nonce_mark()
+
+priv fn build_nonce_mark() -> [u8; 32] {
+    let mark: [u8; 32] = [0xff; 32]
+    mark[0] = 0xfe
+    mark
+}
+
+priv fn hash_to_number(first: [u8; 32], second: [u8; 32], message: [u8], last: [u8]) -> [u64; 4] {
+    let hash = std.crypto.Sha512.new()
+    hash.update(first)
+    hash.update(second)
+    hash.update(message)
+    hash.update(last)
+    ORDER.reduce_wide(hash.finish())
+}
+
+/// Whether the owner of `public` signed `message`.
+pub fn is_signed(public: [u8; 32], message: [u8], signature: [u8; 64]) -> bool {
+    let u = words_of(public)
+    if FIELD.reduce(u) != u { return false }
+    // The same point on the other curve: y = (u - 1) / (u + 1).
+    let one = BASE.z
+    let across = FIELD.enter(u)
+    let shrink = FIELD.invert(FIELD.add(across, one))
+    let key = bytes_of(FIELD.leave(FIELD.multiply(FIELD.subtract(across, one), shrink)))
+    // Older signers put the sign of x here instead of using the opposite key.
+    key[31] = key[31] | (signature[63] & 128)
+    let plain = signature
+    plain[63] = plain[63] & 127
+    std.crypto.ed25519_verify_bytes(key, message, plain) == .Valid
+}

@@ -6,6 +6,7 @@ Package {
     caps: [.Fs, .Stdio, .Env, .Process]
     deps: [
         Dep { name: "check", caps: [.Fs, .Stdio, .Env, .Process] }
+        Dep { name: "cipher", caps: [] }
         Dep { name: "wire", caps: [] }
     ]
 }

@@ -1,0 +1,176 @@
+/// AES-256 in CBC mode with PKCS#7 padding, as FIPS 197 and SP 800-38A describe it. Signal's
+/// messages and WhatsApp's media both use it, and Blood only has AES-GCM. No secret ever chooses a
+/// place in memory: the S-box is read whole each time, sixteen bytes of input at once.
+namespace cipher
+
+pub const BLOCK_BYTES: u64 = 16
+priv const ROUNDS_COUNT: u64 = 14
+priv const SCHEDULE_BYTES: u64 = BLOCK_BYTES * (ROUNDS_COUNT + 1)
+
+/// What was decrypted does not end in padding. So the key is wrong, or the bytes are.
+@derive(Copy, Eq, Show)
+pub struct BadPadding {}
+
+priv const S_BOX: [u8; 256] = build_s_box()
+priv const S_BOX_INVERSE: [u8; 256] = build_s_box_inverse()
+
+/// Walks through all bytes but 0 by multiplying with 3, beside their inverses by dividing by 3.
+@overflow(wrap)
+priv fn build_s_box() -> [u8; 256] ensures { r => r[0] == 0x63 } {
+    let table: [u8; 256] = [0x63; 256]
+    let value: u8 = 1
+    let inverse: u8 = 1
+    for _ in 0..255 {
+        value = value ^ (value << 1) ^ ((value >> 7) * 0x1b)
+        inverse = inverse ^ (inverse << 1)
+        inverse = inverse ^ (inverse << 2)
+        inverse = inverse ^ (inverse << 4)
+        inverse = inverse ^ ((inverse >> 7) * 0x09)
+        let turned = inverse.rotate_left(1) ^ inverse.rotate_left(2) ^ inverse.rotate_left(3)
+        table[value.to_u64()] = 0x63 ^ inverse ^ turned ^ inverse.rotate_left(4)
+    }
+    assert value == 1
+    table
+}
+
+priv fn build_s_box_inverse() -> [u8; 256] ensures { r => r[0x63] == 0 } {
+    let table: [u8; 256] = [0; 256]
+    for i in 0..256 { table[S_BOX[i].to_u64()] = i.to_u8() }
+    assert table[0] == 0x52
+    table
+}
+
+/// Every byte of `state`, looked up in `table`. `swizzle` gives 0 for whatever is not in the row.
+@inline
+priv fn substitute(state: simd<u8, 16>, table: [u8; 256]) -> simd<u8, 16> {
+    let found = std.simd.u8x16.splat(0)
+    for row in 0..16 {
+        let start = (16 * row).to_u8()
+        let entries = std.simd.u8x16.load(table, 16 * row)
+        found = found | std.simd.u8x16.swizzle(entries, state ^ std.simd.u8x16.splat(start))
+    }
+    found
+}
+
+@inline
+priv fn arrange(state: simd<u8, 16>, order: [u8; 16]) -> simd<u8, 16> {
+    std.simd.u8x16.swizzle(state, std.simd.u8x16.from_array(order))
+}
+
+/// Times 2, in the numbers that AES counts in.
+@inline
+@overflow(wrap)
+priv fn double(state: simd<u8, 16>) -> simd<u8, 16> {
+    (state << std.simd.u8x16.splat(1))
+        ^ ((state >> std.simd.u8x16.splat(7)) * std.simd.u8x16.splat(0x1b))
+}
+
+priv const SHIFT: [u8; 16] = [0, 5, 10, 15, 4, 9, 14, 3, 8, 13, 2, 7, 12, 1, 6, 11]
+priv const SHIFT_BACK: [u8; 16] = [0, 13, 10, 7, 4, 1, 14, 11, 8, 5, 2, 15, 12, 9, 6, 3]
+priv const NEXT_ROW: [u8; 16] = [1, 2, 3, 0, 5, 6, 7, 4, 9, 10, 11, 8, 13, 14, 15, 12]
+priv const ROW_AFTER_NEXT: [u8; 16] = [2, 3, 0, 1, 6, 7, 4, 5, 10, 11, 8, 9, 14, 15, 12, 13]
+
+@inline
+priv fn mix(state: simd<u8, 16>) -> simd<u8, 16> {
+    let next = arrange(state, NEXT_ROW)
+    let pairs = state ^ next
+    double(pairs) ^ next ^ arrange(pairs, ROW_AFTER_NEXT)
+}
+
+/// `mix` undone: the same, once four times each opposite pair is added.
+@inline
+priv fn mix_back(state: simd<u8, 16>) -> simd<u8, 16> {
+    mix(state ^ double(double(state ^ arrange(state, ROW_AFTER_NEXT))))
+}
+
+/// The key of every round, one behind the other.
+priv fn expand(key: [u8; 32]) -> [u8; 240] {
+    let schedule: [u8; 240] = [0; 240]
+    std.simd.u8x32.store(std.simd.u8x32.load(key, 0), mut schedule, 0)
+    let round_bit: u32 = 1
+    for i in 8..SCHEDULE_BYTES / 4 {
+        let word = std.bytes.load_u32_le(schedule, 4 * (i - 1))
+        if i % 8 == 0 {
+            word = substitute_word(word.rotate_right(8)) ^ round_bit
+            round_bit = round_bit << 1
+        } else if i % 4 == 0 {
+            word = substitute_word(word)
+        }
+        let before = std.bytes.load_u32_le(schedule, 4 * (i - 8))
+        std.bytes.store_u32_le_slice(mut schedule, 4 * i, word ^ before)
+    }
+    assert round_bit == 1 << 7
+    schedule
+}
+
+priv fn substitute_word(word: u32) -> u32 {
+    let bytes: [u8; 16] = [0; 16]
+    std.bytes.store_u32_le_slice(mut bytes, 0, word)
+    let found = std.simd.u8x16.to_array(substitute(std.simd.u8x16.from_array(bytes), S_BOX))
+    std.bytes.load_u32_le(found, 0)
+}
+
+@inline
+priv fn round_key(schedule: [u8; 240], round: u64) -> simd<u8, 16> requires round <= ROUNDS_COUNT {
+    std.simd.u8x16.load(schedule, BLOCK_BYTES * round)
+}
+
+priv fn encrypt_block(schedule: [u8; 240], block: simd<u8, 16>) -> simd<u8, 16> {
+    let state = block ^ round_key(schedule, 0)
+    for round in 1..ROUNDS_COUNT {
+        state = mix(arrange(substitute(state, S_BOX), SHIFT)) ^ round_key(schedule, round)
+    }
+    arrange(substitute(state, S_BOX), SHIFT) ^ round_key(schedule, ROUNDS_COUNT)
+}
+
+priv fn decrypt_block(schedule: [u8; 240], block: simd<u8, 16>) -> simd<u8, 16> {
+    let state = block ^ round_key(schedule, ROUNDS_COUNT)
+    for i in 1..ROUNDS_COUNT {
+        let key = round_key(schedule, ROUNDS_COUNT - i)
+        state = mix_back(substitute(arrange(state, SHIFT_BACK), S_BOX_INVERSE) ^ key)
+    }
+    substitute(arrange(state, SHIFT_BACK), S_BOX_INVERSE) ^ round_key(schedule, 0)
+}
+
+/// `plain` with one to sixteen bytes of padding, encrypted.
+pub fn encrypt_cbc(key: [u8; 32], start: [u8; 16], plain: [u8]) -> Vec<u8> ensures {
+    r => r.len() > plain.len && r.len() % BLOCK_BYTES == 0
+} {
+    let padding = BLOCK_BYTES - plain.len % BLOCK_BYTES
+    let sealed = Vec.with_capacity<u8>(plain.len + padding)
+    sealed.push_bytes(plain)
+    for _ in 0..padding { sealed.push(padding.to_u8()) }
+    let schedule = expand(key)
+    let chain = std.simd.u8x16.from_array(start)
+    for i in 0..sealed.len() / BLOCK_BYTES {
+        let at = BLOCK_BYTES * i
+        chain = encrypt_block(schedule, std.simd.u8x16.load(sealed, at) ^ chain)
+        std.simd.u8x16.store(chain, mut sealed, at)
+    }
+    std.mem.volatile_zero(mut schedule)
+    sealed
+}
+
+/// The reverse. Check that `sealed` is authentic first: what this fails on tells an attacker about
+/// the key.
+pub fn decrypt_cbc(key: [u8; 32], start: [u8; 16], sealed: [u8]) -> Vec<u8> fails {
+    BadPadding
+} ensures { r => r.len() < sealed.len } {
+    if sealed.len == 0 || sealed.len % BLOCK_BYTES != 0 { fail BadPadding {} }
+    let plain = Vec.filled(sealed.len, 0u8)
+    let schedule = expand(key)
+    let chain = std.simd.u8x16.from_array(start)
+    for i in 0..sealed.len / BLOCK_BYTES {
+        let at = BLOCK_BYTES * i
+        let block = std.simd.u8x16.load(sealed, at)
+        std.simd.u8x16.store(decrypt_block(schedule, block) ^ chain, mut plain, at)
+        chain = block
+    }
+    std.mem.volatile_zero(mut schedule)
+    let padding = plain[plain.len() - 1].to_u64()
+    if padding == 0 || padding > BLOCK_BYTES { fail BadPadding {} }
+    let end = plain.len() - padding
+    for i in end..plain.len() { if plain[i].to_u64() != padding { fail BadPadding {} } }
+    plain.truncate(end)
+    plain
+}

@@ -23,14 +23,16 @@ pub fn to_frame(payload: [u8]) -> Vec<u8> fails { TooLong } ensures {
 }
 
 /// Gathers what arrives until a frame is whole. The network cuts wherever it likes.
-pub struct Inbox { priv waiting: Vec<u8> }
+pub struct Inbox { priv waiting: std.bytes.Bytes }
 
-pub fn Inbox.new() -> Inbox ensures { r => r.waiting.is_empty() } { Inbox { waiting: [] } }
+pub fn Inbox.new() -> Inbox ensures { r => r.waiting.is_empty() } {
+    Inbox { waiting: std.bytes.Bytes.new() }
+}
 
 /// Whether `waiting` is less than one frame. If not, a message was forgotten.
-priv fn is_partial(waiting: Vec<u8>) -> bool {
-    if waiting.len() < LENGTH_BYTES { return true }
-    waiting.len() < LENGTH_BYTES + std.bytes.load_u24_be(waiting, 0).to_u64()
+priv fn is_partial(waiting: [u8]) -> bool {
+    if waiting.len < LENGTH_BYTES { return true }
+    waiting.len < LENGTH_BYTES + std.bytes.load_u24_be(waiting, 0).to_u64()
 }
 
 /// Takes in `chunk`, and gives the payloads that are whole now, in order. Memory grows only with
@@ -46,12 +48,11 @@ pub fn Inbox.receive(mut inbox: Inbox, chunk: [u8]) -> Vec<Vec<u8>> {
         let from = at + LENGTH_BYTES
         let to = from + std.bytes.load_u24_be(inbox.waiting, at).to_u64()
         if to > count { break }
-        payloads.push(inbox.waiting.slice(from, to))
+        payloads.push(inbox.waiting.view_range(from, to).to_vec())
         at = to
     }
     assert at <= count
-    // Copying what is left would be wasted while a long frame is still arriving.
-    if at > 0 { inbox.waiting = inbox.waiting.slice(at, count) }
+    inbox.waiting.consume(at)
     assert inbox.waiting.len() == count - at
     assert is_partial(inbox.waiting)
     payloads

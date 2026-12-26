@@ -1,0 +1,162 @@
+/// Numbers of 256 bits that wrap around at a prime, in constant time. Signing needs two primes, the
+/// one of the curve's coordinates and the one its points repeat at, and shares this one way to
+/// multiply: Montgomery's, which leaves out a factor of 2^256 each time.
+namespace cipher
+
+/// Every number here is four words, the lowest first.
+pub struct Prime {
+    words: [u64; 4]
+    /// -1 / words, modulo 2^64.
+    inverse: u64
+    /// 2^512 modulo the prime. Multiplying with it puts the left out factor in.
+    factor: [u64; 4]
+}
+
+/// 2^255 - 19, for coordinates.
+pub const FIELD: Prime = Prime {
+    words: [
+        0xffffffffffffffed, 0xffffffffffffffff, 0xffffffffffffffff, 0x7fffffffffffffff,
+    ],
+    inverse: 0x86bca1af286bca1b,
+    factor: [0x5a4, 0, 0, 0],
+}
+
+/// 2^252 + 27742317777372353535851937790883648493. So many times the base point is nothing.
+pub const ORDER: Prime = Prime {
+    words: [0x5812631a5cf5d3ed, 0x14def9dea2f79cd6, 0, 0x1000000000000000],
+    inverse: 0xd2b51da312547e1b,
+    factor: [
+        0xa40611e3449c0f01, 0xd00e1ba768859347, 0xceec73d217f5be65, 0x0399411b7c309a3d,
+    ],
+}
+
+pub const ZERO: [u64; 4] = [0, 0, 0, 0]
+priv const ONE: [u64; 4] = [1, 0, 0, 0]
+
+/// a * b / 2^256. `b` may be anything, but `a` has to be below the prime, or the sum could
+/// overflow.
+@overflow(wrap)
+pub fn Prime.multiply(p: Prime, a: [u64; 4], b: [u64; 4]) -> [u64; 4] {
+    assert p.is_above(a)
+    // The sum, and room for what sticks out while it grows.
+    let sum: [u64; 5] = [0; 5]
+    for i in 0..4 {
+        add_product(mut sum, b[i], a)
+        // So many primes on top make the lowest word 0, and it can be dropped.
+        add_product(mut sum, sum[0] * p.inverse, p.words)
+        for k in 0..4 { sum[k] = sum[k + 1] }
+        sum[4] = 0
+    }
+    p.wrap([sum[0], sum[1], sum[2], sum[3]])
+}
+/// Adds `times` * `number`.
+@inline
+@overflow(wrap)
+priv fn add_product(mut sum: [u64; 5], times: u64, number: [u64; 4]) {
+    let carry: u64 = 0
+    for k in 0..4 {
+        let (word, next) = multiply_add(times, number[k], sum[k], carry)
+        sum[k] = word
+        carry = next
+    }
+    sum[4] = sum[4] + carry
+}
+
+/// The low and the high word of a * b + c + d, which always fits in two.
+@inline
+priv fn multiply_add(a: u64, b: u64, c: u64, d: u64) -> (u64, u64) {
+    let wide = std.crypto.ct_add_wide(std.u64.mul_wide(a, b), std.u64.Wide { hi: 0, lo: c })
+    let all = std.crypto.ct_add_wide(wide, std.u64.Wide { hi: 0, lo: d })
+    (all.lo, all.hi)
+}
+
+/// a - b, and 1 if that went below 0.
+priv fn subtract_words(a: [u64; 4], b: [u64; 4]) -> ([u64; 4], u64) {
+    let rest: [u64; 4] = ZERO
+    let borrow: u64 = 0
+    for k in 0..4 {
+        let (word, next) = std.u64.sub_borrow(a[k], b[k], borrow)
+        rest[k] = word
+        borrow = next
+    }
+    (rest, borrow)
+}
+
+/// `a`, or `a` less the prime if it reaches it.
+priv fn Prime.wrap(p: Prime, a: [u64; 4]) -> [u64; 4] {
+    let (less, borrow) = subtract_words(a, p.words)
+    select(borrow, a, less)
+}
+
+/// `a` if `bit` is 1, and `b` if it is 0, without a branch.
+pub fn select(bit: u64, a: [u64; 4], b: [u64; 4]) -> [u64; 4] {
+    let mask = std.crypto.ct_mask_u64(bit)
+    let chosen: [u64; 4] = ZERO
+    for k in 0..4 { chosen[k] = std.crypto.ct_pick_u64(mask, a[k], b[k]) }
+    chosen
+}
+
+/// Whether `a` needs no wrapping. Only ever fails by our own mistake, so it tells no secret.
+pub fn Prime.is_above(p: Prime, a: [u64; 4]) -> bool { subtract_words(a, p.words).1 == 1 }
+
+pub fn Prime.add(p: Prime, a: [u64; 4], b: [u64; 4]) -> [u64; 4] {
+    assert p.is_above(a)
+    assert p.is_above(b)
+    let sum: [u64; 4] = ZERO
+    let carry: u64 = 0
+    for k in 0..4 {
+        let (word, next) = std.u64.add_carry(a[k], b[k], carry)
+        sum[k] = word
+        carry = next
+    }
+    assert carry == 0
+    p.wrap(sum)
+}
+
+pub fn Prime.subtract(p: Prime, a: [u64; 4], b: [u64; 4]) -> [u64; 4] {
+    assert p.is_above(a)
+    assert p.is_above(b)
+    let (rest, borrow) = subtract_words(p.words, b)
+    assert borrow == 0
+    // Without `b` that is the prime itself, which stands for 0.
+    p.add(a, p.wrap(rest))
+}
+
+/// Into the form that `multiply` works in, and back out of it.
+pub fn Prime.enter(p: Prime, a: [u64; 4]) -> [u64; 4] { p.multiply(p.factor, a) }
+
+pub fn Prime.leave(p: Prime, a: [u64; 4]) -> [u64; 4] { p.multiply(a, ONE) }
+
+/// What is left of any 256 bits.
+pub fn Prime.reduce(p: Prime, a: [u64; 4]) -> [u64; 4] { p.leave(p.enter(a)) }
+
+/// What is left of 512 bits: a hash, say.
+pub fn Prime.reduce_wide(p: Prime, bytes: [u8; 64]) -> [u64; 4] {
+    let high = p.enter(words_of(bytes[32..64]))
+    p.add(high, p.reduce(words_of(bytes[0..32])))
+}
+
+/// 1 / a, as a to the power of the prime less 2. That power is no secret, so it may branch.
+pub fn Prime.invert(p: Prime, a: [u64; 4]) -> [u64; 4] {
+    let power = p.words
+    power[0] -= 2
+    let result = p.enter(ONE)
+    let square = a
+    for i in 0..256 {
+        if (power[i / 64] >> (i % 64)) & 1 == 1 { result = p.multiply(result, square) }
+        square = p.multiply(square, square)
+    }
+    result
+}
+
+pub fn words_of(bytes: [u8]) -> [u64; 4] requires bytes.len == 32 {
+    let words: [u64; 4] = ZERO
+    for k in 0..4 { words[k] = std.bytes.load_u64_le(bytes, 8 * k) }
+    words
+}
+
+pub fn bytes_of(words: [u64; 4]) -> [u8; 32] {
+    let bytes: [u8; 32] = [0; 32]
+    for k in 0..4 { std.bytes.store_u64_le_slice(mut bytes, 8 * k, words[k]) }
+    bytes
+}

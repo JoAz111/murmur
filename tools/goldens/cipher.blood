@@ -1,0 +1,65 @@
+/// Encrypts, signs and checks what the samples say. Their answers come from elsewhere: OpenSSL,
+/// whatsapp-rust v0.9.0, and a second version of the signatures in Python. Each line of a sample is
+/// one case, its parts in hexadecimal, and `-` for nothing.
+namespace goldens
+
+/// `key start text`: the text encrypted. It is also decrypted again, which has to give the text.
+priv fn describe_cbc(line: str) -> str fails { std.Malformed } {
+    let parts = line.split(" ")
+    let (key, start) = (bytes32(parts[0])?, bytes16(parts[1])?)
+    let plain = part(parts[2])?
+    let sealed = cipher.encrypt_cbc(key, start, plain)
+    let back = try { cipher.decrypt_cbc(key, start, sealed)? } catch {
+        cipher.BadPadding {} => return "does not decrypt again"
+    }
+    if back == plain { std.enc.hex_str(sealed) } else { "decrypts to something else" }
+}
+
+/// `key start sealed`: the text decrypted.
+priv fn describe_cbc_open(line: str) -> str fails { std.Malformed } {
+    let parts = line.split(" ")
+    let (key, start) = (bytes32(parts[0])?, bytes16(parts[1])?)
+    try { show_bytes(cipher.decrypt_cbc(key, start, part(parts[2])?)?) } catch {
+        cipher.BadPadding {} => "bad padding"
+        _ => ?
+    }
+}
+
+/// `private random message`: the signature.
+priv fn describe_sign(line: str) -> str fails { std.Malformed } {
+    let parts = line.split(" ")
+    let signature = cipher.sign(bytes32(parts[0])?, part(parts[2])?, bytes64(parts[1])?)
+    std.enc.hex_str(signature)
+}
+
+/// `public signature message`: whether it is genuine.
+priv fn describe_verify(line: str) -> str fails { std.Malformed } {
+    let parts = line.split(" ")
+    let is_signed = cipher.is_signed(bytes32(parts[0])?, part(parts[2])?, bytes64(parts[1])?)
+    if is_signed { "valid" } else { "invalid" }
+}
+
+priv fn part(text: str) -> Vec<u8> fails { std.Malformed } {
+    if text == "-" { [] } else { std.enc.hex_decode_vec(text)? }
+}
+
+priv fn bytes16(text: str) -> [u8; 16] fails { std.Malformed } {
+    let bytes: [u8; 16] = [0; 16]
+    let count = std.enc.hex_decode(text, mut bytes)?
+    assert count == 16
+    bytes
+}
+
+priv fn bytes32(text: str) -> [u8; 32] fails { std.Malformed } {
+    let bytes: [u8; 32] = [0; 32]
+    let count = std.enc.hex_decode(text, mut bytes)?
+    assert count == 32
+    bytes
+}
+
+priv fn bytes64(text: str) -> [u8; 64] fails { std.Malformed } {
+    let bytes: [u8; 64] = [0; 64]
+    let count = std.enc.hex_decode(text, mut bytes)?
+    assert count == 64
+    bytes
+}
