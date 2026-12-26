@@ -2,7 +2,7 @@ wait 1000
 click Unread 7
 wait 300
 look
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     Noa Lindqvist | 14:32
@@ -35,7 +35,7 @@ wait 400
 click Chat menu
 wait 200
 look
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     טיול לגליל ⛺️ | 14:40

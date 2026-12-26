@@ -24,7 +24,8 @@ pub fn turn(
     mut desk: app.view.Desk,
     mut r: ui.app.Runner<ui.app.Main, app.view.Msg>,
 ) -> bool needs {
-    app.Notes, app.Outside, app.Sound, std.sys.Clock, std.sys.Random, ui.WindowHost, ui.desktop.Host
+    app.Drops, app.Notes, app.Outside, app.Sound, std.sys.Clock, std.sys.Random, ui.WindowHost,
+    ui.desktop.Host,
 } {
     let unread_count = desk.state.unread_count()
     let has_news = false
@@ -42,6 +43,7 @@ pub fn turn(
     // First, or a voice message that was just started would count as over.
     run_errand(mut desk, mut r)
     if hear(mut desk) { has_news = true }
+    if app.system.take_drops(mut desk) { has_news = true }
     if hang_pictures(mut desk, mut r) { has_news = true }
     if has_news {
         desk.refresh()

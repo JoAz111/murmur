@@ -24,6 +24,9 @@ priv fn play_line(mut s: core.state.State, line: str) -> bool {
         "down" => core.state.update(mut s, .Step { is_down: true })
         "up" => core.state.update(mut s, .Step { is_down: false })
         "open" => core.state.update(mut s, .Open { chat: person(rest) })
+        "begin" => core.state.update(mut s, .Begin {
+            who: core.state.Person { address: person(rest), name: "chat$rest" },
+        })
         "open-at" => core.state.update(mut s, .OpenAt {
             chat: person(w[1]), message: w[2].clone(),
         })
@@ -96,7 +99,7 @@ priv fn play_delivery(mut s: core.state.State, w: Vec<str>) {
 /// `found VISIT CHAT MESSAGE`
 priv fn play_found(mut s: core.state.State, w: Vec<str>) {
     let hit = core.state.Hit { chat: person(w[2]), message: message(w[3]) }
-    core.state.receive(mut s, .Found { visit: number(w[1]), hits: [hit] })
+    core.state.receive(mut s, .Found { visit: number(w[1]), hits: [hit], people: [] })
 }
 
 priv fn number(text: str) -> u64 { std.num.parse_u64(text) ?? 0 }

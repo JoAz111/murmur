@@ -13,8 +13,7 @@ WhatsApp yet.
 **Proposed, not decided.** These are the agent's choices, and wait for the owner: the list of what is
 left out below, and starting on the Mac alone.
 
-**Left out:** channels, communities, bots, business tools, payments, status posts, and registering a
-number. Murmur links to an account that a phone already has.
+**Left out:** channels, communities, business tools, payments, status posts, and registering a number. Murmur links to an account that a phone already has.
 
 ## The budget
 

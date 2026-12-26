@@ -5,6 +5,39 @@ namespace client
 /// WhatsApp answers no longer questions.
 priv const ACCOUNTS_COUNT_MAX: u64 = 256
 
+/// Something that we asked WhatsApp, and wait for an answer to.
+priv enum Topic {
+    Ping
+    Activate
+    CountKeys
+    UploadKeys
+    /// Which media servers there are.
+    Hosts
+    AllGroups
+    Members { chat: wire.Address }
+    Devices { accounts: Vec<wire.Address> }
+    /// Whose phone number that is, for a search of the window.
+    Number { visit: u64 }
+    /// Which agents there are, and then what they are called.
+    Bots
+    BotNames
+    Bundles { devices: Vec<wire.Address> }
+    /// What others may know of us.
+    Privacy
+    SetPrivacy
+    /// They get our token, as of `at`.
+    Trust { who: wire.Address, at: u64 }
+    /// To be let go.
+    Leave
+    Face { who: wire.Address }
+    /// Whether everything before it was heard, these receipts too.
+    Reads { reads: Vec<store.Read> }
+    /// What is new in these collections of settings.
+    Settings { names: Vec<str> }
+    /// Whether the server takes what we changed.
+    Share { name: str, patch: wire.SettingsPatch, wishes: Vec<store.Wish> }
+}
+
 /// Whether we already wait for something like it.
 priv fn waits_for(c: Client, about: |Topic| -> bool from { about }) -> bool {
     for q in c.questions { if about(q.topic) { return true } }
@@ -20,24 +53,38 @@ priv fn ask_devices(mut c: Client, accounts: Vec<wire.Address>) {
     let users = [
         wire.parent_node("user", [wire.address_attribute("jid", a.account())], []) for a in some
     ]
-    let query = wire.parent_node("query", [], [
+    let query: Vec<wire.Node> = [
         wire.parent_node("devices", [wire.text_attribute("version", "2")], []),
         wire.parent_node("lid", [], []),
-    ])
+    ]
+    ask_about(mut c, "message", query, users, .Devices { accounts: some })
+}
+
+/// The question that WhatsApp answers for many accounts at once. `why` is what it calls the reason.
+priv fn ask_about(
+    mut c: Client,
+    why: str,
+    move query: Vec<wire.Node>,
+    move users: Vec<wire.Node>,
+    move topic: Topic,
+) {
     let sync = wire.parent_node("usync", [
         wire.text_attribute("sid", next_id(mut c)), wire.text_attribute("mode", "query"),
-        wire.text_attribute("context", "message"), wire.text_attribute("index", "0"),
+        wire.text_attribute("context", why), wire.text_attribute("index", "0"),
         wire.text_attribute("last", "true"),
-    ], [query, wire.parent_node("list", [], users)])
-    question(mut c, "usync", "get", whatsapp(), [sync], .Devices { accounts: some })
+    ], [wire.parent_node("query", [], query), wire.parent_node("list", [], users)])
+    question(mut c, "usync", "get", whatsapp(), [sync], topic)
+}
+
+priv fn users_in(answer: wire.Node) -> Vec<wire.Node> {
+    let sync = answer.child("usync") ?? answer.clone()
+    if sync.child("list") is .Some(list) { list.children() } else { [] }
 }
 
 priv fn take_devices(mut c: Client, answer: wire.Node, asked: Vec<wire.Address>) needs {
     sql.Db, std.sys.Random
 } fails { sql.Error } {
-    let sync = answer.child("usync") ?? answer.clone()
-    let users = if sync.child("list") is .Some(list) { list.children() } else { [] }
-    for user in users {
+    for user in users_in(answer) {
         let .Some(address) = user.address("jid") else { continue }
         let is_asked = asked.view_of().any { a => a.account() == address.account() }
         if !is_asked { continue }

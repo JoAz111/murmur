@@ -13,6 +13,8 @@ pub enum Msg {
     /// The whole text in the field for a phone number.
     Phone(str)
     FocusSearch
+    /// Shows everybody whom one can write to.
+    FindPeople
     /// To the next thing that the search found, or the one before.
     StepFound { is_down: bool }
     OpenMenu(Menu)
@@ -86,6 +88,8 @@ pub struct Desk {
     /// The files for the next message, and how many more are being made ready.
     pub tray: Vec<core.chat.File> = []
     pub packing_count: u64 = 0
+    /// Whether files are held over the window, and could be let go here.
+    pub is_dropping: bool = false
     /// The message that is deleted for everybody with one more click.
     pub deleting: Option<str> = .None
     /// Which of the found rows Enter opens.
@@ -155,7 +159,7 @@ pub fn Desk.refresh(mut desk: Desk) needs { std.sys.Clock } {
     desk.list.set(entries, names, .Offset) { entry => match entry {
         .Heading(_) | .Note(_) => app.look.HEADING_HEIGHT
         .Archive { .. } => app.look.ARCHIVE_HEIGHT
-        .Chat { .. } | .Hit { .. } => app.look.ROW_HEIGHT
+        .Chat { .. } | .Person { .. } | .Hit { .. } => app.look.ROW_HEIGHT
     } }
     let .Some(c) = desk.state.open else {
         desk.visit = 0

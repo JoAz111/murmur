@@ -2,7 +2,7 @@ wait 1000
 click Theo Marchetti
 wait 2500
 look
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -41,7 +41,7 @@ picture files-end
 scroll -900
 wait 1500
 look
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -89,7 +89,7 @@ click Photo
 wait 500
 look
     Theo Marchetti
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Today, 11:05
     Search | magnifyingglass
     All | Unread 7 | Groups
@@ -133,7 +133,7 @@ press right
 wait 1500
 look
     Theo Marchetti
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Today, 11:31
     Search | magnifyingglass
     All | Unread 7 | Groups
@@ -180,7 +180,7 @@ press left
 wait 300
 look
     Theo Marchetti
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Today, 11:05
     Search | magnifyingglass
     All | Unread 7 | Groups
@@ -222,7 +222,7 @@ look
 press escape
 wait 100
 look
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -267,7 +267,7 @@ wait 300
 click Hut plan and packing list.pdf
 wait 1500
 look
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2

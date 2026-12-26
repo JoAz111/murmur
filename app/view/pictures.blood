@@ -98,6 +98,9 @@ pub fn Desk.people_in_sight(desk: Desk) -> Vec<wire.Address> {
     for row in at.first..std.num.min(at.end, desk.list.rows.len()) {
         match desk.list.rows[row] {
             .Chat { index } if index < s.chats.len() => out.push(s.chats[index].address.clone())
+            .Person { index } => if s.search is .Some(x) && index < x.people.len() {
+                out.push(x.people[index].address.clone())
+            }
             .Hit { index } => if s.search is .Some(search) && index < search.hits.len() {
                 out.push(search.hits[index].chat.clone())
             }

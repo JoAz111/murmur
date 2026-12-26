@@ -1,0 +1,132 @@
+/// Finding somebody to write to: in our address book, among the agents that WhatsApp offers, and by
+/// a whole phone number. After `wacore/src/iq/{bot,usync}.rs` in whatsapp-rust v0.9.0.
+namespace client
+
+/// Letters come fast, and WhatsApp stops answering those who ask for too many numbers.
+priv const NUMBER_WAIT_SECONDS: u64 = 2
+priv const DIGITS_COUNT_MIN: u64 = 8
+priv const DIGITS_COUNT_MAX: u64 = 15
+
+/// What the window looks for now.
+priv struct Finding {
+    visit: u64
+    query: str
+    /// The number in it, until WhatsApp was asked.
+    number: Option<str> = .None
+    ask_at: u64 = 0
+    /// Whose number that is.
+    found: Option<wire.Address> = .None
+}
+
+priv fn find(mut c: Client, visit: u64, query: str, is_for_people: bool) needs { sql.Db } fails {
+    sql.Error
+} {
+    if !is_for_people {
+        c.finding = .None
+        let (hits, people) = (store.search(query)?, store.find_people(query)?)
+        return tell(mut c, .Found { visit, hits, people })
+    }
+    let ask_at = c.now + NUMBER_WAIT_SECONDS
+    c.finding = .Some(Finding { visit, query: query.clone(), number: number_in(query), ask_at })
+    ask_bots(mut c)
+    tell_found(mut c)?
+}
+
+priv fn tell_found(mut c: Client) needs { sql.Db } fails { sql.Error } {
+    let .Some(finding) = c.finding else { return }
+    let people = store.find_people(finding.query)?
+    if finding.found is .Some(who) {
+        let address = store.chat_address(who)?
+        if !people.any({ p => p.address == address }) {
+            let name = store.name_of(address)?
+            people.push(core.state.Person { address, name })
+        }
+    }
+    let visit = finding.visit
+    tell(mut c, .Found { visit, hits: [], people })
+}
+
+/// The digits of a whole number, with the country in front, however somebody wrote it.
+priv fn number_in(query: str) -> Option<str> {
+    let text = query.trim()
+    let is_whole = text.starts_with("+") || text.starts_with("00")
+    if text.lower() != text.upper() { return .None } // Only letters come in two sizes.
+    let digits = store.digits_of(text)
+    // Two zeros are another way to write the plus.
+    if text.starts_with("00") { digits = digits[2..digits.len()].clone() }
+    let count = digits.len()
+    if !is_whole || count < DIGITS_COUNT_MIN || count > DIGITS_COUNT_MAX { return .None }
+    .Some(digits)
+}
+
+/// Asks whose number it is, once nobody types any more.
+priv fn ask_number(mut c: Client) {
+    let .Some(finding) = Option.take(mut c.finding) else { return }
+    let number: Option<str> = .None
+    if c.now >= finding.ask_at { number = Option.take(mut finding.number) }
+    if number is .Some(digits) {
+        let who = wire.bytes_node("contact", std.bytes.of_str("+$digits"))
+        let query = [wire.parent_node(name, [], []) for name in ["contact", "lid"]]
+        let users: Vec<wire.Node> = [wire.parent_node("user", [], [who])]
+        ask_about(mut c, "interactive", query, users, .Number { visit: finding.visit })
+    }
+    c.finding = .Some(finding)
+}
+
+priv fn take_number(mut c: Client, answer: wire.Node, visit: u64) needs { sql.Db } fails {
+    sql.Error
+} {
+    let .Some(finding) = Option.take(mut c.finding) else { return }
+    for user in users_in(answer) {
+        let .Some(contact) = user.child("contact") else { continue }
+        let .Some(who) = user.address("jid") else { continue }
+        if contact.attribute("type") != .Some("in") { continue }
+        if user.child("lid") is .Some(lid) && lid.address("val") is .Some(hidden) {
+            store.learn_pair(who, hidden)?
+        }
+        if finding.visit == visit { finding.found = .Some(who.account()) }
+    }
+    c.finding = .Some(finding)
+    tell_found(mut c)?
+}
+
+/// Which agents there are. They hardly ever change, so once a start is enough.
+priv fn ask_bots(mut c: Client) {
+    if c.has_bots || !c.is_online { return }
+    c.has_bots = true
+    let list = wire.parent_node("bot", [wire.text_attribute("v", "2")], [])
+    question(mut c, "bot", "get", whatsapp(), [list], .Bots)
+}
+
+/// They come without names, so we ask for these as well.
+priv fn take_bots(mut c: Client, answer: wire.Node) {
+    let .Some(all) = answer.child("bot") else { return }
+    let bots: Vec<wire.Address> = []
+    for section in all.children() {
+        for bot in section.children() {
+            let .Some(address) = bot.address("jid") else { continue }
+            let is_new = address.server is .Bot && !bots.contains(address)
+            if is_new && bots.len() < ACCOUNTS_COUNT_MAX { bots.push(address) }
+        }
+    }
+    if bots.is_empty() { return }
+    let profile = wire.parent_node("profile", [wire.text_attribute("v", "1")], [])
+    let users = [wire.parent_node("user", [wire.address_attribute("jid", b)], [
+        wire.parent_node("bot", [], [wire.parent_node("profile", [], [])]),
+    ]) for b in bots]
+    let query: Vec<wire.Node> = [wire.parent_node("bot", [], [profile])]
+    ask_about(mut c, "interactive", query, users, .BotNames)
+}
+
+priv fn take_bot_names(mut c: Client, answer: wire.Node) needs { sql.Db } fails { sql.Error } {
+    for user in users_in(answer) {
+        let .Some(bot) = user.address("jid") else { continue }
+        let .Some(about) = user.child("bot") else { continue }
+        let .Some(profile) = about.child("profile") else { continue }
+        let .Some(name) = profile.child("name") else { continue }
+        let .Bytes { bytes } = name.content else { continue }
+        if !(bot.server is .Bot) { continue }
+        store.learn_name(bot, std.text.from_utf8_lossy(bytes).trim(), false)?
+    }
+    tell_found(mut c)?
+}

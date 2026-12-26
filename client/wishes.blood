@@ -16,7 +16,7 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
             store.save_chat(chat, c.now)?
             ask_settings(mut c)?
         }
-        .Search { visit, query } => tell(mut c, .Found { visit, hits: store.search(query)? })
+        .Search { visit, query, is_for_people } => find(mut c, visit, query, is_for_people)?
         .Edit { chat, id, text } => change(mut c, chat, id, .Edit { text: text.clone() })?
         .Delete { chat, id } => change(mut c, chat, id, .Delete)?
         .React { chat, id, emoji } => {

@@ -7,7 +7,10 @@ pub fn update(mut s: State, move msg: Msg) {
         .Step { is_down } => step(mut s, is_down)
         .Open { chat } => open(mut s, chat, .Newest)
         .OpenAt { chat, message } => open(mut s, chat, .Since { message })
-        .Close => s.open = .None
+        .Close => {
+            s.open = .None
+            drop_begun(mut s)
+        }
         .Focus { is_focused } => {
             s.is_focused = is_focused
             send(mut s, .Appear { is_here: is_focused })
@@ -28,7 +31,12 @@ pub fn update(mut s: State, move msg: Msg) {
         .Retry { id } => retry(mut s, id)
         .Toggle { chat, switch } => toggle(mut s, chat, switch)
         .ShowOlder => show_older(mut s)
-        .Search { query } => search(mut s, query)
+        .Search { query } => {
+            let is_for_people = s.search is .Some(before) && before.is_for_people
+            search(mut s, query, is_for_people)
+        }
+        .FindPeople { is_on } => search(mut s, "", is_on)
+        .Begin { who } => begin(mut s, who)
         .ShowArchived { is_shown } => s.shows_archived = is_shown
         .ShowOnly { filter } => s.filter = filter
         .SetPrivacy { what, reach } => set_privacy(mut s, what, reach)
@@ -61,10 +69,12 @@ priv fn step(mut s: State, is_down: bool) {
 }
 
 priv fn open(mut s: State, chat: wire.Address, page: Page) {
-    let .Some(at) = s.find(chat) else { return }
+    if s.find(chat).is_none() { return }
     // What is already open stays as it is, unless it did not load or a certain message is meant.
     let is_open = if s.open is .Some(c) { c.chat == chat && !(c.load is .Failed) } else { false }
     if is_open && page is .Newest { return }
+    if s.begun != .Some(chat.clone()) { drop_begun(mut s) }
+    let .Some(at) = s.find(chat) else { return }
     let visit = next_visit(mut s)
     s.open = .Some(Conversation {
         chat: chat.clone(),
@@ -333,17 +343,4 @@ priv fn show_older(mut s: State) {
     }
     s.open = .Some(c)
     assert s.open.is_some()
-}
-
-priv fn search(mut s: State, query: str) {
-    if query.is_empty() {
-        s.search = .None
-        return
-    }
-    if query.len() > QUERY_BYTES_MAX { return }
-    assert !query.is_empty()
-    let visit = next_visit(mut s)
-    s.search = .Some(Search { query: query.clone(), visit })
-    send(mut s, .Search { visit, query: query.clone() })
-    assert s.search.is_some()
 }

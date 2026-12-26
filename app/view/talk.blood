@@ -28,6 +28,25 @@ priv fn talk(mut v: ui.View<Msg>, desk: Desk, width: f32) needs { std.sys.Clock 
         talk_head(mut v, desk, s.chats[at], width)
         if c.load is .Ready && !desk.talk.is_near_end() { end_button(mut v, desk) }
         field_part(mut v, desk, width)
+        if desk.is_dropping { drop_cover(mut v, look) }
+    }
+}
+
+/// Files are held over the window. They go to the open chat, wherever they are let go.
+priv fn drop_cover(mut v: ui.View<Msg>, look: app.look.Palette) {
+    let cover = v.style(ui.Style { bg: .Some(look.glass.color()), overlay: true, frost: 1.0 })
+    let pad = ui.Insets.xy(app.look.PAD, app.look.PAD)
+    v.col("cover", ui.Box { h: .Fill, pad, style: cover }) { mut v =>
+        let frame = v.style(ui.Style {
+            radius: 14.0, border_w: 2.0, border: .Some(look.accent.color()),
+        })
+        v.col("frame", ui.Box {
+            h: .Fill, align: .Center, justify: .Center, gap: app.look.GAP, style: frame,
+        }) { mut v =>
+            symbol(mut v, "symbol", "square.and.arrow.down", 40.0, 30.0, look.accent)
+            let style = ink(mut v, app.look.NAME_NEW, look.text)
+            v.text("text", "Drop to add to this chat", style)
+        }
     }
 }
 

@@ -7,10 +7,53 @@ wait 200
 choose demo/Route.pdf
 click Attach files
 wait 200
+drag
+wait 100
+picture attach-drag
+look
+    Chats | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Vera Lindgren | ellipsis
+        square.and.arrow.down
+        Drop to add to this chat
+        Today
+        2 new messages
+        Did the parcel arrive? | 13:03
+        Tell me when you’re back | 13:05
+        xmark.circle.fill | xmark.circle.fill
+        doc.fill
+        Route.…
+        plus | Message | paperplane.fill
+drop demo/lake
+wait 200
 type Tomorrow then
 picture attach-tray
 look
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -41,9 +84,9 @@ look
         2 new messages
         Did the parcel arrive? | 13:03
         Tell me when you’re back | 13:05
-        xmark.circle.fill | xmark.circle.fill
-        doc.fill
-        Route.…
+        xmark.circle.fill | xmark.circle.fill | xmark.circle.fill
+        doc.fill | doc.fill
+        Route.… | lake
         plus | Tomorrow then | paperplane.fill
 press enter
 wait 200
@@ -51,14 +94,14 @@ leave
 wait 4000
 picture attach-sent
 look
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
     Noa Lindqvist | 14:32
     And the stove, if there’s room | pin.fill | 2
     Vera Lindgren | 14:41
-    Let me check and tell you tonight | 4
+    Sounds good! | 5
     טיול לגליל ⛺️ | 14:40
     ט
     דפנה: מתי אתם מגיעים? | 4
@@ -77,34 +120,37 @@ look
     🎉🎉
     Amira Haddad | Yesterday
     Draft: | see you at the station then?
-        Vera Lindgren | ellipsis
-        2 new messages
-        Did the parcel arrive? | 13:03
         Tell me when you’re back | 13:05
+        Vera Lindgren | ellipsis
         Tomorrow then | 14:41 | checkmark | checkmark
+        lake
+        doc.fill
+        File · 48 KB
+        14:41 | checkmark | checkmark
         Route.pdf
         doc.fill
         PDF · 48 KB
         14:41 | checkmark | checkmark
         Ha, I knew it | 14:41
         Let me check and tell you tonight | 14:41
+        Sounds good! | 14:41
         plus | Message | paperplane.fill
 notes
-    Vera Lindgren | Let me check and tell you tonight | with a photo
+    Vera Lindgren | Sounds good! | with a photo
 click Noa Lindqvist
 wait 200
 answer
 return
 wait 300
 look
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
     Noa Lindqvist | ellipsis
     And the stove, if there’s room | pin.fill | 2
     Vera Lindgren | 14:41
-    Let me check and tell you tonight | 4
+    Sounds good! | 5
     טיול לגליל ⛺️ | 14:40
     ט
     דפנה: מתי אתם מגיעים? | 4
@@ -125,16 +171,19 @@ look
     Draft: | see you at the station then?
         Vera Lindgren | ellipsis
         Today
-        4 new messages
+        5 new messages
         Did the parcel arrive? | 13:03
         Tell me when you’re back | 13:05
         Tomorrow then | checkmark | checkmark
         14:41
-        Route.pdf
+        lake
         doc.fill
-        PDF · 48 KB
+        File · 48 KB
         ↓ | checkmark | checkmark
         14:41
-        plus | Ha, I knew it | Message | 14:41 | paperplane.fill
+        plus | Message | Route.pdf | paperplane.fill
+        doc.fill
+        PDF · 48 KB
+        14:41 | checkmark | checkmark
 notes
-    Vera Lindgren | Let me check and tell you tonight | with a photo
+    Vera Lindgren | Sounds good! | with a photo

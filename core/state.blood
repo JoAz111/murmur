@@ -58,8 +58,12 @@ pub enum Msg {
     Retry { id: str }
     Toggle { chat: wire.Address, switch: Switch }
     ShowOlder
-    /// The whole text in the search field. Empty ends the search.
+    /// The whole text in the search field. Empty ends the search, unless it is for people.
     Search { query: str }
+    /// Shows everybody whom one can write to, or the chats again.
+    FindPeople { is_on: bool }
+    /// Opens the chat with somebody, new or not.
+    Begin { who: Person }
     ShowArchived { is_shown: bool }
     ShowOnly { filter: Filter }
     SetPrivacy { what: Trait, reach: Reach }
@@ -109,7 +113,8 @@ pub enum Effect {
     MarkRead { chat: wire.Address, until: str }
     /// Stores the chat as it is now, and tells our other devices.
     Store { chat: core.chat.Chat }
-    Search { visit: u64, query: str }
+    /// Finds messages and people, or only people.
+    Search { visit: u64, query: str, is_for_people: bool }
     SetPrivacy { what: Trait, reach: Reach }
     Measure
     ClearFiles
@@ -173,7 +178,8 @@ pub enum News {
     Delivery { chat: wire.Address, id: str, delivery: core.chat.Delivery }
     /// The chat was read on another device of ours.
     ReadElsewhere { chat: wire.Address }
-    Found { visit: u64, hits: Vec<Hit> }
+    /// It may come more than once for a search, whenever there is more to find.
+    Found { visit: u64, hits: Vec<Hit>, people: Vec<Person> }
     /// Somebody writes in a chat, or stopped.
     Typing { chat: wire.Address, name: str, is_typing: bool }
     /// Messages are gone without a trace, because somebody removed them on another device of ours.
@@ -235,6 +241,9 @@ pub struct Search {
     pub load: Load = .Waiting
     /// Messages. The chats whose names fit are in [[State.visible]].
     pub hits: Vec<Hit> = []
+    pub people: Vec<Person> = []
+    /// Whether it is for somebody to write to, and not for what was written.
+    pub is_for_people: bool = false
 }
 
 pub struct State {
@@ -249,6 +258,8 @@ pub struct State {
     /// Of those that were in sight.
     pub faces: Vec<Face> = []
     pub search: Option<Search> = .None
+    /// The open chat, if it was only just begun.
+    pub begun: Option<wire.Address> = .None
     pub shows_archived: bool = false
     pub filter: Filter = .All
     pub is_focused: bool = true
@@ -289,6 +300,7 @@ pub fn State.find(s: State, chat: wire.Address) -> Option<u64> {
 
 /// The places in `chats` of what the list shows, in its order.
 pub fn State.visible(s: State) -> Vec<u64> {
+    if s.search is .Some(search) && search.is_for_people { return [] }
     let query = if s.search is .Some(search) { search.query.lower() } else { "" }
     assert query.len() <= QUERY_BYTES_MAX * 3 // Lower case can take more bytes.
     let shown = [i for i in 0..s.chats.len() if shows(s, s.chats[i], query)]
@@ -298,6 +310,8 @@ pub fn State.visible(s: State) -> Vec<u64> {
 
 /// A search looks through the archive too.
 priv fn shows(s: State, chat: core.chat.Chat, query: str) -> bool {
+    // One that was only begun has its place in the list with its first message.
+    if chat.last.is_none() && s.begun == .Some(chat.address.clone()) { return false }
     if !query.is_empty() { return chat.name.lower().contains(query) }
     if chat.is_archived != s.shows_archived { return false }
     // The open one stays, or it would vanish from under the pointer once it was read.
@@ -330,7 +344,7 @@ pub fn State.unread_count(s: State) -> u64 {
 pub fn State.is_sound(s: State) -> bool {
     if s.chats.len() > core.chat.CHATS_COUNT_MAX { return false }
     if s.outbox.len() > OUTBOX_COUNT_MAX { return false }
-    if s.search is .Some(search) && search.query.is_empty() { return false }
+    if s.search is .Some(x) && x.query.is_empty() && !x.is_for_people { return false }
     let .Some(open) = s.open else { return true }
     if open.messages.len() > core.chat.MESSAGES_COUNT_MAX { return false }
     s.find(open.chat).is_some()

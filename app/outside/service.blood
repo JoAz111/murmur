@@ -56,6 +56,14 @@ pub struct Note {
 
 pub service Notes { fn show(note: Note) }
 
+/// Whether files are held over the window now, and which ones were let go there.
+pub struct Dropped { pub is_over: bool = false, pub paths: Vec<str> = [] }
+
+pub service Drops {
+    /// What happened since the last call. The window calls it many times a second.
+    fn collect() -> Dropped
+}
+
 /// Plays one file at a time.
 pub service Sound {
     /// Starts a file, or goes on where it was paused. Returns whether the system can play it.

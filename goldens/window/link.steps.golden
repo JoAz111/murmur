@@ -26,7 +26,7 @@ look
         3 | Point your phone at this QR code.
 wait 9000
 look
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2

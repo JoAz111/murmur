@@ -133,3 +133,35 @@ priv fn answer_question(
         }
     }
 }
+
+/// The other agent that WhatsApp offers.
+priv const AGENT: wire.Address = wire.Address { user: "1000000000001", server: .Bot }
+
+/// Whose number something is, or what an agent is called. Nothing if it is about devices.
+priv fn find_accounts(s: Server, node: wire.Node) -> Option<Vec<wire.Node>> {
+    let sync = node.child("usync")?
+    let users: Vec<wire.Node> = []
+    for user in sync.child("list")?.children() {
+        if user.child("bot").is_some() {
+            let name = wire.bytes_node("name", b"Chef")
+            let profile = wire.parent_node("profile", [], [name])
+            users.push(wire.parent_node("user", user.attributes.clone(), [
+                wire.parent_node("bot", [], [profile]),
+            ]))
+        }
+        if wire.child_bytes(user, "contact") is .Some(number) {
+            let digits = store.digits_of(std.text.from_utf8_lossy(number))
+            let at = phone_of(s, wire.Address { user: digits.clone(), server: .Phone })
+            let kind = wire.text_attribute("type", if at.is_some() { "in" } else { "out" })
+            let nodes: Vec<wire.Node> = [wire.parent_node("contact", [kind], [])]
+            if at is .Some(i) {
+                let hidden = wire.address_attribute("val", device_at(s.phones[i], 0, true))
+                nodes.push(wire.parent_node("lid", [hidden], []))
+            }
+            let who = wire.Address { user: digits, server: .Phone }
+            users.push(wire.parent_node("user", [wire.address_attribute("jid", who)], nodes))
+        }
+    }
+    if users.is_empty() { return .None }
+    .Some([wire.parent_node("usync", [], [wire.parent_node("list", [], users)])])
+}

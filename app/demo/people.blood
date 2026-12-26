@@ -52,6 +52,12 @@ priv const SEEDS: [Seed; 30] = [
     Seed { name: "Moving out 2024", kind: .Group, is_archived: true },
 ]
 
+priv const MUSE_PIECES: [str; 3] = [
+    "I can **look things up**, write and *explain*. ",
+    "For example:\n\n- Plan a walk in the hills\n- Check a sentence\n\n",
+    "Or a bit of code:\n\n```\nlet tents = people / 2\n```",
+]
+
 /// Stands for ourselves.
 priv const ME: str = "me"
 priv const DELETED: str = "<deleted>"

@@ -14,18 +14,15 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
         .Write(stroke) => desk.write(stroke)
         .Send => desk.send()
         .FocusSearch => {
-            // In a narrow window, the conversation covers the search.
-            if side_width(desk.width) is .None { core.state.update(mut desk.state, .Close) }
+            desk.uncover_list()
             desk.menu = .None
             desk.focus = .Some(search_id())
         }
-        .StepFound { is_down } => {
-            let rows = desk.found_rows()
-            if rows.is_empty() { return }
-            let next = if is_down { desk.found + 1 } else { desk.found.saturating_sub(1) }
-            desk.found = std.num.min(next, rows.len() - 1)
-            desk.list.show_row(rows[desk.found])
+        .FindPeople => {
+            desk.uncover_list()
+            desk.tell(.FindPeople { is_on: true })
         }
+        .StepFound { is_down } => desk.step_found(is_down)
         .OpenMenu(menu) => {
             desk.deleting = .None
             desk.menu = .Some(menu)
@@ -70,6 +67,19 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
         other => desk.act_on_settings(other)
     }
     desk.refresh()
+}
+
+/// In a narrow window, the conversation covers the list and the search.
+priv fn Desk.uncover_list(mut desk: Desk) {
+    if side_width(desk.width) is .None { core.state.update(mut desk.state, .Close) }
+}
+
+priv fn Desk.step_found(mut desk: Desk, is_down: bool) {
+    let rows = desk.found_rows()
+    if rows.is_empty() { return }
+    let next = if is_down { desk.found + 1 } else { desk.found.saturating_sub(1) }
+    desk.found = std.num.min(next, rows.len() - 1)
+    desk.list.show_row(rows[desk.found])
 }
 
 /// The part of [[act]] that belongs to the page with the settings.
@@ -123,10 +133,17 @@ priv fn Desk.write(mut desk: Desk, move stroke: Stroke) {
 priv fn Desk.tell(mut desk: Desk, move msg: core.state.Msg) {
     desk.menu = .None
     match msg {
-        .Open { .. } | .OpenAt { .. } | .Step { .. } => desk.focus = .Some(field_id())
         .Search { query } => {
             desk.found = 0
-            if query.is_empty() { desk.focus = .Some(field_id()) }
+            let is_for_people = desk.state.search is .Some(search) && search.is_for_people
+            if query.is_empty() && !is_for_people { desk.focus = .Some(field_id()) }
+        }
+        .FindPeople { is_on } => {
+            desk.found = 0
+            desk.focus = .Some(if is_on { search_id() } else { field_id() })
+        }
+        .Open { .. } | .OpenAt { .. } | .Begin { .. } | .Step { .. } => {
+            desk.focus = .Some(field_id())
         }
         .Reply { .. } | .Edit { .. } | .React { .. } | .Delete { .. } => {
             desk.focus = .Some(field_id())

@@ -86,6 +86,8 @@ pub fn name_of(who: wire.Address) -> str needs { sql.Db } fails { sql.Error } {
     plain_name(address)
 }
 
+/// Two digits are in almost every number.
+priv const NUMBER_DIGITS_COUNT_MIN: u64 = 3
 priv const OUR_NUMBER: str = "our_number"
 
 /// Remembers which account is ours.
@@ -175,4 +177,35 @@ pub fn forget_members(chat: wire.Address) needs { sql.Db } fails { sql.Error } {
     let group = chat.text()
     let _ = sql"DELETE FROM groups WHERE chat = $group".exec()?
     let _ = sql"DELETE FROM members WHERE chat = $group".exec()?
+}
+
+/// Only the digits of a number that somebody wrote with spaces and the like.
+pub fn digits_of(text: str) -> str {
+    std.text.from_utf8_lossy([b for b in std.bytes.of_str(text) if std.text.is_ascii_digit(b)])
+}
+
+@derive(sql.Row)
+priv struct PersonRow { account: str, name: str }
+
+/// Everybody in our address book whose name or number has `query` in it, and the agents. Muse comes
+/// first and the other agents last.
+pub fn find_people(query: str) -> Vec<core.state.Person> needs { sql.Db } fails { sql.Error } {
+    let (pattern, digits) = (containing(query.trim()), digits_of(query))
+    let number = if digits.len() < NUMBER_DIGITS_COUNT_MIN { "" } else { "%$digits%@%" }
+    let count = core.state.PEOPLE_COUNT_MAX
+    let rows = sql"SELECT account, name FROM names
+        WHERE (is_ours OR account LIKE '%@bot') AND account NOT LIKE '%@g.us'
+        AND (name LIKE $pattern ESCAPE ${"\\"} OR account LIKE $number)
+        ORDER BY account LIKE '%@bot', name COLLATE NOCASE, account LIMIT $count"
+        .query_as<PersonRow>()?
+    let muse = wire.Address { user: wire.MUSE, server: .Bot }
+    let people: Vec<core.state.Person> = []
+    if "muse".contains(query.trim().lower()) {
+        people.push(core.state.Person { address: muse.clone(), name: name_of(muse)? })
+    }
+    for row in move rows {
+        let address = stored_address(row.account)?
+        if address != muse { people.push(core.state.Person { address, name: row.name }) }
+    }
+    people
 }

@@ -2,7 +2,7 @@ wait 1000
 click Noa Lindqvist
 wait 500
 look
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -47,7 +47,7 @@ picture talk-dark
 press enter
 wait 3000
 look
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 6 | Groups
     archivebox | Archived | 2

@@ -45,34 +45,6 @@ pub enum Order {
     ClearFiles { but: Vec<str> }
 }
 
-/// Something that we asked WhatsApp, and wait for an answer to.
-priv enum Topic {
-    Ping
-    Activate
-    CountKeys
-    UploadKeys
-    /// Which media servers there are.
-    Hosts
-    AllGroups
-    Members { chat: wire.Address }
-    Devices { accounts: Vec<wire.Address> }
-    Bundles { devices: Vec<wire.Address> }
-    /// What others may know of us.
-    Privacy
-    SetPrivacy
-    /// They get our token, as of `at`.
-    Trust { who: wire.Address, at: u64 }
-    /// To be let go.
-    Leave
-    Face { who: wire.Address }
-    /// Whether everything before it was heard, these receipts too.
-    Reads { reads: Vec<store.Read> }
-    /// What is new in these collections of settings.
-    Settings { names: Vec<str> }
-    /// Whether the server takes what we changed.
-    Share { name: str, patch: wire.SettingsPatch, wishes: Vec<store.Wish> }
-}
-
 priv struct Question { id: str, topic: Topic, asked_at: u64 }
 
 /// A message of ours that left, and that WhatsApp has not confirmed yet.
@@ -132,6 +104,8 @@ pub struct Client {
     /// Those whose photos we should ask for, and when we may.
     priv strangers: Vec<wire.Address> = []
     priv faces_at: u64 = 0
+    priv finding: Option<Finding> = .None
+    priv has_bots: bool = false
     /// Whether somebody looks at the window.
     priv is_here: bool = false
     /// Whether to keep `traces`, of what came, what left, and what went wrong.

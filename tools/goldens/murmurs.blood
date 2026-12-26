@@ -9,9 +9,10 @@
 /// `read M CHAT ID`, `open M CHAT`, `chats M`, `past M WHAT WAY`, `offline M`, `online M`,
 /// `privacy M reads|last|online REACH`, `clear M`, `unlink M`,
 /// `face CHAT ID|none|secret|friends|busy|far`, what the photo is, `meet M CHAT`, who shows it,
-/// `trace M`, what happened since the last time, `wait SECONDS`, `sleep DAYS`, `doubt`, after which
-/// the next message says nothing about an admin, and `spoil`, which breaks the next message on its
-/// way. The account with the number of Muse is Muse. More are in `shelf.blood`, for the settings.
+/// `find M WORDS`, who can be written to, `trace M`, what happened since the last time,
+/// `wait SECONDS`, `sleep DAYS`, `doubt`, after which the next message says nothing about an admin,
+/// and `spoil`, which breaks the next message on its way. The account with the number
+/// of Muse is Muse. More are in `shelf.blood`, for the settings.
 namespace goldens
 
 priv const MURMURS_COUNT: u64 = 4
@@ -274,6 +275,11 @@ priv fn act(mut w: World, wires: Wires, words: Vec<str>, line: str) -> bool {
             let effect: core.state.Effect = .MarkRead { chat, until: words[3].clone() }
             hand(mut w, wires, at, .Asked { effect })
         }
+        "find" => {
+            let query = std.text.join([words[i].clone() for i in 2..words.len()], " ")
+            let effect: core.state.Effect = .Search { visit: 1, query, is_for_people: true }
+            hand(mut w, wires, at, .Asked { effect })
+        }
         "privacy" => {
             let (what, reach) = trait_named(words[2], words[3])
             hand(mut w, wires, at, .Asked { effect: .SetPrivacy { what, reach } })
@@ -338,7 +344,11 @@ priv fn show_news(news: core.state.News) -> str {
         }
         .Delivery { chat, id, delivery } => "$id to ${chat.text()} is ${delivery.name()}"
         .ReadElsewhere { chat } => "read ${chat.text()} elsewhere"
-        .Found { hits, .. } => "found ${hits.len()}"
+        .Found { hits, people, .. } => {
+            let out = "found ${hits.len()}"
+            for p in people { out.push(", ${p.name} ${p.address.text()}") }
+            out
+        }
         .Typing { chat, name, is_typing } => "$name writes in ${chat.text()}: $is_typing"
         .Removed { chat, ids } => {
             "loses in ${chat.text()}: ${std.text.join(ids, " ")}"

@@ -23,7 +23,7 @@ pub fn receive(mut s: State, move news: News) {
             s.chats[at].unread_count = 0
             s.chats[at].is_marked_unread = false
         }
-        .Found { visit, hits } => take_hits(mut s, visit, hits)
+        .Found { visit, hits, people } => take_hits(mut s, visit, hits, people)
         .Typing { chat, name, is_typing } => take_typist(mut s, chat, name, is_typing)
         .Removed { chat, ids } => remove(mut s, chat, ids)
         .Account { account } => s.account = account
@@ -313,12 +313,15 @@ priv fn delivered(message: core.chat.Message, next: core.chat.Delivery) -> core.
     core.chat.Message { author, ..message.clone() }
 }
 
-priv fn take_hits(mut s: State, visit: u64, move hits: Vec<Hit>) {
+priv fn take_hits(mut s: State, visit: u64, move hits: Vec<Hit>, move people: Vec<Person>) {
     let .Some(search) = Option.take(mut s.search) else { return }
     if search.visit == visit {
         hits.truncate(HITS_COUNT_MAX)
         assert hits.len() <= HITS_COUNT_MAX
+        people.truncate(PEOPLE_COUNT_MAX)
+        assert people.len() <= PEOPLE_COUNT_MAX
         search.hits = hits
+        search.people = people
         search.load = .Ready
     }
     s.search = .Some(search)

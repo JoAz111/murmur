@@ -1,0 +1,17 @@
+account ada 4912340000001
+account bo 4912340000002
+account cy 4912340000003
+link 1 ada
+keys 1
+change ada contact bo
+find 1
+find 1 BO
+find 1 0002
+find 1 +49 1234-0000003
+wait 3
+write 1 cy A1 Found you
+find 1 +4912340000009
+wait 3
+find 1 chef
+find 1 +49 1234 is not a number
+wait 3

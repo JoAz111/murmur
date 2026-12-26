@@ -1,0 +1,44 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> account cy 4912340000003
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 chats:
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> keys 1
+  - receipt peer_msg keys to 94912340000001@lid
+> change ada contact bo
+  - all of critical_unblock_low
+  1 chats:
+> find 1
+  1 found 0, Muse 1807055946647697@bot, bo of the book 4912340000002@s.whatsapp.net
+  1 found 0, Muse 1807055946647697@bot, bo of the book 4912340000002@s.whatsapp.net, Chef 1000000000001@bot
+> find 1 BO
+  1 found 0, bo of the book 4912340000002@s.whatsapp.net
+> find 1 0002
+  1 found 0, bo of the book 4912340000002@s.whatsapp.net
+> find 1 +49 1234-0000003
+  1 found 0
+> wait 3
+  2 is Connection.Unlinked
+  3 is Connection.Unlinked
+  4 is Connection.Unlinked
+  1 found 0, +4912340000003 4912340000003@s.whatsapp.net
+> write 1 cy A1 Found you
+  - A1 to 94912340000003@lid: msg pkmsg
+  1 A1 to 4912340000003@s.whatsapp.net is sent
+  - ada trusts cy
+> find 1 +4912340000009
+  1 found 0
+> wait 3
+  1 found 0
+> find 1 chef
+  1 found 0, Chef 1000000000001@bot
+> find 1 +49 1234 is not a number
+  1 found 0, bo of the book 4912340000002@s.whatsapp.net
+> wait 3

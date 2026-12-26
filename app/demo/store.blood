@@ -9,6 +9,7 @@ priv const PAGE_COUNT: u64 = 40
 /// Of the climbers.
 priv const HISTORY_COUNT: u64 = 300
 priv const HISTORY_STEP_SECONDS: u64 = 5_400
+priv const STRANGER: str = "Bram Quist"
 priv const OFFLINE_MS: u64 = 15_000
 
 /// The chats in which something is meant to happen.
@@ -137,6 +138,15 @@ pub fn Store.find(s: Store, chat: wire.Address) -> Option<u64> {
     s.shelves.find_index({ shelf => shelf.chat.address == chat })
 }
 
+/// Whoever is new gets a shelf.
+priv fn Store.shelf_for(mut s: Store, chat: wire.Address) -> u64 {
+    if s.find(chat) is .Some(at) { return at }
+    let name = if chat.server is .Bot { "Muse" } else { STRANGER }
+    let new = core.chat.Chat { address: chat.clone(), name }
+    s.shelves.push(Shelf { chat: new, messages: [] })
+    s.shelves.len() - 1
+}
+
 pub fn Store.later(mut s: Store, at_ms: u64, move news: core.state.News) {
     s.due.push(Due { at_ms, news })
 }
@@ -168,7 +178,7 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
         }
         .LoadMessages { chat, visit, page } => s.load(now_ms, chat, visit, page)
         .Send { chat, message } => {
-            let .Some(at) = s.find(chat) else { return }
+            let at = s.shelf_for(chat)
             if !s.shelves[at].messages.any({ m => m.id == message.id }) {
                 s.shelves[at].messages.push(message.clone())
             }
@@ -180,9 +190,9 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
             if s.find(chat) is .Some(at) { s.shelves[at].chat.unread_count = 0 }
         }
         .Store { chat } => if s.find(chat.address) is .Some(at) { s.shelves[at].chat = chat }
-        .Search { visit, query } => {
-            let hits = s.search(query)
-            s.later(now_ms + 200, .Found { visit, hits })
+        .Search { visit, query, is_for_people } => {
+            let hits: Vec<core.state.Hit> = if is_for_people { [] } else { s.search(query) }
+            s.later(now_ms + 200, .Found { visit, hits, people: people(query) })
         }
         .Edit { chat, id, text } => s.change(now_ms, chat, id) { mut m =>
             m.content = .Text { text: text.clone() }
@@ -241,7 +251,7 @@ pub fn Store.load(
     visit: u64,
     page: core.state.Page,
 ) {
-    let .Some(at) = s.find(chat) else { return s.later(now_ms, .MessagesFailed { visit }) }
+    let at = s.shelf_for(chat)
     if at == STORAGE_ROOM_AT && !s.has_failed_load {
         s.has_failed_load = true
         s.later(now_ms + 300, .MessagesFailed { visit })
@@ -314,16 +324,17 @@ pub fn Store.send(mut s: Store, now_ms: u64, chat: wire.Address, message: core.c
         s.connect(now_ms + OFFLINE_MS)
         return
     }
-    if SEEDS[at].kind is .Group { return }
+    if chat.server is .Group { return }
+    if chat.server is .Bot { return s.answer_as_muse(now_ms, chat) }
     s.replies_count += 1
     let reply = core.chat.Message {
         id: "reply${s.replies_count}",
-        author: author_of(at, "", .Read),
+        author: .Other { address: chat.clone(), name: s.shelves[at].chat.name.clone() },
         sent_at: core.chat.Second(START + (now_ms + 3_000) / 1_000),
         content: .Text { text: REPLIES[s.replies_count % REPLIES.len()].clone() },
     }
     s.later(now_ms + 3_000, .Arrived {
-        chat: chat.clone(), name: SEEDS[at].name.clone(), message: reply, is_new: true,
+        chat: chat.clone(), name: s.shelves[at].chat.name.clone(), message: reply, is_new: true,
     })
 }
 

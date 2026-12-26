@@ -34,7 +34,11 @@ priv fn side(mut v: ui.View<Msg>, desk: Desk, width: f32) needs { std.sys.Clock 
 
 /// Why the list is empty.
 priv fn nothing_there(s: core.state.State) -> str {
-    if s.search is .Some(search) { return "Nothing found for “${search.query}”." }
+    if s.search is .Some(search) {
+        if !search.is_for_people { return "Nothing found for “${search.query}”." }
+        if !(search.load is .Ready) { return "" }
+        return "Nobody found. For somebody new, type the whole number, with + and the country."
+    }
     if s.shows_archived { return "The archive is empty." }
     match s.filter {
         .All => "No chats yet. New messages appear here."
@@ -138,6 +142,9 @@ priv fn entry_row(
         }
         .Archive { count } => archive_row(mut v, desk.look, count)
         .Chat { index } => chat_row(mut v, desk, desk.state.chats[index], width)
+        .Person { index } => if desk.state.search is .Some(x) && index < x.people.len() {
+            person_row(mut v, desk, x.people[index], width)
+        }
         .Hit { index } => if desk.state.search is .Some(search) && index < search.hits.len() {
             hit_row(mut v, desk, search.hits[index], search.query, width)
         }
@@ -303,6 +310,19 @@ priv fn preview(
             let whole = if chat.is_group() { "$name: $text" } else { text }
             line(mut v, "text", whole, width, font, color)
         }
+    }
+}
+
+priv fn person_row(mut v: ui.View<Msg>, desk: Desk, who: core.state.Person, width: f32) {
+    let opens: core.state.Msg = .Begin { who: who.clone() }
+    let card = Card { chat: who.address.clone(), name: who.name.clone(), when: "", opens }
+    let about = match who.address.server {
+        .Bot => "Agent"
+        .Phone => "+${who.address.user}"
+        _ => "Hidden number"
+    }
+    card_row(mut v, desk, card, width) { mut v, room =>
+        line(mut v, "about", about, room, app.look.PREVIEW, desk.look.text_muted)
     }
 }
 

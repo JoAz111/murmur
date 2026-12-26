@@ -1,0 +1,32 @@
+light
+wait 1000
+press cmd+n
+wait 400
+look
+picture new-chat
+type bram
+wait 400
+picture new-chat-found
+press enter
+wait 400
+look
+picture new-chat-begun
+press cmd+n
+wait 400
+click Muse
+wait 400
+type What can you do?
+press enter
+wait 1500
+look
+picture muse
+press cmd+n
+type nobody at all
+wait 400
+picture new-chat-nobody
+press escape
+wait 400
+press cmd+f
+type quist
+wait 800
+look

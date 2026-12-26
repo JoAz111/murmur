@@ -259,11 +259,16 @@ priv fn sent_at_of(chat: wire.Address, id: str) -> u64 needs { sql.Db } fails { 
     sql"SELECT sent_at FROM messages WHERE chat = $address AND id = $id".scalar<u64>()?
 }
 
+/// What `LIKE` finds everything with, that has `query` in it. It wants a backslash as `ESCAPE`.
+priv fn containing(query: str) -> str {
+    let escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    "%$escaped%"
+}
+
 /// The newest messages that say `query` somewhere.
 pub fn search(query: str) -> Vec<core.state.Hit> needs { sql.Db } fails { sql.Error } {
     if query.is_empty() { return [] }
-    let escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    let (pattern, count) = ("%$escaped%", core.state.HITS_COUNT_MAX)
+    let (pattern, count) = (containing(query), core.state.HITS_COUNT_MAX)
     let rows = sql"SELECT ${message_columns()} WHERE m.text LIKE $pattern ESCAPE ${"\\"}
         ORDER BY m.sent_at DESC, m.id DESC LIMIT $count"
         .query_as<MessageRow>()?

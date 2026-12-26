@@ -26,6 +26,7 @@ priv fn tick(mut c: Client, now: u64) needs { sql.Db, std.sys.Random } fails { s
     ask_settings(mut c)?
     send_reads(mut c)?
     ask_faces(mut c)?
+    ask_number(mut c)
     // Those that never heard where the servers are.
     let is_waiting = c.transfers.view_of().any { t => !t.is_ordered }
     if is_waiting { order_transfers(mut c)? }

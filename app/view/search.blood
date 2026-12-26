@@ -11,16 +11,25 @@ priv fn side_head(mut v: ui.View<Msg>, desk: Desk) {
         gap: 4.0,
         pad: spread(app.look.LIGHTS_WIDTH, 0.0, app.look.PAD, 0.0),
     }) { mut v =>
-        if s.shows_archived {
+        let is_for_people = s.search is .Some(search) && search.is_for_people
+        if is_for_people || s.shows_archived {
             let back = Face { symbol: "chevron.left", label: "Back", color: look.text_second }
-            icon_button(mut v, look, "back", back, .State(.ShowArchived { is_shown: false }))
+            icon_button(mut v, look, "back", back, .State(if is_for_people {
+                .FindPeople { is_on: false }
+            } else { .ShowArchived { is_shown: false } }))
         }
         let style = ink(mut v, app.look.TITLE, look.text)
-        v.text("title", if s.shows_archived { "Archived" } else { "Chats" }, style)
+        let title = if is_for_people { "New chat" } else if s.shows_archived { "Archived" } else {
+            "Chats"
+        }
+        v.text("title", title, style)
         v.describe_heading()
         v.space()
         let gear = Face { symbol: "gearshape", label: "Settings", color: look.text_second }
         icon_button(mut v, look, "settings", gear, .OpenSettings)
+        if is_for_people { return }
+        let pen = Face { symbol: "square.and.pencil", label: "New chat", color: look.text_second }
+        icon_button(mut v, look, "begin", pen, .FindPeople)
     }
     v.col("find", ui.Box { pad: ui.Insets.xy(app.look.PAD, 0.0) }) { mut v =>
         search_part(mut v, desk)
@@ -76,7 +85,10 @@ priv fn search_part(mut v: ui.View<Msg>, desk: Desk) {
             corners: .Capsule,
             pad: spread(32.0, 7.0, 12.0, 7.0),
         })
-        let hint = if s.shows_archived { "Search the archive too" } else { "Search" }
+        let is_for_people = s.search is .Some(search) && search.is_for_people
+        let hint = if is_for_people { "Name or +number" } else if s.shows_archived {
+            "Search the archive too"
+        } else { "Search" }
         v.field("field", hint, query, ui.FieldSpec { h: .Fill, style }) { move text =>
             .State(.Search { query: text })
         }

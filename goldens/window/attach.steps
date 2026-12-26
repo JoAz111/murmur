@@ -8,6 +8,12 @@ wait 200
 choose demo/Route.pdf
 click Attach files
 wait 200
+drag
+wait 100
+picture attach-drag
+look
+drop demo/lake
+wait 200
 type Tomorrow then
 picture attach-tray
 look

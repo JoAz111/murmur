@@ -8,6 +8,7 @@
 ///     hover Stripe
 ///     scroll -300     two fingers on a trackpad over the messages. Up is less than 0
 ///     choose demo/hills  what the person picks when next asked for a file
+///     drag            holds files over the window, and `drop demo/hills` lets one go
 ///     leave           another window comes in front, and `return` ends that
 ///     answer          a click on the newest notification
 ///     wait 1500       so many milliseconds go by
@@ -46,10 +47,12 @@ priv fn play(path: str, script: str, pictures: str) -> str needs { ui.WindowHost
     let out = ""
     let store = app.demo.open(!options.contains("unlinked"), 0)
     defer Shared.release_mutex(move store)
+    let drops = Shared.new_mutex<app.Dropped>(app.Dropped {})
+    defer Shared.release_mutex(move drops)
     provide {
         std.sys.Clock.Test, goldens.Seeded(1), ui.desktop.Host.Memory, app.Outside.Demo(store),
         Noted,
-        app.Sound.Silent(app.demo.VOICE_SECONDS.to_u64())
+        app.Sound.Silent(app.demo.VOICE_SECONDS.to_u64()), app.Drops.Played(drops),
     } {
         settle(mut stage)
         if !stage.runner.is_open(ui.app.MAIN) { fail Wrong { why: "no window opened off screen" } }
@@ -63,15 +66,37 @@ priv fn play(path: str, script: str, pictures: str) -> str needs { ui.WindowHost
                 if !pictures.is_empty() {
                     picture(mut stage, "$pictures/${step[8..step.len()]}.png")?
                 }
-            } else { act(mut stage, path, step)? }
+            } else if step == "drag" { hold(drops, app.Dropped { is_over: true }) } else {
+                if step.starts_with("drop ") {
+                    hold(drops, app.Dropped { paths: [step[5..step.len()].clone()] })
+                } else { act(mut stage, path, step)? }
+            }
             settle(mut stage)
         }
     }
     out
 }
 
+/// What is held over the window stays there, but what is let go comes only once.
+priv layer app.Drops.Played(drops: Shared<Mutex<app.Dropped>>): app.Drops {
+    fn collect() -> app.Dropped {
+        Shared.with_mutex<app.Dropped, app.Dropped>(drops) { mut now =>
+            let is_over = now.is_over
+            let paths = std.mem.take(mut now.paths)
+            app.Dropped { is_over, paths }
+        }
+    }
+}
+
+priv fn hold(drops: Shared<Mutex<app.Dropped>>, dropped: app.Dropped) {
+    Shared.with_mutex<app.Dropped, ()>(drops) { mut now =>
+        now = app.Dropped { is_over: dropped.is_over, paths: dropped.paths.clone() }
+    }
+}
+
 priv fn settle(mut stage: Stage) needs {
-    app.Notes, app.Outside, app.Sound, std.sys.Clock, std.sys.Random, ui.WindowHost, ui.desktop.Host
+    app.Drops, app.Notes, app.Outside, app.Sound, std.sys.Clock, std.sys.Random, ui.WindowHost,
+    ui.desktop.Host,
 } {
     for _ in 0..TURNS_COUNT {
         stage.runner.wake_now()
@@ -110,6 +135,7 @@ priv fn notes() -> str needs { ui.desktop.MemoryDesktopCtrl } {
 
 /// Does one step the way a person or the system does.
 priv fn act(mut stage: Stage, path: str, step: str) needs {
+    app.Drops,
     app.Notes,
     app.Outside,
     app.Sound,

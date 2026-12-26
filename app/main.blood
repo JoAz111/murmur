@@ -37,8 +37,8 @@ priv fn look_for(choices: Choices) -> app.look.Palette needs { std.sys.Process }
 
 /// Shows the window until it is closed.
 priv fn show(choices: Choices, start: core.chat.Second) needs {
-    app.Notes, app.Outside, app.Sound, std.sys.Clock, std.sys.Random, std.sys.Stdio, ui.WindowHost,
-    ui.desktop.Host, std.sys.Process,
+    app.Drops, app.Notes, app.Outside, app.Sound, std.sys.Clock, std.sys.Process, std.sys.Random,
+    std.sys.Stdio, ui.WindowHost, ui.desktop.Host,
 } {
     let r = ui.app.Runner.open<ui.app.Main, app.view.Msg>()
     defer r.close()
@@ -56,13 +56,14 @@ pub fn main() -> u8 {
     provide {
         std.sys.Host, std.tasks.PoolTasks, ui.WindowHost, ui.desktop.Host.Live,
         ui.desktop.CredentialHost.Live, http.DnsLookup, http.ClientFetch(.{}),
+        app.platform.Drags,
     } {
         let o = try { cli.parse<Options>(std.os.args())? } catch { u => return cli.report(u) }
         if o.demo {
             let store = app.demo.open(!o.unlinked, std.sys.Clock.now())
             defer Shared.release_mutex(move store)
             provide {
-                app.Outside.Demo(store), app.Notes.Plain,
+                app.Outside.Demo(store), app.Drops.Mac, app.Notes.Plain,
                 app.Sound.Silent(app.demo.VOICE_SECONDS.to_u64()),
             } {
                 show(choices_for(o, Choices {}), core.chat.Second(app.demo.START))
@@ -84,7 +85,7 @@ pub fn main() -> u8 {
             let files = fork { app.outside.move_files(wires.files, wires.events, folder) }
             let studio = fork { app.studio.run(wires.jobs, wires.results, folder) }
             provide {
-                app.Outside.Real(wires), app.platform.Audio, app.Sound.Mac,
+                app.Outside.Real(wires), app.Drops.Mac, app.platform.Audio, app.Sound.Mac,
                 app.platform.NoteCenter, app.Notes.Mac(folder),
             } {
                 show(choices, app.outside.now())

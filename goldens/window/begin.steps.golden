@@ -1,0 +1,137 @@
+wait 1000
+press cmd+n
+wait 400
+look
+    chevron.left | New chat | gearshape
+    Name or +number | magnifyingglass
+    Muse
+    M
+    Agent
+    +44 7700 900111
+    +
+    +447700900111
+    Amira Haddad
+    +447700900108
+    Bram Quist
+    B
+    +447700900190
+    Dr Okafor’s practice
+    D
+    +447700900123
+    Garage
+    G
+    +447700900116
+    Ines Duarte
+    I
+    +447700900113
+    Jonas Weber
+    J
+    +447700900109
+    Lena Fischer
+    L
+    +447700900121
+    Mateo Silva
+    M
+    +447700900124
+        Pick a chat, or press ⌘F to search.
+picture new-chat
+type bram
+wait 400
+picture new-chat-found
+press enter
+wait 400
+look
+    Chats | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        B | Bram Quist | ellipsis
+        No messages yet.
+        plus | Message | paperplane.fill
+picture new-chat-begun
+press cmd+n
+wait 400
+click Muse
+wait 400
+type What can you do?
+press enter
+wait 1500
+look
+    Chats | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Muse | 14:41
+    M
+    I can **look things up**, write and *ex…
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+        M | Muse | ellipsis
+        Today
+        What can you do? | 14:41 | checkmark | checkmark
+        I can **look things up**, write and *explain*. For example: /  / - Plan a walk in the hills / - Check a sentence /  / Or a bit of code: /  / ``` / let tents = people / 2 / ```
+        14:41
+        plus | Message | paperplane.fill
+picture muse
+press cmd+n
+type nobody at all
+wait 400
+picture new-chat-nobody
+press escape
+wait 400
+press cmd+f
+type quist
+wait 800
+look
+    Chats | gearshape | square.and.pencil
+    quist | magnifyingglass
+    People
+    Bram Quist
+    B
+    +447700900190
+        M | Muse | ellipsis
+        Today
+        What can you do? | 14:41 | checkmark | checkmark
+        I can **look things up**, write and *explain*. For example: /  / - Plan a walk in the hills / - Check a sentence /  / Or a bit of code: /  / ``` / let tents = people / 2 / ```
+        14:41
+        plus | Message | paperplane.fill

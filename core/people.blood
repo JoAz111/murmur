@@ -1,0 +1,62 @@
+/// Finding somebody to write to, whether there is a chat with them or not.
+namespace core.state
+
+pub const PEOPLE_COUNT_MAX: u64 = 1_000
+
+@derive(Eq, Show)
+pub struct Person { pub address: wire.Address, pub name: str }
+
+/// Without words the search ends, unless it is for people. Then it shows all of them.
+priv fn search(mut s: State, query: str, is_for_people: bool) {
+    if query.len() > QUERY_BYTES_MAX { return }
+    let before = Option.take(mut s.search)
+    if query.is_empty() && !is_for_people { return }
+    let visit = next_visit(mut s)
+    // What was found stays until the answer comes, or the list would flicker at every letter.
+    let next = Search { query: query.clone(), visit, is_for_people }
+    if before is .Some(old) && old.is_for_people == is_for_people {
+        next.hits = old.hits.clone()
+        next.people = old.people.clone()
+    }
+    s.search = .Some(next)
+    send(mut s, .Search { visit, query: query.clone(), is_for_people })
+    assert s.search.is_some()
+    assert visit == s.visit
+}
+
+/// Those that were found and have no row of their own among the chats.
+pub fn State.strangers(s: State) -> Vec<u64> {
+    let .Some(search) = s.search else { return [] }
+    let shown = [i for i in 0..search.people.len()
+        if search.is_for_people || s.find(search.people[i].address).is_none()]
+    assert shown.len() <= search.people.len()
+    assert search.people.len() <= PEOPLE_COUNT_MAX
+    shown
+}
+
+/// Opens the chat with somebody. If there is none, storage makes one with the first message.
+priv fn begin(mut s: State, move who: Person) {
+    assert !who.address.user.is_empty()
+    let chat = who.address.clone()
+    let is_new = s.find(chat).is_none()
+    if is_new {
+        if s.chats.len() == core.chat.CHATS_COUNT_MAX { return }
+        drop_begun(mut s)
+        s.chats.push(core.chat.Chat { address: chat.clone(), name: who.name })
+        sort(mut s)
+    }
+    s.search = .None
+    open(mut s, chat, .Newest)
+    if is_new { s.begun = .Some(chat) }
+    assert s.open.is_some()
+}
+
+/// Whoever leaves a chat without a word in it never began it.
+priv fn drop_begun(mut s: State) {
+    let .Some(chat) = Option.take(mut s.begun) else { return }
+    let .Some(at) = s.find(chat) else { return }
+    assert s.chats[at].address == chat
+    let is_empty = s.chats[at].last.is_none() && s.chats[at].draft.trim().is_empty()
+    if is_empty && chat.server != .Group { let _ = s.chats.try_remove(at) }
+    assert s.begun.is_none()
+}

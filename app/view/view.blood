@@ -48,6 +48,7 @@ priv const SHIFT_COMMAND: ui.Mods = ui.Mods { cmd: true, shift: true }
 priv fn keys(mut v: ui.View<Msg>, desk: Desk) {
     let s = desk.state
     v.key(.Char { ch: 'k' }, COMMAND, .FocusSearch)
+    v.key(.Char { ch: 'n' }, COMMAND, .FindPeople)
     v.key(.Char { ch: ',' }, COMMAND, .OpenSettings)
     v.key(.Char { ch: 'f' }, COMMAND, .FocusSearch)
     let (down, up): (core.state.Msg, core.state.Msg) = (
@@ -79,7 +80,7 @@ priv fn keys(mut v: ui.View<Msg>, desk: Desk) {
     let is_answering = s.open is .Some(c) && (c.reply.is_some() || c.editing.is_some())
     let is_covering = s.open.is_some() && side_width(desk.width).is_none()
     let back: core.state.Msg = if is_answering { .Reply { id: .None } } else if s.search.is_some() {
-        .Search { query: "" }
+        .FindPeople { is_on: false }
     } else if is_covering { .Close } else if s.shows_archived {
         .ShowArchived { is_shown: false }
     } else { return }

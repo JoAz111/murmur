@@ -25,10 +25,12 @@
   chat1 pinned
   chat3 new=1 last=A/100/-/early
   chat2 archived
+  hit 2 H/5/-/old
 > found 1 2 H/5/-/old
   chat1 pinned
   chat3 new=1 last=A/100/-/early
   chat2 archived
+  hit 2 H/5/-/old
 > search 
   chat1 pinned
   chat3 new=1 last=A/100/-/early
@@ -62,4 +64,42 @@
 > open 7
   chat1 pinned
   chat3 new=1 last=A/100/-/early
+  open 1:
+> begin 9
+  asks for messages of 9, visit 6, before now
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+  open 9:
+> begin 8
+  asks for messages of 8, visit 7, before now
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+  open 8:
+> draft Hello
+  asks to tell 8 that we write: true
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+  open 8:
+> begin 9
+  asks for messages of 9, visit 8, before now
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+  chat8 draft=Hello
+  open 9:
+> close
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+  chat8 draft=Hello
+> begin 1
+  asks for messages of 1, visit 9, before now
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+  chat8 draft=Hello
+  open 1:
+> search CHAT
+  asks to search CHAT, visit 10
+  chat1 pinned
+  chat3 new=1 last=A/100/-/early
+  chat2 archived
+  chat8 draft=Hello
   open 1:

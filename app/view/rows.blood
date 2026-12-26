@@ -7,6 +7,8 @@ pub enum Entry {
     Archive { count: u64 }
     Chat { index: u64 }
     Heading(str)
+    /// Somebody to write to.
+    Person { index: u64 }
     Hit { index: u64 }
     Note(str)
 }
@@ -52,6 +54,13 @@ priv fn entries_of(s: core.state.State) -> (Vec<Entry>, Vec<str>) {
         }
         return (entries, names)
     }
+    if search.is_for_people {
+        for index in s.strangers() {
+            entries.push(.Person { index })
+            names.push("person ${search.people[index].address.text()}")
+        }
+        return (entries, names)
+    }
     if !shown.is_empty() {
         entries.push(.Heading("Chats"))
         names.push("heading chats")
@@ -60,10 +69,19 @@ priv fn entries_of(s: core.state.State) -> (Vec<Entry>, Vec<str>) {
         entries.push(.Chat { index })
         names.push(s.chats[index].address.text())
     }
+    let strangers = s.strangers()
+    if !strangers.is_empty() {
+        entries.push(.Heading("People"))
+        names.push("heading people")
+    }
+    for index in strangers {
+        entries.push(.Person { index })
+        names.push("person ${search.people[index].address.text()}")
+    }
     if search.load is .Ready && search.hits.is_empty() { return (entries, names) }
     entries.push(.Heading("Messages"))
     names.push("heading messages")
-    if !(search.load is .Ready) {
+    if !(search.load is .Ready) && search.hits.is_empty() {
         entries.push(.Note(if search.load is .Failed { "The search did not work." } else {
             "Searching…"
         }))
@@ -81,6 +99,10 @@ pub fn Desk.leads_to(desk: Desk, row: u64) -> Option<core.state.Msg> {
     if row >= desk.list.rows.len() { return .None }
     match desk.list.rows[row] {
         .Chat { index } => .Some(.Open { chat: desk.state.chats[index].address.clone() })
+        .Person { index } => {
+            let .Some(search) = desk.state.search else { return .None }
+            .Some(.Begin { who: search.people[index].clone() })
+        }
         .Hit { index } => {
             let .Some(search) = desk.state.search else { return .None }
             let hit = search.hits[index]

@@ -29,6 +29,16 @@ pub fn choose_files(mut desk: app.view.Desk) needs { app.Outside, ui.desktop.Hos
     for path in answer ?? [] { pack(mut desk, .File { path: path.clone() }) }
 }
 
+/// Takes files that somebody lets go over the window. Returns whether there is something to see.
+pub fn take_drops(mut desk: app.view.Desk) -> bool needs { app.Drops, app.Outside } {
+    let dropped = app.Drops.collect()
+    let was_over = desk.is_dropping
+    desk.is_dropping = dropped.is_over && desk.state.open.is_some()
+    for path in dropped.paths { pack(mut desk, .File { path: path.clone() }) }
+    if !dropped.paths.is_empty() { desk.focus = .Some(app.view.field_id()) }
+    was_over != desk.is_dropping || !dropped.paths.is_empty()
+}
+
 /// Takes files or a picture that were copied elsewhere.
 pub fn paste_files(mut desk: app.view.Desk) needs { app.Outside, ui.desktop.Host } {
     let paths: Option<Vec<str>> = try { ui.desktop.clipboard_read_files()? }

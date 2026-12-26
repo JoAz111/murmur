@@ -7,7 +7,7 @@ hover Who has the long rope?
 click Message menu
 wait 100
 look
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -64,7 +64,7 @@ wait 100
 click Delete for everyone
 wait 500
 look
-    Chats | gearshape
+    Chats | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2

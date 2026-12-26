@@ -165,7 +165,10 @@ priv fn Server.take_query(mut s: Server, line: u64, node: wire.Node) {
         "md" => s.take_link(line, node)
         "encrypt" => s.take_keys(line, node)
         "w:sync:app:state" => take_settings(mut s, line, node)
-        "usync" => s.find_devices(node)
+        "usync" => find_accounts(s, node) ?? s.find_devices(node)
+        "bot" => [wire.parent_node("bot", [], [wire.parent_node("section", [], [
+            wire.parent_node("bot", [wire.address_attribute("jid", AGENT)], []),
+        ])])]
         "w:g2" => s.find_circles(node)
         "w:m" => [wire.parent_node("media_conn", [
             wire.text_attribute("auth", "word"), wire.text_attribute("ttl", "300"),

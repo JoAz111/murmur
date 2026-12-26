@@ -1,7 +1,7 @@
 size 520 640
 wait 1000
 look
-        Chats | gearshape
+        Chats | gearshape | square.and.pencil
         Search | magnifyingglass
         All | Unread 7 | Groups
         archivebox | Archived | 2

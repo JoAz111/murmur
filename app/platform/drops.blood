@@ -1,0 +1,167 @@
+/// Takes files that are dropped on the window. Blood's window cannot, so a view of our own lies
+/// over it. It only sees what is dragged, and lets every click through.
+///
+/// The system calls it in the middle of its own work, where nothing of ours is at hand. So the
+/// view keeps what happened in its own identifier, a text that nobody else uses, until the window
+/// asks for it.
+namespace app.platform
+
+priv const OVER: str = "over"
+priv const DROPPED: str = "dropped\n"
+/// What the system calls a copy, which is what a drop on us makes.
+priv const COPY: u64 = 1
+/// Wider and higher along with the window.
+priv const GROWS: u64 = 18
+
+@derive(Copy)
+@repr(C)
+pub struct Rect { x: f64, y: f64, width: f64, height: f64 }
+
+pub extern service Drags {
+    @objc_class("NSView") fn views() -> Thing
+    @objc_class("NSURL") fn addresses() -> Thing
+    @objc_class("NSArray") fn arrays() -> Thing
+    @objc_class("NSApplication") fn apps() -> Thing
+    @objc_class("NSString") fn strings() -> Thing
+    @objc("stringWithUTF8String:") fn string(of: Thing, text: std.ffi.CStr) -> Option<Thing>
+    @objc("UTF8String") fn text(string: Thing) -> Option<std.ffi.CStr>
+    @objc("sharedApplication") fn app(of: Thing) -> Thing
+    @objc("mainWindow") fn window(app: Thing) -> Option<Thing>
+    @objc("contentView") fn content(window: Thing) -> Option<Thing>
+    @objc("bounds") fn bounds(view: Thing) -> Rect
+    @objc("alloc") fn alloc(of: Thing) -> Thing
+    @objc("initWithFrame:") fn open(view: Thing, move frame: Rect) -> Option<Thing>
+    @objc("setAutoresizingMask:") fn set_growth(view: Thing, mask: u64)
+    @objc("addSubview:") fn add(parent: Thing, view: Thing)
+    @objc("arrayWithObject:") fn array(of: Thing, one: Thing) -> Thing
+    @objc("registerForDraggedTypes:") fn listen(view: Thing, types: Thing)
+    @objc("identifier") fn note(view: Thing) -> Option<Thing>
+    @objc("setIdentifier:") fn set_note(view: Thing, note: Option<Thing>)
+    @objc("draggingPasteboard") fn board(drag: Thing) -> Option<Thing>
+    @objc("readObjectsForClasses:options:")
+    fn read(board: Thing, classes: Thing, options: Option<Thing>) -> Option<Thing>
+    @objc("valueForKey:") fn each(array: Thing, key: Thing) -> Option<Thing>
+    @objc("componentsJoinedByString:") fn joined(array: Thing, between: Thing) -> Option<Thing>
+    @objc("stringByAppendingString:") fn after(start: Thing, end: Thing) -> Thing
+    @c_symbol("murmur_drag_hit") fn hit() -> std.ffi.CFn<fn(Thing, Thing, f64, f64) -> u64>
+    @c_symbol("murmur_drag_enter") fn enter() -> std.ffi.CFn<fn(Thing, Thing, Thing) -> u64>
+    @c_symbol("murmur_drag_exit")
+    fn exit() -> std.ffi.CFn<fn(Thing, Thing, Option<Thing>) -> ()>
+    @c_symbol("murmur_drag_drop") fn drop() -> std.ffi.CFn<fn(Thing, Thing, Thing) -> u8>
+    fn name(text: std.ffi.CStr) -> Thing = "sel_registerName"
+    fn start(
+        parent: Thing, name: std.ffi.CStr, extra: u64,
+    ) -> Option<Thing> = "objc_allocateClassPair"
+    fn finish(class: Thing) = "objc_registerClassPair"
+    fn add_hit(
+        class: Thing, name: Thing, code: std.ffi.CFn<fn(Thing, Thing, f64, f64) -> u64>,
+        types: std.ffi.CStr,
+    ) -> bool = "class_addMethod"
+    fn add_enter(
+        class: Thing, name: Thing, code: std.ffi.CFn<fn(Thing, Thing, Thing) -> u64>,
+        types: std.ffi.CStr,
+    ) -> bool = "class_addMethod"
+    fn add_exit(
+        class: Thing, name: Thing, code: std.ffi.CFn<fn(Thing, Thing, Option<Thing>) -> ()>,
+        types: std.ffi.CStr,
+    ) -> bool = "class_addMethod"
+    fn add_drop(
+        class: Thing, name: Thing, code: std.ffi.CFn<fn(Thing, Thing, Thing) -> u8>,
+        types: std.ffi.CStr,
+    ) -> bool = "class_addMethod"
+    fn push_pool() -> Thing = "objc_autoreleasePoolPush"
+    fn pop_pool(pool: Thing) = "objc_autoreleasePoolPop"
+}
+
+priv fn string(text: str) -> Option<Thing> needs { Drags } {
+    provide { std.mem.Arena } {
+        let bytes = try { std.ffi.CStr.from_str(text)? } catch {
+            std.Malformed { .. } => return .None
+        }
+        Drags.string(Drags.strings(), bytes)
+    }
+}
+
+/// No click is ever for us.
+@c_fn("murmur_drag_hit")
+pub fn drag_hit(view: Thing, name: Thing, x: f64, y: f64) -> u64 { 0 }
+
+@c_fn("murmur_drag_enter")
+pub fn drag_enter(view: Thing, name: Thing, drag: Thing) -> u64 {
+    provide { Drags } {
+        Drags.set_note(view, string(OVER))
+        COPY
+    }
+}
+
+@c_fn("murmur_drag_exit")
+pub fn drag_exit(view: Thing, name: Thing, drag: Option<Thing>) {
+    provide { Drags } { Drags.set_note(view, .None) }
+}
+
+@c_fn("murmur_drag_drop")
+pub fn drag_drop(view: Thing, name: Thing, drag: Thing) -> u8 {
+    provide { Drags } {
+        let paths = paths_in(drag)
+        Drags.set_note(view, paths)
+        if paths.is_some() { 1 } else { 0 }
+    }
+}
+
+priv fn paths_in(drag: Thing) -> Option<Thing> needs { Drags } {
+    let classes = Drags.array(Drags.arrays(), Drags.addresses())
+    let files = Drags.read(Drags.board(drag)?, classes, .None)?
+    let paths = Drags.joined(Drags.each(files, string("path")?)?, string("\n")?)?
+    .Some(Drags.after(string(DROPPED)?, paths))
+}
+
+/// The class of our view, whose methods are the functions above. The texts say what they take.
+priv fn drop_class() -> Option<Thing> needs { Drags } {
+    let class = Drags.start(Drags.views(), c"MurmurDrops", 0)?
+    let are_added: [bool; 4] = [
+        Drags.add_hit(class, Drags.name(c"hitTest:"), Drags.hit(), c"@@:{CGPoint=dd}"),
+        Drags.add_enter(class, Drags.name(c"draggingEntered:"), Drags.enter(), c"Q@:@"),
+        Drags.add_exit(class, Drags.name(c"draggingExited:"), Drags.exit(), c"v@:@"),
+        Drags.add_drop(class, Drags.name(c"performDragOperation:"), Drags.drop(), c"B@:@"),
+    ]
+    Drags.finish(class)
+    let refused_count = [a for a in are_added if !a].len()
+    if refused_count > 0 { .None } else { .Some(class) }
+}
+
+/// Lays our view over the window, once there is one.
+priv fn hang() -> Option<Thing> needs { Drags } {
+    let content = Drags.content(Drags.window(Drags.app(Drags.apps()))?)?
+    let view = Drags.open(Drags.alloc(drop_class()?), Drags.bounds(content))?
+    Drags.set_growth(view, GROWS)
+    Drags.listen(view, Drags.array(Drags.arrays(), string("public.file-url")?))
+    Drags.add(content, view)
+    .Some(view)
+}
+
+pub layer app.Drops.Mac: app.Drops needs { Drags } {
+    /// Nothing yet, or what became of it.
+    let hung: Shared<Mutex<Option<Option<Thing>>>> = Shared.new_mutex<Option<Option<Thing>>>(.None)
+
+    fn collect() -> app.Dropped {
+        let pool = Drags.push_pool()
+        defer Drags.pop_pool(pool)
+        Shared.with_mutex<Option<Option<Thing>>, app.Dropped>(hung) { mut now =>
+            let has_window = Drags.window(Drags.app(Drags.apps())).is_some()
+            if now.is_none() && has_window { now = .Some(hang()) }
+            if now is .Some(.Some(view)) { read(view) } else { app.Dropped {} }
+        }
+    }
+}
+
+priv fn read(view: Thing) -> app.Dropped needs { Drags } {
+    let .Some(note) = Drags.note(view) else { return app.Dropped {} }
+    let .Some(bytes) = Drags.text(note) else { return app.Dropped {} }
+    // The system only gives names that are proper text.
+    let text = (try bytes.to_str()).ok() ?? ""
+    if text == OVER { return app.Dropped { is_over: true } }
+    Drags.set_note(view, .None)
+    if !text.starts_with(DROPPED) { return app.Dropped {} }
+    let names = text[DROPPED.len()..text.len()].clone()
+    app.Dropped { paths: [p.clone() for p in names.split("\n")] }
+}
