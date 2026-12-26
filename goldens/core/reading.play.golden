@@ -18,47 +18,47 @@
   asks to mark 1 as read until A
   chat2 new=1 last=B/200/-/yo
   chat1 last=A/100/-/hey
-  open 1: Z/50/read/old A/100/-/hey
+  open 1: Z/50/read/old [1 new] A/100/-/hey
 > arrived 1 C/90/-/late
   asks to mark 1 as read until A
   chat2 new=1 last=B/200/-/yo
   chat1 last=A/100/-/hey
-  open 1: Z/50/read/old C/90/-/late A/100/-/hey
+  open 1: Z/50/read/old C/90/-/late [1 new] A/100/-/hey
 > behind
   chat2 new=1 last=B/200/-/yo
   chat1 last=A/100/-/hey
-  open 1: Z/50/read/old C/90/-/late A/100/-/hey
+  open 1: Z/50/read/old C/90/-/late [1 new] A/100/-/hey
 > arrived 1 D/300/-/more
   chat1 new=1 last=D/300/-/more
   chat2 new=1 last=B/200/-/yo
-  open 1: Z/50/read/old C/90/-/late A/100/-/hey D/300/-/more
+  open 1: Z/50/read/old C/90/-/late [1 new] A/100/-/hey D/300/-/more
 > front
   asks to mark 1 as read until D
   chat1 last=D/300/-/more
   chat2 new=1 last=B/200/-/yo
-  open 1: Z/50/read/old C/90/-/late A/100/-/hey D/300/-/more
+  open 1: Z/50/read/old C/90/-/late [1 new] A/100/-/hey D/300/-/more
 > older
   asks for messages of 1, visit 1, before Z
   chat1 last=D/300/-/more
   chat2 new=1 last=B/200/-/yo
-  open 1: Z/50/read/old C/90/-/late A/100/-/hey D/300/-/more
+  open 1: Z/50/read/old C/90/-/late [1 new] A/100/-/hey D/300/-/more
 > older
   chat1 last=D/300/-/more
   chat2 new=1 last=B/200/-/yo
-  open 1: Z/50/read/old C/90/-/late A/100/-/hey D/300/-/more
+  open 1: Z/50/read/old C/90/-/late [1 new] A/100/-/hey D/300/-/more
 > messages 1 all Y/40/-/first
   chat1 last=D/300/-/more
   chat2 new=1 last=B/200/-/yo
-  open 1: Y/40/-/first Z/50/read/old C/90/-/late A/100/-/hey D/300/-/more
+  open 1: Y/40/-/first Z/50/read/old C/90/-/late [1 new] A/100/-/hey D/300/-/more
 > changed 1 D/300/-/!
   chat1 last=D/300/-/!
   chat2 new=1 last=B/200/-/yo
-  open 1: Y/40/-/first Z/50/read/old C/90/-/late A/100/-/hey D/300/-/!
+  open 1: Y/40/-/first Z/50/read/old C/90/-/late [1 new] A/100/-/hey D/300/-/!
 > changed 1 D/300/-/more
   chat1 last=D/300/-/!
   chat2 new=1 last=B/200/-/yo
-  open 1: Y/40/-/first Z/50/read/old C/90/-/late A/100/-/hey D/300/-/!
+  open 1: Y/40/-/first Z/50/read/old C/90/-/late [1 new] A/100/-/hey D/300/-/!
 > read-elsewhere 2
   chat1 last=D/300/-/!
   chat2 last=B/200/-/yo
-  open 1: Y/40/-/first Z/50/read/old C/90/-/late A/100/-/hey D/300/-/!
+  open 1: Y/40/-/first Z/50/read/old C/90/-/late [1 new] A/100/-/hey D/300/-/!

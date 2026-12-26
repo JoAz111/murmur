@@ -6,7 +6,7 @@ pub fn receive(mut s: State, move news: News) {
     assert s.is_sound()
     match move news {
         .Clock { now } => s.now = now
-        .Connection { connection } => s.connection = connection
+        .Connection { connection } => connect(mut s, connection)
         .Chats { chats } => take_chats(mut s, chats)
         .Messages { visit, messages, has_older } => {
             take_messages(mut s, visit, messages, has_older)
@@ -22,6 +22,14 @@ pub fn receive(mut s: State, move news: News) {
         .Found { visit, hits } => take_hits(mut s, visit, hits)
     }
     assert s.is_sound()
+}
+
+/// A code that comes after the person went back to the phone number is not wanted any more.
+priv fn connect(mut s: State, move connection: Connection) {
+    let is_linking = s.connection is .AskingForCode | .Linking { .. }
+    if connection is .Linking { .. } | .LinkFailed { .. } && !is_linking { return }
+    assert !(connection is .AskingForCode)
+    s.connection = connection
 }
 
 /// Pinned ones first, and then the newest. Those that are equal keep their places.
@@ -60,9 +68,9 @@ priv fn take_messages(
     if c.visit == visit {
         for m in move messages { if m.is_sound() { insert(mut c.messages, m) } }
         assert c.messages.len() <= core.chat.MESSAGES_COUNT_MAX
-        c.has_older = has_older
+        c.older = if has_older { .More } else { .Nothing }
+        if c.load is .Waiting { c.divider = divide(c.messages, c.unread_count) }
         c.load = .Ready
-        c.is_loading_older = false
     }
     s.open = .Some(c)
     assert s.open.is_some()
@@ -73,11 +81,28 @@ priv fn fail_messages(mut s: State, visit: u64) {
     if c.visit == visit {
         // Those that are there stay readable when only the older ones fail.
         if c.load is .Waiting { c.load = .Failed }
+        if c.older is .Loading { c.older = .Failed }
         assert !(c.load is .Waiting)
-        c.is_loading_older = false
     }
     s.open = .Some(c)
     assert s.open.is_some()
+}
+
+/// Before the oldest of the last `count` messages from others, or of as many as are there.
+priv fn divide(messages: Vec<core.chat.Message>, count: u64) -> Option<Divider> {
+    let left = count
+    let before: Option<str> = .None
+    for i in 0..messages.len() {
+        let message = messages.get_view(messages.len() - 1 - i) ?? return .None
+        if left == 0 { break }
+        if !(message.author is .Other { .. }) { continue }
+        before = .Some(message.id.clone())
+        left -= 1
+    }
+    assert left <= count
+    let .Some(id) = before else { return .None }
+    assert !id.is_empty()
+    .Some(Divider { before: id, count })
 }
 
 /// Puts a message in its place, or a new version over the one with the same id. When there are too
@@ -135,6 +160,7 @@ priv fn arrive(
         s.chats.push(core.chat.Chat { address: chat.clone(), name })
     }
     let is_theirs = message.author is .Other { .. }
+    if is_new && is_theirs && !s.is_focused { mark_behind(mut s, chat, message.id) }
     take_message(mut s, chat, message)
     let .Some(at) = s.find(chat) else { return }
     assert s.chats[at].last.is_some()
@@ -143,6 +169,17 @@ priv fn arrive(
         assert s.chats[at].is_unread()
     }
     if s.open is .Some(c) && c.chat == chat { mark_open_read(mut s) }
+}
+
+/// What comes while the window is behind another one is new when the person comes back to it.
+priv fn mark_behind(mut s: State, chat: wire.Address, id: str) {
+    assert !s.is_focused
+    let .Some(c) = Option.take(mut s.open) else { return }
+    if c.chat == chat && c.load is .Ready && c.divider.is_none() {
+        c.divider = .Some(Divider { before: id.clone(), count: 1 })
+    }
+    s.open = .Some(c)
+    assert s.open.is_some()
 }
 
 /// Puts a message into the list, and into the chat if it is open.

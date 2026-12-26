@@ -24,6 +24,16 @@ priv fn play_line(mut s: core.state.State, line: str) -> bool {
         "down" => core.state.update(mut s, .Step { is_down: true })
         "up" => core.state.update(mut s, .Step { is_down: false })
         "open" => core.state.update(mut s, .Open { chat: person(rest) })
+        "open-at" => core.state.update(mut s, .OpenAt {
+            chat: person(w[1]), message: w[2].clone(),
+        })
+        "link" => core.state.update(mut s, .Link { phone: rest })
+        "stop-linking" => core.state.update(mut s, .StopLinking)
+        "code" => core.state.receive(mut s, .Connection { connection: .Linking { code: rest } })
+        "expired" => core.state.receive(mut s, .Connection {
+            connection: .LinkFailed { why: .Expired },
+        })
+        "online" => core.state.receive(mut s, .Connection { connection: .Online })
         "close" => core.state.update(mut s, .Close)
         "front" => core.state.update(mut s, .Focus { is_focused: true })
         "behind" => core.state.update(mut s, .Focus { is_focused: false })
@@ -128,14 +138,20 @@ priv fn show_message(m: core.chat.Message) -> str {
 priv fn show_effect(effect: core.state.Effect) -> str {
     match effect {
         .LoadChats => "for the chats"
-        .LoadMessages { chat, visit, before } => {
-            "for messages of ${chat.user}, visit $visit, before ${before ?? "now"}"
+        .LoadMessages { chat, visit, page } => {
+            let which = match page {
+                .Newest => "before now"
+                .Before { message } => "before $message"
+                .Since { message } => "since $message"
+            }
+            "for messages of ${chat.user}, visit $visit, $which"
         }
         .Send { chat, message } => "to send ${chat.user} ${show_message(message)}"
         .MarkRead { chat, until } => "to mark ${chat.user} as read until $until"
         .Store { chat } => "to store ${show_chat(chat)}"
         .Search { visit, query } => "to search $query, visit $visit"
         .Link { phone } => "to link $phone"
+        .StopLinking => "to stop linking"
     }
 }
 
@@ -152,17 +168,33 @@ priv fn show_chat(c: core.chat.Chat) -> str {
 }
 
 priv fn show_state(s: core.state.State) -> str {
-    let out = ""
+    let out = show_connection(s.connection)
     for i in s.visible() { out.push("  ${show_chat(s.chats[i])}\n") }
     if s.open is .Some(c) {
         out.push("  open ${c.chat.user}:")
-        for m in c.messages { out.push(" ${show_message(m)}") }
+        for m in c.messages {
+            if c.divider is .Some(d) && d.before == m.id { out.push(" [${d.count} new]") }
+            out.push(" ${show_message(m)}")
+        }
+        if c.target is .Some(id) { out.push(" at $id") }
+        if c.older is .Failed { out.push(" older failed") }
         out.push("\n")
     }
     if s.search is .Some(search) {
         for hit in search.hits { out.push("  hit ${hit.chat.user} ${show_message(hit.message)}\n") }
     }
     out
+}
+
+/// Nothing, unless a phone is being linked.
+priv fn show_connection(connection: core.state.Connection) -> str {
+    match connection {
+        .Unlinked => "  unlinked\n"
+        .AskingForCode => "  asking for a code\n"
+        .Linking { code } => "  code $code\n"
+        .LinkFailed { why } => "  linking failed: ${why.name()}\n"
+        .Starting | .Connecting | .Online | .Offline => ""
+    }
 }
 
 /// An address, and who it belongs to.

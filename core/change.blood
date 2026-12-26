@@ -5,7 +5,8 @@ pub fn update(mut s: State, move msg: Msg) {
     assert s.is_sound()
     match move msg {
         .Step { is_down } => step(mut s, is_down)
-        .Open { chat } => open(mut s, chat)
+        .Open { chat } => open(mut s, chat, .Newest)
+        .OpenAt { chat, message } => open(mut s, chat, .Since { message })
         .Close => s.open = .None
         .Focus { is_focused } => {
             s.is_focused = is_focused
@@ -18,7 +19,14 @@ pub fn update(mut s: State, move msg: Msg) {
         .ShowOlder => show_older(mut s)
         .Search { query } => search(mut s, query)
         .ShowArchived { is_shown } => s.shows_archived = is_shown
-        .Link { phone } => send(mut s, .Link { phone })
+        .Link { phone } => {
+            s.connection = .AskingForCode
+            send(mut s, .Link { phone })
+        }
+        .StopLinking => {
+            s.connection = .Unlinked
+            send(mut s, .StopLinking)
+        }
     }
     assert s.is_sound()
 }
@@ -36,17 +44,23 @@ priv fn step(mut s: State, is_down: bool) {
     }
     assert next < shown.len()
     let chat = s.chats[shown[next]].address.clone()
-    open(mut s, chat)
+    open(mut s, chat, .Newest)
     assert s.open.is_some()
 }
 
-priv fn open(mut s: State, chat: wire.Address) {
-    if s.find(chat).is_none() { return }
-    // What is already open stays as it is, unless it did not load.
-    if s.open is .Some(c) && c.chat == chat && !(c.load is .Failed) { return }
+priv fn open(mut s: State, chat: wire.Address, page: Page) {
+    let .Some(at) = s.find(chat) else { return }
+    // What is already open stays as it is, unless it did not load or a certain message is meant.
+    let is_open = if s.open is .Some(c) { c.chat == chat && !(c.load is .Failed) } else { false }
+    if is_open && page is .Newest { return }
     let visit = next_visit(mut s)
-    s.open = .Some(Conversation { chat: chat.clone(), visit })
-    send(mut s, .LoadMessages { chat: chat.clone(), visit, before: .None })
+    s.open = .Some(Conversation {
+        chat: chat.clone(),
+        visit,
+        unread_count: s.chats[at].unread_count,
+        target: if page is .Since { message } { .Some(message.clone()) } else { .None },
+    })
+    send(mut s, .LoadMessages { chat: chat.clone(), visit, page: page.clone() })
     assert visit == s.visit
     assert s.open.is_some()
 }
@@ -146,13 +160,13 @@ priv fn toggle(mut s: State, chat: wire.Address, switch: Switch) {
 
 priv fn show_older(mut s: State) {
     let .Some(c) = Option.take(mut s.open) else { return }
-    let can_load = c.has_older && c.load is .Ready && !c.is_loading_older
+    let has_older = c.older is .More | .Failed
     let has_room = c.messages.len() < core.chat.MESSAGES_COUNT_MAX
-    if can_load && has_room && !c.messages.is_empty() {
-        assert c.visit <= s.visit
-        c.is_loading_older = true
-        let before: Option<str> = .Some(c.messages[0].id.clone())
-        send(mut s, .LoadMessages { chat: c.chat.clone(), visit: c.visit, before })
+    if has_older && has_room && !c.messages.is_empty() {
+        assert c.load is .Ready
+        c.older = .Loading
+        let page: Page = .Before { message: c.messages[0].id.clone() }
+        send(mut s, .LoadMessages { chat: c.chat.clone(), visit: c.visit, page })
     }
     s.open = .Some(c)
     assert s.open.is_some()

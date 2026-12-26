@@ -1,0 +1,85 @@
+> chats 1 2
+  asks for the chats
+  chat1
+  chat2
+> arrived 1 A/10/-/a
+  chat1 new=1 last=A/10/-/a
+  chat2
+> arrived 1 B/20/-/b
+  chat1 new=2 last=B/20/-/b
+  chat2
+> arrived 1 C/40/-/c
+  chat1 new=3 last=C/40/-/c
+  chat2
+> open 1
+  asks for messages of 1, visit 1, before now
+  chat1 new=3 last=C/40/-/c
+  chat2
+  open 1:
+> messages 1 more A/10/-/a B/20/-/b M/30/sent/mine C/40/-/c
+  asks to mark 1 as read until C
+  chat1 last=C/40/-/c
+  chat2
+  open 1: [3 new] A/10/-/a B/20/-/b M/30/sent/mine C/40/-/c
+> older
+  asks for messages of 1, visit 1, before A
+  chat1 last=C/40/-/c
+  chat2
+  open 1: [3 new] A/10/-/a B/20/-/b M/30/sent/mine C/40/-/c
+> failed 1
+  chat1 last=C/40/-/c
+  chat2
+  open 1: [3 new] A/10/-/a B/20/-/b M/30/sent/mine C/40/-/c older failed
+> older
+  asks for messages of 1, visit 1, before A
+  chat1 last=C/40/-/c
+  chat2
+  open 1: [3 new] A/10/-/a B/20/-/b M/30/sent/mine C/40/-/c
+> messages 1 all Z/5/-/z
+  chat1 last=C/40/-/c
+  chat2
+  open 1: Z/5/-/z [3 new] A/10/-/a B/20/-/b M/30/sent/mine C/40/-/c
+> open 2
+  asks for messages of 2, visit 2, before now
+  chat1 last=C/40/-/c
+  chat2
+  open 2:
+> messages 2 all
+  chat1 last=C/40/-/c
+  chat2
+  open 2:
+> behind
+  chat1 last=C/40/-/c
+  chat2
+  open 2:
+> arrived 2 X/50/-/x
+  chat2 new=1 last=X/50/-/x
+  chat1 last=C/40/-/c
+  open 2: [1 new] X/50/-/x
+> arrived 2 Y/60/-/y
+  chat2 new=2 last=Y/60/-/y
+  chat1 last=C/40/-/c
+  open 2: [1 new] X/50/-/x Y/60/-/y
+> front
+  asks to mark 2 as read until Y
+  chat2 last=Y/60/-/y
+  chat1 last=C/40/-/c
+  open 2: [1 new] X/50/-/x Y/60/-/y
+> open-at 1 A
+  asks for messages of 1, visit 3, since A
+  chat2 last=Y/60/-/y
+  chat1 last=C/40/-/c
+  open 1: at A
+> messages 3 all A/10/-/a
+  chat2 last=Y/60/-/y
+  chat1 last=C/40/-/c
+  open 1: A/10/-/a at A
+> open-at 1 B
+  asks for messages of 1, visit 4, since B
+  chat2 last=Y/60/-/y
+  chat1 last=C/40/-/c
+  open 1: at B
+> open 1
+  chat2 last=Y/60/-/y
+  chat1 last=C/40/-/c
+  open 1: at B

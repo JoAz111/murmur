@@ -1,0 +1,21 @@
+> expired
+  asks for the chats
+> link 15550100
+  asks to link 15550100
+  asking for a code
+> code AB12CD34
+  code AB12CD34
+> stop-linking
+  asks to stop linking
+  unlinked
+> code AB12CD34
+  unlinked
+> link 15550100
+  asks to link 15550100
+  asking for a code
+> expired
+  linking failed: expired
+> link 15550100
+  asks to link 15550100
+  asking for a code
+> online
