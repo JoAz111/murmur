@@ -46,7 +46,7 @@ look
         2 new messages
         The blue one please, I don’t trust that zip | 14:32
         And the stove, if there’s room | 14:32
-        Message | paperplane.fill
+        plus | Message | paperplane.fill
 type Packing it now
 picture talk-dark
 press enter
@@ -97,5 +97,5 @@ look
         And the stove, if there’s room | 14:32
         Packing it now | 14:41 | checkmark | checkmark
         Ha, I knew it | 14:41
-        Message | paperplane.fill
+        plus | Message | paperplane.fill
 picture sent-dark

@@ -115,10 +115,13 @@ pub fn Writing.selected(w: Writing) -> str {
     w.doc.text()[w.selection.start()..w.selection.end()].clone()
 }
 
-/// Finds out from Blood where the lines break, and where in them a caret can stand.
-pub fn Writing.lay_out(mut w: Writing, window: ui.Window, width: f32) needs { ui.WindowHost } {
+/// Finds out from Blood where the lines break, and where in them a caret can stand. Returns whether
+/// that is new, and has to be drawn.
+pub fn Writing.lay_out(mut w: Writing, window: ui.Window, width: f32) -> bool needs {
+    ui.WindowHost
+} {
     let text = w.shown()
-    if text == w.laid && width == w.laid_width && !w.lines.is_empty() { return }
+    if text == w.laid && width == w.laid_width && !w.lines.is_empty() { return false }
     let bytes = std.bytes.of_str(text)
     let size = app.look.TEXT_SIZE
     let whole = ui.engine.TextRun {
@@ -155,6 +158,7 @@ pub fn Writing.lay_out(mut w: Writing, window: ui.Window, width: f32) needs { ui
     }
     w.laid = text
     w.laid_width = width
+    true
 }
 
 priv fn written_line(

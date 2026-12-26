@@ -1,0 +1,222 @@
+wait 1000
+click Theo Marchetti
+wait 2500
+hover Where do I have to go?
+click Message menu
+wait 100
+look
+    Chats
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    N
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    S
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    V
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    T
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    A
+    Draft: | see you at the station then?
+        Theo Marchetti
+        The harbour last night
+        arrow.down
+        0:42
+        T | Theo Marchetti | Hut plan and packing list.pdf | ellipsis
+        arrow.down
+        PDF · 284 KB
+        11:21 | checkmark | checkmark
+        11:24
+        11:31
+        Where do I have to go? | 11:40 | ellipsis
+        👍 | ❤️ | 😂 | 😮 | 😢 | 🙏
+        Sent you the address | 11:48 | checkmark | checkmark
+        Reply
+        plus | Message | Copy | paperplane.fill
+picture answer-menu
+click Reply
+wait 100
+type The old harbour, pier four
+picture answer-field
+press enter
+wait 1500
+hover 2 The old harbour, pier four
+click Message menu
+wait 100
+click ❤️
+wait 500
+hover 2 The old harbour, pier four
+click Message menu
+wait 100
+click Edit
+wait 100
+type !
+press enter
+wait 500
+look
+    Chats
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    N
+    And the stove, if there’s room | pin.fill | 2
+    Theo Marchetti | 14:41
+    T
+    checkmark | checkmark | The old harbour, pier four!
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    S
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    V
+    Tell me when you’re back | 2
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    A
+    Draft: | see you at the station then?
+        Theo Marchetti
+        The harbour last night
+        arrow.down
+        0:42
+        T | Theo Marchetti | ellipsis
+        11:24
+        11:31
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        Theo Marchetti
+        Where do I have to go?
+        The old harbour, pier four! | Edited | 14:41 | checkmark | checkmark
+        ❤️
+        plus | Message | paperplane.fill
+picture answer-edited
+hover 2 The old harbour, pier four!
+click Message menu
+wait 100
+click Delete…
+wait 100
+look
+    Chats
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    N
+    And the stove, if there’s room | pin.fill | 2
+    Theo Marchetti | 14:41
+    T
+    Ha, I knew it
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    S
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    V
+    Tell me when you’re back | 2
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    A
+    Draft: | see you at the station then?
+        Theo Marchetti
+        The harbour last night
+        arrow.down
+        0:42
+        T | Theo Marchetti | ellipsis
+        11:24
+        11:31
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        Theo Marchetti
+        Where do I have to go?
+        The old harbour, pier four!
+        Edited | 14:41 | checkmark | checkmark
+        ellipsis
+        ❤️
+        Ha, I knew it | 14:41
+        Delete for everyone
+        plus | Message | paperplane.fill
+        Keep
+click Delete for everyone
+wait 500
+look
+    Chats
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    N
+    And the stove, if there’s room | pin.fill | 2
+    Theo Marchetti | 14:41
+    T
+    Ha, I knew it
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    S
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    V
+    Tell me when you’re back | 2
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    A
+    Draft: | see you at the station then?
+        Theo Marchetti
+        The harbour last night
+        arrow.down
+        0:42
+        T | Theo Marchetti | ellipsis
+        11:24
+        11:31
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        Message deleted | 14:41 | checkmark | checkmark
+        Ha, I knew it | 14:41
+        plus | Message | paperplane.fill

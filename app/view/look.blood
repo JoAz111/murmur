@@ -55,6 +55,23 @@ pub const TAIL: f32 = 7.0
 pub const BUBBLE_GAP: f32 = 3.0
 /// Between what different people say.
 pub const RUN_GAP: f32 = 12.0
+/// Around a photo in a bubble.
+pub const PHOTO_PAD: f32 = 3.0
+pub const PHOTO_SIDE_MAX: f32 = 330.0
+pub const PHOTO_SIDE_MIN: f32 = 110.0
+pub const PHOTO_RADIUS: f32 = 13.0
+pub const STICKER_SIDE: f32 = 150.0
+/// A voice message or a document.
+pub const FILE_WIDTH: f32 = 250.0
+pub const FILE_HEIGHT: f32 = 42.0
+pub const FILE_BUTTON: f32 = 36.0
+pub const QUOTE_PAD: f32 = 6.0
+pub const QUOTE_HEIGHT: f32 = 44.0
+pub const REACTION_HEIGHT: f32 = 22.0
+/// How far the reactions hang out of a bubble.
+pub const REACTION_BELOW: f32 = 15.0
+/// The files that will go with the next message, above the field.
+pub const TRAY_SIDE: f32 = 56.0
 /// The time in a bubble, and how far it stands from the last word.
 pub const META_HEIGHT: f32 = 16.0
 pub const META_GAP: f32 = 10.0
@@ -71,7 +88,7 @@ pub const FIELD_HEIGHT_MIN: f32 = 38.0
 /// Between the field and the edge of the window.
 pub const FIELD_BELOW: f32 = 14.0
 pub const FIELD_RADIUS: f32 = 19.0
-pub const FIELD_PAD_X: f32 = 16.0
+pub const FIELD_PAD_X: f32 = 6.0
 pub const FIELD_PAD_Y: f32 = 9.0
 /// Eight lines. More of them scroll.
 pub const FIELD_HEIGHT_MAX: f32 = 178.0
@@ -123,6 +140,7 @@ pub const SMALL_MEDIUM: ui.Font = type_of(SMALL_SIZE, MEDIUM, SMALL_LINE_HEIGHT)
 pub const SMALL_STRONG: ui.Font = type_of(SMALL_SIZE, SEMIBOLD, SMALL_LINE_HEIGHT)
 pub const COUNT: ui.Font = type_of(COUNT_SIZE, SEMIBOLD, 0.0)
 pub const LARGE_EMOJI: ui.Font = type_of(40.0, REGULAR, 48.0)
+pub const REACTION: ui.Font = type_of(20.0, REGULAR, 26.0)
 pub const PAGE_TITLE: ui.Font = type_of(24.0, SEMIBOLD, 30.0)
 pub const PHONE: ui.Font = type_of(15.0, REGULAR, LINE_HEIGHT)
 pub const CODE: ui.Font = ui.Font { letter_spacing: 4.0, ..type_of(34.0, ui.FACE_MONO, 44.0) }
@@ -170,6 +188,11 @@ pub struct Palette {
     pub quiet_count: Ink
     pub on_quiet_count: Ink
     pub error: Ink
+    /// Sets something apart within a bubble.
+    pub veil: Ink
+    /// On a picture, for what has to be read there.
+    pub shade: Ink = Ink { rgb: 0x000000, alpha: 0.5 }
+    pub on_shade: Ink = Ink { rgb: 0xffffff }
     pub line: Ink
     /// Behind what floats above the rest.
     pub raised: Ink
@@ -201,6 +224,7 @@ pub const LIGHT: Palette = Palette {
     quiet_count: Ink { rgb: 0x6b6b70 },
     on_quiet_count: Ink { rgb: 0xffffff },
     error: Ink { rgb: 0xb3261e },
+    veil: Ink { rgb: 0x000000, alpha: 0.05 },
     line: Ink { rgb: 0xe0e0e2 },
     raised: Ink { rgb: 0xffffff },
     glass: Ink { rgb: 0xf7f7f8, alpha: 0.80 },
@@ -228,6 +252,7 @@ pub const DARK: Palette = Palette {
     quiet_count: Ink { rgb: 0x8e8e94 },
     on_quiet_count: Ink { rgb: 0x1c1c1e },
     error: Ink { rgb: 0xff8a80 },
+    veil: Ink { rgb: 0x000000, alpha: 0.5 },
     line: Ink { rgb: 0x3e3e42 },
     raised: Ink { rgb: 0x2c2c2f },
     glass: Ink { rgb: 0x1f1f22, alpha: 0.80 },

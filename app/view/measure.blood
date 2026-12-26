@@ -1,0 +1,55 @@
+/// How wide text is, and what kind of text it is.
+namespace app.view
+
+/// Unbreakable blanks as wide as the time, behind a blank where the line may break. So the text
+/// wraps by itself when the time does not fit beside the last word.
+priv fn blank_of(mut v: ui.View<Msg>, width: f32, font: ui.Font) -> str {
+    let one = v.measure_text("a\u{a0}a", font) - v.measure_text("aa", font)
+    if one <= 0.5 { return "" }
+    " ${"\u{a0}".repeat((width / one).to_u64())}"
+}
+
+/// How wide a text of one or more lines is, up to `most`. The last line has `extra` beside it.
+priv fn widest_line(mut v: ui.View<Msg>, text: str, most: f32, f: ui.Font, extra: f32) -> f32 {
+    let widest: f32 = 0.0
+    let lines = text.split("\n")
+    for i in 0..lines.len() {
+        // So many letters never fit, not even the narrowest.
+        if lines[i].len() > LINE_BYTES_MAX { return most }
+        let more = if i + 1 == lines.len() { extra + 4.0 } else { 0.0 }
+        widest = std.num.max(widest, v.measure_text(lines[i], f) + 1.0 + more)
+        if widest >= most { return most }
+    }
+    widest
+}
+
+/// Whether the last paragraph is written from right to left, which its first letter decides.
+priv fn starts_right(text: str) -> bool {
+    let lines = text.split("\n")
+    for c in lines[lines.len() - 1].chars() {
+        if c >= 0x590 && c <= 0x8ff || c >= 0xfb1d && c <= 0xfefc { return true }
+        let is_latin = c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
+        if is_latin || c >= 0xc0 && c < 0x590 { return false }
+    }
+    false
+}
+
+/// Whether a text is nothing but a few emoji.
+priv fn is_large(text: str) -> bool {
+    let shown = text.trim()
+    if shown.is_empty() || shown.len() > LINE_BYTES_MAX { return false }
+    for c in shown.chars() {
+        let code = c
+        let is_picture = code >= 0x1f000 && code <= 0x1faff || code >= 0x2600 && code <= 0x27bf
+        // These join, color or finish an emoji.
+        let is_part = code == 0x200d || code == 0xfe0f || code >= 0xe0020 && code <= 0xe007f
+        if !is_picture && !is_part { return false }
+    }
+    let bytes = std.bytes.of_str(shown)
+    let at: u64 = 0
+    for _ in 0..app.look.LARGE_EMOJI_COUNT_MAX {
+        at = ui.next_utf8_cluster(bytes.view_of(), at, shown.len())
+        if at >= shown.len() { return true }
+    }
+    false
+}

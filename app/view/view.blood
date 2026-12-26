@@ -34,6 +34,7 @@ pub fn draw(desk: Desk, mut v: ui.View<Msg>) needs { std.sys.Clock } {
             }
         }
         menu_part(mut v, desk)
+        viewer_part(mut v, desk)
     }
 }
 
@@ -68,11 +69,14 @@ priv fn keys(mut v: ui.View<Msg>, desk: Desk) {
             v.key(.Char { ch: row.2.to_u32() }, SHIFT_COMMAND, msg)
         }
     }
+    v.key(.Char { ch: 'o' }, COMMAND, .Attach)
     // An open menu takes Escape before this.
-    if s.search.is_some() { v.key(.Escape, ui.Mods {}, .State(.Search { query: "" })) } else if
-        s.open.is_some() && side_width(desk.width).is_none() {
-        v.key(.Escape, ui.Mods {}, .State(.Close))
-    } else if s.shows_archived {
-        v.key(.Escape, ui.Mods {}, .State(.ShowArchived { is_shown: false }))
-    }
+    let is_answering = s.open is .Some(c) && (c.reply.is_some() || c.editing.is_some())
+    let is_covering = s.open.is_some() && side_width(desk.width).is_none()
+    let back: core.state.Msg = if is_answering { .Reply { id: .None } } else if s.search.is_some() {
+        .Search { query: "" }
+    } else if is_covering { .Close } else if s.shows_archived {
+        .ShowArchived { is_shown: false }
+    } else { return }
+    v.key(.Escape, ui.Mods {}, .State(back))
 }

@@ -61,7 +61,7 @@ priv fn in_lines(mut sights: Vec<Sight>) {
 priv fn find(sights: Vec<Sight>, name: str, count: u64) -> Option<ui.Rect> {
     let left = count
     for s in sights {
-        if s.text != name { continue }
+        if s.text.replace("\u{a0}", "").trim() != name { continue }
         left -= 1
         if left == 0 { return .Some(s.place) }
     }

@@ -1,0 +1,87 @@
+/// The small line in the corner of a bubble: when it was sent, and how far it came. And the tail.
+namespace app.view
+
+priv const EDITED: str = "Edited"
+
+priv fn meta_width(mut v: ui.View<Msg>, message: core.chat.Message) -> f32 needs { std.sys.Clock } {
+    let time = v.measure_text(time_label(message.sent_at), app.look.META)
+    let ticks = if message.author is .Me { .. } { app.look.TICKS_WIDTH + 3.0 } else { 0.0 }
+    let edited = if message.is_edited { v.measure_text(EDITED, app.look.META) + 3.0 } else { 0.0 }
+    time + ticks + edited + app.look.META_GAP
+}
+
+/// When it was sent, and how far it came.
+priv fn meta(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    message: core.chat.Message,
+    color: app.look.Ink,
+) needs { std.sys.Clock } {
+    v.row("meta", ui.Box {
+        w: .Hug, h: .Fixed(app.look.META_HEIGHT), align: .Center, gap: 3.0,
+    }) { mut v =>
+        let style = ink(mut v, app.look.META, color)
+        if message.is_edited { v.text("edited", EDITED, style) }
+        v.text("time", time_label(message.sent_at), style)
+        if message.author is .Me { delivery } { ticks(mut v, look, delivery, color) }
+    }
+}
+
+/// One tick when WhatsApp has it, two when it arrived, and blue ones when it was read.
+priv fn ticks(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    delivery: core.chat.Delivery,
+    quiet: app.look.Ink,
+) {
+    let side = app.look.SMALL_SYMBOL_SIDE
+    let size = app.look.SMALL_SYMBOL_SIZE
+    v.stack("ticks", ui.Box { w: .Fixed(app.look.TICKS_WIDTH), h: .Fixed(side) }) { mut v =>
+        v.describe(0, delivery.name())
+        match delivery {
+            .Failed => symbol(mut v, "failed", "exclamationmark.circle", side, size, look.error)
+            .Waiting => symbol(mut v, "waiting", "clock", side, size, quiet)
+            .Sent => symbol(mut v, "sent", "checkmark", side, 9.0, quiet)
+            .Delivered | .Read => {
+                let color = if delivery is .Read { look.read } else { quiet }
+                symbol(mut v, "one", "checkmark", 11.0, 9.0, color)
+                v.row("shift", ui.Box { pad: spread(5.0, 0.0, 0.0, 0.0) }) { mut v =>
+                    symbol(mut v, "two", "checkmark", 11.0, 9.0, color)
+                }
+            }
+        }
+    }
+}
+
+priv const TAIL_HEIGHT: f32 = 13.0
+priv const TAIL_STEPS_COUNT: u64 = 8
+
+/// Swings out of the lower corner of a bubble, on the side of its author.
+priv fn tail_part(mut v: ui.View<Msg>, color: app.look.Ink, is_mine: bool) {
+    let (tail, high) = (app.look.TAIL, TAIL_HEIGHT)
+    let wide = 2.0 * tail
+    v.col("tail", ui.Box {
+        h: .Fill, justify: .End, align: if is_mine { .End } else { .Start },
+    }) { mut v =>
+        v.decorative()
+        v.canvas_static("swing", ui.Size { w: wide, h: high }) { mut c =>
+            let corner = tail_point(0.0, high, is_mine)
+            let before = tail_point(tail, 0.0, is_mine)
+            for i in 1..TAIL_STEPS_COUNT + 1 {
+                // A curve from the edge of the bubble to the tip, bent towards the corner.
+                let t = i.to_f32() / TAIL_STEPS_COUNT.to_f32()
+                let rest = 1.0 - t
+                let x = rest * rest * tail + 2.0 * rest * t * tail + t * t * wide
+                let y = 2.0 * rest * t * (high - 2.0) + t * t * high
+                let next = tail_point(x, y, is_mine)
+                c.tri_solid(corner, before, next, color.color(), 0)
+                before = next
+            }
+        }
+    }
+}
+
+/// A place in the tail of our own bubbles, or the same place mirrored.
+priv fn tail_point(x: f32, y: f32, is_mine: bool) -> ui.canvas.Pt {
+    ui.canvas.Pt { x: if is_mine { x } else { 2.0 * app.look.TAIL - x }, y }
+}

@@ -42,6 +42,8 @@ priv fn bubble_row(
         }
         if !is_mine { message_menu(mut v, desk, subject.clone(), is_shown) }
     }
+    // Blood only notices the pointer over what takes input. The wheel then ends here too.
+    v.on_input { move e => rolled(e, .Talk) }
 }
 
 /// The button beside a bubble. Its room is always there, so that nothing moves when it comes.
@@ -65,7 +67,9 @@ priv struct Shape {
     author_ink: app.look.Ink
     /// Whether there is more to see, or less.
     fold: Option<bool> = .None
+    quote: Option<core.chat.Quote> = .None
     file: Option<core.chat.File> = .None
+    has_tail: bool
 }
 
 priv fn content(
@@ -83,6 +87,8 @@ priv fn content(
         color: if is_mine { look.text_mine } else { look.text },
         below: if is_mine { look.mine } else { look.theirs },
         author_ink: look.text_second,
+        quote: message.quote.clone(),
+        has_tail: run.is_last,
     }
     if is_group && run.is_first && message.author is .Other { name, address } {
         shape.author = name.clone()
@@ -90,12 +96,23 @@ priv fn content(
     }
     match message.content {
         .Text { text } => {
-            if is_large(text) { return large(mut v, look, text, message) }
+            if is_large(text) && message.quote.is_none() {
+                return bare(mut v, look, message) { mut v =>
+                    let style = ink(mut v, app.look.LARGE_EMOJI, look.text)
+                    v.text("emoji", text.trim(), style)
+                }
+            }
             let is_open = desk.unfolded is .Some(id) && id == message.id
             shape.text = if is_open { text.clone() } else { shorten(text) }
             if is_open || shape.text.len() < text.len() { shape.fold = .Some(is_open) }
         }
         .File { file } => {
+            if file.kind is .Sticker {
+                return bare(mut v, look, message) { mut v =>
+                    let side = app.look.STICKER_SIDE
+                    picture_part(mut v, desk, message.id, file, ui.Size { w: side, h: side })
+                }
+            }
             shape.file = .Some(file.clone())
             shape.text = file.caption.clone()
         }
@@ -107,7 +124,53 @@ priv fn content(
             shape.color = if is_mine { look.meta_mine } else { look.text_muted }
         }
     }
-    bubble(mut v, desk, message, shape, run.is_last, most)
+    bubble(mut v, desk, message, shape, most)
+}
+
+/// How wide the inside of a bubble is, and where the time goes in it.
+priv struct Measure {
+    width: f32
+    /// Set if the bubble has a photo or a video, which reaches almost to its edges.
+    picture: Option<ui.Size> = .None
+    /// The time stands beside the last words if it can. A line that starts from the right ends
+    /// where the time is, so there it gets a line of its own.
+    is_beside: bool
+    /// The time is on the picture, since there are no words.
+    is_over: bool = false
+    /// Blanks that keep the last line away from the time.
+    blank: str = ""
+}
+
+priv fn measure(
+    mut v: ui.View<Msg>,
+    message: core.chat.Message,
+    shape: Shape,
+    most: f32,
+) -> Measure needs { std.sys.Clock } {
+    let inner = most - 2.0 * app.look.BUBBLE_PAD_X
+    let room = meta_width(mut v, message)
+    let has_text = !shape.text.is_empty()
+    let is_beside = shape.fold.is_none() && has_text && !starts_right(shape.text)
+    let m = Measure { width: 0.0, is_beside }
+    if shape.file is .Some(file) {
+        if file.kind is .Photo | .Video | .Gif {
+            let size = picture_size(file, most - 2.0 * app.look.PHOTO_PAD)
+            m.picture = .Some(size)
+            m.is_over = !has_text
+            inner = size.w + 2.0 * (app.look.PHOTO_PAD - app.look.BUBBLE_PAD_X)
+            m.width = inner
+        } else { m.width = std.num.min(app.look.FILE_WIDTH, inner) }
+    }
+    if is_beside { m.blank = blank_of(mut v, room, shape.font) }
+    let extra = if is_beside { room } else { 0.0 }
+    if has_text {
+        m.width = std.num.max(m.width, widest_line(mut v, shape.text, inner, shape.font, extra))
+    }
+    let author = v.measure_text(shape.author, app.look.SMALL_STRONG)
+    let quote = if shape.quote is .Some(q) { quote_width(mut v, q) } else { 0.0 }
+    m.width = std.num.max(m.width, std.num.min(std.num.max(author, quote), inner))
+    if !is_beside && !m.is_over { m.width = std.num.max(m.width, room) }
+    m
 }
 
 priv fn bubble(
@@ -115,25 +178,14 @@ priv fn bubble(
     desk: Desk,
     message: core.chat.Message,
     shape: Shape,
-    has_tail: bool,
     most: f32,
 ) needs { std.sys.Clock } {
     let look = desk.look
     let is_mine = message.author is .Me { .. }
-    let inner = most - 2.0 * app.look.BUBBLE_PAD_X
-    let room = meta_width(mut v, message)
-    // The time stands beside the last words if it can. A line that starts from the right ends where
-    // the time is, so there it gets a line of its own.
-    let is_beside = shape.fold.is_none() && !starts_right(shape.text)
-    let blank = if is_beside { blank_of(mut v, room, shape.font) } else { "" }
-    let extra = if is_beside { room } else { 0.0 }
-    let width = widest_line(mut v, shape.text, inner, shape.font, extra)
-    let author_width = v.measure_text(shape.author, app.look.SMALL_STRONG)
-    width = std.num.max(width, std.num.min(author_width, inner))
-    if !is_beside { width = std.num.max(width, room) }
-    let outer = width + 2.0 * app.look.BUBBLE_PAD_X
+    let m = measure(mut v, message, shape, most)
+    let outer = m.width + 2.0 * app.look.BUBBLE_PAD_X
     let (round, tail) = (app.look.BUBBLE_RADIUS, app.look.TAIL)
-    let end = if has_tail { app.look.BUBBLE_RADIUS_TAIL } else { round }
+    let end = if shape.has_tail { app.look.BUBBLE_RADIUS_TAIL } else { round }
     let style = v.style(ui.Style {
         bg: .Some(shape.below.color()),
         radii: .Some(ui.CornerRadii {
@@ -142,187 +194,103 @@ priv fn bubble(
             br: if is_mine { end } else { round },
             bl: if is_mine { round } else { end },
         }),
-        pad: ui.Insets.xy(app.look.BUBBLE_PAD_X, app.look.BUBBLE_PAD_Y),
     })
+    let below = if message.reactions.is_empty() { 0.0 } else { app.look.REACTION_BELOW }
     v.stack("whole", ui.Box { w: .Fixed(outer + 2.0 * tail) }) { mut v =>
-        v.row("place", ui.Box { pad: ui.Insets.xy(tail, 0.0) }) { mut v =>
+        v.row("place", ui.Box { pad: spread(tail, 0.0, tail, below) }) { mut v =>
             v.col("shape", ui.Box { w: .Fixed(outer), style }) { mut v =>
-                if !shape.author.is_empty() {
-                    line(mut v, "who", shape.author, width, app.look.SMALL_STRONG, shape.author_ink)
-                    v.spacer("under", .Fill, .Fixed(2.0))
-                }
-                let words = ink(mut v, shape.font, shape.color)
-                v.text_box("text", "${shape.text}$blank", .Fixed(width), .Hug, words)
-                if shape.fold is .Some(is_open) {
-                    let label = if is_open { "Show less" } else { "Show all" }
-                    let msg: Msg = .Unfold { id: message.id.clone() }
-                    text_button(mut v, "more", label, app.look.NAME_NEW, look.accent, msg)
-                }
-                if !is_beside { v.spacer("line", .Fill, .Fixed(app.look.META_HEIGHT - 2.0)) }
+                inside(mut v, desk, message, shape, m)
             }
         }
         v.col("corner", ui.Box {
             h: .Fill,
             align: .End,
             justify: .End,
-            pad: spread(0.0, 0.0, tail + app.look.PAD - 1.0, 5.0),
-        }) { mut v => meta(mut v, look, message, is_mine) }
-        if has_tail { tail_part(mut v, shape.below, is_mine) }
+            pad: spread(0.0, 0.0, tail + app.look.PAD - 1.0, below + 5.0),
+        }) { mut v =>
+            if m.is_over { time_on_picture(mut v, look, message) } else {
+                meta(mut v, look, message, if is_mine { look.meta_mine } else { look.text_muted })
+            }
+        }
+        if shape.has_tail {
+            v.col("end", ui.Box { h: .Fill, pad: spread(0.0, 0.0, 0.0, below) }) { mut v =>
+                tail_part(mut v, shape.below, is_mine)
+            }
+        }
+        if below > 0.0 { reactions_part(mut v, look, message, is_mine) }
     }
 }
 
-priv const TAIL_HEIGHT: f32 = 13.0
-priv const TAIL_STEPS_COUNT: u64 = 8
-
-/// Swings out of the lower corner of a bubble, on the side of its author.
-priv fn tail_part(mut v: ui.View<Msg>, color: app.look.Ink, is_mine: bool) {
-    let (tail, high) = (app.look.TAIL, TAIL_HEIGHT)
-    let wide = 2.0 * tail
-    v.col("tail", ui.Box {
-        h: .Fill, justify: .End, align: if is_mine { .End } else { .Start },
-    }) { mut v =>
-        v.decorative()
-        v.canvas_static("swing", ui.Size { w: wide, h: high }) { mut c =>
-            let corner = tail_point(0.0, high, is_mine)
-            let before = tail_point(tail, 0.0, is_mine)
-            for i in 1..TAIL_STEPS_COUNT + 1 {
-                // A curve from the edge of the bubble to the tip, bent towards the corner.
-                let t = i.to_f32() / TAIL_STEPS_COUNT.to_f32()
-                let rest = 1.0 - t
-                let x = rest * rest * tail + 2.0 * rest * t * tail + t * t * wide
-                let y = 2.0 * rest * t * (high - 2.0) + t * t * high
-                let next = tail_point(x, y, is_mine)
-                c.tri_solid(corner, before, next, color.color(), 0)
-                before = next
+/// Everything in a bubble but the time, from top to bottom.
+priv fn inside(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    message: core.chat.Message,
+    shape: Shape,
+    m: Measure,
+) {
+    let look = desk.look
+    let (width, pad) = (m.width, app.look.BUBBLE_PAD_X)
+    let has_words_above = !shape.author.is_empty() || shape.quote.is_some()
+    let starts_with_picture = m.picture.is_some() && !has_words_above
+    let (y, edge) = (app.look.BUBBLE_PAD_Y, app.look.PHOTO_PAD)
+    v.spacer("top", .Fill, .Fixed(if starts_with_picture { edge } else { y }))
+    if !shape.author.is_empty() {
+        v.row("by", ui.Box { pad: spread(pad, 0.0, pad, 2.0) }) { mut v =>
+            line(mut v, "who", shape.author, width, app.look.SMALL_STRONG, shape.author_ink)
+        }
+    }
+    if shape.quote is .Some(quote) {
+        let space = app.look.QUOTE_PAD
+        v.row("answers", ui.Box { pad: spread(space, 0.0, space, 5.0) }) { mut v =>
+            let show: Msg = .ShowMessage { id: quote.id.clone() }
+            quote_part(mut v, look, quote, width + 2.0 * (pad - space), .Some(show))
+        }
+    }
+    if shape.file is .Some(file) {
+        let side = if m.picture.is_some() { edge } else { pad }
+        v.row("file", ui.Box { pad: ui.Insets.xy(side, 0.0) }) { mut v =>
+            if m.picture is .Some(size) { picture_part(mut v, desk, message.id, file, size) } else {
+                file_part(mut v, desk, message.id, file, width)
             }
         }
     }
-}
-
-/// A place in the tail of our own bubbles, or the same place mirrored.
-priv fn tail_point(x: f32, y: f32, is_mine: bool) -> ui.canvas.Pt {
-    ui.canvas.Pt { x: if is_mine { x } else { 2.0 * app.look.TAIL - x }, y }
-}
-
-/// Unbreakable blanks as wide as the time, behind a blank where the line may break. So the text
-/// wraps by itself when the time does not fit beside the last word.
-priv fn blank_of(mut v: ui.View<Msg>, width: f32, font: ui.Font) -> str {
-    let one = v.measure_text("a\u{a0}a", font) - v.measure_text("aa", font)
-    if one <= 0.5 { return "" }
-    " ${"\u{a0}".repeat((width / one).to_u64())}"
-}
-
-/// How wide a text of one or more lines is, up to `most`. The last line has `extra` beside it.
-priv fn widest_line(mut v: ui.View<Msg>, text: str, most: f32, f: ui.Font, extra: f32) -> f32 {
-    let widest: f32 = 0.0
-    let lines = text.split("\n")
-    for i in 0..lines.len() {
-        // So many letters never fit, not even the narrowest.
-        if lines[i].len() > LINE_BYTES_MAX { return most }
-        let more = if i + 1 == lines.len() { extra + 4.0 } else { 0.0 }
-        widest = std.num.max(widest, v.measure_text(lines[i], f) + 1.0 + more)
-        if widest >= most { return most }
+    if !shape.text.is_empty() {
+        let above: f32 = if shape.file.is_some() { 5.0 } else { 0.0 }
+        v.row("words", ui.Box { pad: spread(pad, above, pad, 0.0) }) { mut v =>
+            let words = ink(mut v, shape.font, shape.color)
+            v.text_box("text", "${shape.text}${m.blank}", .Fixed(width), .Hug, words)
+        }
     }
-    widest
+    if shape.fold is .Some(is_open) {
+        v.row("fold", ui.Box { pad: ui.Insets.xy(pad, 0.0) }) { mut v =>
+            let label = if is_open { "Show less" } else { "Show all" }
+            let msg: Msg = .Unfold { id: message.id.clone() }
+            text_button(mut v, "more", label, app.look.NAME_NEW, look.accent, msg)
+        }
+    }
+    if !m.is_beside && !m.is_over { v.spacer("line", .Fill, .Fixed(app.look.META_HEIGHT - 2.0)) }
+    v.spacer("bottom", .Fill, .Fixed(if m.is_over { edge } else { y }))
 }
 
-/// Whether the last paragraph is written from right to left, which its first letter decides.
-priv fn starts_right(text: str) -> bool {
-    let lines = text.split("\n")
-    for c in lines[lines.len() - 1].chars() {
-        if c >= 0x590 && c <= 0x8ff || c >= 0xfb1d && c <= 0xfefc { return true }
-        let is_latin = c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
-        if is_latin || c >= 0xc0 && c < 0x590 { return false }
-    }
-    false
-}
-
-/// Whether a text is nothing but a few emoji.
-priv fn is_large(text: str) -> bool {
-    let shown = text.trim()
-    if shown.is_empty() || shown.len() > LINE_BYTES_MAX { return false }
-    for c in shown.chars() {
-        let code = c
-        let is_picture = code >= 0x1f000 && code <= 0x1faff || code >= 0x2600 && code <= 0x27bf
-        // These join, color or finish an emoji.
-        let is_part = code == 0x200d || code == 0xfe0f || code >= 0xe0020 && code <= 0xe007f
-        if !is_picture && !is_part { return false }
-    }
-    let bytes = std.bytes.of_str(shown)
-    let at: u64 = 0
-    for _ in 0..app.look.LARGE_EMOJI_COUNT_MAX {
-        at = ui.next_utf8_cluster(bytes.view_of(), at, shown.len())
-        if at >= shown.len() { return true }
-    }
-    false
-}
-
-/// A few emoji stand on the pattern themselves, with the time in a small shape below.
-priv fn large(
+/// Something that stands on the pattern itself, such as a sticker, with the time in a small shape
+/// below.
+priv fn bare(
     mut v: ui.View<Msg>,
     look: app.look.Palette,
-    text: str,
     message: core.chat.Message,
+    what: |mut ui.View<Msg>| -> (),
 ) needs { std.sys.Clock } {
     let is_mine = message.author is .Me { .. }
     v.col("large", ui.Box {
         w: .Hug, align: if is_mine { .End } else { .Start }, pad: ui.Insets.xy(app.look.TAIL, 0.0),
     }) { mut v =>
-        let style = ink(mut v, app.look.LARGE_EMOJI, look.text)
-        v.text("emoji", text.trim(), style)
+        what(mut v)
         let below = if is_mine { look.mine } else { look.theirs }
         let shape = v.style(ui.Style { corners: .Capsule, bg: .Some(below.color()) })
         v.row("time", ui.Box { w: .Hug, pad: ui.Insets.xy(8.0, 2.0), style: shape }) { mut v =>
-            meta(mut v, look, message, is_mine)
+            meta(mut v, look, message, if is_mine { look.meta_mine } else { look.text_muted })
         }
-    }
-}
-
-priv fn meta_width(mut v: ui.View<Msg>, message: core.chat.Message) -> f32 needs { std.sys.Clock } {
-    let time = v.measure_text(time_label(message.sent_at), app.look.META)
-    let ticks = if message.author is .Me { .. } { app.look.TICKS_WIDTH + 3.0 } else { 0.0 }
-    time + ticks + app.look.META_GAP
-}
-
-/// When it was sent, and how far it came.
-priv fn meta(
-    mut v: ui.View<Msg>,
-    look: app.look.Palette,
-    message: core.chat.Message,
-    is_mine: bool,
-) needs { std.sys.Clock } {
-    let color = if is_mine { look.meta_mine } else { look.text_muted }
-    v.row("meta", ui.Box {
-        w: .Hug, h: .Fixed(app.look.META_HEIGHT), align: .Center, gap: 3.0,
-    }) { mut v =>
-        let style = ink(mut v, app.look.META, color)
-        v.text("time", time_label(message.sent_at), style)
-        if message.author is .Me { delivery } { ticks(mut v, look, delivery, color) }
-    }
-}
-
-/// One tick when WhatsApp has it, two when it arrived, and blue ones when it was read.
-priv fn ticks(
-    mut v: ui.View<Msg>,
-    look: app.look.Palette,
-    delivery: core.chat.Delivery,
-    quiet: app.look.Ink,
-) {
-    let side = app.look.SMALL_SYMBOL_SIDE
-    let size = app.look.SMALL_SYMBOL_SIZE
-    v.stack("ticks", ui.Box { w: .Fixed(app.look.TICKS_WIDTH), h: .Fixed(side) }) { mut v =>
-        v.describe(0, delivery.name())
-        match delivery {
-            .Failed => symbol(mut v, "failed", "exclamationmark.circle", side, size, look.error)
-            .Waiting => symbol(mut v, "waiting", "clock", side, size, quiet)
-            .Sent => symbol(mut v, "sent", "checkmark", side, 9.0, quiet)
-            .Delivered | .Read => {
-                let color = if delivery is .Read { look.read } else { quiet }
-                symbol(mut v, "one", "checkmark", 11.0, 9.0, color)
-                v.row("shift", ui.Box { pad: spread(5.0, 0.0, 0.0, 0.0) }) { mut v =>
-                    symbol(mut v, "two", "checkmark", 11.0, 9.0, color)
-                }
-            }
-        }
+        if !message.reactions.is_empty() { reaction_capsule(mut v, look, message) }
     }
 }

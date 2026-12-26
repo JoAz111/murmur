@@ -1,0 +1,130 @@
+/// Makes files ready to be sent. Photos and videos are made anew, in a size that WhatsApp uses, so
+/// that nothing goes along that a camera wrote into them, such as where it was.
+namespace app.studio
+
+/// As WhatsApp's own programs do it.
+priv const PHOTO_SIDE_MAX: u32 = 1_600
+priv const PHOTO_QUALITY: u32 = 82
+/// The tiny picture that others see before they have the file.
+priv const PREVIEW_SIDE_MAX: u32 = 72
+priv const PREVIEW_QUALITY: u32 = 50
+priv const WHITE: u32 = 0xffffff
+priv const NAME_RANDOM_BYTES: u64 = 16
+
+/// What we make a JPEG of. Those in the second list have to go through the system first.
+priv const PHOTOS: [str; 5] = ["jpg", "jpeg", "png", "webp", "bmp"]
+priv const STRANGE_PHOTOS: [str; 5] = ["heic", "heif", "avif", "tif", "tiff"]
+priv const VIDEOS: [str; 3] = ["mp4", "mov", "m4v"]
+
+/// Others see a fitting symbol for these. Everything else is just bytes.
+priv const KINDS: [(str, str); 12] = [
+    ("pdf", "application/pdf"), ("txt", "text/plain"), ("csv", "text/csv"),
+    ("zip", "application/zip"), ("doc", "application/msword"), ("mp3", "audio/mpeg"),
+    ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    ("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+    ("gif", "image/gif"), ("svg", "image/svg+xml"), ("m4a", "audio/mp4"),
+]
+
+/// Why a file cannot be sent.
+@derive(Copy, Eq, Show)
+pub enum Unfit { TooLarge, Empty, Unreadable }
+
+pub fn Unfit.words(why: Unfit) -> str {
+    match why {
+        .TooLarge => "Murmur can’t send files over 256 MB yet."
+        .Empty => "That file is empty."
+        .Unreadable => "Murmur can’t read that file."
+    }
+}
+
+priv fn has(endings: [str], ending: str) -> bool { endings.any { e => e == ending } }
+
+/// Puts a copy of a file into a folder of its own inside `folder`, made ready to be sent.
+pub fn pack(source: app.Source, folder: str) -> core.chat.File needs {
+    std.sys.Fs, std.sys.Process, std.sys.Random
+} fails { Unfit } {
+    try { pack_in(source, folder)? } catch {
+        std.sys.IoError { .. } | std.os.Errno { .. } => fail Unfit.Unreadable
+        _ => ?
+    }
+}
+
+priv fn pack_in(source: app.Source, folder: str) -> core.chat.File needs {
+    std.sys.Fs, std.sys.Process, std.sys.Random
+} fails { Unfit, std.sys.IoError, std.os.Errno } {
+    let random = std.sys.Random.bytes(NAME_RANDOM_BYTES)?
+    let own = std.path.join(folder, std.enc.hex_str(random))
+    std.sys.Fs.make_dir_all(own)?
+    errdefer { let _ = try std.sys.Fs.remove_tree(own) }
+    let path = match source {
+        .Bytes { bytes } => {
+            let photo: Option<core.chat.File> = try { pack_photo(bytes, own)? }
+            return photo ?? fail Unfit.Unreadable
+        }
+        .File { path } => path.clone()
+    }
+    let size = std.sys.Fs.stat(path)?.len
+    if size > app.outside.TRANSFER_BYTES_MAX { fail Unfit.TooLarge }
+    if size == 0 { fail Unfit.Empty }
+    let name = (try std.path.file_name(path)).ok() ?? "file"
+    let ending = ((try std.path.extension(name)).ok() ?? "").lower()
+    if has(VIDEOS, ending) && pack_video(path, own)? is .Some(video) { return video }
+    if has(PHOTOS, ending) || has(STRANGE_PHOTOS, ending) {
+        let readable = path.clone()
+        let made = std.path.join(own, "made.jpg")
+        if has(STRANGE_PHOTOS, ending) && app.platform.photo_to_jpeg(path, made) {
+            readable = made
+        }
+        let bytes = std.sys.Fs.read(readable)?
+        // What only looks like a picture goes as it is.
+        let photo: Option<core.chat.File> = try { pack_photo(bytes, own)? }
+        if photo is .Some(packed) { return packed.clone() }
+    }
+    let copy = std.path.join(own, name)
+    let _ = std.sys.Fs.copy_file_with(path, copy, std.sys.CopyOptions {})?
+    let mime = "application/octet-stream"
+    for kind in KINDS { if kind.0 == ending { mime = kind.1.clone() } }
+    core.chat.File { kind: .Document, state: .Here { path: copy }, size, mime, name }
+}
+
+priv fn pack_photo(bytes: [u8], own: str) -> core.chat.File needs { std.sys.Fs } fails {
+    image.Error, std.sys.IoError
+} {
+    let picture = image.flatten_rgba(paint(bytes, PHOTO_SIDE_MAX)?, WHITE)?
+    let (width, height) = (picture.w, picture.h)
+    let packed = image.jpeg_encode_420(picture, PHOTO_QUALITY)?
+    let path = std.path.join(own, "photo.jpg")
+    std.sys.Fs.write_atomic(path, packed)?
+    let preview = preview_of(move picture)?
+    let size = packed.len()
+    core.chat.File {
+        kind: .Photo, state: .Here { path }, size, mime: "image/jpeg", width, height, preview,
+    }
+}
+
+priv fn preview_of(move picture: image.Image) -> Vec<u8> fails { image.Error } {
+    image.jpeg_encode_420(shrink(picture, PREVIEW_SIDE_MAX)?, PREVIEW_QUALITY)?
+}
+
+/// Nothing if the system cannot read the video. Then it goes as a document.
+priv fn pack_video(path: str, own: str) -> Option<core.chat.File> needs {
+    std.sys.Fs, std.sys.Process
+} fails { Unfit, std.sys.IoError } {
+    let made = std.path.join(own, "video.mp4")
+    if !app.platform.video_to_mp4(path, made) { return .None }
+    let size = std.sys.Fs.stat(made)?.len
+    if size > app.outside.TRANSFER_BYTES_MAX { fail Unfit.TooLarge }
+    let movie = movie_of(std.sys.Fs.read(made)?) ?? return .None
+    // It can do without a preview.
+    let preview: Option<Vec<u8>> = if app.platform.video_to_picture(made, own) {
+        try {
+            let still = paint(std.sys.Fs.read("$made.png")?, PREVIEW_SIDE_MAX)?
+            preview_of(image.flatten_rgba(still, WHITE)?)?
+        }
+    } else { .None }
+    .Some(core.chat.File {
+        kind: .Video, state: .Here { path: made }, size, mime: "video/mp4", width: movie.width,
+        height: movie.height, seconds: movie.seconds, preview: preview ?? [],
+    })
+}

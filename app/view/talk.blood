@@ -107,7 +107,12 @@ priv fn talk_head(mut v: ui.View<Msg>, desk: Desk, chat: core.chat.Chat, width: 
         avatar(mut v, look, chat.name, chat.address, app.look.AVATAR_SMALL)
         // The buttons, the picture and the gaps between all of them.
         let taken = left + app.look.PAD + 4.0 * app.look.BUTTON_SIDE + 40.0
-        line(mut v, "name", chat.name, width - taken, app.look.HEAD, look.text)
+        v.col("names", ui.Box { w: .Hug }) { mut v =>
+            line(mut v, "name", chat.name, width - taken, app.look.HEAD, look.text)
+            if typing_label(desk, chat) is .Some(text) {
+                line(mut v, "typing", text, width - taken, app.look.SMALL, look.accent)
+            }
+        }
         if chat.is_muted {
             symbol(mut v, "muted", "bell.slash", 16.0, app.look.PREVIEW_SIZE, look.text_muted)
         }
@@ -119,12 +124,19 @@ priv fn talk_head(mut v: ui.View<Msg>, desk: Desk, chat: core.chat.Chat, width: 
     }
 }
 
+/// Who writes in the open chat at the moment.
+priv fn typing_label(desk: Desk, chat: core.chat.Chat) -> Option<str> {
+    let .Some(c) = desk.state.open else { return .None }
+    let .Some(typist) = c.typist else { return .None }
+    .Some(if chat.is_group() { "${typist.name} is typing…" } else { "typing…" })
+}
+
 /// Leads back to the newest message, and says how many came since.
 priv fn end_button(mut v: ui.View<Msg>, desk: Desk) {
     let look = desk.look
     let count = desk.unseen_count()
     let label = if count == 0 { "↓" } else { "↓ $count new" }
-    let below = field_part_height(desk.writing) + app.look.TALK_END
+    let below = field_part_height(desk) + app.look.TALK_END
     v.col("end", ui.Box {
         h: .Fill, align: .Center, justify: .End, pad: spread(0.0, 0.0, 0.0, below),
     }) { mut v =>
@@ -171,7 +183,7 @@ priv fn piece_row(
             }
         }
         .End => {
-            let height = field_part_height(desk.writing) + app.look.TALK_END
+            let height = field_part_height(desk) + app.look.TALK_END
             v.spacer("end", .Fill, .Fixed(height))
         }
     }

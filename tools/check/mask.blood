@@ -9,6 +9,8 @@ pub fn mask(text: str) -> str {
     let bytes = std.bytes.of_str(text)
     let out = std.text.Builder.with_capacity(bytes.len())
     let inside: Inside = .Code
+    // What ends the raw text that `i` is in.
+    let closing: str = ""
     let i: u64 = 0
     // Ends: each round moves `i` ahead by at least one byte.
     while i < bytes.len() {
@@ -20,9 +22,10 @@ pub fn mask(text: str) -> str {
             .Code => {
                 if b == '/' && next == '/' {
                     inside = .Comment
-                } else if text.matches_at(i, "r#\"") {
+                } else if text.matches_at(i, "r#\"") || text.matches_at(i, "r##\"") {
                     inside = .RawText
-                    step = 3
+                    closing = if next == '#' && bytes[i + 2] == '#' { "\"##" } else { "\"#" }
+                    step = closing.len() + 1
                 } else if b == '"' {
                     inside = .Text
                 } else if b == '\'' {
@@ -35,9 +38,9 @@ pub fn mask(text: str) -> str {
             } else if b == '$' && next == '{' {
                 step = hole_length(bytes, i)
             } else if b == '"' { inside = .Code }
-            .RawText => if b == '"' && next == '#' {
+            .RawText => if text.matches_at(i, closing) {
                 inside = .Code
-                step = 2
+                step = closing.len()
             }
         }
         let end = std.num.min(i + step, bytes.len())

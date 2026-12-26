@@ -45,8 +45,10 @@ each other in one sample.
 
 ```
 app/              opens the window, joins everything together
-  view/           what is drawn: chat list, conversation, search, linking
+  view/           what is drawn: chat list, conversation, files, search, linking
+  art/            the drawings behind a conversation
   outside/        the threads: the engine with client and database, the line, and files
+  studio/         paints pictures, and makes files ready to be sent
   demo/           the invented WhatsApp behind --demo and the scenarios
   platform/       each system's own parts
 client/           login, sending, receiving, asking, files, presence
@@ -73,9 +75,13 @@ docs/             this file
 | Engine | `Client` and the database | Events, one after the other |
 | Line | The WebSocket | Orders from the engine, and WhatsApp |
 | Files | Nothing | Orders to fetch or give away a file |
+| Studio | Nothing | Pictures to paint, and files to make ready |
 
 - The engine takes each event in one transaction, and hands on the orders only after it was stored.
 - Connections have numbers. What came over an earlier one is dropped.
+- Photos and videos are made anew before they are sent, which leaves out where they were taken. The
+  system's own programs do what Blood cannot: `sips`, `avconvert` and `qlmanage`. A video plays in
+  QuickTime Player, and a document is only shown in the Finder, never opened.
 - Our account lives in the Keychain and nowhere else. The engine waits until it is kept before it
   tells the phone that we are linked. Messages and sessions are in a database that only the person
   can read. It is not encrypted.

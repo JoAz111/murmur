@@ -18,4 +18,11 @@ pub layer app.Outside.Demo(store: Shared<Mutex<Store>>): app.Outside {
             s.collect(s.elapsed_ms(now_ns))
         }
     }
+    fn give(move job: app.Job) {
+        let done = work(job)
+        Shared.with_mutex<Store, ()>(store) { mut s => s.done.push(done.clone()) }
+    }
+    fn finished() -> Vec<app.Done> {
+        Shared.with_mutex<Store, Vec<app.Done>>(store) { mut s => std.mem.take(mut s.done) }
+    }
 }

@@ -1,0 +1,203 @@
+/// The files in a conversation: photos, videos, voice messages, documents and stickers.
+namespace app.view
+
+/// As wide and high as a photo or video is shown, within `most` points.
+priv fn picture_size(file: core.chat.File, most: f32) -> ui.Size {
+    let side = std.num.min(app.look.PHOTO_SIDE_MAX, most)
+    let (w, h) = (file.width.to_f32(), file.height.to_f32())
+    if w <= 0.0 || h <= 0.0 { return ui.Size { w: side * 0.8, h: side * 0.6 } }
+    let scale = std.num.min(side / w, side / h)
+    let least = std.num.min(app.look.PHOTO_SIDE_MIN, side)
+    ui.Size { w: std.num.max(w * scale, least), h: std.num.max(h * scale, least) }
+}
+
+/// A photo, a video or a sticker, or its tiny preview while it is not here. A click opens it.
+priv fn picture_part(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    id: str,
+    file: core.chat.File,
+    size: ui.Size,
+) {
+    let look = desk.look
+    let is_sticker = file.kind is .Sticker
+    let back = if is_sticker { ui.Color.clear() } else { look.veil.color() }
+    let frame = v.style(ui.Style {
+        bg: .Some(back), radius: app.look.PHOTO_RADIUS, clip_children: true,
+    })
+    v.stack("picture", ui.Box { w: .Fixed(size.w), h: .Fixed(size.h), style: frame }) { mut v =>
+        if desk.picture_of(id, file) is .Some(image) { v.image("image", size, image) }
+        let clear = ui.Color.clear()
+        let hit = v.style(ui.Style {
+            font: ui.Font.sized(0.0, 0), bg: .Some(clear), hover_bg: .Some(clear),
+            pressed_bg: .Some(clear),
+        })
+        v.button_box("open", file.label(), .Fill, .Fill, hit, .OpenFile { id: id.clone() })
+        let is_movie = file.kind is .Video | .Gif
+        if !(file.state is .Here { .. }) || is_movie {
+            v.col("over", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                v.decorative()
+                state_mark(mut v, look, file, app.look.FILE_BUTTON + 6.0)
+            }
+        }
+        if is_movie && file.seconds > 0 {
+            v.col("length", ui.Box { h: .Fill, justify: .End, pad: ui.Insets.all(6.0) }) { mut v =>
+                v.decorative()
+                on_picture(mut v, look) { mut v =>
+                    let style = ink(mut v, app.look.META, look.on_shade)
+                    v.text("seconds", length_label(file.seconds), style)
+                }
+            }
+        }
+    }
+}
+
+/// Words in a dark shape, to be read on any picture.
+priv fn on_picture(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    what: |mut ui.View<Msg>| -> (),
+) {
+    let shape = v.style(ui.Style { corners: .Capsule, bg: .Some(look.shade.color()) })
+    v.row("shade", ui.Box {
+        w: .Hug, h: .Fixed(app.look.META_HEIGHT + 2.0), align: .Center, style: shape,
+        pad: ui.Insets.xy(7.0, 0.0),
+    }) { mut v => what(mut v) }
+}
+
+priv fn time_on_picture(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    message: core.chat.Message,
+) needs { std.sys.Clock } {
+    v.row("up", ui.Box { w: .Hug, pad: spread(0.0, 0.0, 0.0, 3.0) }) { mut v =>
+        on_picture(mut v, look) { mut v => meta(mut v, look, message, look.on_shade) }
+    }
+}
+
+/// What a click on a file does next, in a circle.
+priv fn state_mark(mut v: ui.View<Msg>, look: app.look.Palette, file: core.chat.File, side: f32) {
+    let is_picture = file.kind is .Photo | .Video | .Gif | .Sticker
+    let (below, over) = if is_picture { (look.shade, look.on_shade) } else {
+        (look.green, look.on_green)
+    }
+    let shape = v.style(ui.Style { corners: .Circle, bg: .Some(below.color()) })
+    v.row("mark", ui.Box {
+        w: .Fixed(side), h: .Fixed(side), align: .Center, justify: .Center, style: shape,
+    }) { mut v =>
+        let name = match file.state {
+            .Loading => return ui.kit.spinner(mut v, "loading", 18.0, over.color())
+            .Away => "arrow.down"
+            .Failed => "arrow.clockwise"
+            .Here { .. } => if file.kind is .Document { "doc.fill" } else { "play.fill" }
+        }
+        symbol(mut v, "symbol", name, 20.0, app.look.SYMBOL_SIZE, over)
+    }
+}
+
+/// A voice message, another sound, or a document, on a line of its own.
+priv fn file_part(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    id: str,
+    file: core.chat.File,
+    width: f32,
+) {
+    let look = desk.look
+    let clear = ui.Color.clear()
+    let hit = v.style(ui.Style {
+        font: ui.Font.sized(0.0, 0), radius: app.look.BUTTON_RADIUS, bg: .Some(clear),
+        hover_bg: .Some(look.veil.color()), pressed_bg: .Some(look.veil.color()),
+    })
+    v.stack("line", ui.Box { w: .Fixed(width), h: .Fixed(app.look.FILE_HEIGHT) }) { mut v =>
+        v.button_box("open", file.label(), .Fill, .Fill, hit, .OpenFile { id: id.clone() })
+        v.row("parts", ui.Box { h: .Fill, align: .Center, gap: 10.0 }) { mut v =>
+            v.decorative()
+            let voice = desk.voice_of(id)
+            let is_playing = voice is .Some(playing) && playing.is_playing
+            if is_playing { pause_mark(mut v, look) } else {
+                state_mark(mut v, look, file, app.look.FILE_BUTTON)
+            }
+            let room = width - app.look.FILE_BUTTON - 10.0
+            if file.kind is .Voice {
+                let at_ms = if voice is .Some(playing) { playing.at_ms } else { 0 }
+                return waves(mut v, look, file, at_ms, room)
+            }
+            v.col("words", ui.Box { w: .Fixed(room), justify: .Center }) { mut v =>
+                line(mut v, "name", file.label(), room, app.look.NAME, look.text)
+                line(mut v, "about", about(file), room, app.look.SMALL, look.text_muted)
+            }
+        }
+    }
+}
+
+priv fn pause_mark(mut v: ui.View<Msg>, look: app.look.Palette) {
+    let shape = v.style(ui.Style { corners: .Circle, bg: .Some(look.green.color()) })
+    let side = app.look.FILE_BUTTON
+    v.row("pause", ui.Box {
+        w: .Fixed(side), h: .Fixed(side), align: .Center, justify: .Center, style: shape,
+    }) { mut v =>
+        symbol(mut v, "symbol", "pause.fill", 20.0, app.look.SYMBOL_SIZE, look.on_green)
+    }
+}
+
+/// How many bars show how loud a voice message is.
+priv const BARS_COUNT: u64 = 36
+priv const BAR_WIDTH: f32 = 2.5
+priv const WAVES_HEIGHT: f32 = 26.0
+
+/// How loud a voice message is over its length. What was played already is green.
+priv fn waves(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    file: core.chat.File,
+    at_ms: u64,
+    room: f32,
+) {
+    let time = length_label(if at_ms > 0 { (at_ms / 1_000).to_u32() } else { file.seconds })
+    let width = room - 38.0
+    let whole_ms = std.num.max(file.seconds.to_u64() * 1_000, 1)
+    let played = std.num.min(at_ms.to_f32() / whole_ms.to_f32(), 1.0)
+    let (done, rest) = (look.accent.color(), look.text_muted.color())
+    v.canvas_static("waves", ui.Size { w: width, h: WAVES_HEIGHT }) { mut c =>
+        for i in 0..BARS_COUNT {
+            let share = i.to_f32() / BARS_COUNT.to_f32()
+            let level: f32 = if file.waveform.is_empty() { 0.1 } else {
+                file.waveform[i * file.waveform.len() / BARS_COUNT].to_f32() / 100.0
+            }
+            let half = std.num.max(std.num.min(level, 1.0) * (WAVES_HEIGHT - 4.0) / 2.0, 0.6)
+            let (x, middle) = (BAR_WIDTH + share * (width - 2.0 * BAR_WIDTH), WAVES_HEIGHT / 2.0)
+            let color = if at_ms > 0 && share <= played { done } else { rest }
+            c.line(
+                ui.canvas.Pt { x, y: middle - half },
+                ui.canvas.Pt { x, y: middle + half },
+                ui.canvas.StrokeStyle { width: BAR_WIDTH, ink: color, caps: ui.CAP_ROUND },
+            )
+        }
+    }
+    let style = ink(mut v, app.look.META, look.text_muted)
+    v.text("time", time, style)
+}
+
+/// Minutes and seconds.
+priv fn length_label(seconds: u32) -> str {
+    let rest = seconds % 60
+    "${seconds / 60}:${if rest < 10 { "0" } else { "" }}$rest"
+}
+
+/// What kind of file it is, and how large.
+priv fn about(file: core.chat.File) -> str {
+    if file.state is .Failed { return "Did not load. Click to try again" }
+    let ending = ((try std.path.extension(file.name)).ok() ?? "").upper()
+    let kind = if ending.is_empty() { "File" } else { ending }
+    if file.kind is .Audio { "${length_label(file.seconds)} · ${size_label(file.size)}" } else {
+        "$kind · ${size_label(file.size)}"
+    }
+}
+
+priv fn size_label(bytes: u64) -> str {
+    if bytes < 1_000 { return "$bytes bytes" }
+    if bytes < 1_000_000 { return "${(bytes + 500) / 1_000} KB" }
+    let tenths = (bytes + 50_000) / 100_000
+    "${tenths / 10}.${tenths % 10} MB"
+}

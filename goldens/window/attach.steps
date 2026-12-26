@@ -1,0 +1,27 @@
+light
+wait 1000
+click Vera Lindgren
+wait 500
+choose demo/hills
+click Attach files
+wait 200
+choose demo/Route.pdf
+click Attach files
+wait 200
+type Tomorrow then
+picture attach-tray
+look
+press enter
+wait 200
+leave
+wait 4000
+picture attach-sent
+look
+notes
+click Noa Lindqvist
+wait 200
+answer
+return
+wait 300
+look
+notes

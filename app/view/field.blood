@@ -10,9 +10,9 @@ pub fn field_scroll_id() -> ui.Id {
 /// How wide the lines in the field are, in a window of `width` points.
 pub fn writing_width(width: f32) -> f32 { field_width(talk_width(width)) - app.look.FIELD_PAD_X }
 
-/// The field without the button in it.
+/// The field without the buttons in it.
 priv fn field_width(width: f32) -> f32 {
-    column_width(width) - app.look.BUTTON_SIDE - 2.0 * app.look.SEND_INSET
+    column_width(width) - 2.0 * (app.look.BUTTON_SIDE + 2.0 * app.look.SEND_INSET)
 }
 
 pub fn text_height(w: Writing) -> f32 {
@@ -23,10 +23,11 @@ priv fn field_height(w: Writing) -> f32 {
     std.num.min(text_height(w), app.look.FIELD_HEIGHT_MAX)
 }
 
-/// With the room below, and the line that says what is wrong.
-priv fn field_part_height(w: Writing) -> f32 {
+/// With the room below, and everything above it.
+priv fn field_part_height(desk: Desk) -> f32 {
+    let w = desk.writing
     let notice = if w.notice.is_empty() { 0.0 } else { app.look.META_HEIGHT + 4.0 }
-    field_height(w) + app.look.FIELD_BELOW + notice
+    field_height(w) + app.look.FIELD_BELOW + notice + tray_height(desk)
 }
 
 priv fn field_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
@@ -46,6 +47,7 @@ priv fn field_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
                 v.text("text", w.notice, style)
             }
         }
+        tray_part(mut v, desk, column_width(width))
         let shape = v.style(ui.Style {
             bg: .Some(look.glass.color()),
             radius: app.look.FIELD_RADIUS,
@@ -59,6 +61,10 @@ priv fn field_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
         v.row("box", ui.Box {
             w: .Fixed(column_width(width)), h: .Fixed(height), align: .End, style: shape,
         }) { mut v =>
+            v.col("attach", ui.Box { w: .Hug, pad: ui.Insets.all(app.look.SEND_INSET) }) { mut v =>
+                let face = Face { symbol: "plus", label: "Attach files", color: look.text_second }
+                icon_button(mut v, look, "button", face, .Attach)
+            }
             v.scroll("scroll", ui.Box {
                 w: .Fixed(field_width(width)), h: .Fixed(height),
             }) { mut v =>
@@ -67,7 +73,8 @@ priv fn field_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
                     text_part(mut v, look, w)
                 }
             }
-            send_button(mut v, look, w.doc.text().trim().is_empty())
+            let is_empty = w.doc.text().trim().is_empty() && desk.tray.is_empty()
+            send_button(mut v, look, is_empty)
         }
     }
 }

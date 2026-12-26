@@ -30,9 +30,14 @@ picture narrow-list
 click Theo Marchetti
 wait 500
 look
+        Theo Marchetti
+        The harbour last night
+        arrow.down
+        0:42
         chevron.left | T | Theo Marchetti | ellipsis
-        Today
+        11:24
+        11:31
         Where do I have to go? | 11:40
         Sent you the address | 11:48 | checkmark | checkmark
-        Message | paperplane.fill
+        plus | Message | paperplane.fill
 picture narrow-talk

@@ -157,7 +157,17 @@ priv fn likely_height(c: core.state.Conversation, piece: Piece) -> f32 {
     }
     let height = 2.0 * app.look.BUBBLE_PAD_Y
     height += if run.is_first { app.look.RUN_GAP } else { app.look.BUBBLE_GAP }
-    let .Text { text } = c.messages[index].content else { return height + app.look.LINE_HEIGHT }
+    let message = c.messages[index]
+    if message.quote.is_some() { height += app.look.QUOTE_HEIGHT + 5.0 }
+    if !message.reactions.is_empty() { height += app.look.REACTION_BELOW }
+    if message.content is .File { file } {
+        return height + match file.kind {
+            .Photo | .Video | .Gif => picture_size(file, app.look.PHOTO_SIDE_MAX).h
+            .Sticker => app.look.STICKER_SIDE
+            _ => app.look.FILE_HEIGHT + app.look.META_HEIGHT
+        }
+    }
+    let .Text { text } = message.content else { return height + app.look.LINE_HEIGHT }
     let lines: u64 = 0
     for line in shorten(text).lines() { lines += 1 + line.len() / app.look.LINE_BYTES_USUAL }
     height + std.num.max(lines, 1).to_f32() * app.look.LINE_HEIGHT

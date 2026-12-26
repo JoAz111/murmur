@@ -11,3 +11,7 @@ pub fn double(n: u64) -> u64 {
 }
 
 priv fn is_even(n: u64) -> bool { n % 2 == 0 }
+
+/// Raw text with two marks, which holds what would end one with a single mark.
+priv const DOT: str = r##"<circle r="1" fill="#fff"/>; while true {"##
+priv const KIND: str = "audio/ogg; codecs=opus"

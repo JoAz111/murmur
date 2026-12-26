@@ -13,6 +13,8 @@ priv const OFFLINE_MS: u64 = 15_000
 
 /// The chats in which something is meant to happen.
 priv const CLIMBERS_AT: u64 = 2
+/// Theo sends more than words.
+priv const PHOTOS_AT: u64 = 4
 priv const OFFICE_AT: u64 = 6
 priv const TUNNEL_AT: u64 = 15
 priv const STORAGE_ROOM_AT: u64 = 18
@@ -32,6 +34,7 @@ pub struct Store {
     waiting: Vec<(wire.Address, core.chat.Message)> = []
     has_failed_load: bool = false
     failed_ids: Vec<str> = []
+    done: Vec<app.Done> = []
     replies_count: u64 = 0
     /// The last second that was told.
     second: u64 = 0
@@ -96,6 +99,7 @@ priv fn open_store(is_linked: bool, opened_ns: u64) -> Store {
             message_of("seed$i", LINES[i], seed.delivery) for i in 0..LINES.len()
             if LINES[i].0 == at
         ]
+        for row in filled_messages() { if row.0 == at { messages.push(row.1.clone()) } }
         messages.sort_by { a, b =>
             if core.chat.is_later(a, b) { std.Ordering.Greater } else { std.Ordering.Less }
         }
@@ -170,14 +174,23 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
             m.content = .Text { text: text.clone() }
             m.is_edited = true
         }
-        .Delete { chat, id } => s.change(now_ms, chat, id) { mut m => m.content = .Deleted }
+        .Delete { chat, id } => s.change(now_ms, chat, id) { mut m =>
+            m = core.chat.Message {
+                id: m.id.clone(), author: m.author.clone(), sent_at: m.sent_at, content: .Deleted,
+            }
+        }
         .React { chat, id, emoji } => s.change(now_ms, chat, id) { mut m =>
             let old = m.our_reaction.clone()
             m.reactions.retain { r => r != old }
             m.our_reaction = emoji.clone()
             if !emoji.is_empty() { m.reactions.push(emoji.clone()) }
         }
-        .Fetch { chat, id } => s.later(now_ms + 700, .FileFailed { chat, id })
+        .Fetch { chat, id } => s.change(now_ms + 650, chat, id) { mut m =>
+            if m.content is .File { file } {
+                let state: core.chat.FileState = .Here { path: place_of(id) }
+                m.content = .File { file: core.chat.File { state, ..file.clone() } }
+            }
+        }
         .Type { .. } | .Appear { .. } => {}
         .Link { phone } => s.link(now_ms, phone)
         .StopLinking => s.due = []

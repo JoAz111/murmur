@@ -25,7 +25,8 @@ priv fn look_for(o: Options) -> app.look.Palette needs { std.sys.Process } {
 
 /// Shows the window until it is closed.
 priv fn show(look: app.look.Palette, start: core.chat.Second) needs {
-    app.Outside, std.sys.Clock, std.sys.Random, std.sys.Stdio, ui.WindowHost, ui.desktop.Host
+    app.Outside, app.Sound, std.sys.Clock, std.sys.Random, std.sys.Stdio, ui.WindowHost,
+    ui.desktop.Host,
 } {
     let r = ui.app.Runner.open<ui.app.Main, app.view.Msg>()
     defer r.close()
@@ -48,7 +49,7 @@ pub fn main() -> u8 {
         if o.demo {
             let store = app.demo.open(!o.unlinked, std.sys.Clock.now())
             defer Shared.release_mutex(move store)
-            provide { app.Outside.Demo(store) } {
+            provide { app.Outside.Demo(store), app.Sound.Silent(app.demo.VOICE_SECONDS.to_u64()) } {
                 show(look, core.chat.Second(app.demo.START))
             }
             return 0
@@ -65,12 +66,16 @@ pub fn main() -> u8 {
             let engine = fork { app.outside.run(wires, folder, who) }
             let line = fork { app.outside.hold_line(wires.line, wires.events, route) }
             let files = fork { app.outside.move_files(wires.files, wires.events, folder) }
-            provide { app.Outside.Real(wires) } { show(look, app.outside.now()) }
+            let studio = fork { app.studio.run(wires.jobs, wires.results, folder) }
+            provide { app.Outside.Real(wires), app.platform.Audio, app.Sound.Mac } {
+                show(look, app.outside.now())
+            }
             wires.close()
             // The engine finishes what it is storing. The others may be waiting for the network.
             std.tasks.Task.join_ok(move engine)
             std.tasks.Task.cancel(move line)
             std.tasks.Task.cancel(move files)
+            std.tasks.Task.cancel(move studio)
         }
         0
     }

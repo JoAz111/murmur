@@ -7,7 +7,11 @@
 ///     click 2 Star    the second thing from the top that says so
 ///     hover Stripe
 ///     scroll -300     two fingers on a trackpad over the messages. Up is less than 0
+///     choose demo/hills  what the person picks when next asked for a file
+///     leave           another window comes in front, and `return` ends that
+///     answer          a click on the newest notification
 ///     wait 1500       so many milliseconds go by
+///     notes           writes down the notifications
 ///     look            writes down what can be read
 ///     picture NAME    saves the window as `NAME.png`, if pictures are asked for
 namespace scenarios
@@ -42,7 +46,8 @@ priv fn play(path: str, script: str, pictures: str) -> str needs { ui.WindowHost
     let store = app.demo.open(!options.contains("unlinked"), 0)
     defer Shared.release_mutex(move store)
     provide {
-        std.sys.Clock.Test, std.sys.Random.Fixed, ui.desktop.Host.Memory, app.Outside.Demo(store)
+        std.sys.Clock.Test, goldens.Seeded(1), ui.desktop.Host.Memory, app.Outside.Demo(store),
+        app.Sound.Silent(app.demo.VOICE_SECONDS.to_u64())
     } {
         settle(mut stage)
         if !stage.runner.is_open(ui.app.MAIN) { fail Wrong { why: "no window opened off screen" } }
@@ -50,7 +55,9 @@ priv fn play(path: str, script: str, pictures: str) -> str needs { ui.WindowHost
         let steps = script.lines()
         for step in steps[1..steps.len()] {
             out.push("$step\n")
-            if step == "look" { out.push(look(mut stage)) } else if step.starts_with("picture ") {
+            if step == "notes" { out.push(notes()) } else if step == "look" {
+                out.push(look(mut stage))
+            } else if step.starts_with("picture ") {
                 if !pictures.is_empty() {
                     picture(mut stage, "$pictures/${step[8..step.len()]}.png")?
                 }
@@ -62,7 +69,7 @@ priv fn play(path: str, script: str, pictures: str) -> str needs { ui.WindowHost
 }
 
 priv fn settle(mut stage: Stage) needs {
-    app.Outside, std.sys.Clock, std.sys.Random, ui.WindowHost, ui.desktop.Host
+    app.Outside, app.Sound, std.sys.Clock, std.sys.Random, ui.WindowHost, ui.desktop.Host
 } {
     for _ in 0..TURNS_COUNT {
         stage.runner.wake_now()
@@ -76,14 +83,25 @@ priv fn picture(mut stage: Stage, path: str) needs { ui.WindowHost } fails { Wro
     if !is_saved { fail Wrong { why: "cannot save a picture to $path" } }
 }
 
+/// The notifications that the system shows, one a line.
+priv fn notes() -> str needs { ui.desktop.MemoryDesktopCtrl } {
+    let out = ""
+    for note in ui.desktop.MemoryDesktopCtrl.notifications() {
+        out.push("    ${note.title} | ${note.body}\n")
+    }
+    out
+}
+
 /// Does one step the way a person or the system does.
 priv fn act(mut stage: Stage, path: str, step: str) needs {
     app.Outside,
+    app.Sound,
     std.sys.Clock,
     std.sys.Clock.TestControl,
     std.sys.Random,
     ui.WindowHost,
     ui.desktop.Host,
+    ui.desktop.MemoryDesktopCtrl,
 } fails { Wrong } {
     let at = step.find(" ") ?? step.len()
     let rest = step[at..step.len()].trim().clone()
@@ -95,6 +113,15 @@ priv fn act(mut stage: Stage, path: str, step: str) needs {
                 std.sys.Clock.Test.advance(std.time.Duration { ns: (WAIT_MS * 1_000_000).to_i64() })
                 settle(mut stage)
             }
+        }
+        "choose" => ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some([rest]))
+        "leave" => post(mut stage, ui.engine.EV_BLUR, 0, 0, 0)
+        "return" => post(mut stage, ui.engine.EV_FOCUS, 0, 0, 0)
+        "answer" => {
+            let notes = ui.desktop.MemoryDesktopCtrl.notifications()
+            if notes.is_empty() { fail Wrong { why: "$path: there is no notification" } }
+            let name = notes[notes.len() - 1].identifier ?? ""
+            ui.desktop.MemoryDesktopCtrl.push_notification_click(name)
         }
         "size" => {
             let sides = [std.num.parse_u64(w) ?? 0 for w in rest.split(" ")]
@@ -108,7 +135,8 @@ priv fn act(mut stage: Stage, path: str, step: str) needs {
         "scroll" => {
             let distance = std.num.parse_i64(rest) ?? 0
             point(mut stage, stage.desk.width - 200.0, stage.desk.height / 2.0)
-            post(mut stage, ui.engine.EV_SCROLL, 0, 0, (distance * 16).to_i32())
+            // The system says how far the content moves, which is the other way round.
+            post(mut stage, ui.engine.EV_SCROLL, 0, 0, (-distance * 16).to_i32())
         }
         "click" | "hover" => {
             let space = rest.find(" ") ?? 0

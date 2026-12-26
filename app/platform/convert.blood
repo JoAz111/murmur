@@ -1,0 +1,42 @@
+/// Asks the system to convert what WhatsApp or Blood cannot read. Each answer is whether it did.
+namespace app.platform
+
+priv const PHOTO_NS_MAX: u64 = 30_000_000_000
+priv const VIDEO_NS_MAX: u64 = 600_000_000_000
+
+/// Makes a JPEG of any picture that the system knows, such as the photos of an iPhone.
+pub fn photo_to_jpeg(path: str, to: str) -> bool needs { std.sys.Process } {
+    if std.os.target() != .MacOs { return false }
+    let arguments: Vec<str> = ["-s", "format", "jpeg", path.clone(), "--out", to.clone()]
+    can_run("/usr/bin/sips", arguments, PHOTO_NS_MAX)
+}
+
+/// Makes an MP4 that every phone can play. The system leaves out where it was filmed.
+pub fn video_to_mp4(path: str, to: str) -> bool needs { std.sys.Process } {
+    if std.os.target() != .MacOs { return false }
+    let arguments: Vec<str> = [
+        "--preset", "Preset1280x720", "--source", path.clone(), "--output", to.clone(),
+    ]
+    can_run("/usr/bin/avconvert", arguments, VIDEO_NS_MAX)
+}
+
+/// Puts a picture of a video into `folder`, called like the video with `.png` behind it.
+pub fn video_to_picture(path: str, folder: str) -> bool needs { std.sys.Process } {
+    if std.os.target() != .MacOs { return false }
+    let arguments: Vec<str> = ["-t", "-s", "640", "-o", folder.clone(), path.clone()]
+    can_run("/usr/bin/qlmanage", arguments, PHOTO_NS_MAX)
+}
+
+/// Shows a video in the player of the system, and not in whatever program claims such files.
+pub fn watch(path: str) -> bool needs { std.sys.Process } {
+    if std.os.target() != .MacOs { return false }
+    can_run("/usr/bin/open", ["-a", "QuickTime Player", path.clone()], PHOTO_NS_MAX)
+}
+
+priv fn can_run(program: str, arguments: Vec<str>, wait_ns: u64) -> bool needs { std.sys.Process } {
+    let command = std.sys.command(program)
+    for argument in arguments { std.sys.arg(mut command, argument) }
+    std.sys.timeout(mut command, wait_ns)
+    let done: Option<std.sys.Output> = try { std.sys.Process.run_status(command)? }
+    done is .Some(output) && output.status is .Code { code: 0 }
+}

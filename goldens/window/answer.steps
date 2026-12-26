@@ -1,0 +1,39 @@
+dark
+wait 1000
+click Theo Marchetti
+wait 2500
+hover Where do I have to go?
+click Message menu
+wait 100
+look
+picture answer-menu
+click Reply
+wait 100
+type The old harbour, pier four
+picture answer-field
+press enter
+wait 1500
+hover 2 The old harbour, pier four
+click Message menu
+wait 100
+click ❤️
+wait 500
+hover 2 The old harbour, pier four
+click Message menu
+wait 100
+click Edit
+wait 100
+type !
+press enter
+wait 500
+look
+picture answer-edited
+hover 2 The old harbour, pier four!
+click Message menu
+wait 100
+click Delete…
+wait 100
+look
+click Delete for everyone
+wait 500
+look

@@ -1,0 +1,65 @@
+/// Reads from an MP4 how large and how long the video in it is.
+namespace app.studio
+
+@derive(Copy, Eq, Show)
+pub struct Movie { pub width: u32, pub height: u32, pub seconds: u32 }
+
+/// Nothing if this is no MP4 with a picture in it.
+pub fn movie_of(bytes: [u8]) -> Option<Movie> {
+    let whole = box_of(bytes, "moov")?
+    let head = box_of(whole, "mvhd")?
+    // The newer version of this part has longer times.
+    let is_long = number(head, 0, 1, false)? == 1
+    let ticks = number(head, if is_long { 20 } else { 12 }, 4, false)?
+    let length = if is_long { number(head, 24, 8, false)? } else { number(head, 16, 4, false)? }
+    if ticks == 0 { return .None }
+    let seconds = std.num.min(length / ticks, std.u32.MAX.to_u64()).to_u32()
+    let rest = whole
+    // Ends: each track is behind the one before.
+    while box_of(rest, "trak") is .Some(track) {
+        let about = box_of(track, "tkhd")?
+        let at: u64 = if number(about, 0, 1, false)? == 1 { 52 } else { 40 }
+        // Both are whole numbers with a fraction behind.
+        let (width, height) = (number(about, at + 36, 2, false)?, number(about, at + 40, 2, false)?)
+        if width > 0 && height > 0 {
+            // On its side, the first number of the turning table is 0.
+            let is_turned = number(about, at, 4, false)? == 0
+            let (w, h) = if is_turned { (height, width) } else { (width, height) }
+            return .Some(Movie { width: w.to_u32(), height: h.to_u32(), seconds })
+        }
+        rest = after(rest, "trak")?
+    }
+    .None
+}
+
+/// Where the first part called `name` starts and ends, with its size and name in front.
+priv fn place_of(bytes: [u8], name: str) -> Option<(u64, u64, u64)> {
+    let at: u64 = 0
+    // Ends: every part is at least eight bytes long.
+    while at + 8 <= bytes.len {
+        let (size, front) = (number(bytes, at, 4, false)?, 8u64)
+        // 1 says that the size comes later, since it is too long for here. 0 is the whole rest.
+        if size == 1 {
+            size = number(bytes, at + 8, 8, false)?
+            front = 16
+        }
+        if size == 0 { size = bytes.len - at }
+        if size < front || size > bytes.len - at { return .None }
+        if bytes[at + 4..at + 8] == std.bytes.of_str(name).view_of() {
+            return .Some((at, at + front, at + size))
+        }
+        at += size
+    }
+    .None
+}
+
+priv fn box_of(bytes: [u8], name: str) -> Option<[u8]> {
+    let (_, start, end) = place_of(bytes, name)?
+    .Some(bytes[start..end])
+}
+
+/// What comes behind the first part called `name`.
+priv fn after(bytes: [u8], name: str) -> Option<[u8]> {
+    let (_, _, end) = place_of(bytes, name)?
+    .Some(bytes[end..bytes.len])
+}

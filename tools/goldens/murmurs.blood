@@ -15,7 +15,7 @@ priv const ROUNDS_COUNT_MAX: u64 = 400
 priv struct Reply { orders: Vec<client.Order>, news: Vec<core.state.News>, fault: str }
 
 /// Random bytes that are the same in every run, and others for each Murmur.
-priv layer Seeded(seed: u64): std.sys.Random {
+pub layer Seeded(seed: u64): std.sys.Random {
     let count: std.sync.Atomic<u64> = std.sync.Atomic.new(0)
 
     fn bytes(n: u64) -> Vec<u8> {

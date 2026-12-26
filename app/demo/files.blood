@@ -1,0 +1,172 @@
+/// The invented files of the demo: drawn here, so that none of them shows anyone real.
+namespace app.demo
+
+/// Paths that start like this lead to a drawing here, and not to the disk.
+priv const DRAWN: str = "demo/"
+priv const HARBOUR: str = "demo/harbour"
+priv const HILLS: str = "demo/hills"
+priv const PEAR: str = "demo/pear"
+priv const PREVIEW_SIDE: u32 = 40
+priv const PREVIEW_QUALITY: u32 = 60
+
+priv const HARBOUR_SVG: str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7b267"/>
+<stop offset="1" stop-color="#f4845f"/></linearGradient></defs>
+<rect width="400" height="300" fill="url(#s)"/><circle cx="290" cy="120" r="34" fill="#ffe8a3"/>
+<path d="M0 170Q70 110 140 160T300 150T400 165V200H0z" fill="#7a4b6d"/>
+<rect y="185" width="400" height="115" fill="#2f5d73"/>
+<path d="M255 200h70M240 214h100M262 230h56M270 246h40" stroke="#ffe8a3" stroke-width="4"/>
+<path d="M90 232h110l-18 24h-76z" fill="#fff4e0"/><path d="M142 130v98" stroke="#fff4e0"
+ stroke-width="5"/><path d="M148 138l44 82h-44z" fill="#e4572e"/><path d="M136 150l-36 70h36z"
+ fill="#fff4e0"/></svg>"##
+
+priv const HILLS_SVG: str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 480">
+<rect width="270" height="480" fill="#bfe3f2"/><circle cx="70" cy="90" r="30" fill="#fff6c9"/>
+<path d="M0 260L90 130L160 230L210 170L270 250V480H0z" fill="#8aa9b8"/>
+<path d="M64 168L90 130L117 168L98 162L88 174z" fill="#ffffff"/>
+<path d="M0 320Q90 250 270 330V480H0z" fill="#5d9b6b"/>
+<path d="M0 400Q140 330 270 410V480H0z" fill="#3c7a52"/>
+<path d="M150 345l34 50h-68z" fill="#e4572e"/><path d="M150 345l10 50h-20z" fill="#5b2333"/>
+</svg>"##
+
+priv const PEAR_SVG: str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+<path d="M100 40C78 40 76 66 70 88C62 112 44 124 44 148C44 176 70 188 100 188S156 176 156 148
+C156 124 138 112 130 88C124 66 122 40 100 40z" fill="#b7d957" stroke="#ffffff" stroke-width="8"/>
+<path d="M100 42q2-18 16-26" stroke="#7a5230" stroke-width="7" fill="none"/>
+<path d="M112 24q22-14 36 2q-20 14-36-2z" fill="#4c9a4f"/><circle cx="82" cy="128" r="6"/>
+<circle cx="118" cy="128" r="6"/><path d="M86 146q14 16 28 0" stroke="#000000" stroke-width="5"
+ fill="none"/></svg>"##
+
+priv const DRAWINGS: [(str, str, u32, u32); 3] = [
+    (HARBOUR, HARBOUR_SVG, 1_200, 900), (HILLS, HILLS_SVG, 540, 960), (PEAR, PEAR_SVG, 512, 512),
+]
+
+/// The code of a drawing, and its size.
+priv fn drawing(path: str) -> Option<(str, u32, u32)> {
+    for row in DRAWINGS { if row.0 == path { return .Some((row.1, row.2, row.3)) } }
+    .None
+}
+
+priv fn drawn_at(path: str, side: u32) -> Option<image.Image> {
+    let (code, width, height) = drawing(path)?
+    let longest = std.num.max(width, height)
+    let share = std.num.min(side, longest)
+    let (w, h) = (width * share / longest, height * share / longest)
+    let made: Option<svg.Surface> = try {
+        svg.render(std.bytes.of_str(code), w.to_u64(), h.to_u64())?
+    }
+    .Some(image.Image { w, h, pixels: made?.pixels.clone() })
+}
+
+priv fn thumbnail(path: str) -> Vec<u8> {
+    let small = drawn_at(path, PREVIEW_SIDE) ?? return []
+    let made: Option<Vec<u8>> = try { image.jpeg_encode_420(small, PREVIEW_QUALITY)? }
+    made ?? []
+}
+
+priv fn drawn_file(kind: wire.FileKind, path: str) -> core.chat.File {
+    let (_, width, height) = drawing(path) ?? ("", 0, 0)
+    core.chat.File {
+        kind, width, height, size: 412_000, mime: "image/jpeg", preview: thumbnail(path),
+    }
+}
+
+/// Does a job at once. It never touches the disk.
+priv fn work(job: app.Job) -> app.Done {
+    match job {
+        .Paint { key, source, side } => {
+            let picture: Option<image.Image> = match source {
+                .File { path } => drawn_at(path, side)
+                .Bytes { bytes } => try { app.studio.paint(bytes, side)? }
+            }
+            .Painted { key: key.clone(), picture }
+        }
+        .Watch { .. } => .Watched
+        .Pack { visit, source } => {
+            let path = if source is .File { path } { path.clone() } else { HARBOUR }
+            if drawing(path).is_some() {
+                let file = drawn_file(.Photo, path)
+                file.state = .Here { path }
+                return .Packed { visit, file }
+            }
+            let name = (try std.path.file_name(path)).ok() ?? "file"
+            let file = core.chat.File {
+                kind: .Document, state: .Here { path }, size: 48_000, mime: "application/pdf", name,
+            }
+            .Packed { visit, file }
+        }
+    }
+}
+
+/// Plays nothing, for `seconds`.
+pub layer app.Sound.Silent(seconds: u64): app.Sound {
+    let started: Shared<Mutex<Option<u64>>> = Shared.new_mutex<Option<u64>>(.None)
+
+    fn play(path: str, now_ns: u64) -> bool {
+        Shared.with_mutex<Option<u64>, ()>(started) { mut at => at = .Some(now_ns) }
+        path.starts_with(DRAWN)
+    }
+    fn pause() { Shared.with_mutex<Option<u64>, ()>(started) { mut at => at = .None } }
+    fn place_ms(now_ns: u64) -> Option<u64> {
+        let from = Shared.with_mutex<Option<u64>, Option<u64>>(started) { mut at => at }
+        let ms = (now_ns - from?) / 1_000_000
+        if ms < seconds * 1_000 { .Some(ms) } else { .None }
+    }
+}
+
+/// How long the invented voice message is.
+pub const VOICE_SECONDS: u32 = 7
+priv const LOUDNESS: [u8; 16] = [4, 18, 40, 66, 52, 30, 74, 92, 60, 34, 12, 48, 80, 55, 26, 8]
+
+/// What was sent apart from text: the chat, by whom, how many days ago, when, and what.
+priv fn filled_messages() -> Vec<(u64, core.chat.Message)> {
+    let voice = core.chat.File {
+        kind: .Voice, seconds: VOICE_SECONDS, size: 16_000, mime: "audio/ogg; codecs=opus",
+        waveform: [LOUDNESS[i * 7 % 16] for i in 0..64],
+    }
+    let plan = core.chat.File {
+        kind: .Document, size: 284_000, name: "Hut plan and packing list.pdf",
+        mime: "application/pdf",
+    }
+    let photo = drawn_file(.Photo, HARBOUR)
+    photo.caption = "The harbour last night"
+    let video = drawn_file(.Video, HILLS)
+    video.seconds = 42
+    let rows: [(str, u64, core.chat.Content); 7] = [
+        ("", 1_105, .File { file: photo }),
+        (ME, 1_109, .Text { text: "Wow, that light" }),
+        ("", 1_112, .File { file: voice }),
+        ("", 1_114, .File { file: video }),
+        (ME, 1_121, .File { file: plan }),
+        ("", 1_124, .File { file: drawn_file(.Sticker, PEAR) }),
+        ("", 1_131, .File { file: drawn_file(.Photo, HILLS) }),
+    ]
+    let out: Vec<(u64, core.chat.Message)> = []
+    for i in 0..rows.len() {
+        let row = rows[i]
+        let message = message_of("file$i", (PHOTOS_AT, row.0, 0, row.1, ""), .Read)
+        message.content = row.2.clone()
+        if i == 0 {
+            message.reactions = ["❤️", "👍"]
+            message.our_reaction = "❤️"
+        }
+        if i == 1 {
+            let text = "The harbour last night"
+            let author = SEEDS[PHOTOS_AT].name
+            message.quote = .Some(core.chat.Quote { id: "file0", author, text })
+            message.is_edited = true
+        }
+        out.push((PHOTOS_AT, message))
+    }
+    out
+}
+
+/// Where the file of an invented message is, once somebody asked for it.
+priv fn place_of(id: str) -> str {
+    match id {
+        "file0" => HARBOUR
+        "file3" | "file6" => HILLS
+        "file5" => PEAR
+        _ => "$DRAWN$id"
+    }
+}

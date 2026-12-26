@@ -14,6 +14,7 @@ Package {
             source: .Blood
             caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler]
         }
+        Dep { name: "image", source: .Blood, caps: [] }
         Dep { name: "sql", source: .Blood, caps: [.Clock] }
         Dep { name: "sql.sqlite", source: .Blood, caps: [.Clock, .Fs, .Stdio] }
         Dep { name: "svg", source: .Blood }
@@ -27,4 +28,13 @@ Package {
         Dep { name: "ui.desktop", source: .Blood, allow_ffi: true }
         Dep { name: "ui.tokens", source: .Blood }
     ]
+    // What plays voice messages on a Mac.
+    ffi: Ffi {
+        symbols: [
+            "AVAudioPlayer", "NSString", "NSURL", "alloc", "currentTime", "fileURLWithPath:",
+            "initWithContentsOfURL:error:", "isPlaying", "pause", "play", "release",
+            "stringWithUTF8String:",
+        ]
+        macos: Link { frameworks: ["AVFAudio", "Foundation"] }
+    }
 }

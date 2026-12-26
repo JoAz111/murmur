@@ -11,22 +11,7 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
             return
         }
         .State(own) => desk.tell(own)
-        .Write(stroke) => {
-            let is_marked = !desk.writing.selection.empty()
-            match stroke {
-                .Copy if is_marked => {
-                    desk.errand = .Copy { text: desk.writing.selected(), is_cut: false }
-                }
-                .Cut if is_marked => {
-                    desk.errand = .Copy { text: desk.writing.selected(), is_cut: true }
-                }
-                .Paste => desk.errand = .Paste
-                _ => {}
-            }
-            desk.writing.step(stroke)
-            let text = desk.writing.doc.text().to_owned()
-            core.state.update(mut desk.state, .Draft { text })
-        }
+        .Write(stroke) => desk.write(stroke)
         .Send => desk.send()
         .Phone(text) => desk.phone = text
         .FocusSearch => {
@@ -42,8 +27,30 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
             desk.found = std.num.min(next, rows.len() - 1)
             desk.list.show_row(rows[desk.found])
         }
-        .OpenMenu(menu) => desk.menu = .Some(menu)
+        .OpenMenu(menu) => {
+            desk.deleting = .None
+            desk.menu = .Some(menu)
+        }
         .CloseMenu => desk.menu = .None
+        .ShowMessage { id } => desk.show_message(id)
+        .OpenFile { id } => desk.open_file(id)
+        .CloseFile => {
+            desk.viewed = .None
+            desk.focus = .Some(field_id())
+        }
+        .Reveal { path } => {
+            desk.menu = .None
+            desk.errand = .Reveal { path }
+        }
+        .Attach => {
+            desk.errand = .Attach
+            desk.focus = .Some(field_id())
+        }
+        .Detach { index } => {
+            if index < desk.tray.len() { let _ = desk.tray.try_remove(index) }
+            desk.focus = .Some(field_id())
+        }
+        .AskDelete { id } => desk.deleting = .Some(id)
         .Copy { text } => {
             desk.menu = .None
             desk.errand = .Copy { text, is_cut: false }
@@ -61,6 +68,23 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
     desk.refresh()
 }
 
+priv fn Desk.write(mut desk: Desk, move stroke: Stroke) {
+    let is_marked = !desk.writing.selection.empty()
+    match stroke {
+        .Copy if is_marked => {
+            desk.errand = .Copy { text: desk.writing.selected(), is_cut: false }
+        }
+        .Cut if is_marked => {
+            desk.errand = .Copy { text: desk.writing.selected(), is_cut: true }
+        }
+        .Paste => desk.errand = .Paste
+        _ => {}
+    }
+    desk.writing.step(stroke)
+    let text = desk.writing.doc.text().to_owned()
+    core.state.update(mut desk.state, .Draft { text })
+}
+
 /// Passes on what the state decides, and does what the window has to do beside it.
 priv fn Desk.tell(mut desk: Desk, move msg: core.state.Msg) {
     desk.menu = .None
@@ -69,6 +93,9 @@ priv fn Desk.tell(mut desk: Desk, move msg: core.state.Msg) {
         .Search { query } => {
             desk.found = 0
             if query.is_empty() { desk.focus = .Some(field_id()) }
+        }
+        .Reply { .. } | .Edit { .. } | .React { .. } | .Delete { .. } => {
+            desk.focus = .Some(field_id())
         }
         .StopLinking => desk.focus = .Some(phone_id())
         .Toggle { chat, switch: .Archive } => {
@@ -99,18 +126,84 @@ priv fn Desk.roll(mut desk: Desk, pane: Pane, distance: f32) {
 priv const ID_START: str = "3EB0"
 priv const ID_BYTES: u64 = 9
 
-priv fn Desk.send(mut desk: Desk) needs { std.sys.Random } {
-    if desk.writing.doc.text().trim().is_empty() { return }
-    let bytes = std.sys.Random.bytes(ID_BYTES) catch {
-        std.os.Errno { .. } => {
-            desk.writing.notice = "The system gave no randomness for this message. Send it again."
-            return
-        }
-    }
+/// Nothing if the system has no randomness.
+priv fn new_id() -> Option<str> needs { std.sys.Random } {
+    let bytes = std.sys.Random.bytes(ID_BYTES) catch { std.os.Errno { .. } => return .None }
     let id = std.bytes.of_str(ID_START)
     for b in bytes { id.push_hex(b.to_u64(), 2, .Upper) }
-    core.state.update(mut desk.state, .Send { id: std.text.from_utf8_lossy(id) })
+    .Some(std.text.from_utf8_lossy(id))
+}
+
+/// The files go first. The text goes along with the first of them that can have one.
+priv fn Desk.send(mut desk: Desk) needs { std.sys.Random } {
+    // It would leave without the files that are still being made ready.
+    if desk.packing_count > 0 { return }
+    let files = std.mem.take(mut desk.tray)
+    for file in move files {
+        let .Some(id) = new_id() else {
+            desk.tray.push(file)
+            desk.writing.notice = NO_RANDOMNESS
+            continue
+        }
+        core.state.update(mut desk.state, .SendFile { id, file })
+    }
     desk.talk.show_end()
+    let .Some(c) = desk.state.open else { return }
+    let .Some(at) = desk.state.find(c.chat) else { return }
+    if desk.state.chats[at].draft.trim().is_empty() { return }
+    let .Some(id) = new_id() else {
+        desk.writing.notice = NO_RANDOMNESS
+        return
+    }
+    core.state.update(mut desk.state, .Send { id })
+}
+
+priv const NO_RANDOMNESS: str = "The system gave no randomness for this message. Send it again."
+
+pub fn Desk.has_tray(desk: Desk) -> bool { !desk.tray.is_empty() || desk.packing_count > 0 }
+
+/// Whether a file was made ready for the chat that is still open.
+pub fn Desk.takes(mut desk: Desk, visit: u64) -> bool {
+    if desk.visit != visit || desk.packing_count == 0 { return false }
+    desk.packing_count -= 1
+    true
+}
+
+/// The file of a message in the open chat.
+pub fn Desk.file_of(desk: Desk, id: str) -> Option<core.chat.File> {
+    let .Some(c) = desk.state.open else { return .None }
+    let at = c.messages.find_index({ m => m.id == id })?
+    if c.messages[at].content is .File { file } { .Some(file.clone()) } else { .None }
+}
+
+pub fn Desk.voice_of(desk: Desk, id: str) -> Option<Voice> {
+    if desk.voice is .Some(voice) && voice.id == id { desk.voice.clone() } else { .None }
+}
+
+priv fn Desk.show_message(mut desk: Desk, id: str) {
+    let .Some(c) = desk.state.open else { return }
+    if c.messages.any({ m => m.id == id }) { return desk.talk.want("message $id") }
+    let chat = c.chat.clone()
+    core.state.update(mut desk.state, .OpenAt { chat, message: id.clone() })
+}
+
+priv fn Desk.open_file(mut desk: Desk, id: str) {
+    let .Some(file) = desk.file_of(id) else { return }
+    let .Here { path } = file.state else {
+        return core.state.update(mut desk.state, .Fetch { id: id.clone() })
+    }
+    match file.kind {
+        .Photo => desk.viewed = .Some(id.clone())
+        .Sticker | .History | .Settings => {}
+        .Video | .Gif => desk.errand = .Watch { path: path.clone() }
+        .Document => desk.errand = .Reveal { path: path.clone() }
+        .Voice | .Audio => {
+            let voice = desk.voice_of(id) ?? Voice { id: id.clone(), is_playing: false }
+            voice.is_playing = !voice.is_playing
+            desk.errand = if voice.is_playing { .Play { path: path.clone() } } else { .Pause }
+            desk.voice = .Some(voice)
+        }
+    }
 }
 
 priv const SCALES_MILLI: [u64; 5] = [900, 1_000, 1_150, 1_300, 1_500]

@@ -1,0 +1,107 @@
+/// What the window asks of the desktop around it: choosing files, showing them,
+/// notifications, and the Dock.
+namespace app.system
+
+/// As many files go with one message.
+priv const TRAY_COUNT_MAX: u64 = 30
+
+priv fn pack(mut desk: app.view.Desk, move source: app.Source) needs { app.Outside } {
+    let .Some(c) = desk.state.open else { return }
+    if desk.tray.len() + desk.packing_count >= TRAY_COUNT_MAX {
+        desk.writing.notice = "Only $TRAY_COUNT_MAX files go with one message."
+        return
+    }
+    desk.packing_count += 1
+    app.Outside.give(.Pack { visit: c.visit, source })
+}
+
+/// Lets the person choose files for the next message.
+pub fn choose_files(mut desk: app.view.Desk) needs { app.Outside, ui.desktop.Host } {
+    if desk.state.open.is_none() { return }
+    let chosen: Option<Option<Vec<str>>> = try {
+        ui.desktop.open_files(ui.desktop.OpenFileOptions {
+            prompt: .Some("Attach"), allows_multiple: true,
+        })?
+    }
+    let .Some(answer) = chosen else {
+        desk.writing.notice = "The system did not let you choose a file."
+        return
+    }
+    for path in answer ?? [] { pack(mut desk, .File { path: path.clone() }) }
+}
+
+/// Takes files or a picture that were copied elsewhere.
+pub fn paste_files(mut desk: app.view.Desk) needs { app.Outside, ui.desktop.Host } {
+    let paths: Option<Vec<str>> = try { ui.desktop.clipboard_read_files()? }
+    for path in paths ?? [] { pack(mut desk, .File { path: path.clone() }) }
+    if paths is .Some(some) && !some.is_empty() { return }
+    let picture: Option<Option<Vec<u8>>> = try { ui.desktop.clipboard_read_png()? }
+    if picture is .Some(.Some(bytes)) { pack(mut desk, .Bytes { bytes: bytes.clone() }) }
+}
+
+/// Shows a file in its folder. Returns whether it is still there.
+pub fn reveal(path: str) -> bool needs { ui.desktop.Host } {
+    let shown: Option<()> = try { ui.desktop.reveal_file(path)? }
+    shown.is_some()
+}
+
+/// As much of a message as fits in a notification.
+priv const NOTE_BYTES_MAX: u64 = 300
+
+/// Tells of a new message that nobody can see, since the window is behind another one. A chat has
+/// one notification at most, so many messages at once are no flood.
+pub fn announce(mut desk: app.view.Desk, news: core.state.News) needs { ui.desktop.Host } {
+    let .Arrived { chat, message, is_new: true, .. } = news else { return }
+    let .Other { name, .. } = message.author else { return }
+    let .Some(at) = desk.state.find(chat) else { return }
+    let row = desk.state.chats[at]
+    if desk.state.is_focused || row.is_muted || row.is_archived { return }
+    let whole = message.summary()
+    let text = whole[0..whole.floor_char_boundary(std.num.min(whole.len(), NOTE_BYTES_MAX))]
+    let is_shown: Option<()> = try {
+        ui.desktop.notify(ui.desktop.Notification {
+            title: row.name.clone(),
+            body: if row.is_group() { "$name: $text" } else { text.clone() },
+            identifier: .Some(chat.text()),
+        })?
+    }
+    if is_shown.is_some() && !desk.announced.contains(chat) { desk.announced.push(chat.clone()) }
+}
+
+/// Opens the chat whose notification was clicked, and takes back those that were read meanwhile.
+/// Returns whether a chat was opened.
+pub fn follow_notes(mut desk: app.view.Desk) -> bool needs { ui.desktop.Host } {
+    if desk.announced.is_empty() { return false }
+    let clicked: Option<Option<str>> = try { ui.desktop.poll_notification_click()? }
+    let has_opened = false
+    if clicked is .Some(.Some(name)) {
+        if desk.announced.find({ chat => chat.text() == name }) is .Some(chat) {
+            core.state.update(mut desk.state, .Open { chat })
+            has_opened = true
+        }
+    }
+    let left: Vec<wire.Address> = []
+    for chat in desk.announced {
+        let is_unread = desk.state.find(chat) is .Some(at) && desk.state.chats[at].is_unread()
+        if is_unread { left.push(chat.clone()) } else {
+            // One that is gone already is no loss.
+            let _gone: Option<()> = try { ui.desktop.dismiss_notification(chat.text())? }
+        }
+    }
+    desk.announced = left
+    has_opened
+}
+
+/// How many chats have something new, on the icon in the Dock.
+pub fn badge(count: u64) needs { ui.desktop.Host } {
+    let label: Option<str> = if count == 0 { .None } else { .Some("$count") }
+    // The list shows the same, so nothing is lost where there is no Dock.
+    let is_fine = try {
+        ui.desktop.set_dock_badge(label)?
+        true
+    } catch {
+        ui.desktop.Error.Unsupported | ui.desktop.Error.Failed { .. } => true
+        ui.desktop.Error.InvalidInput { .. } | ui.desktop.Error.InvalidUrl { .. } => false
+    }
+    assert is_fine
+}

@@ -1,0 +1,98 @@
+/// Gets the pixels of a picture, upright and no larger than needed.
+namespace app.studio
+
+/// Phones take photos of 48 million pixels.
+priv const CAPS: image.Caps = image.Caps { max_pixels: 64_000_000 }
+
+/// The picture in `bytes`, at most `side` pixels wide and high.
+pub fn paint(bytes: [u8], side: u32) -> image.Image fails { image.Error } {
+    let header = image.inspect(bytes, CAPS)?
+    let longest = std.num.max(header.w, header.h)
+    // A JPEG can be read at an eighth, a quarter or half of its size, which is much faster.
+    let scale: u32 = 8
+    if header.format is .Jpeg {
+        for eighths in [4u32, 2, 1] { if longest * eighths / 8 >= side { scale = eighths } }
+    }
+    let whole = if scale == 8 { image.decode(bytes, CAPS)? } else {
+        image.jpeg_decode_with(bytes, CAPS, image.JpegOptions { scale })?
+    }
+    turn(shrink(whole, side)?, orientation(bytes))
+}
+
+pub fn shrink(move whole: image.Image, side: u32) -> image.Image fails { image.Error } {
+    let longest = std.num.max(whole.w, whole.h)
+    if longest <= side { return whole }
+    let width = std.num.max(whole.w * side / longest, 1)
+    let height = std.num.max(whole.h * side / longest, 1)
+    image.resample(whole, width, height, .Lanczos)?
+}
+
+/// Turns and mirrors a picture the way its camera asks for.
+priv fn turn(move from: image.Image, orientation: u64) -> image.Image {
+    if orientation < 2 || orientation > 8 { return from }
+    let (w, h) = (from.w.to_u64(), from.h.to_u64())
+    let (wide, high) = if orientation >= 5 { (h, w) } else { (w, h) }
+    let pixels: Vec<u8> = Vec.with_capacity(from.pixels.len())
+    for y in 0..high {
+        for x in 0..wide {
+            let (left, top) = match orientation {
+                2 => (w - 1 - x, y)
+                3 => (w - 1 - x, h - 1 - y)
+                4 => (x, h - 1 - y)
+                5 => (y, x)
+                6 => (y, h - 1 - x)
+                7 => (w - 1 - y, h - 1 - x)
+                _ => (w - 1 - y, x)
+            }
+            let at = (top * w + left) * 4
+            for i in at..at + 4 { pixels.push(from.pixels[i]) }
+        }
+    }
+    image.Image { w: wide.to_u32(), h: high.to_u32(), pixels }
+}
+
+/// How the camera was held, from 1 to 8, as a JPEG says in its first parts. 1 is upright.
+priv fn orientation(bytes: [u8]) -> u64 {
+    let at: u64 = 2
+    // Ends: every part of the file is at least two bytes long, and `at` moves past it.
+    while number(bytes, at, 1, false) is .Some(0xff) {
+        let size = number(bytes, at + 2, 2, false) ?? return 1
+        let kind = bytes[at + 1]
+        // After this come the pixels.
+        if size < 2 || kind == 0xda || at + 2 + size > bytes.len { return 1 }
+        if kind == 0xe1 && size > 8 {
+            if camera_orientation(bytes[at + 4..at + 2 + size]) is .Some(found) { return found }
+        }
+        at += 2 + size
+    }
+    1
+}
+
+priv const EXIF_START: str = "Exif"
+priv const ORIENTATION_TAG: u64 = 0x0112
+
+/// The same, from what the camera wrote down. That is a TIFF without a picture.
+priv fn camera_orientation(part: [u8]) -> Option<u64> {
+    if part.len < 14 || part[0..4] != std.bytes.of_str(EXIF_START).view_of() { return .None }
+    let tiff = part[6..part.len]
+    let is_little = tiff[0] == 'I'
+    let table = number(tiff, 4, 4, is_little)?
+    let count = number(tiff, table, 2, is_little)?
+    for i in 0..count {
+        let row = table + 2 + 12 * i
+        if number(tiff, row, 2, is_little)? != ORIENTATION_TAG { continue }
+        return number(tiff, row + 8, 2, is_little)
+    }
+    .None
+}
+
+/// A number of `size` bytes, or nothing if they are not all there.
+priv fn number(bytes: [u8], at: u64, size: u64, is_little: bool) -> Option<u64> {
+    if at + size > bytes.len { return .None }
+    let sum: u64 = 0
+    for i in 0..size {
+        let place = if is_little { size - 1 - i } else { i }
+        sum = sum << 8 | bytes[at + place].to_u64()
+    }
+    .Some(sum)
+}

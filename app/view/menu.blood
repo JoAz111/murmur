@@ -30,24 +30,94 @@ priv fn offers(desk: Desk, subject: Subject) -> Vec<Offer> {
         .Message { id } => {
             let .Some(c) = desk.state.open else { return [] }
             let .Some(message) = c.messages.find({ m => m.id == id }) else { return [] }
-            let out: Vec<Offer> = []
-            if message.content is .Text { text } {
-                out.push(Offer { label: "Copy", msg: .Copy { text: text.clone() } })
-            }
-            if message.author is .Me { delivery: .Failed } {
-                out.push(Offer { label: "Try again", msg: .State(.Retry { id: id.clone() }) })
-            }
-            out
+            message_offers(desk, message)
         }
     }
 }
+
+/// So long after it was sent, WhatsApp takes a change, and so long it deletes for everybody.
+priv const EDIT_SECONDS_MAX: u64 = 900
+priv const DELETE_SECONDS_MAX: u64 = 216_000
+
+/// The emojis that WhatsApp offers first.
+priv const REACTIONS: [str; 6] = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
+
+/// Whether others have the message, so that they can see an answer to it.
+priv fn is_out(message: core.chat.Message) -> bool {
+    if message.content is .Deleted { return false }
+    !(message.author is .Me { delivery: .Failed | .Waiting })
+}
+
+priv fn message_offers(desk: Desk, message: core.chat.Message) -> Vec<Offer> {
+    let id = message.id
+    if desk.deleting is .Some(which) && which == id {
+        return [
+            Offer { label: "Delete for everyone", msg: .State(.Delete { id: id.clone() }) },
+            Offer { label: "Keep", msg: .CloseMenu },
+        ]
+    }
+    let out: Vec<Offer> = []
+    if is_out(message) {
+        out.push(Offer { label: "Reply", msg: .State(.Reply { id: .Some(id.clone()) }) })
+    }
+    let now: u64 = desk.state.now
+    let age = now.saturating_sub(message.sent_at)
+    if message.content is .Text { text } {
+        out.push(Offer { label: "Copy", msg: .Copy { text: text.clone() } })
+        if message.author is .Me { .. } && is_out(message) && age < EDIT_SECONDS_MAX {
+            out.push(Offer { label: "Edit", msg: .State(.Edit { id: id.clone() }) })
+        }
+    }
+    if message.content is .File { file } && file.state is .Here { path } {
+        out.push(Offer { label: "Show in Finder", msg: .Reveal { path: path.clone() } })
+    }
+    if message.author is .Me { delivery: .Failed } {
+        out.push(Offer { label: "Try again", msg: .State(.Retry { id: id.clone() }) })
+    }
+    if message.author is .Me { .. } && is_out(message) && age < DELETE_SECONDS_MAX {
+        out.push(Offer { label: "Delete…", msg: .AskDelete { id: id.clone() } })
+    }
+    out
+}
+
+/// The message that an open menu can react to.
+priv fn reactable(desk: Desk, subject: Subject) -> Option<core.chat.Message> {
+    let .Message { id } = subject else { return .None }
+    let .Some(c) = desk.state.open else { return .None }
+    let message = c.messages.find({ m => m.id == id })?
+    if is_out(message) && desk.deleting.is_none() { .Some(message) } else { .None }
+}
+
+priv fn reaction_row(mut v: ui.View<Msg>, look: app.look.Palette, message: core.chat.Message) {
+    v.row("reactions", ui.Box { h: .Fixed(REACTIONS_HEIGHT), align: .Center }) { mut v =>
+        for i in 0..REACTIONS.len() {
+            let is_ours = message.our_reaction == REACTIONS[i]
+            let rest = if is_ours { look.selected.color() } else { ui.Color.clear() }
+            let hit = v.style(ui.Style {
+                font: ui.Font { align: .Center, ..app.look.REACTION },
+                pad: ui.Insets.all(0.0),
+                radius: app.look.MENU_ROW_RADIUS,
+                bg: .Some(rest),
+                hover_bg: .Some(look.hover.color()),
+                pressed_bg: .Some(look.selected.color()),
+            })
+            let emoji = if is_ours { "" } else { REACTIONS[i].clone() }
+            let msg: Msg = .State(.React { id: message.id.clone(), emoji })
+            v.button_box("react$i", REACTIONS[i], .Fill, .Fixed(30.0), hit, msg)
+        }
+    }
+}
+
+priv const REACTIONS_HEIGHT: f32 = 36.0
 
 priv fn menu_part(mut v: ui.View<Msg>, desk: Desk) {
     let .Some(menu) = desk.menu else { return }
     let .Some(button) = menu.place else { return }
     let look = desk.look
     let rows = offers(desk, menu.subject)
-    let height = rows.len().to_f32() * app.look.MENU_ROW_HEIGHT + 2.0 * app.look.MENU_PAD
+    let message = reactable(desk, menu.subject)
+    let above = if message.is_some() { REACTIONS_HEIGHT } else { 0.0 }
+    let height = rows.len().to_f32() * app.look.MENU_ROW_HEIGHT + 2.0 * app.look.MENU_PAD + above
     let below = button.y + button.h + app.look.MENU_GAP
     // It goes above the button when there is no room below.
     let y = if below + height <= v.height() { below } else { button.y - app.look.MENU_GAP - height }
@@ -63,6 +133,7 @@ priv fn menu_part(mut v: ui.View<Msg>, desk: Desk) {
             v.col("panel", ui.Box {
                 w: .Fixed(app.look.MENU_WIDTH), pad: ui.Insets.all(app.look.MENU_PAD), style: panel,
             }) { mut v =>
+                if message is .Some(m) { reaction_row(mut v, look, m) }
                 for i in 0..rows.len() { offer_row(mut v, look, "offer$i", rows[i]) }
             }
         }

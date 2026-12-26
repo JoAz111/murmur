@@ -24,7 +24,7 @@ pub fn turn(
     mut desk: app.view.Desk,
     mut r: ui.app.Runner<ui.app.Main, app.view.Msg>,
 ) -> bool needs {
-    app.Outside, std.sys.Clock, std.sys.Random, ui.WindowHost, ui.desktop.Host
+    app.Outside, app.Sound, std.sys.Clock, std.sys.Random, ui.WindowHost, ui.desktop.Host
 } {
     let unread_count = desk.state.unread_count()
     let has_news = false
@@ -32,16 +32,22 @@ pub fn turn(
         if exchange(mut desk) { has_news = true }
         if desk.state.outbox.is_empty() { break }
     }
+    if app.system.follow_notes(mut desk) { has_news = true }
     if look_at(mut desk, r) { has_news = true }
     if desk.waits.tick(std.sys.Clock.now()) { has_news = true }
     if !desk.is_pattern_tried { hang_pattern(mut desk, mut r) }
+    // First, or a voice message that was just started would count as over.
+    run_errand(mut desk, mut r)
+    if hear(mut desk) { has_news = true }
+    if hang_pictures(mut desk, mut r) { has_news = true }
     if has_news {
         desk.refresh()
         r.invalidate(ui.app.MAIN)
     }
     let width = app.view.writing_width(desk.width)
-    let _ = r.with_window(ui.app.MAIN) { mut w => desk.writing.lay_out(w, width) }
-    run_errand(mut desk, mut r)
+    let is_laid = false
+    let _ = r.with_window(ui.app.MAIN) { mut w => is_laid = desk.writing.lay_out(w, width) }
+    if is_laid { r.invalidate(ui.app.MAIN) }
     let is_there = r.next(
         mut desk,
         { desk, mut sh => shell(desk, mut sh) },
@@ -50,12 +56,14 @@ pub fn turn(
     )
     if settle(mut desk, mut r) { r.invalidate(ui.app.MAIN) }
     tell_end(mut desk)
-    if desk.state.unread_count() != unread_count { badge(desk.state.unread_count()) }
+    if desk.state.unread_count() != unread_count { app.system.badge(desk.state.unread_count()) }
     is_there
 }
 
 /// Hands over what the state asked for, and takes in what came back. Returns whether anything did.
-priv fn exchange(mut desk: app.view.Desk) -> bool needs { app.Outside, std.sys.Clock } {
+priv fn exchange(mut desk: app.view.Desk) -> bool needs {
+    app.Outside, std.sys.Clock, ui.desktop.Host
+} {
     let now_ns = std.sys.Clock.now()
     for effect in move std.mem.take(mut desk.state.outbox) {
         app.Outside.ask(effect, now_ns)
@@ -63,7 +71,8 @@ priv fn exchange(mut desk: app.view.Desk) -> bool needs { app.Outside, std.sys.C
     let has_news = false
     for news in move app.Outside.collect(now_ns) {
         has_news = true
-        core.state.receive(mut desk.state, news)
+        core.state.receive(mut desk.state, news.clone())
+        app.system.announce(mut desk, news)
     }
     has_news
 }
@@ -99,6 +108,50 @@ priv fn hang_pattern(
     if !id.is_none() { desk.pattern = .Some(id) }
 }
 
+/// Takes in what the other thread has finished, and gives it what is needed next. Returns whether
+/// there is something new to see.
+priv fn hang_pictures(
+    mut desk: app.view.Desk,
+    mut r: ui.app.Runner<ui.app.Main, app.view.Msg>,
+) -> bool needs { app.Outside, ui.WindowHost } {
+    if r.window(ui.app.MAIN).is_none() { return false }
+    let has_news = false
+    for done in move app.Outside.finished() {
+        has_news = true
+        match done {
+            .Painted { key, picture } => {
+                let id = ui.ImageId.none()
+                if picture is .Some(p) {
+                    let _ = r.with_window(ui.app.MAIN) { mut w =>
+                        id = w.upload_image(p.pixels, p.w.to_u64(), p.h.to_u64())
+                    }
+                }
+                desk.pictures.keep(key, if id.is_none() { .None } else { .Some(id) })
+            }
+            .Packed { visit, file } => if desk.takes(visit) { desk.tray.push(file.clone()) }
+            .Watched => {}
+            .Refused { visit, why } => if desk.takes(visit) { desk.writing.notice = why.clone() }
+        }
+    }
+    for job in move desk.jobs() { app.Outside.give(job) }
+    for id in desk.pictures.spare() {
+        let _ = r.with_window(ui.app.MAIN) { mut w => w.release_image(id) }
+    }
+    for id in move desk.missing() { core.state.update(mut desk.state, .Fetch { id }) }
+    has_news
+}
+
+/// Follows the voice message that is played. Returns whether it got further.
+priv fn hear(mut desk: app.view.Desk) -> bool needs { app.Sound, std.sys.Clock } {
+    let .Some(voice) = desk.voice else { return false }
+    if !voice.is_playing { return false }
+    let at_ms = app.Sound.place_ms(std.sys.Clock.now())
+    desk.voice = if at_ms is .Some(ms) {
+        .Some(app.view.Voice { id: voice.id.clone(), at_ms: ms })
+    } else { .None }
+    true
+}
+
 /// Tells the state when the newest message comes into sight or leaves it.
 priv fn tell_end(mut desk: app.view.Desk) {
     let .Some(c) = desk.state.open else { return }
@@ -107,11 +160,13 @@ priv fn tell_end(mut desk: app.view.Desk) {
     core.state.update(mut desk.state, .SeeEnd { is_seen })
 }
 
-/// Copies and pastes for the field. Text is only cut when the system has it.
+/// Does what only the window can. Text is only cut when the system has it.
 priv fn run_errand(
     mut desk: app.view.Desk,
     mut r: ui.app.Runner<ui.app.Main, app.view.Msg>,
-) needs { std.sys.Clock, std.sys.Random, ui.WindowHost } {
+) needs {
+    app.Outside, app.Sound, std.sys.Clock, std.sys.Random, ui.WindowHost, ui.desktop.Host
+} {
     let next: Option<str> = .None
     match move std.mem.replace(mut desk.errand, .None) {
         .None => return
@@ -123,7 +178,18 @@ priv fn run_errand(
         }
         .Paste => {
             let _ = r.with_window(ui.app.MAIN) { mut w => next = w.clipboard_read() }
+            if next.is_none() || next is .Some("") { app.system.paste_files(mut desk) }
         }
+        .Attach => app.system.choose_files(mut desk)
+        .Reveal { path } => {
+            if !app.system.reveal(path) { desk.writing.notice = "The file is not there any more." }
+        }
+        .Watch { path } => app.Outside.give(.Watch { path })
+        .Play { path } => if !app.Sound.play(path, std.sys.Clock.now()) {
+            desk.voice = .None
+            desk.writing.notice = "This Mac can’t play that. It takes macOS 15.4 or newer."
+        }
+        .Pause => app.Sound.pause()
     }
     let .Some(text) = next else { return }
     let selection = desk.writing.selection
@@ -183,18 +249,4 @@ priv fn show_caret(
     let now = scene.now_ns
     let _ = scene.eph.scroll_by(id, distance, most, now)
     true
-}
-
-/// How many chats have something new, on the icon in the Dock.
-priv fn badge(count: u64) needs { ui.desktop.Host } {
-    let label: Option<str> = if count == 0 { .None } else { .Some("$count") }
-    // The list shows the same, so nothing is lost where there is no Dock.
-    let is_fine = try {
-        ui.desktop.set_dock_badge(label)?
-        true
-    } catch {
-        ui.desktop.Error.Unsupported | ui.desktop.Error.Failed { .. } => true
-        ui.desktop.Error.InvalidInput { .. } | ui.desktop.Error.InvalidUrl { .. } => false
-    }
-    assert is_fine
 }

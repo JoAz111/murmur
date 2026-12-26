@@ -1,0 +1,195 @@
+/// What belongs to another message: quotes and reactions. And what waits above the field to go with
+/// the next one.
+namespace app.view
+
+priv fn quote_name(quote: core.chat.Quote) -> str {
+    if quote.author.is_empty() { "You" } else { quote.author.clone() }
+}
+
+/// How wide a quote would like to be.
+priv fn quote_width(mut v: ui.View<Msg>, quote: core.chat.Quote) -> f32 {
+    let end = quote.text.floor_char_boundary(std.num.min(quote.text.len(), LINE_BYTES_MAX))
+    let text = v.measure_text(quote.text[0..end], app.look.SMALL)
+    std.num.max(v.measure_text(quote_name(quote), app.look.SMALL_STRONG), text) + 14.0
+}
+
+/// The message that another one answers. A click leads there.
+priv fn quote_part(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    quote: core.chat.Quote,
+    width: f32,
+    show: Option<Msg>,
+) {
+    let shape = v.style(ui.Style {
+        bg: .Some(look.veil.color()), radius: app.look.BUTTON_RADIUS, clip_children: true,
+    })
+    let size = (ui.Sizing.Fixed(width), ui.Sizing.Fixed(app.look.QUOTE_HEIGHT))
+    v.stack("quote", ui.Box { w: size.0, h: size.1, style: shape }) { mut v =>
+        if show is .Some(msg) {
+            let clear = ui.Color.clear()
+            let hit = v.style(ui.Style {
+                font: ui.Font.sized(0.0, 0), bg: .Some(clear), hover_bg: .Some(clear),
+                pressed_bg: .Some(look.veil.color()),
+            })
+            v.button_box("show", "Show the message", .Fill, .Fill, hit, msg.clone())
+        }
+        v.row("parts", ui.Box { h: .Fill, gap: 8.0 }) { mut v =>
+            v.decorative()
+            let bar = fill(mut v, look.accent)
+            v.rect("bar", ui.Box { w: .Fixed(3.0), h: .Fill, style: bar })
+            v.col("words", ui.Box { h: .Fill, justify: .Center }) { mut v =>
+                let (room, strong) = (width - 19.0, app.look.SMALL_STRONG)
+                line(mut v, "who", quote_name(quote), room, strong, look.accent)
+                line(mut v, "said", quote.text, room, app.look.SMALL, look.text_muted)
+            }
+        }
+    }
+}
+
+/// The reactions, over the lower edge of a bubble.
+priv fn reactions_part(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    message: core.chat.Message,
+    is_mine: bool,
+) {
+    let side = app.look.TAIL + 8.0
+    v.col("reactions", ui.Box {
+        h: .Fill, justify: .End, align: if is_mine { .End } else { .Start },
+        pad: ui.Insets.xy(side, 0.0),
+    }) { mut v => reaction_capsule(mut v, look, message) }
+}
+
+priv const EMOJIS_COUNT_MAX: u64 = 4
+
+/// Each emoji once, and how many people reacted. A click takes ours back, or joins
+/// the first one.
+priv fn reaction_capsule(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    message: core.chat.Message,
+) {
+    let kinds: Vec<str> = []
+    for emoji in message.reactions {
+        if !kinds.contains(emoji) && kinds.len() < EMOJIS_COUNT_MAX { kinds.push(emoji.clone()) }
+    }
+    let count = message.reactions.len()
+    let label = std.text.join(kinds, " ")
+    if count > 1 { label.push(" $count") }
+    let is_ours = !message.our_reaction.is_empty()
+    let edge = if is_ours { look.accent } else { look.line }
+    let style = v.style(ui.Style {
+        font: ui.Font { align: .Center, ..app.look.SMALL },
+        color: .Some(look.text_second.color()),
+        corners: .Capsule,
+        bg: .Some(look.raised.color()),
+        hover_bg: .Some(look.raised.color()),
+        pressed_bg: .Some(look.field.color()),
+        border_w: 1.0,
+        border: .Some(edge.color()),
+    })
+    let width = v.measure_text(label, app.look.SMALL) + 16.0
+    let (w, h) = (ui.Sizing.Fixed(width), ui.Sizing.Fixed(app.look.REACTION_HEIGHT))
+    let emoji = if is_ours { "" } else { kinds[0].clone() }
+    let msg: Msg = .State(.React { id: message.id.clone(), emoji })
+    v.button_box("emojis", label, w, h, style, msg)
+}
+
+/// How much room the things above the field take.
+priv fn tray_height(desk: Desk) -> f32 {
+    let height: f32 = 0.0
+    if desk.state.open is .Some(c) && (c.reply.is_some() || c.editing.is_some()) {
+        height += app.look.QUOTE_HEIGHT + 2.0 * app.look.QUOTE_PAD + app.look.GAP
+    }
+    if desk.has_tray() { height += app.look.TRAY_SIDE + 2.0 * app.look.QUOTE_PAD + app.look.GAP }
+    height
+}
+
+/// What the next message answers or changes, and the files that go with it.
+priv fn tray_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
+    let look = desk.look
+    let .Some(c) = desk.state.open else { return }
+    let shown: Option<core.chat.Quote> = if c.editing is .Some(id) {
+        let old = c.messages.find({ m => m.id == id })
+        let text = if old is .Some(m) { m.summary() } else { "" }
+        .Some(core.chat.Quote { id: id.clone(), author: "Change your message", text })
+    } else { c.reply.clone() }
+    if shown is .Some(quote) {
+        tray_box(mut v, look, "answering", width) { mut v =>
+            let room = width - 2.0 * app.look.QUOTE_PAD - app.look.BUTTON_SIDE - app.look.GAP
+            quote_part(mut v, look, quote, room, .None)
+            let stop = Face { symbol: "xmark", label: "Stop answering", color: look.text_second }
+            icon_button(mut v, look, "stop", stop, .State(.Reply { id: .None }))
+        }
+    }
+    if !desk.has_tray() { return }
+    tray_box(mut v, look, "tray", width) { mut v =>
+        let each = app.look.TRAY_SIDE + app.look.GAP
+        let room = std.num.max(((width - 60.0) / each).to_u64(), 1)
+        for i in 0..std.num.min(desk.tray.len(), room) { tray_file(mut v, desk, i) }
+        let hidden_count = desk.tray.len().saturating_sub(room)
+        if hidden_count > 0 {
+            let style = ink(mut v, app.look.SMALL_MEDIUM, look.text_second)
+            v.text("more", "+$hidden_count", style)
+        }
+        if desk.packing_count > 0 {
+            ui.kit.spinner(mut v, "packing", 18.0, look.text_second.color())
+        }
+    }
+}
+
+priv fn tray_box(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    key: str,
+    width: f32,
+    what: |mut ui.View<Msg>| -> (),
+) {
+    let shape = v.style(ui.Style {
+        bg: .Some(look.glass.color()),
+        radius: app.look.PHOTO_RADIUS,
+        overlay: true,
+        frost: 1.0,
+        border_w: 1.0,
+        border: .Some(look.line.color()),
+    })
+    v.row(key, ui.Box {
+        w: .Fixed(width), align: .Center, gap: app.look.GAP, style: shape,
+        pad: ui.Insets.all(app.look.QUOTE_PAD),
+    }) { mut v => what(mut v) }
+    v.spacer("$key below", .Fill, .Fixed(app.look.GAP))
+}
+
+/// A file that waits to be sent. A click takes it out again.
+priv fn tray_file(mut v: ui.View<Msg>, desk: Desk, index: u64) {
+    let look = desk.look
+    let (file, side) = (desk.tray[index].clone(), app.look.TRAY_SIDE)
+    let shape = v.style(ui.Style {
+        bg: .Some(look.veil.color()), radius: app.look.BUTTON_RADIUS, clip_children: true,
+    })
+    v.stack("file$index", ui.Box { w: .Fixed(side), h: .Fixed(side), style: shape }) { mut v =>
+        if desk.picture_of(tray_id(file), file) is .Some(image) {
+            // As large as it takes to fill the square. What stands over is cut off.
+            let (w, h) = (file.width.to_f32(), file.height.to_f32())
+            let scale = side / std.num.max(std.num.min(w, h), 1.0)
+            v.image("image", ui.Size { w: w * scale, h: h * scale }, image)
+        } else {
+            v.col("about", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                symbol(mut v, "symbol", "doc.fill", 22.0, 18.0, look.text_second)
+                line(mut v, "name", file.label(), side - 8.0, app.look.META, look.text_second)
+            }
+        }
+        let clear = ui.Color.clear()
+        let hit = v.style(ui.Style {
+            font: ui.Font.sized(0.0, 0), bg: .Some(clear), hover_bg: .Some(look.veil.color()),
+            pressed_bg: .Some(look.veil.color()),
+        })
+        let label = "Remove ${file.label()}"
+        v.button_box("remove", label, .Fill, .Fill, hit, .Detach { index })
+        v.row("cross", ui.Box { justify: .End, pad: ui.Insets.all(2.0) }) { mut v =>
+            v.decorative()
+            symbol(mut v, "symbol", "xmark.circle.fill", 16.0, 14.0, look.text_second)
+        }
+    }
+}

@@ -1,0 +1,65 @@
+/// Plays voice messages through the system, which knows WhatsApp's format since macOS 15.4.
+namespace app.platform
+
+/// An object or a class of the system. Whoever makes a player has to let go of it.
+@derive(Copy)
+pub enum Thing { priv At { address: u64 } }
+
+pub extern service Audio {
+    @objc_class("AVAudioPlayer") fn players() -> Thing
+    @objc_class("NSString") fn strings() -> Thing
+    @objc_class("NSURL") fn addresses() -> Thing
+    @objc("stringWithUTF8String:") fn string(of: Thing, text: std.ffi.CStr) -> Option<Thing>
+    @objc("fileURLWithPath:") fn address(of: Thing, path: Thing) -> Thing
+    @objc("alloc") fn alloc(of: Thing) -> Thing
+    @objc("initWithContentsOfURL:error:")
+    fn open(player: Thing, address: Thing, error: Option<std.ffi.Ptr<u8>>) -> Option<Thing>
+    @objc("play") fn play(player: Thing) -> bool
+    @objc("pause") fn pause(player: Thing)
+    @objc("isPlaying") fn is_playing(player: Thing) -> bool
+    @objc("currentTime") fn seconds(player: Thing) -> f64
+    @objc("release") fn release(player: Thing)
+}
+
+/// The player, and the file it was made for.
+priv struct Loaded { player: Thing, path: str }
+
+priv fn load(path: str) -> Option<Thing> needs { Audio } {
+    provide { std.mem.Arena } {
+        let text = try { std.ffi.CStr.from_str(path)? } catch {
+            std.Malformed { .. } => return .None
+        }
+        let string = Audio.string(Audio.strings(), text)?
+        let address = Audio.address(Audio.addresses(), string)
+        Audio.open(Audio.alloc(Audio.players()), address, .None)
+    }
+}
+
+pub layer app.Sound.Mac: app.Sound needs { Audio } {
+    let loaded: Shared<Mutex<Option<Loaded>>> = Shared.new_mutex<Option<Loaded>>(.None)
+
+    fn play(path: str, now_ns: u64) -> bool {
+        let _ = now_ns
+        Shared.with_mutex<Option<Loaded>, bool>(loaded) { mut now =>
+            if now is .Some(l) && l.path == path { return Audio.play(l.player) }
+            if now is .Some(l) { Audio.release(l.player) }
+            now = .None
+            let .Some(player) = load(path) else { return false }
+            now = .Some(Loaded { player, path: path.clone() })
+            Audio.play(player)
+        }
+    }
+    fn pause() {
+        Shared.with_mutex<Option<Loaded>, ()>(loaded) { mut now =>
+            if now is .Some(l) { Audio.pause(l.player) }
+        }
+    }
+    fn place_ms(now_ns: u64) -> Option<u64> {
+        let _ = now_ns
+        Shared.with_mutex<Option<Loaded>, Option<u64>>(loaded) { mut now =>
+            let .Some(l) = now else { return .None }
+            if !Audio.is_playing(l.player) { return .None }
+            .Some((Audio.seconds(l.player) * 1_000.0).to_u64())
+        }
+    }
+}

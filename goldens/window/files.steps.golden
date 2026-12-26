@@ -1,0 +1,157 @@
+wait 1000
+click Theo Marchetti
+wait 2500
+look
+    Chats
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    N
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    S
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    V
+    Tell me when you’re back | 2
+    Theo Marchetti | ellipsis
+    T
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    A
+    Draft: | see you at the station then?
+        Theo Marchetti
+        The harbour last night
+        arrow.down
+        0:42
+        T | Theo Marchetti | Hut plan and packing list.pdf | ellipsis
+        arrow.down
+        PDF · 284 KB
+        11:21 | checkmark | checkmark
+        11:24
+        11:31
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        plus | Message | paperplane.fill
+picture files-end
+scroll -900
+wait 1500
+look
+    Chats
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    N
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    S
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    V
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    T
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    A
+    Draft: | see you at the station then?
+        T | Theo Marchetti | ellipsis
+        Today
+        The harbour last night | 11:05
+        ❤️ 👍 2
+        Theo Marchetti
+        The harbour last night
+        Wow, that light | Edited | 11:09 | checkmark | checkmark
+        play.fill | 0:07
+        11:12
+        ↓
+        plus | Message | paperplane.fill
+        arrow.down
+picture files-start
+click Voice message
+wait 3000
+picture files-voice
+wait 6000
+click The harbour last night
+click Photo
+wait 500
+picture files-photo
+press escape
+click Video
+wait 1500
+scroll 420
+wait 300
+click Hut plan and packing list.pdf
+wait 1500
+look
+    Chats
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    N
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    S
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    V
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    T
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    A
+    Draft: | see you at the station then?
+        The harbour last night
+        T | Theo Marchetti | ellipsis
+        Wow, that light | Edited | 11:09 | checkmark | checkmark
+        play.fill | 0:07
+        11:12
+        play.fill
+        0:42 | 11:14
+        Hut plan and packing list.pdf
+        doc.fill
+        PDF · 284 KB
+        ellipsis | 11:21 | checkmark | checkmark
+        ↓
+        plus | Message | paperplane.fill
+        11:24

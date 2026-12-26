@@ -1,5 +1,5 @@
-/// Everything outside the window, as one service: storage and WhatsApp. The demo in this folder is
-/// one layer for it, and the real one will be another. The window cannot tell which one it has.
+/// Everything outside the window, as two services: storage and WhatsApp, and sound. The demo is one
+/// layer for them, and the real ones are another. The window cannot tell which one it has.
 /// `now_ns` is the time on the clock of the window.
 namespace app
 
@@ -10,4 +10,38 @@ pub service Outside {
     /// Everything that came in since the last call, the oldest first. The window calls it many
     /// times a second, so it never waits.
     fn collect(now_ns: u64) -> Vec<core.state.News>
+    /// Hands over work on a picture or a file. It returns at once too, and the result comes later.
+    fn give(move job: Job)
+    fn finished() -> Vec<Done>
+}
+
+/// Where the bytes of a picture or a file are.
+@derive(Eq)
+pub enum Source { File { path: str }, Bytes { bytes: Vec<u8> } }
+
+/// Work that takes too long for the window.
+pub enum Job {
+    /// Gets the pixels of a picture, at most `side` of them wide and high.
+    Paint { key: str, source: Source, side: u32 }
+    /// Makes a file ready to be sent. `visit` tells which chat it was chosen for.
+    Pack { visit: u64, source: Source }
+    /// Shows a video in the player of the system.
+    Watch { path: str }
+}
+
+pub enum Done {
+    /// Nothing if it is no picture, or a broken one.
+    Painted { key: str, picture: Option<image.Image> }
+    Packed { visit: u64, file: core.chat.File }
+    Watched
+    Refused { visit: u64, why: str }
+}
+
+/// Plays one file at a time.
+pub service Sound {
+    /// Starts a file, or goes on where it was paused. Returns whether the system can play it.
+    fn play(path: str, now_ns: u64) -> bool
+    fn pause()
+    /// How far it is, or nothing if no sound comes any more.
+    fn place_ms(now_ns: u64) -> Option<u64>
 }

@@ -18,6 +18,17 @@ pub enum Msg {
     OpenMenu(Menu)
     CloseMenu
     Copy { text: str }
+    /// Leads to a message that another one answers.
+    ShowMessage { id: str }
+    /// Gets a file, and then shows or plays it.
+    OpenFile { id: str }
+    CloseFile
+    Reveal { path: str }
+    /// Lets the person choose files for the next message.
+    Attach
+    Detach { index: u64 }
+    /// Asks whether to delete a message for everybody.
+    AskDelete { id: str }
     /// Takes the last chat out of the archive again.
     UndoArchive
     /// Shows all of a long message, or only its start again.
@@ -60,10 +71,21 @@ pub struct Desk {
     pub phone: str = ""
     pub menu: Option<Menu> = .None
     pub unfolded: Option<str> = .None
+    pub pictures: Pictures = Pictures {}
+    /// The message whose photo covers the window.
+    pub viewed: Option<str> = .None
+    pub voice: Option<Voice> = .None
+    /// The files for the next message, and how many more are being made ready.
+    pub tray: Vec<core.chat.File> = []
+    pub packing_count: u64 = 0
+    /// The message that is deleted for everybody with one more click.
+    pub deleting: Option<str> = .None
     /// Which of the found rows Enter opens.
     pub found: u64 = 0
     /// The chat that went to the archive a moment ago.
     pub archived: Option<wire.Address> = .None
+    /// The chats that a notification of ours tells about.
+    pub announced: Vec<wire.Address> = []
     /// The size of the window in points, after [[Desk.scale_milli]].
     pub width: f32 = app.look.WINDOW_WIDTH
     pub height: f32 = app.look.WINDOW_HEIGHT
@@ -76,12 +98,20 @@ pub struct Desk {
     pub is_pattern_tried: bool = false
 }
 
-/// What the window itself has to do, since only it reaches what was copied elsewhere.
+/// What the window itself has to do, since only it reaches the system.
 pub enum Errand {
     None
     Copy { text: str, is_cut: bool }
     Paste
+    Attach
+    Reveal { path: str }
+    Watch { path: str }
+    Play { path: str }
+    Pause
 }
+
+/// The voice message that is played, or was paused.
+pub struct Voice { pub id: str, pub at_ms: u64 = 0, pub is_playing: bool = true }
 
 /// Lines the rows up with the state. To be called whenever the state changed.
 pub fn Desk.refresh(mut desk: Desk) needs { std.sys.Clock } {
@@ -143,6 +173,9 @@ priv fn Desk.turn_to(mut desk: Desk, visit: u64, chat: wire.Address) {
     desk.seen_id = ""
     desk.unfolded = .None
     desk.menu = .None
+    desk.viewed = .None
+    desk.tray = []
+    desk.packing_count = 0
     desk.writing = Writing { is_focused: desk.writing.is_focused }
     for row in 0..desk.list.rows.len() {
         let .Chat { index } = desk.list.rows[row] else { continue }

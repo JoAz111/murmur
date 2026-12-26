@@ -1,0 +1,26 @@
+light
+wait 1000
+click Theo Marchetti
+wait 2500
+look
+picture files-end
+scroll -900
+wait 1500
+look
+picture files-start
+click Voice message
+wait 3000
+picture files-voice
+wait 6000
+click The harbour last night
+click Photo
+wait 500
+picture files-photo
+press escape
+click Video
+wait 1500
+scroll 420
+wait 300
+click Hut plan and packing list.pdf
+wait 1500
+look

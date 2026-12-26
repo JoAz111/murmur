@@ -4,6 +4,7 @@ namespace app.outside
 
 /// How much the window takes in at once.
 priv const NEWS_COUNT_MAX: u64 = 512
+priv const RESULTS_COUNT_MAX: u64 = 4
 priv const SERVICE: str = "Murmur"
 priv const ACCOUNT: str = "WhatsApp account"
 
@@ -46,6 +47,16 @@ pub layer app.Outside.Real(wires: Wires): app.Outside needs {
         for _ in 0..NEWS_COUNT_MAX {
             let .Ok(news) = wires.news.try_recv() else { break }
             out.push(news)
+        }
+        out
+    }
+    fn give(move job: app.Job) { let _ = wires.jobs.send(job) }
+    fn finished() -> Vec<app.Done> {
+        let out: Vec<app.Done> = []
+        // More of them wait for the next turn, since each can be a large picture.
+        for _ in 0..RESULTS_COUNT_MAX {
+            let .Ok(result) = wires.results.try_recv() else { break }
+            out.push(result)
         }
         out
     }

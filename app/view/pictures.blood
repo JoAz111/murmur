@@ -1,0 +1,167 @@
+/// The pictures that the window holds. What comes into sight is painted by another thread, and what
+/// was long out of sight goes again.
+namespace app.view
+
+priv const PICTURES_COUNT_MAX: u64 = 60
+/// Enough to be sharp in a bubble, and in the whole window.
+priv const BUBBLE_SIDE: u32 = 660
+priv const VIEWER_SIDE: u32 = 2_400
+priv const PREVIEW_SIDE: u32 = 100
+
+/// A picture that was asked for. Without an image, it is on its way, or there is none.
+pub struct Picture { pub key: str, pub image: Option<ui.ImageId> = .None, used_at: u64 }
+
+pub struct Pictures { rows: Vec<Picture> = [], turn: u64 = 0 }
+
+priv fn preview_key(id: str) -> str { "preview $id" }
+
+/// The picture itself if it is there, and else its preview.
+pub fn Desk.picture_of(desk: Desk, id: str, file: core.chat.File) -> Option<ui.ImageId> {
+    if file.state is .Here { path } && desk.pictures.find(path) is .Some(image) {
+        return .Some(image)
+    }
+    desk.pictures.find(preview_key(id))
+}
+
+pub fn Pictures.find(pictures: Pictures, key: str) -> Option<ui.ImageId> {
+    let at = pictures.rows.find_index({ row => row.key == key })?
+    pictures.rows[at].image
+}
+
+/// Takes in what was painted. The window has it as `image` now.
+pub fn Pictures.keep(mut pictures: Pictures, key: str, image: Option<ui.ImageId>) {
+    let .Some(at) = pictures.rows.find_index({ row => row.key == key }) else { return }
+    pictures.rows[at].image = image
+}
+
+/// Notes that a picture is needed now. Returns whether it has to be painted first.
+priv fn Pictures.need(mut pictures: Pictures, key: str) -> bool {
+    let used_at = pictures.turn
+    if pictures.rows.find_index({ row => row.key == key }) is .Some(at) {
+        pictures.rows[at].used_at = used_at
+        return false
+    }
+    pictures.rows.push(Picture { key: key.clone(), used_at })
+    true
+}
+
+/// What nobody needed for the longest time, as long as there are too many.
+pub fn Pictures.spare(mut pictures: Pictures) -> Vec<ui.ImageId> {
+    let out: Vec<ui.ImageId> = []
+    for _ in PICTURES_COUNT_MAX..std.num.max(pictures.rows.len(), PICTURES_COUNT_MAX) {
+        let oldest: u64 = 0
+        for i in 0..pictures.rows.len() {
+            if pictures.rows[i].used_at < pictures.rows[oldest].used_at { oldest = i }
+        }
+        if pictures.rows[oldest].used_at == pictures.turn { break }
+        if pictures.rows[oldest].image is .Some(image) { out.push(image) }
+        try { pictures.rows.swap_remove(oldest)? } catch { std.NotFound { .. } => break }
+    }
+    out
+}
+
+/// The messages with files that are in sight, or almost.
+priv fn Desk.files_in_sight(desk: Desk) -> Vec<(str, core.chat.File)> {
+    let .Some(c) = desk.state.open else { return [] }
+    let at = desk.talk.list.shown()
+    let out: Vec<(str, core.chat.File)> = []
+    for row in at.first..std.num.min(at.end, desk.talk.rows.len()) {
+        let .Message { index, .. } = desk.talk.rows[row] else { continue }
+        if index >= c.messages.len() { continue }
+        if c.messages[index].content is .File { file } {
+            out.push((c.messages[index].id.clone(), file.clone()))
+        }
+    }
+    out
+}
+
+/// What has to be painted for what is in sight now.
+pub fn Desk.jobs(mut desk: Desk) -> Vec<app.Job> {
+    desk.pictures.turn += 1
+    let jobs: Vec<app.Job> = []
+    for row in desk.files_in_sight() {
+        let (id, file) = (row.0.clone(), row.1.clone())
+        if !(file.kind is .Photo | .Video | .Gif | .Sticker) { continue }
+        ask_preview(mut desk.pictures, mut jobs, id, file)
+        if file.state is .Here { path } && desk.pictures.need(path) {
+            let source: app.Source = .File { path: path.clone() }
+            jobs.push(.Paint { key: path.clone(), source, side: BUBBLE_SIDE })
+        }
+        if desk.viewed is .Some(open) && open == id && file.state is .Here { path } {
+            let key = large_key(path)
+            if desk.pictures.need(key) {
+                let source: app.Source = .File { path: path.clone() }
+                jobs.push(.Paint { key, source, side: VIEWER_SIDE })
+            }
+        }
+    }
+    for i in 0..desk.tray.len() {
+        ask_preview(mut desk.pictures, mut jobs, tray_id(desk.tray[i]), desk.tray[i])
+    }
+    jobs
+}
+
+priv fn large_key(path: str) -> str { "large $path" }
+
+/// Files that are not sent yet have no message, so they go by where they are.
+priv fn tray_id(file: core.chat.File) -> str {
+    if file.state is .Here { path } { path.clone() } else { "" }
+}
+
+priv fn ask_preview(
+    mut pictures: Pictures,
+    mut jobs: Vec<app.Job>,
+    id: str,
+    file: core.chat.File,
+) {
+    let key = preview_key(id)
+    if file.preview.is_empty() || !pictures.need(key) { return }
+    let source: app.Source = .Bytes { bytes: file.preview.clone() }
+    jobs.push(.Paint { key, source, side: PREVIEW_SIDE })
+}
+
+/// Files that should come by themselves, since they are small and in sight.
+pub fn Desk.missing(desk: Desk) -> Vec<str> {
+    if !(desk.state.connection is .Online) { return [] }
+    [
+        row.0.clone() for row in desk.files_in_sight()
+        if row.1.state is .Away && row.1.kind is .Photo | .Sticker | .Voice
+    ]
+}
+
+/// A photo over the whole window. A click anywhere or Escape closes it.
+priv fn viewer_part(mut v: ui.View<Msg>, desk: Desk) {
+    let .Some(id) = desk.viewed else { return }
+    let .Some(file) = desk.file_of(id) else { return }
+    let look = desk.look
+    let over = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0x000000, 0.97)), overlay: true, blocks_input: true,
+    })
+    v.stack("viewer", ui.Box { h: .Fill, style: over }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .CloseFile)
+        v.rect("away", ui.Box { h: .Fill })
+        v.on_click(.CloseFile)
+        v.col("middle", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.decorative()
+            let room = ui.Size { w: v.width() - 80.0, h: v.height() - 120.0 }
+            let (w, h) = (
+                std.num.max(file.width.to_f32(), 1.0), std.num.max(file.height.to_f32(), 1.0),
+            )
+            let scale = std.num.min(room.w / w, room.h / h)
+            let size = ui.Size { w: w * scale, h: h * scale }
+            let image: Option<ui.ImageId> = if file.state is .Here { path } {
+                desk.pictures.find(large_key(path))
+            } else { .None }
+            let shown = if image.is_some() { image } else { desk.picture_of(id, file) }
+            if shown is .Some(which) { v.image("image", size, which) }
+        }
+        v.row("buttons", ui.Box { justify: .End, gap: 6.0, pad: ui.Insets.all(12.0) }) { mut v =>
+            if file.state is .Here { path } {
+                let find = Face { symbol: "folder", label: "Show in Finder", color: look.on_shade }
+                icon_button(mut v, look, "find", find, .Reveal { path: path.clone() })
+            }
+            let close = Face { symbol: "xmark", label: "Close", color: look.on_shade }
+            icon_button(mut v, look, "close", close, .CloseFile)
+        }
+    }
+}
