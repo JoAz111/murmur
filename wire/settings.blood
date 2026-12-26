@@ -1,0 +1,235 @@
+/// The settings that all devices of an account share: names in the address book, and what is
+/// pinned, muted, archived or read. The server keeps them in collections, encrypted, and every
+/// change proves what the whole collection looks like after it. After `wacore/appstate` in
+/// whatsapp-rust v0.9.0.
+namespace wire
+
+pub const SUM_SIZE: u64 = 128
+/// A snapshot of many contacts takes some megabytes.
+priv const SETTINGS_BYTES_MAX: u64 = 64 << 20
+priv const SETTINGS_LIMITS: proto.Options = proto.Options {
+    max_message_bytes: SETTINGS_BYTES_MAX, max_depth: 8, max_fields: 1 << 18,
+}
+priv const START_SIZE: u64 = 16
+priv const PROOF_BYTES: u64 = 32
+priv const REMOVE: u32 = 1
+pub const VERSION_MAX: u64 = 0xffff_ffff
+/// The proof of a value has one byte for the size of it.
+pub const KEY_ID_SIZE_MAX: u64 = 254
+
+@derive(Copy, Eq, Show)
+pub struct BadSetting {}
+
+/// All that one shared secret unlocks.
+pub struct SettingsLock {
+    priv place: [u8; 32]
+    priv cipher: [u8; 32]
+    priv value: [u8; 32]
+    priv whole: [u8; 32]
+    priv patch: [u8; 32]
+}
+
+/// One setting, once we could read it.
+pub struct Setting {
+    /// What kind of setting it is, and whose.
+    pub index: Vec<str>
+    pub value: SettingValue
+    pub is_removed: bool
+    /// Where it is in the collection, and what it adds to the sum.
+    pub place: Vec<u8>
+    pub proof: [u8; 32]
+}
+
+pub fn settings_lock(secret: [u8]) -> SettingsLock {
+    assert !secret.is_empty()
+    let all: [u8; 160] = [0; 160]
+    let seed = std.crypto.hkdf_sha256_extract(b"", secret)
+    let done = try std.crypto.hkdf_sha256_expand_into(seed, b"WhatsApp Mutation Keys", mut all)
+    assert done is .Ok(_)
+    let lock = SettingsLock {
+        place: [0; 32], cipher: [0; 32], value: [0; 32], whole: [0; 32], patch: [0; 32],
+    }
+    let count = std.slice.copy_bytes(mut lock.place, all[0..32])
+        + std.slice.copy_bytes(mut lock.cipher, all[32..64])
+        + std.slice.copy_bytes(mut lock.value, all[64..96])
+        + std.slice.copy_bytes(mut lock.whole, all[96..128])
+        + std.slice.copy_bytes(mut lock.patch, all[128..160])
+    assert count == all.len
+    // One key for two purposes would let one proof pass for the other.
+    assert lock.whole != lock.patch
+    lock
+}
+
+/// Reads one of the messages in `wire/proto/settings.blood`.
+pub fn read_settings<T: wire.proto.Protobuf + Default>(bytes: [u8]) -> T from {} fails {
+    BadSetting
+} {
+    assert SETTINGS_LIMITS.max_message_bytes == SETTINGS_BYTES_MAX
+    if bytes.len > SETTINGS_BYTES_MAX { fail BadSetting {} }
+    try { wire.proto.decode(bytes, SETTINGS_LIMITS)? } catch {
+        proto.Error { .. } => fail BadSetting {}
+    }
+}
+
+pub fn SettingsFile.locked(f: SettingsFile) -> Option<Locked> {
+    to_locked(.Settings, f.path, f.size, [f.key.clone(), f.hash.clone(), f.sealed_hash.clone()])
+}
+
+pub fn blob_bytes(blob: Option<Blob>) -> Vec<u8> {
+    let .Some(some) = blob else { return [] }
+    some.bytes.clone() ?? []
+}
+
+/// Proves a value, what happens to it, and which key it is under.
+priv fn value_proof(l: SettingsLock, is_removed: bool, key_id: [u8], sealed: [u8]) -> [u8; 32] {
+    assert sealed.len > START_SIZE
+    assert key_id.len <= KEY_ID_SIZE_MAX
+    let said: Vec<u8> = [if is_removed { 2 } else { 1 }]
+    said.push_bytes(key_id)
+    said.push_bytes(sealed)
+    said.push_bytes([0, 0, 0, 0, 0, 0, 0, (key_id.len + 1).to_u8()])
+    assert said.len() == 1 + key_id.len + sealed.len + 8
+    first_half(std.crypto.hmac_sha512(l.value, said))
+}
+
+priv fn first_half(bytes: [u8; 64]) -> [u8; 32] {
+    let half: [u8; 32] = [0; 32]
+    let count = std.slice.copy_bytes(mut half, bytes[0..32])
+    assert count == half.len
+    assert count * 2 == bytes.len
+    half
+}
+
+/// Decrypts a setting, if it is where and what it says.
+pub fn SettingsLock.open(
+    l: SettingsLock,
+    sealed: SealedSetting,
+    is_removed: bool,
+) -> Setting fails { BadSetting } {
+    let (place, blob, key_id) = (blob_bytes(sealed.place), blob_bytes(sealed.value),
+        blob_bytes(sealed.key_id))
+    if blob.len() <= START_SIZE + PROOF_BYTES { fail BadSetting {} }
+    if key_id.len() > KEY_ID_SIZE_MAX { fail BadSetting {} }
+    let body = blob.view_range(0, blob.len() - PROOF_BYTES)
+    let proof = value_proof(l, is_removed, key_id, body)
+    let said = blob.view_range(body.len, blob.len())
+    if !std.crypto.ct_eq(proof, said) { fail BadSetting {} }
+    let start: [u8; 16] = [0; 16]
+    let count = std.slice.copy_bytes(mut start, body[0..START_SIZE])
+    assert count == START_SIZE
+    let opened = try cipher.decrypt_cbc(l.cipher, start, body[START_SIZE..body.len])
+    let .Ok(plain) = move opened else { fail BadSetting {} }
+    assert plain.len() < body.len
+    let open: OpenSetting = read_settings(plain)?
+    let index = open.index.clone() ?? []
+    if !std.crypto.ct_eq(std.crypto.hmac_sha256(l.place, index), place) { fail BadSetting {} }
+    let words: Vec<str> = (try std.json.decode_bytes<Vec<str>>(index)).ok() ?? []
+    assert place.len() == PROOF_BYTES
+    Setting { index: words, value: open.value.clone() ?? SettingValue {}, is_removed, place, proof }
+}
+
+/// Encrypts a setting of ours. `start` has to be random.
+pub fn SettingsLock.seal(
+    l: SettingsLock,
+    key_id: [u8],
+    start: [u8; 16],
+    index: Vec<str>,
+    value: SettingValue,
+    version: i32,
+) -> SealedSetting {
+    assert !index.is_empty()
+    assert version > 0
+    assert !key_id.is_empty()
+    let text = std.json.encode(index)
+    let name = std.bytes.of_str(text)
+    let open = OpenSetting {
+        index: .Some(name.clone()), value: .Some(value.clone()), padding: .Some([]),
+        version: .Some(version),
+    }
+    let body = start.to_vec()
+    body.push_bytes(cipher.encrypt_cbc(l.cipher, start, wire.proto.encode(open)))
+    body.push_bytes(value_proof(l, false, key_id, body))
+    assert body.len() > START_SIZE + PROOF_BYTES
+    assert body.len() % START_SIZE == 0
+    let place = std.crypto.hmac_sha256(l.place, name)
+    SealedSetting {
+        place: .Some(Blob { bytes: .Some(place.to_vec()) }),
+        value: .Some(Blob { bytes: .Some(body) }),
+        key_id: .Some(Blob { bytes: .Some(key_id.to_vec()) }),
+    }
+}
+
+/// Adds a setting to the sum of its collection, or takes it out. The order does not matter.
+pub fn add_to_sum(mut sum: [u8; 128], proof: [u8], is_removed: bool) {
+    let part: [u8; 128] = [0; 128]
+    let seed = std.crypto.hkdf_sha256_extract(b"", proof)
+    let done = try std.crypto.hkdf_sha256_expand_into(seed, b"WhatsApp Patch Integrity", mut part)
+    assert done is .Ok(_)
+    assert sum.len == SUM_SIZE
+    assert part.len == sum.len
+    for i in 0..SUM_SIZE / 2 {
+        let a = std.bytes.load_u16_le(sum, i * 2)
+        let b = std.bytes.load_u16_le(part, i * 2)
+        let c = if is_removed { a.wrapping_sub(b) } else { a.wrapping_add(b) }
+        std.bytes.store_u16_le_slice(mut sum, i * 2, c)
+    }
+}
+
+/// Four empty bytes and the version, and then the name.
+priv fn push_name(mut said: Vec<u8>, version: u64, name: str) {
+    assert !name.is_empty()
+    assert version <= VERSION_MAX
+    let number: [u8; 8] = [0; 8]
+    std.bytes.store_u32_be_slice(mut number, 4, version.to_u32())
+    said.push_bytes(number)
+    said.push_bytes(std.bytes.of_str(name))
+    assert said.len() > number.len
+}
+
+/// Proves what a whole collection looks like.
+pub fn SettingsLock.whole_proof(
+    l: SettingsLock,
+    sum: [u8; 128],
+    version: u64,
+    name: str,
+) -> [u8; 32] {
+    let said = sum.to_vec()
+    push_name(mut said, version, name)
+    assert said.len() == SUM_SIZE + 8 + name.len()
+    std.crypto.hmac_sha256(l.whole, said)
+}
+
+/// The end of a value, which proves the rest of it.
+pub fn SealedSetting.proof(s: SealedSetting) -> Vec<u8> {
+    let blob = blob_bytes(s.value)
+    let start = blob.len() - std.num.min(blob.len(), PROOF_BYTES)
+    let end = blob.view_range(start, blob.len()).to_vec()
+    assert end.len() <= PROOF_BYTES
+    assert end.len() <= blob.len()
+    end
+}
+
+/// Proves a patch.
+pub fn SettingsLock.patch_proof(l: SettingsLock, patch: SettingsPatch, name: str) -> [u8; 32] {
+    let said = patch.whole_proof.clone() ?? []
+    for change in patch.changes {
+        let .Some(setting) = change.setting else { continue }
+        said.push_bytes(setting.proof())
+    }
+    let size = said.len()
+    push_name(mut said, version_number(patch.version), name)
+    assert said.len() == size + 8 + name.len()
+    std.crypto.hmac_sha256(l.patch, said)
+}
+
+/// Which version of its collection it makes, or 0 when it does not say so. The proofs only hold 32
+/// bits of it, so that no higher one can be genuine.
+pub fn version_number(version: Option<SettingsVersion>) -> u64 ensures {
+    r => r <= VERSION_MAX
+} {
+    let .Some(v) = version else { return 0 }
+    let number = v.number ?? 0
+    if number <= VERSION_MAX { number } else { 0 }
+}
+
+pub fn SettingChange.is_removal(c: SettingChange) -> bool { (c.operation ?? 0) == REMOVE }

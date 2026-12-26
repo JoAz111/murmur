@@ -1,0 +1,179 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> account cy 4912340000003
+> group 700 hidden Rowing ada bo cy
+> change ada contact bo
+> change ada pin_v1 bo
+> change ada archive 700
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Linking { code: FFLEBPAL }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is Connection.Online
+  1 chats: 700@g.us/Rowing/0
+> link 2 bo
+  2 is Connection.Unlinked
+  2 is Connection.Linking { code: 9AAEC6J6 }
+  2 is Connection.Connecting
+  2 is Connection.Connecting
+  2 is Connection.Online
+  2 chats: 700@g.us/Rowing/0
+> keys 1
+  - all of critical_unblock_low
+  - all of regular_low
+  - receipt peer_msg keys to 94912340000001@lid
+  1 chats: 700@g.us/Rowing/0/archived
+> write 2 ada B1 Hello Ada
+  - B1 to 94912340000001@lid: pkmsg pkmsg pkmsg
+  2 B1 to 4912340000001@s.whatsapp.net is sent
+  1 gets in 4912340000002@s.whatsapp.net (bo of the book): B1/1797638400/-/Hello Ada
+  - receipt inactive B1 to 94912340000002:1@lid
+  2 B1 to 4912340000001@s.whatsapp.net is delivered
+> write 2 ada B2 Are you there?
+  - B2 to 94912340000001@lid: pkmsg pkmsg pkmsg
+  2 B2 to 4912340000001@s.whatsapp.net is sent
+  1 gets in 4912340000002@s.whatsapp.net (bo of the book): B2/1797638400/-/Are you there?
+  - receipt inactive B2 to 94912340000002:1@lid
+  2 B2 to 4912340000001@s.whatsapp.net is delivered
+> chats 1
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/2/pinned 700@g.us/Rowing/0/archived
+> change ada contact cy large
+  - 1 new in critical_unblock_low
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/2/pinned 700@g.us/Rowing/0/archived
+> link 4 cy
+  4 is Connection.Unlinked
+  4 is Connection.Linking { code: 3EEG9R4W }
+  4 is Connection.Connecting
+  4 is Connection.Connecting
+  4 is Connection.Online
+  4 chats: 700@g.us/Rowing/0
+> write 4 ada C1 Hi
+  - C1 to 94912340000001@lid: pkmsg pkmsg pkmsg
+  4 C1 to 4912340000001@s.whatsapp.net is sent
+  1 gets in 4912340000003@s.whatsapp.net (cy of the book): C1/1797638400/-/Hi
+  - receipt inactive C1 to 94912340000003:1@lid
+  4 C1 to 4912340000001@s.whatsapp.net is delivered
+> change ada mute 700
+  - all of regular_high
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/2/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/muted/archived
+> change ada setting_pushName ada
+  - all of critical_block
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/2/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/muted/archived
+  - Ada L. is unavailable
+> chats 1
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/2/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/muted/archived
+> wait 61
+  3 is Connection.Unlinked
+> chats 1
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/2/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/archived
+> change ada markChatAsRead bo read
+  - 1 new in regular_low
+  1 read 4912340000002@s.whatsapp.net elsewhere
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/archived
+> change ada markChatAsRead bo unread
+  - 1 new in regular_low
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/marked/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/archived
+> chats 1
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/marked/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/archived
+> link 3 ada
+  3 is Connection.Linking { code: ZV6NZ9F3 }
+  3 is Connection.Connecting
+  3 is Connection.Connecting
+  3 is Connection.Online
+  3 chats: 700@g.us/Rowing/0
+> keys 3
+  - all of critical_block
+  - all of critical_unblock_low
+  - all of regular_high
+  - all of regular_low
+  - receipt peer_msg keys to 94912340000001@lid
+  - Ada L. is unavailable
+  3 chats: 700@g.us/Rowing/0/archived
+> mark 1 bo muted pinned
+  - 0 shares mute 4912340000002@s.whatsapp.net: true, true
+  - 0 shares markChatAsRead 4912340000002@s.whatsapp.net after a message: true, true
+  - 1 new in regular_high
+  3 chats: 700@g.us/Rowing/0/archived
+  - 1 new in regular_low
+  3 read 4912340000002@s.whatsapp.net elsewhere
+  3 chats: 700@g.us/Rowing/0/archived
+> chats 3
+  3 chats: 700@g.us/Rowing/0/archived
+> race
+> mark 3 700 archived pinned
+  - regular_low of 2 is too late
+  - 2 shares pin_v1 700@g.us: true, true
+  - 1 new in regular_low
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/pinned/muted 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/pinned/archived
+> chats 1
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/pinned/muted 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/pinned/archived
+> offline 1
+  1 is Connection.Offline
+> mark 1 bo archived
+> change ada archive cy
+  - 1 new in regular_low
+  3 chats: 700@g.us/Rowing/0/pinned/archived
+> online 1
+> wait 2
+  1 is Connection.Connecting
+  1 is Connection.Online
+  - Ada L. is unavailable
+  - 1 new in regular_low
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/archived 700@g.us/Rowing/0/pinned/archived
+  - 0 shares mute 4912340000002@s.whatsapp.net: true, true
+  - 0 shares pin_v1 4912340000002@s.whatsapp.net, archive 4912340000002@s.whatsapp.net: true, true
+  - 1 new in regular_high
+  3 chats: 700@g.us/Rowing/0/pinned/archived
+  - 1 new in regular_low
+  3 chats: 700@g.us/Rowing/0/pinned/archived
+> chats 1
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/archived 700@g.us/Rowing/0/pinned/archived
+> chats 3
+  3 chats: 700@g.us/Rowing/0/pinned/archived
+> change ada pin_v1 cy broken
+  - 1 new in regular_low
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/archived 700@g.us/Rowing/0/pinned/archived
+  - 1 new in regular_low
+  3 chats: 700@g.us/Rowing/0/pinned/archived
+  - all of regular_low
+  - all of regular_low
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+  3 chats: 700@g.us/Rowing/0/pinned/archived
+> chats 1
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+> change ada deleteMessageForMe bo B1
+  - 1 new in regular_high
+  1 loses in 4912340000002@s.whatsapp.net: B1
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+  - 1 new in regular_high
+  3 chats: 700@g.us/Rowing/0/pinned/archived
+> open 1 bo
+  1 messages: B2/1797638400/-/Are you there?
+> write 2 ada B3 One more
+  - B3 to 94912340000001@lid: pkmsg pkmsg pkmsg pkmsg
+  2 B3 to 4912340000001@s.whatsapp.net is sent
+  3 gets in 4912340000002@s.whatsapp.net (bo of the book): B3/1797638400/-/One more
+  1 gets in 4912340000002@s.whatsapp.net (bo of the book): B3/1797638400/-/One more
+  - receipt inactive B3 to 94912340000002:1@lid
+  - receipt inactive B3 to 94912340000002:1@lid
+  2 B3 to 4912340000001@s.whatsapp.net is delivered
+> change ada clearChat bo
+  - 1 new in regular_high
+  1 loses in 4912340000002@s.whatsapp.net: B2 B3
+  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+  - 1 new in regular_high
+  3 loses in 4912340000002@s.whatsapp.net: B3
+  3 chats: 700@g.us/Rowing/0/pinned/archived
+> open 1 bo
+  1 messages:
+> chats 1
+  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+> boast
+> change ada pin_v1 bo
+  - 1 new in regular_low
+  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+  - 1 new in regular_low
+  3 chats: 700@g.us/Rowing/0/pinned/archived
+> chats 1
+  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived

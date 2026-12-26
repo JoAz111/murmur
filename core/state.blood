@@ -164,6 +164,8 @@ pub enum News {
     Found { visit: u64, hits: Vec<Hit> }
     /// Somebody writes in a chat, or stopped.
     Typing { chat: wire.Address, name: str, is_typing: bool }
+    /// Messages are gone without a trace, because somebody removed them on another device of ours.
+    Removed { chat: wire.Address, ids: Vec<str> }
     /// The file of a message could not be had.
     FileFailed { chat: wire.Address, id: str }
 }

@@ -104,14 +104,14 @@ priv fn send_past(mut w: World, at: u64, what: str, way: str) {
     if what == "broken" { piece[piece.len() - 1] ^= 1 }
     let notice = wire.HistoryNotice {}
     if way == "inside" { notice.piece = .Some(piece) } else {
-        let key = first_32(std.rand.stream_bytes(700 + w.files.len(), 32))
+        let key = first_32(std.rand.stream_bytes(700 + w.server.files.len(), 32))
         let (file, sealed) = wire.lock_file(.History, key, piece)
-        let path = "/h/${w.files.len()}"
+        let path = "/h/${w.server.files.len()}"
         notice = wire.HistoryNotice {
             hash: .Some(file.hash.to_vec()), size: .Some(file.size), path: .Some(path.clone()),
             key: .Some(key.to_vec()), sealed_hash: .Some(file.sealed_hash.to_vec()),
         }
-        if way == "away" { w.files.push((path, sealed)) }
+        if way == "away" { w.server.files.push((path, sealed)) }
     }
     let note = wire.Note { kind: .Some(.History), history: .Some(notice) }
     send_peer(mut w, at, "$what-$way", wire.proto.encode(wire.Letter { note: .Some(note) }))

@@ -6,9 +6,10 @@
 /// that a crash could make us send differently a second time.
 namespace client
 
-/// A file of a message goes to a media server or comes from there, or a piece of history comes.
+/// A file of a message goes to a media server or comes from there, or a piece of history or of the
+/// shared settings comes.
 @derive(Copy, Eq, Show)
-pub enum Way { Upload, Download, History }
+pub enum Way { Upload, Download, History, Settings }
 
 /// Something on its way.
 @derive(Eq)
@@ -31,7 +32,7 @@ pub enum Order {
     Disconnect
     Send { bytes: Vec<u8> }
     /// Get a file from a media server. `Downloaded` or `TransferFailed` tells how that went, and
-    /// `PieceCame` for history, which nobody has to store.
+    /// `PieceCame` for history and settings, which nobody has to store.
     /// `name` is safe as the name of a file here.
     Download { transfer: Transfer, file: wire.Locked, name: str, hosts: wire.MediaHosts }
     /// Encrypt the file at `path`, and give it to a media server.
@@ -51,6 +52,10 @@ priv enum Topic {
     Members { chat: wire.Address }
     Devices { accounts: Vec<wire.Address> }
     Bundles { devices: Vec<wire.Address> }
+    /// What is new in these collections of settings.
+    Settings { names: Vec<str> }
+    /// Whether the server takes what we changed.
+    Share { name: str, patch: wire.SettingsPatch, wishes: Vec<store.Wish> }
 }
 
 priv struct Question { id: str, topic: Topic, asked_at: u64 }
@@ -95,6 +100,13 @@ pub struct Client {
     priv transfers: Vec<Transfer> = []
     /// When to get the next piece of history, if there may be one.
     priv piece_at: Option<u64> = .None
+    /// Collections of settings that we have to ask for.
+    priv stale: Vec<str> = []
+    /// What is to be done with those that came.
+    priv steps: Vec<Step> = []
+    /// Those that we started over with.
+    priv restarted: Vec<str> = []
+    priv refusals_count: u64 = 0
     /// Whether somebody looks at the window.
     priv is_here: bool = false
     pub orders: Vec<Order> = []
@@ -155,7 +167,7 @@ pub enum Event {
     Closed
     /// A file is here, decrypted, at `path`.
     Downloaded { transfer: Transfer, path: str }
-    /// A piece of history is here, decrypted.
+    /// A piece of history or of the settings is here, decrypted.
     PieceCame { transfer: Transfer, piece: Vec<u8> }
     /// A media server has our file.
     Uploaded { transfer: Transfer, file: wire.Locked }
@@ -179,7 +191,7 @@ pub fn Client.take(mut c: Client, move event: Event) needs { sql.Db, std.sys.Ran
                 .Received { bytes } => receive(mut c, bytes)?
                 .Closed => lose(mut c)
                 .Downloaded { transfer, path } => take_file(mut c, transfer, path)?
-                .PieceCame { transfer, piece } => take_fetched_piece(mut c, transfer, piece)?
+                .PieceCame { transfer, piece } => take_piece_file(mut c, transfer, piece)?
                 .Uploaded { transfer, file } => take_upload(mut c, transfer, file)?
                 .TransferFailed { transfer } => fail_transfer(mut c, transfer)?
                 .AccountLost => lose_account(mut c)?
@@ -339,6 +351,7 @@ priv fn tick(mut c: Client, now: u64) needs { sql.Db, std.sys.Random } fails { s
     c.questions.retain { q => q.asked_at >= oldest }
     c.flying.retain { f => f.sent_at >= oldest }
     fetch_piece(mut c)?
+    ask_settings(mut c)?
     // Those that never heard where the servers are.
     let is_waiting = c.transfers.view_of().any { t => !t.is_ordered }
     if is_waiting { order_transfers(mut c)? }

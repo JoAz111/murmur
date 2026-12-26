@@ -1,0 +1,49 @@
+account ada 4912340000001
+account bo 4912340000002
+account cy 4912340000003
+group 700 hidden Rowing ada bo cy
+change ada contact bo
+change ada pin_v1 bo
+change ada archive 700
+link 1 ada
+link 2 bo
+keys 1
+write 2 ada B1 Hello Ada
+write 2 ada B2 Are you there?
+chats 1
+change ada contact cy large
+link 4 cy
+write 4 ada C1 Hi
+change ada mute 700
+change ada setting_pushName ada
+chats 1
+wait 61
+chats 1
+change ada markChatAsRead bo read
+change ada markChatAsRead bo unread
+chats 1
+link 3 ada
+keys 3
+mark 1 bo muted pinned
+chats 3
+race
+mark 3 700 archived pinned
+chats 1
+offline 1
+mark 1 bo archived
+change ada archive cy
+online 1
+wait 2
+chats 1
+chats 3
+change ada pin_v1 cy broken
+chats 1
+change ada deleteMessageForMe bo B1
+open 1 bo
+write 2 ada B3 One more
+change ada clearChat bo
+open 1 bo
+chats 1
+boast
+change ada pin_v1 bo
+chats 1

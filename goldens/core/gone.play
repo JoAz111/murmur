@@ -1,0 +1,16 @@
+chats 1 2 g3 4
+arrived 1 A/100/-/first
+arrived 1 B/101/-/second
+arrived 2 C/102/-/hello
+open 4
+draft hm
+open 2
+messages 2 all C/102/-/hello
+removed 1 B
+chats 1 2 g3 4
+removed 1 A B
+chats 2 g3
+removed 2 C
+chats g3
+close
+chats g3

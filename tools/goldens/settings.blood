@@ -1,0 +1,57 @@
+/// The settings that all devices of an account share. The known answers come from Python and
+/// OpenSSL, and not from us.
+namespace goldens
+
+/// `open SECRET KEY set|removed PLACE VALUE`, `sum +PROOF -PROOF...`, `number VERSION`, or
+/// `prove SECRET NAME VERSION PROOF...`, which gives the proof of the whole and of a patch.
+priv fn describe_settings(line: str) -> str fails { std.Malformed } {
+    let parts = line.split(" ")
+    match parts[0] {
+        "open" => describe_setting(parts)?
+        "number" => {
+            let number: Option<u64> = .Some(std.num.parse_u64(parts[1]) ?? 0)
+            "${wire.version_number(.Some(wire.SettingsVersion { number }))}"
+        }
+        "sum" => {
+            let sum: [u8; 128] = [0; 128]
+            for i in 1..parts.len() { mix(mut sum, parts[i])? }
+            std.enc.hex_str(sum)
+        }
+        _ => {
+            let lock = wire.settings_lock(part(parts[1])?)
+            let sum: [u8; 128] = [0; 128]
+            let changes: Vec<wire.SettingChange> = []
+            for i in 4..parts.len() {
+                mix(mut sum, "+${parts[i]}")?
+                changes.push(wire.SettingChange { setting: .Some(wire.SealedSetting {
+                    value: .Some(wire.Blob { bytes: .Some(part(parts[i])?) }),
+                }) })
+            }
+            let version = std.num.parse_u64(parts[3]) ?? 0
+            let whole = lock.whole_proof(sum, version, parts[2])
+            let patch = wire.SettingsPatch {
+                version: .Some(wire.SettingsVersion { number: .Some(version) }), changes,
+                whole_proof: .Some(whole.to_vec()),
+            }
+            "${std.enc.hex_str(whole)} ${std.enc.hex_str(lock.patch_proof(patch, parts[2]))}"
+        }
+    }
+}
+
+priv fn mix(mut sum: [u8; 128], signed: str) fails { std.Malformed } {
+    wire.add_to_sum(mut sum, part(signed[1..].clone())?, signed.starts_with("-"))
+}
+
+priv fn describe_setting(parts: Vec<str>) -> str fails { std.Malformed } {
+    let lock = wire.settings_lock(part(parts[1])?)
+    let blob = wire.Blob { bytes: .Some(part(parts[5])?) }
+    let sealed = wire.SealedSetting {
+        place: .Some(wire.Blob { bytes: .Some(part(parts[4])?) }), value: .Some(blob),
+        key_id: .Some(wire.Blob { bytes: .Some(part(parts[2])?) }),
+    }
+    let opened = try lock.open(sealed, parts[3] == "removed")
+    let .Ok(setting) = move opened else { return "refused" }
+    let out = "${std.text.join(setting.index, " ")}, ${parts[3]}"
+    let .Some(contact) = setting.value.contact else { return out }
+    "$out: ${contact.name ?? "?"}, ${contact.hidden ?? "?"}"
+}

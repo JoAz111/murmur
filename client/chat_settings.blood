@@ -1,0 +1,181 @@
+/// What the shared settings mean here, and what we change in them ourselves. After
+/// `src/features/chat_actions.rs` in whatsapp-rust v0.9.0.
+namespace client
+
+/// How WhatsApp calls the settings of a chat, where it keeps them, and which version of each we
+/// write.
+priv const CHAT_SETTINGS: [(store.ChatSetting, str, str, i32); 4] = [
+    (.Muted, "mute", "regular_high", 2),
+    (.Pinned, "pin_v1", "regular_low", 5),
+    (.Archived, "archive", "regular_low", 3),
+    (.Read, "markChatAsRead", "regular_low", 3),
+]
+
+priv fn milliseconds(seconds: u64) -> i64 {
+    assert seconds <= core.chat.SECOND_MAX
+    (seconds * 1_000).to_i64()
+}
+
+/// Takes over a setting that another device changed.
+priv fn apply_setting(mut c: Client, s: wire.Setting) needs { sql.Db } fails { sql.Error } {
+    let kind = (s.index.get_view(0) ?? return).to_owned()
+    if kind == "setting_pushName" {
+        let .Some(setting) = s.value.our_name else { return }
+        store.keep(OUR_NAME, std.bytes.of_str(setting.name.clone() ?? ""))?
+        return show_presence(mut c)?
+    }
+    let whose = (s.index.get_view(1) ?? return).to_owned()
+    let .Some(named) = wire.parse_address(whose) else { return }
+    if kind == "contact" || kind == "lid_contact" { return apply_contact(named, s)? }
+    if s.is_removed { return }
+    let chat = store.chat_address(named)?
+    for row in CHAT_SETTINGS {
+        if row.1 != kind { continue }
+        let .Some((is_on, until)) = read_switch(row.0, s.value) else { return }
+        let has_changed = store.set_chat(chat, row.0, is_on, until)?
+        store.set_shared_name(chat, named)?
+        if has_changed && row.0 is .Read && is_on { tell(mut c, .ReadElsewhere { chat }) }
+        return
+    }
+    let gone: Vec<str> = match kind {
+        "deleteMessageForMe" => {
+            let id = (s.index.get_view(2) ?? return).to_owned()
+            store.remove_messages(chat, .Some(id), 0)?
+        }
+        "clearChat" => remove_until(chat, s.value.clear)?
+        "deleteChat" => remove_until(chat, s.value.delete)?
+        _ => return
+    }
+    if !gone.is_empty() { tell(mut c, .Removed { chat, ids: gone }) }
+}
+
+priv fn remove_until(chat: wire.Address, setting: Option<wire.RangeSetting>) -> Vec<str> needs {
+    sql.Db
+} fails { sql.Error } {
+    let .Some(s) = setting else { return [] }
+    store.remove_messages(chat, .None, last_at(s.range))?
+}
+
+/// Up to when something holds, in seconds.
+priv fn last_at(range: Option<wire.LetterRange>) -> u64 {
+    let .Some(r) = range else { return 0 }
+    std.num.max(r.last_at ?? 0, 0).to_u64()
+}
+
+/// Whether it is on, and until when.
+priv fn read_switch(kind: store.ChatSetting, value: wire.SettingValue) -> Option<(bool, u64)> {
+    match kind {
+        .Muted => {
+            let mute = value.mute?
+            let until = mute.until_milliseconds ?? 0
+            let end = if until > 0 { until.to_u64() / 1_000 } else { store.MUTED_ALWAYS }
+            .Some((mute.is_on ?? false, end))
+        }
+        .Pinned => .Some((value.pin.clone()?.is_on ?? false, 0))
+        .Archived => .Some((value.archive.clone()?.is_on ?? false, 0))
+        .Read => {
+            let read = value.read.clone()?
+            .Some((read.is_on ?? false, last_at(read.range)))
+        }
+    }
+}
+
+/// Somebody in our address book, or not any more.
+priv fn apply_contact(who: wire.Address, s: wire.Setting) needs { sql.Db } fails { sql.Error } {
+    if s.is_removed { return store.disown_name(who)? }
+    let name = ""
+    if s.value.contact is .Some(contact) {
+        learn_texts(contact.phone, .Some(who.text()))?
+        learn_texts(contact.hidden, .Some(who.text()))?
+        name = if contact.name.is_some() { contact.name.clone() } else {
+            contact.first_name.clone()
+        } ?? ""
+    } else if s.value.hidden_contact is .Some(contact) { name = contact.name.clone() ?? "" }
+    store.learn_name(who, name, true)?
+}
+
+/// Tells the server, and so our other devices, what we changed. One collection at a time.
+priv fn share_settings(mut c: Client) needs { sql.Db, std.sys.Random } fails { sql.Error } {
+    let wishes = store.load_wishes(SHARED_COUNT_MAX)?
+    if wishes.is_empty() || c.refusals_count >= REFUSALS_COUNT_MAX { return }
+    let name = place_of(wishes[0].kind).2.clone()
+    wishes.retain { w => place_of(w.kind).2 == name }
+    let .Some(key_id) = store.newest_settings_key()? else { return }
+    let secret = store.settings_key(key_id)? ?? return
+    let (lock, at) = (wire.settings_lock(secret), store.load_collection(name)?)
+    let (sum, changes): ([u8; 128], Vec<wire.SettingChange>) = (at.sum, [])
+    for wish in wishes {
+        let (_, kind, _, version) = place_of(wish.kind)
+        let index: Vec<str> = [kind.clone(), store.shared_name(wish.chat)?]
+        let start: [u8; 16] = [0; 16]
+        let count = std.slice.copy_bytes(mut start, random_32()[0..16])
+        assert count == start.len
+        let value = value_for(c, wish)?
+        let sealed = lock.seal(key_id, start, index, value, version)
+        store.preview_change(name, sealed, mut sum)?
+        changes.push(wire.SettingChange { operation: .Some(0), setting: .Some(sealed) })
+    }
+    if at.version >= wire.VERSION_MAX { return }
+    let number = at.version + 1
+    let patch = wire.SettingsPatch {
+        version: .Some(wire.SettingsVersion { number: .Some(number) }), changes,
+        whole_proof: .Some(lock.whole_proof(sum, number, name).to_vec()),
+        key_id: .Some(wire.Blob { bytes: .Some(key_id) }),
+    }
+    patch.proof = .Some(lock.patch_proof(patch, name).to_vec())
+    let body = wire.bytes_node("patch", wire.proto.encode(patch))
+    ask_collections(mut c, [collection_node(at, [body])], .Share { name, patch, wishes })
+}
+
+priv fn place_of(kind: store.ChatSetting) -> (store.ChatSetting, str, str, i32) {
+    for row in CHAT_SETTINGS {
+        if row.0 == kind { return (row.0, row.1.clone(), row.2.clone(), row.3) }
+    }
+    assert false
+    (kind, "", "", 0)
+}
+
+priv fn value_for(c: Client, wish: store.Wish) -> wire.SettingValue needs { sql.Db } fails {
+    sql.Error
+} {
+    let value = wire.SettingValue { milliseconds: .Some(milliseconds(c.now)) }
+    let range: Option<wire.LetterRange> = if store.last_message(wish.chat)? is .Some(last) {
+        let sent_at: Option<i64> = .Some(last.sent_at.to_i64())
+        let which = which_of(c, wish.chat, last)?
+        which.chat = .Some(store.shared_name(wish.chat)?)
+        .Some(wire.LetterRange {
+            last_at: sent_at, letters: [wire.RangeLetter { which: .Some(which), sent_at }],
+        })
+    } else { .None }
+    match wish.kind {
+        .Muted => value.mute = .Some(wire.MuteSetting {
+            is_on: .Some(wish.is_on),
+            until_milliseconds: if wish.is_on { .Some(-1) } else { .None },
+        })
+        .Pinned => value.pin = .Some(wire.Switch { is_on: .Some(wish.is_on) })
+        .Archived => value.archive = .Some(wire.Switch { is_on: .Some(wish.is_on), range })
+        .Read => value.read = .Some(wire.Switch { is_on: .Some(wish.is_on), range })
+    }
+    value
+}
+
+/// The server took what we changed, or another device was faster. Then we first hear from that one.
+priv fn take_share(
+    mut c: Client,
+    answer: wire.Node,
+    name: str,
+    patch: wire.SettingsPatch,
+    wishes: Vec<store.Wish>,
+) needs { sql.Db, std.sys.Random } fails { sql.Error } {
+    let is_refused = answer.attribute("type") != .Some("result")
+        || collections_in(answer).any { n => n.attribute("type") == .Some("error") }
+    if is_refused {
+        c.refusals_count += 1
+        c.stale.push(name.clone())
+    } else {
+        c.refusals_count = 0
+        take_patch(mut c, name, patch, true)?
+        for wish in wishes { store.remove_wish(wish)? }
+    }
+    ask_settings(mut c)?
+}

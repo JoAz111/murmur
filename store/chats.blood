@@ -46,15 +46,35 @@ pub fn load_chats(now: u64) -> Vec<core.chat.Chat> needs { sql.Db } fails { sql.
     chats
 }
 
-/// Stores what the person at the window changes. The rest comes from WhatsApp.
+@derive(Copy, Eq, sql.Row)
+priv struct SwitchRow { is_muted: bool, is_pinned: bool, is_archived: bool, is_read: bool }
+
+priv fn switches(address: str, now: u64) -> SwitchRow needs { sql.Db } fails { sql.Error } {
+    sql"SELECT muted_until > $now AS is_muted, is_pinned, is_archived,
+        unread_count = 0 AND is_marked_unread = 0 AS is_read
+        FROM chats WHERE address = $address".query_one<SwitchRow>()?
+}
+
+/// Stores what the person at the window changes, and remembers to tell our other devices.
 pub fn save_chat(chat: core.chat.Chat, now: u64) needs { sql.Db } fails { sql.Error } {
     let address = chat.address.text()
     let _ = sql"INSERT OR IGNORE INTO chats(address) VALUES($address)".exec()?
+    let before = switches(address, now)?
     let _ = sql"UPDATE chats SET is_marked_unread = ${chat.is_marked_unread},
         is_pinned = ${chat.is_pinned}, muted_until = CASE
             WHEN (muted_until > $now) = ${chat.is_muted} THEN muted_until
             WHEN ${chat.is_muted} THEN $MUTED_ALWAYS ELSE 0 END,
-        is_archived = ${chat.is_archived}, draft = ${chat.draft} WHERE address = $address".exec()?
+        is_archived = ${chat.is_archived}, draft = ${chat.draft},
+        unread_count = min(unread_count, ${chat.unread_count}) WHERE address = $address".exec()?
+    let after = switches(address, now)?
+    for (kind, was_on, is_on) in [
+        (ChatSetting.Muted, before.is_muted, after.is_muted),
+        (.Pinned, before.is_pinned, after.is_pinned),
+        (.Archived, before.is_archived, after.is_archived),
+        (.Read, before.is_read, after.is_read),
+    ] {
+        if was_on != is_on { add_wish(Wish { kind, chat: chat.address.clone(), is_on })? }
+    }
 }
 
 /// What the group is called. People are called what [[name_of]] says.
@@ -69,6 +89,17 @@ pub fn chat_name(chat: wire.Address) -> str needs { sql.Db } fails { sql.Error }
     let address = chat.text()
     let name = sql"SELECT name FROM chats WHERE address = $address".scalar_opt<str>()? ?? ""
     if name.is_empty() { name_of(chat)? } else { name }
+}
+
+/// The newest message, if there is one.
+pub fn last_message(chat: wire.Address) -> Option<core.chat.Message> needs { sql.Db } fails {
+    sql.Error
+} {
+    let address = chat.text()
+    let row = sql"SELECT last_id FROM chats WHERE address = $address AND last_id IS NOT NULL"
+        .scalar_opt<str>()?
+    let .Some(id) = row else { return .None }
+    message_of(chat, id)?
 }
 
 pub fn set_unread(chat: wire.Address, count: u64) needs { sql.Db } fails { sql.Error } {

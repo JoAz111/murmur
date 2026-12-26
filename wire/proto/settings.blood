@@ -1,0 +1,137 @@
+/// The settings that all devices of an account share, as they go over the wire. The names in
+/// brackets are WhatsApp's own. After `waproto/src/whatsapp.proto` in whatsapp-rust v0.9.0.
+namespace wire
+
+/// `SyncdIndex`, `SyncdValue` and `KeyId`, which all have one field.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct Blob { @wire.proto.Protobuf(number: 1) pub bytes: Option<Vec<u8>> = .None }
+
+@derive(Copy, Default, Eq, wire.proto.Protobuf)
+pub struct SettingsVersion { @wire.proto.Protobuf(number: 1) pub number: Option<u64> = .None }
+
+/// `SyncdRecord`: one setting, encrypted.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct SealedSetting {
+    /// Says which setting it is to those who have the key.
+    @wire.proto.Protobuf(number: 1) pub place: Option<Blob> = .None
+    @wire.proto.Protobuf(number: 2) pub value: Option<Blob> = .None
+    @wire.proto.Protobuf(number: 3) pub key_id: Option<Blob> = .None
+}
+
+/// `SyncdMutation`.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct SettingChange {
+    /// 0 sets it, and 1 removes it.
+    @wire.proto.Protobuf(number: 1) pub operation: Option<u32> = .None
+    @wire.proto.Protobuf(number: 2) pub setting: Option<SealedSetting> = .None
+}
+
+/// `SyncdMutations`: the changes of a patch that is too large to come along.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct SettingChanges {
+    @wire.proto.Protobuf(number: 1) pub changes: Vec<SettingChange> = []
+}
+
+/// `ExternalBlobReference`: where something too large waits.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct SettingsFile {
+    @wire.proto.Protobuf(number: 1) pub key: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 2) pub path: Option<str> = .None
+    @wire.proto.Protobuf(number: 4) pub size: Option<u64> = .None
+    @wire.proto.Protobuf(number: 5) pub hash: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 6) pub sealed_hash: Option<Vec<u8>> = .None
+}
+
+/// `SyncdPatch`: what one device changed at once.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct SettingsPatch {
+    @wire.proto.Protobuf(number: 1) pub version: Option<SettingsVersion> = .None
+    @wire.proto.Protobuf(number: 2) pub changes: Vec<SettingChange> = []
+    @wire.proto.Protobuf(number: 3) pub file: Option<SettingsFile> = .None
+    @wire.proto.Protobuf(number: 4) pub whole_proof: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 5) pub proof: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 6) pub key_id: Option<Blob> = .None
+}
+
+/// `SyncdSnapshot`: all settings of a collection.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct SettingsSnapshot {
+    @wire.proto.Protobuf(number: 1) pub version: Option<SettingsVersion> = .None
+    @wire.proto.Protobuf(number: 2) pub settings: Vec<SealedSetting> = []
+    @wire.proto.Protobuf(number: 3) pub proof: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 4) pub key_id: Option<Blob> = .None
+}
+
+/// `SyncActionData`: what is inside of a [[SealedSetting]].
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct OpenSetting {
+    /// A list in JSON: what kind of setting it is, and whose.
+    @wire.proto.Protobuf(number: 1) pub index: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 2) pub value: Option<SettingValue> = .None
+    @wire.proto.Protobuf(number: 3) pub padding: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 4) pub version: Option<i32> = .None
+}
+
+/// `SyncActionValue`: the ones that we know.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct SettingValue {
+    @wire.proto.Protobuf(number: 1) pub milliseconds: Option<i64> = .None
+    @wire.proto.Protobuf(number: 3) pub contact: Option<ContactSetting> = .None
+    @wire.proto.Protobuf(number: 4) pub mute: Option<MuteSetting> = .None
+    @wire.proto.Protobuf(number: 5) pub pin: Option<Switch> = .None
+    @wire.proto.Protobuf(number: 7) pub our_name: Option<NameSetting> = .None
+    @wire.proto.Protobuf(number: 17) pub archive: Option<Switch> = .None
+    @wire.proto.Protobuf(number: 20) pub read: Option<Switch> = .None
+    @wire.proto.Protobuf(number: 21) pub clear: Option<RangeSetting> = .None
+    @wire.proto.Protobuf(number: 22) pub delete: Option<RangeSetting> = .None
+    /// For contacts whose number we do not know.
+    @wire.proto.Protobuf(number: 61) pub hidden_contact: Option<NameSetting> = .None
+}
+
+/// `ContactAction`.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct ContactSetting {
+    @wire.proto.Protobuf(number: 1) pub name: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub first_name: Option<str> = .None
+    @wire.proto.Protobuf(number: 3) pub hidden: Option<str> = .None
+    @wire.proto.Protobuf(number: 5) pub phone: Option<str> = .None
+}
+
+/// `PushNameSetting` and `LidContactAction`, which start the same.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct NameSetting { @wire.proto.Protobuf(number: 1) pub name: Option<str> = .None }
+
+/// `MuteAction`.
+@derive(Copy, Default, Eq, wire.proto.Protobuf)
+pub struct MuteSetting {
+    @wire.proto.Protobuf(number: 1) pub is_on: Option<bool> = .None
+    /// -1 when it never ends.
+    @wire.proto.Protobuf(number: 2) pub until_milliseconds: Option<i64> = .None
+}
+
+/// `PinAction`, `ArchiveChatAction` and `MarkChatAsReadAction`.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct Switch {
+    @wire.proto.Protobuf(number: 1) pub is_on: Option<bool> = .None
+    @wire.proto.Protobuf(number: 2) pub range: Option<LetterRange> = .None
+}
+
+/// `ClearChatAction` and `DeleteChatAction`.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct RangeSetting {
+    @wire.proto.Protobuf(number: 1) pub range: Option<LetterRange> = .None
+}
+
+/// `SyncActionMessageRange`: up to which message it holds.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct LetterRange {
+    @wire.proto.Protobuf(number: 1) pub last_at: Option<i64> = .None
+    @wire.proto.Protobuf(number: 3) pub letters: Vec<RangeLetter> = []
+}
+
+/// `SyncActionMessage`.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct RangeLetter {
+    @wire.proto.Protobuf(number: 1) pub which: Option<Which> = .None
+    @wire.proto.Protobuf(number: 2) pub sent_at: Option<i64> = .None
+}

@@ -1,0 +1,250 @@
+/// The settings that the devices of an account share, as the invented WhatsApp keeps them. Unlike
+/// the real one it has the key, so that it can play the phone and check what the others send.
+namespace goldens
+
+priv const SHELF_SECRET: [u8; 32] = [7; 32]
+priv const SHELF_KEY: [u8; 6] = [0, 0, 0, 0, 0, 1]
+
+/// One collection of one account.
+priv struct Shelf {
+    phone: u64
+    name: str
+    version: u64 = 0
+    /// What is in it now.
+    settings: Vec<wire.SealedSetting> = []
+    patches: Vec<(u64, Vec<u8>)> = []
+}
+
+priv fn shelf_at(mut s: Server, phone: u64, name: str) -> u64 {
+    let known = s.shelves.find_index { x => x.phone == phone && x.name == name }
+    if known is .Some(at) { return at }
+    s.shelves.push(Shelf { phone, name: name.clone() })
+    s.shelves.len() - 1
+}
+
+/// The proof of a collection as it is now.
+priv fn Shelf.proof(x: Shelf) -> [u8; 32] {
+    let sum: [u8; 128] = [0; 128]
+    for setting in x.settings { wire.add_to_sum(mut sum, setting.proof(), false) }
+    wire.settings_lock(SHELF_SECRET).whole_proof(sum, x.version, x.name)
+}
+
+priv fn Shelf.put(mut x: Shelf, patch: wire.SettingsPatch) {
+    x.version += 1
+    for change in patch.changes {
+        let .Some(setting) = change.setting else { continue }
+        x.settings.retain { old => old.place != setting.place }
+        x.settings.push(setting.clone())
+    }
+}
+
+/// Answers what is new in each collection, or takes what a device changed.
+priv fn take_settings(mut s: Server, line: u64, node: wire.Node) -> Vec<wire.Node> {
+    let .Some(phone) = s.lines[line].phone else { return [] }
+    let .Some(sync) = node.child("sync") else { return [] }
+    let answers: Vec<wire.Node> = []
+    for part in sync.children() {
+        let at = shelf_at(mut s, phone, part.attribute("name") ?? "")
+        let version = std.num.parse_u64(part.attribute("version") ?? "") ?? 0
+        if wire.child_bytes(part, "patch") is .Some(bytes) {
+            answers.push(take_shared(mut s, line, at, version, bytes))
+        } else {
+            let is_whole = part.attribute("return_snapshot") == .Some("true")
+            answers.push(news_on_shelf(mut s, at, version, is_whole))
+        }
+    }
+    [wire.parent_node("sync", [], answers)]
+}
+
+priv fn news_on_shelf(mut s: Server, at: u64, version: u64, is_whole: bool) -> wire.Node {
+    let name = s.shelves[at].name.clone()
+    let node = wire.parent_node("collection", [wire.text_attribute("name", name)], [])
+    if s.is_boasting { node.attributes.push(wire.text_attribute("has_more_patches", "true")) }
+    if is_whole && s.shelves[at].version > 0 {
+        let id: Option<wire.Blob> = .Some(wire.Blob { bytes: .Some(SHELF_KEY.to_vec()) })
+        let whole = wire.SettingsSnapshot {
+            version: .Some(wire.SettingsVersion { number: .Some(s.shelves[at].version) }),
+            settings: s.shelves[at].settings.clone(), key_id: id,
+            proof: .Some(s.shelves[at].proof().to_vec()),
+        }
+        let file = put_settings_file(mut s, wire.proto.encode(whole))
+        node.content = .Nodes { nodes: [wire.bytes_node("snapshot", wire.proto.encode(file))] }
+        s.log.push("all of $name")
+        return node
+    }
+    let news = [wire.bytes_node("patch", p.1) for p in s.shelves[at].patches if p.0 > version]
+    if !news.is_empty() {
+        s.log.push("${news.len()} new in $name")
+        node.content = .Nodes { nodes: [wire.parent_node("patches", [], news)] }
+    }
+    node
+}
+
+priv fn put_settings_file(mut s: Server, plain: [u8]) -> wire.SettingsFile {
+    let key = first_32(std.rand.stream_bytes(600 + s.files.len(), 32))
+    let (file, sealed) = wire.lock_file(.Settings, key, plain)
+    let path = "/s/${s.files.len()}"
+    s.files.push((path.clone(), sealed))
+    wire.SettingsFile {
+        key: .Some(key.to_vec()), path: .Some(path), size: .Some(file.size),
+        hash: .Some(file.hash.to_vec()), sealed_hash: .Some(file.sealed_hash.to_vec()),
+    }
+}
+
+/// A device changed something. If another one was faster, it has to look at that first.
+priv fn take_shared(
+    mut s: Server,
+    line: u64,
+    at: u64,
+    version: u64,
+    bytes: [u8],
+) -> wire.Node {
+    let name = s.shelves[at].name.clone()
+    let node = wire.parent_node("collection", [wire.text_attribute("name", name)], [])
+    let is_late = version != s.shelves[at].version || std.mem.replace(mut s.is_racing, false)
+    if is_late {
+        s.log.push("$name of $line is too late")
+        node.attributes.push(wire.text_attribute("type", "error"))
+        let code = wire.text_attribute("code", "409")
+        node.content = .Nodes { nodes: [wire.parent_node("error", [code], [])] }
+        return node
+    }
+    let .Ok(patch) = try wire.read_settings<wire.SettingsPatch>(bytes) else { return node }
+    s.shelves[at].put(patch)
+    let lock = wire.settings_lock(SHELF_SECRET)
+    let is_proven = patch.proof == .Some(lock.patch_proof(patch, name).to_vec())
+    let is_whole = patch.whole_proof == .Some(s.shelves[at].proof().to_vec())
+    let what: Vec<str> = []
+    for change in patch.changes {
+        let .Some(setting) = change.setting else { continue }
+        let .Ok(open) = try lock.open(setting, false) else { continue }
+        let range: Option<wire.LetterRange> = if open.value.read is .Some(r) {
+            r.range.clone()
+        } else { .None }
+        let last: str = if range is .Some(r) && !r.letters.is_empty() { " after a message" } else {
+            ""
+        }
+        what.push("${std.text.join(open.index, " ")}$last")
+    }
+    s.log.push("$line shares ${std.text.join(what, ", ")}: $is_proven, $is_whole")
+    let number = s.shelves[at].version
+    s.shelves[at].patches.push((number, bytes.to_vec()))
+    tell_shelf(mut s, at, .Some(line))
+    node
+}
+
+/// Tells the devices of an account that there is something new, apart from the one that did it.
+priv fn tell_shelf(mut s: Server, at: u64, but: Option<u64>) {
+    let (phone, name) = (s.shelves[at].phone, s.shelves[at].name.clone())
+    for other in 0..s.lines.len() {
+        if but == .Some(other) || s.lines[other].phone != .Some(phone) { continue }
+        send_to(mut s, other, wire.parent_node("notification", [
+            wire.text_attribute("id", "sync"), wire.text_attribute("type", "server_sync"),
+            wire.address_attribute("from", wire.Address { user: "", server: .Phone }),
+        ], [wire.parent_node("collection", [wire.text_attribute("name", name)], [])]))
+    }
+}
+
+/// `change ACCOUNT WHAT CHAT [plain|large|broken]`: the phone changes a setting.
+priv fn change_shelf(mut s: Server, words: Vec<str>) {
+    let phone = owner(s, words[1])
+    let chat = chat_named(s, words[3])
+    let way = (words.get_view(4) ?? "plain").to_owned()
+    let value = wire.SettingValue { milliseconds: .Some(1) }
+    let index: Vec<str> = [words[2].clone(), chat.text()]
+    let range: Option<wire.LetterRange> = .Some(wire.LetterRange {
+        last_at: .Some(POST_START.to_i64()),
+    })
+    let name = match words[2] {
+        "contact" => {
+            value.contact = .Some(wire.ContactSetting { name: .Some("${words[3]} of the book") })
+            "critical_unblock_low"
+        }
+        "setting_pushName" => {
+            value.our_name = .Some(wire.NameSetting { name: .Some("Ada L.") })
+            index = [words[2].clone()]
+            "critical_block"
+        }
+        "mute" => {
+            let until: Option<i64> = .Some((POST_START.to_i64() + 60) * 1_000)
+            value.mute = .Some(wire.MuteSetting { is_on: .Some(true), until_milliseconds: until })
+            "regular_high"
+        }
+        "clearChat" => {
+            value.clear = .Some(wire.RangeSetting { range })
+            index.push("1")
+            "regular_high"
+        }
+        "deleteMessageForMe" => {
+            index.push(way.clone())
+            "regular_high"
+        }
+        "archive" => {
+            value.archive = .Some(wire.Switch { is_on: .Some(true) })
+            "regular_low"
+        }
+        "markChatAsRead" => {
+            value.read = .Some(wire.Switch { is_on: .Some(way != "unread"), range })
+            "regular_low"
+        }
+        _ => {
+            value.pin = .Some(wire.Switch { is_on: .Some(true) })
+            "regular_low"
+        }
+    }
+    let at = shelf_at(mut s, phone, name)
+    let lock = wire.settings_lock(SHELF_SECRET)
+    let start: [u8; 16] = [s.shelves[at].version.to_u8(); 16]
+    let sealed = lock.seal(SHELF_KEY, start, index, value, 1)
+    let number = s.shelves[at].version + 1
+    let patch = wire.SettingsPatch {
+        version: .Some(wire.SettingsVersion { number: .Some(number) }),
+        changes: [wire.SettingChange { operation: .Some(0), setting: .Some(sealed) }],
+        key_id: .Some(wire.Blob { bytes: .Some(SHELF_KEY.to_vec()) }),
+    }
+    s.shelves[at].put(patch)
+    patch.whole_proof = .Some(s.shelves[at].proof().to_vec())
+    patch.proof = .Some(lock.patch_proof(patch, name).to_vec())
+    if way == "broken" { patch.proof = .Some([1, 2, 3]) }
+    if way == "large" {
+        let all = wire.SettingChanges { changes: patch.changes.clone() }
+        patch.file = .Some(put_settings_file(mut s, wire.proto.encode(all)))
+        patch.changes = []
+    }
+    s.shelves[at].patches.push((number, wire.proto.encode(patch)))
+    tell_shelf(mut s, at, .None)
+}
+
+/// `keys M`, `mark M CHAT FLAG...`, `race`, which makes the next change of settings too late,
+/// `boast`, after which there is always more to come, though nothing does, and
+/// `change ACCOUNT WHAT CHAT HOW`.
+priv fn act_on_shelf(mut w: World, wires: Wires, at: u64, words: Vec<str>) -> bool {
+    match words[0] {
+        "keys" => send_shelf_key(mut w, at)
+        "change" => change_shelf(mut w.server, words)
+        "race" => w.server.is_racing = true
+        "boast" => w.server.is_boasting = true
+        "mark" => {
+            let chat = core.chat.Chat {
+                address: chat_named(w.server, words[2]), name: "",
+                is_muted: words.contains("muted"), is_pinned: words.contains("pinned"),
+                is_archived: words.contains("archived"),
+            }
+            hand(mut w, wires, at, .Asked { effect: .Store { chat } })
+        }
+        _ => return false
+    }
+    true
+}
+
+/// The phone gives a device the key.
+priv fn send_shelf_key(mut w: World, at: u64) {
+    let key = wire.SettingsKey {
+        id: .Some(wire.SettingsKeyId { bytes: .Some(SHELF_KEY.to_vec()) }),
+        secret: .Some(wire.SettingsKeySecret { bytes: .Some(SHELF_SECRET.to_vec()) }),
+    }
+    let note = wire.Note { kind: .Some(.SettingsKeys), keys: .Some(wire.SettingsKeys {
+        keys: [key],
+    }) }
+    send_peer(mut w, at, "keys", wire.proto.encode(wire.Letter { note: .Some(note) }))
+}

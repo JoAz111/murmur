@@ -27,7 +27,7 @@ as we learn. Only the total is a goal.
 | `wire` | Handshake, binary message format, the Protobuf messages we use, pairing | 4,000 |
 | `crypt`, `cipher` | Signal sessions and groups, signatures, media and settings encryption | 4,000 |
 | `core` | What the window shows, and what it may ask for. Decides, does no I/O | 2,000 |
-| `client` | Logging in, sending, receipts, retries, groups, files, history. No network | 3,000 |
+| `client` | Logging in, sending, receipts, retries, groups, files, history, settings. No network | 3,000 |
 | `store` | The database: keys, people, chats, messages, what waits to leave | 1,500 |
 | `call` | Call signals, relay, encrypted audio and video, the voice codec | 7,500 |
 | `app` | The window, the threads, the network, and `app/platform` for the system's parts | 8,000 |
@@ -51,7 +51,7 @@ app/              opens the window, joins everything together
   studio/         paints pictures, and makes files ready to be sent
   demo/           the invented WhatsApp behind --demo and the scenarios
   platform/       each system's own parts
-client/           login, sending, receiving, asking, files, presence
+client/           login, sending, receiving, asking, files, history, settings, presence
 store/            the tables, and what is read from and written to them
 core/             chats and messages, the state, its Effects and its News
 call/             signals, relay, sound, video. Not there yet

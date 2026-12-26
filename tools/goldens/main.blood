@@ -32,6 +32,9 @@ priv fn answer(name: str, text: str) -> str needs { std.sys.Clock, std.tasks.Tas
     if name.ends_with(".written") { return describe_written(text)? }
     if name.ends_with(".read") { return line_by_line(text) { line => describe_read(line)? }? }
     if name.ends_with(".fields") { return line_by_line(text) { line => describe_fields(line)? }? }
+    if name.ends_with(".settings") {
+        return line_by_line(text) { line => describe_settings(line)? }?
+    }
     if name.ends_with(".counts") { describe_budget(text) } else { describe_findings(text) }
 }
 

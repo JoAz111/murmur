@@ -137,6 +137,8 @@ priv fn take_success(mut c: Client, node: wire.Node) needs { sql.Db, std.sys.Ran
     if store.kept("has_groups")?.is_none() { ask_all_groups(mut c) }
     tell(mut c, .Connection { connection: .Online })
     show_presence(mut c)?
+    c.restarted = []
+    refresh_settings(mut c)?
     send_waiting(mut c)?
 }
 

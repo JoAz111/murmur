@@ -12,7 +12,10 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
         }
         .Send { chat, message } => write(mut c, chat, message)?
         .MarkRead { chat, until } => tell_read(mut c, chat, until)?
-        .Store { chat } => store.save_chat(chat, c.now)?
+        .Store { chat } => {
+            store.save_chat(chat, c.now)?
+            ask_settings(mut c)?
+        }
         .Search { visit, query } => tell(mut c, .Found { visit, hits: store.search(query)? })
         .Edit { chat, id, text } => change(mut c, chat, id, .Edit { text: text.clone() })?
         .Delete { chat, id } => change(mut c, chat, id, .Delete)?

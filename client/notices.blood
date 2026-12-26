@@ -78,6 +78,8 @@ priv fn take_query(mut c: Client, node: wire.Node) needs {
             send_waiting(mut c)?
         }
         .Devices { accounts } => if is_answer { take_devices(mut c, node, accounts)? }
+        .Settings { names } => take_settings(mut c, node, names)?
+        .Share { name, patch, wishes } => take_share(mut c, node, name, patch, wishes)?
         .Bundles { devices } => if is_answer { take_bundles(mut c, node, devices)? }
     }
 }
@@ -182,6 +184,13 @@ priv fn take_notice(mut c: Client, node: wire.Node) needs {
         "link_code_companion_reg" => take_typed(mut c, node)
         // Somebody has another device, or one less. The next message asks which.
         "devices" => store.forget_devices(from)?
+        "server_sync" => {
+            for part in node.children() {
+                let name = part.attribute("name") ?? ""
+                if is_collection(name) { c.stale.push(name) }
+            }
+            ask_settings(mut c)?
+        }
         "encrypt" => {
             if node.child("count").is_some() { take_key_count(mut c, node)? }
             // Somebody installed WhatsApp again, so the old keys are worth nothing.

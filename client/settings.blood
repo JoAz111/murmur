@@ -1,0 +1,246 @@
+/// Keeps the settings that all devices of an account share. The server has them in collections:
+/// first we get a whole one, and then what each device changed, one patch after the other. After
+/// `src/client/app_state.rs` in whatsapp-rust v0.9.0.
+namespace client
+
+priv const COLLECTIONS: [str; 5] = [
+    "critical_block", "critical_unblock_low", "regular_high", "regular", "regular_low",
+]
+priv const SHARED_COUNT_MAX: u64 = 64
+/// After so many refusals we keep our changes until the next connection.
+priv const REFUSALS_COUNT_MAX: u64 = 5
+
+/// What to do next with a collection.
+priv struct Step {
+    name: str
+    /// What one device changed, or nothing when the whole collection comes.
+    patch: Option<wire.SettingsPatch>
+    /// Where the rest of it waits.
+    file: Option<wire.Locked>
+}
+
+/// Without its key, a setting has to wait until the phone gives us that.
+@derive(Copy)
+priv enum SettingsFault { NoKey, Bad }
+
+priv fn is_collection(name: str) -> bool {
+    for known in COLLECTIONS { if known == name { return true } }
+    false
+}
+
+/// The phone gave us keys, so now we can read everything.
+priv fn take_settings_keys(mut c: Client, given: wire.SettingsKeys) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    for key in given.keys {
+        let .Some(id) = key.id else { continue }
+        let .Some(secret) = key.secret else { continue }
+        let (name, bytes) = (id.bytes.clone() ?? [], secret.bytes.clone() ?? [])
+        if name.is_empty() || name.len() > wire.KEY_ID_SIZE_MAX || bytes.is_empty() { continue }
+        store.add_settings_key(name, bytes)?
+    }
+    refresh_settings(mut c)?
+}
+
+/// Asks what is new in every collection.
+priv fn refresh_settings(mut c: Client) needs { sql.Db, std.sys.Random } fails { sql.Error } {
+    c.refusals_count = 0
+    c.stale = [name.clone() for name in COLLECTIONS]
+    ask_settings(mut c)?
+}
+
+/// Does what is next: asking for what is out of date, or giving away what we changed.
+priv fn ask_settings(mut c: Client) needs { sql.Db, std.sys.Random } fails { sql.Error } {
+    if !c.is_online || !c.steps.is_empty() { return }
+    let is_waiting = waits_for(c) { topic => topic is .Settings { .. } | .Share { .. } }
+    if is_waiting || store.newest_settings_key()?.is_none() { return }
+    if c.stale.is_empty() { return share_settings(mut c)? }
+    let nodes: Vec<wire.Node> = []
+    for name in c.stale { nodes.push(collection_node(store.load_collection(name)?, [])) }
+    let names = c.stale.clone()
+    ask_collections(mut c, nodes, .Settings { names })
+}
+
+priv fn collection_node(at: store.Collection, move nodes: Vec<wire.Node>) -> wire.Node {
+    let is_whole = at.version == 0 && nodes.is_empty()
+    wire.parent_node("collection", [
+        wire.text_attribute("name", at.name), wire.text_attribute("version", "${at.version}"),
+        wire.text_attribute("return_snapshot", if is_whole { "true" } else { "false" }),
+    ], nodes)
+}
+
+priv fn ask_collections(mut c: Client, move nodes: Vec<wire.Node>, move topic: Topic) {
+    let sync = wire.parent_node("sync", [], nodes)
+    question(mut c, "w:sync:app:state", "set", whatsapp(), [sync], topic)
+}
+
+/// What is in an answer about collections.
+priv fn collections_in(answer: wire.Node) -> Vec<wire.Node> {
+    if answer.child("sync") is .Some(sync) { sync.children() } else { [] }
+}
+
+priv fn take_settings(mut c: Client, answer: wire.Node, names: Vec<str>) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    c.stale.retain { name => !names.contains(name) }
+    for node in collections_in(answer) {
+        let name = node.attribute("name") ?? ""
+        if !names.contains(name) || node.attribute("type") == .Some("error") { continue }
+        let whole: Option<wire.Locked> = if wire.child_bytes(node, "snapshot") is .Some(bytes) {
+            let file: Option<wire.SettingsFile> = try wire.read_settings(bytes)
+            if file is .Some(f) { f.locked() } else { .None }
+        } else { .None }
+        // An answer that brings nothing would have us ask forever.
+        let has_news = whole.is_some() || node.child("patches").is_some()
+        if whole.is_some() { c.steps.push(Step { name: name.clone(), patch: .None, file: whole }) }
+        let patches = if node.child("patches") is .Some(list) { list.children() } else { [] }
+        for part in patches {
+            let .Bytes { bytes } = part.content else { continue }
+            // Those after one that nobody can read would not fit either.
+            let .Ok(patch) = try wire.read_settings<wire.SettingsPatch>(bytes) else { break }
+            let file: Option<wire.Locked> = if patch.file is .Some(f) { f.locked() } else { .None }
+            c.steps.push(Step { name: name.clone(), patch: .Some(patch), file })
+        }
+        if has_news && node.attribute("has_more_patches") == .Some("true") { c.stale.push(name) }
+    }
+    work_settings(mut c)?
+}
+
+/// Goes through the steps until one of them needs a file.
+priv fn work_settings(mut c: Client) needs { sql.Db, std.sys.Random } fails { sql.Error } {
+    if c.steps.is_empty() { return ask_settings(mut c)? }
+    for _ in 0..c.steps.len() {
+        if c.steps.is_empty() { break }
+        if c.steps[0].file.is_some() {
+            let id = c.steps[0].name.clone()
+            c.transfers.push(Transfer { chat: whatsapp(), id, what: .Settings })
+            return order_transfers(mut c)?
+        }
+        let step = c.steps.try_remove(0) ?? break
+        if step.patch is .Some(patch) { take_patch(mut c, step.name, patch, false)? }
+    }
+    tell(mut c, .Chats { chats: store.load_chats(c.now)? })
+    ask_settings(mut c)?
+}
+
+/// The file of the first step is here.
+priv fn take_settings_file(mut c: Client, bytes: [u8]) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    let .Some(step) = c.steps.try_remove(0) else { return }
+    if step.patch is .Some(patch) {
+        if (try wire.read_settings<wire.SettingChanges>(bytes)) is .Ok(all) {
+            let whole = wire.SettingsPatch { changes: all.changes.clone(), ..patch.clone() }
+            take_patch(mut c, step.name, whole, false)?
+        }
+    } else if (try wire.read_settings<wire.SettingsSnapshot>(bytes)) is .Ok(snapshot) {
+        take_snapshot(mut c, step.name, snapshot)?
+    }
+    if c.steps.is_empty() { tell(mut c, .Chats { chats: store.load_chats(c.now)? }) }
+    work_settings(mut c)?
+}
+
+/// Without the file, what comes after it does not fit. The next connection asks again.
+priv fn fail_settings_file(mut c: Client) needs { sql.Db, std.sys.Random } fails { sql.Error } {
+    let .Some(step) = c.steps.try_remove(0) else { return }
+    drop_steps(mut c, step.name)
+    work_settings(mut c)?
+}
+
+priv fn drop_steps(mut c: Client, name: str) { c.steps.retain { s => s.name != name } }
+
+/// Something does not add up. Once for each connection, we start over with the whole collection.
+priv fn restart_collection(mut c: Client, name: str) needs { sql.Db } fails { sql.Error } {
+    drop_steps(mut c, name)
+    if c.restarted.contains(name) { return }
+    c.restarted.push(name.clone())
+    store.forget_collection(name)?
+    c.stale.push(name.clone())
+}
+
+priv fn lock_for(id: Option<wire.Blob>) -> wire.SettingsLock needs { sql.Db } fails {
+    SettingsFault, sql.Error
+} {
+    let secret = store.settings_key(wire.blob_bytes(id))? ?? fail SettingsFault.NoKey
+    wire.settings_lock(secret)
+}
+
+/// Decrypts all of them, or none.
+priv fn open_changes(changes: Vec<wire.SettingChange>) -> Vec<wire.Setting> needs {
+    sql.Db
+} fails { SettingsFault, sql.Error } {
+    let out: Vec<wire.Setting> = []
+    let known: Option<(Vec<u8>, wire.SettingsLock)> = .None
+    for change in changes {
+        let sealed = change.setting.clone() ?? fail SettingsFault.Bad
+        let id = wire.blob_bytes(sealed.key_id)
+        // Most of them have the same key.
+        let lock = if known is .Some((last, lock)) && last == id { lock.clone() } else {
+            lock_for(sealed.key_id)?
+        }
+        known = .Some((id, lock.clone()))
+        let opened = try lock.open(sealed, change.is_removal())
+        let .Ok(setting) = move opened else { fail SettingsFault.Bad }
+        out.push(setting)
+    }
+    out
+}
+
+priv fn take_snapshot(mut c: Client, name: str, whole: wire.SettingsSnapshot) needs {
+    sql.Db
+} fails { sql.Error } {
+    let changes = [wire.SettingChange { setting: .Some(s.clone()) } for s in whole.settings]
+    let opened = try {
+        (open_changes(changes)?, lock_for(whole.key_id)?)
+    } catch {
+        // The phone will give us the key, and then we ask again.
+        SettingsFault.NoKey | SettingsFault.Bad => return drop_steps(mut c, name)
+        _ => ?
+    }
+    let (settings, lock) = move opened
+    store.forget_collection(name)?
+    let at = store.load_collection(name)?
+    at.version = wire.version_number(whole.version)
+    for s in settings { at.change(s.place, s.proof, false)? }
+    let proof = lock.whole_proof(at.sum, at.version, name)
+    if !std.crypto.ct_eq(proof, whole.proof.clone() ?? []) {
+        store.forget_collection(name)?
+        return drop_steps(mut c, name)
+    }
+    store.save_collection(at)?
+    for s in settings { apply_setting(mut c, s)? }
+}
+
+/// `is_ours` when we made it ourselves, so that there is nothing new in it.
+priv fn take_patch(mut c: Client, name: str, patch: wire.SettingsPatch, is_ours: bool) needs {
+    sql.Db
+} fails { sql.Error } {
+    let at = store.load_collection(name)?
+    let number = wire.version_number(patch.version)
+    if number <= at.version { return }
+    if at.version > 0 && number != at.version + 1 { return restart_collection(mut c, name)? }
+    let opened = try {
+        (open_changes(patch.changes)?, lock_for(patch.key_id)?)
+    } catch {
+        SettingsFault.NoKey => return drop_steps(mut c, name)
+        SettingsFault.Bad => return restart_collection(mut c, name)?
+        _ => ?
+    }
+    let (settings, lock) = move opened
+    let is_proven = std.crypto.ct_eq(lock.patch_proof(patch, name), patch.proof.clone() ?? [])
+    if !is_proven { return restart_collection(mut c, name)? }
+    // One that is removed and set in the same patch is there afterwards.
+    for is_removed in [true, false] {
+        for s in settings {
+            if s.is_removed == is_removed { at.change(s.place, s.proof, is_removed)? }
+        }
+    }
+    at.version = number
+    let whole = lock.whole_proof(at.sum, at.version, name)
+    // If starting over did not help, the patch is still genuine. WhatsApp goes on then, too.
+    let is_same = std.crypto.ct_eq(whole, patch.whole_proof.clone() ?? [])
+    if !is_same && !c.restarted.contains(name) { return restart_collection(mut c, name)? }
+    store.save_collection(at)?
+    if is_ours { return }
+    for s in settings { apply_setting(mut c, s)? }
+}

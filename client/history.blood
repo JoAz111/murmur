@@ -27,11 +27,12 @@ priv fn fetch_piece(mut c: Client) needs { sql.Db } fails { sql.Error } {
     order_transfers(mut c)?
 }
 
-priv fn take_fetched_piece(mut c: Client, transfer: Transfer, piece: [u8]) needs { sql.Db } fails {
-    sql.Error
-} {
-    assert transfer.what is .History
+priv fn take_piece_file(mut c: Client, transfer: Transfer, piece: [u8]) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
     forget_transfer(mut c, transfer)
+    if transfer.what is .Settings { return take_settings_file(mut c, piece)? }
+    assert transfer.what is .History
     store.remove_piece(transfer.id)?
     c.piece_at = .Some(c.now)
     take_piece(mut c, transfer.id, piece)?

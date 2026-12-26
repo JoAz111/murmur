@@ -24,7 +24,7 @@ pub fn move_files(
     // Ends: the engine closes the channel when the window is gone.
     while (try orders.recv()).ok() is .Some(order) {
         let what: client.Event = match order {
-            .Download { transfer, file, hosts, .. } if transfer.what is .History => {
+            .Download { transfer, file, hosts, .. } if transfer.what is .History | .Settings => {
                 let got: Option<Vec<u8>> = try get(file, hosts)
                 match got {
                     .Some(piece) => .PieceCame { transfer: transfer.clone(), piece }

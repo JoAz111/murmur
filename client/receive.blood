@@ -151,9 +151,9 @@ priv fn open_sealed(
 }
 
 /// Does what a decrypted message says.
-priv fn take_plain(mut c: Client, envelope: Envelope, plain: [u8]) needs { sql.Db } fails {
-    sql.Error
-} {
+priv fn take_plain(mut c: Client, envelope: Envelope, plain: [u8]) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
     let .Ok(letter) = try wire.read_letter(plain) else { return arrive(mut c, envelope, .Unknown)? }
     if letter.group_key is .Some(shared) && shared.key is .Some(key) {
         let named = wire.parse_address(shared.group.clone() ?? "") ?? envelope.chat.clone()
@@ -361,8 +361,9 @@ priv fn failure_code(why: crypt.Failure) -> str {
 }
 
 /// Our phone has something for this device alone: keys for the settings, or a piece of history.
-priv fn take_peer_note(mut c: Client, envelope: Envelope, note: wire.Note) needs { sql.Db } fails {
-    sql.Error
-} {
+priv fn take_peer_note(mut c: Client, envelope: Envelope, note: wire.Note) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
     if note.history is .Some(notice) { take_history_notice(mut c, envelope.id, notice)? }
+    if note.keys is .Some(keys) { take_settings_keys(mut c, keys)? }
 }

@@ -25,6 +25,7 @@ pub fn receive(mut s: State, move news: News) {
         }
         .Found { visit, hits } => take_hits(mut s, visit, hits)
         .Typing { chat, name, is_typing } => take_typist(mut s, chat, name, is_typing)
+        .Removed { chat, ids } => remove(mut s, chat, ids)
         .FileFailed { chat, id } => { let _ = set_file_state(mut s, chat, id, .Failed) }
     }
     assert s.is_sound()
@@ -76,6 +77,7 @@ priv fn forget_typist(mut s: State) {
 /// Storage knows what each chat is called and where it belongs. What arrived before it answered is
 /// newer than its last message, and stays, and so does the draft.
 priv fn take_chats(mut s: State, move chats: Vec<core.chat.Chat>) {
+    drop_gone(mut s, chats)
     for chat in move chats {
         if s.chats.len() == core.chat.CHATS_COUNT_MAX { break }
         let .Some(at) = s.find(chat.address) else {
@@ -88,7 +90,6 @@ priv fn take_chats(mut s: State, move chats: Vec<core.chat.Chat>) {
         if is_newer { continue }
         s.chats[at].last = ours.last.clone()
         s.chats[at].unread_count = ours.unread_count
-        s.chats[at].is_marked_unread = ours.is_marked_unread
     }
     s.load = .Ready
     // Older messages may have come from the phone, for the open one too.
@@ -98,6 +99,31 @@ priv fn take_chats(mut s: State, move chats: Vec<core.chat.Chat>) {
     sort(mut s)
     assert s.load is .Ready
     assert s.chats.len() <= core.chat.CHATS_COUNT_MAX
+}
+
+/// A chat that storage does not have and that has nothing in it was deleted on another device. The
+/// open one stays until the person leaves it.
+priv fn drop_gone(mut s: State, chats: Vec<core.chat.Chat>) {
+    let open: Option<wire.Address> = if s.open is .Some(c) { .Some(c.chat.clone()) } else { .None }
+    let count = s.chats.len()
+    s.chats.retain { ours =>
+        ours.last.is_some() || !ours.draft.is_empty() || open == .Some(ours.address.clone())
+            || chats.any { c => c.address == ours.address }
+    }
+    assert s.chats.len() <= count
+    assert count <= core.chat.CHATS_COUNT_MAX
+}
+
+priv fn remove(mut s: State, chat: wire.Address, ids: Vec<str>) {
+    if s.find(chat) is .Some(at) && s.chats[at].last is .Some(last) && ids.contains(last.id) {
+        // Storage tells the one before it right after this.
+        s.chats[at].last = .None
+        s.chats[at].unread_count = 0
+    }
+    let .Some(c) = Option.take(mut s.open) else { return }
+    if c.chat == chat { c.messages.retain { m => !ids.contains(m.id) } }
+    s.open = .Some(c)
+    assert s.open.is_some()
 }
 
 priv fn take_messages(

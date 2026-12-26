@@ -1,0 +1,91 @@
+> chats 1 2 g3 4
+  asks for the chats
+  chat1
+  chat2
+  chatg3
+  chat4
+> arrived 1 A/100/-/first
+  chat1 new=1 last=A/100/-/first
+  chat2
+  chatg3
+  chat4
+> arrived 1 B/101/-/second
+  chat1 new=2 last=B/101/-/second
+  chat2
+  chatg3
+  chat4
+> arrived 2 C/102/-/hello
+  chat2 new=1 last=C/102/-/hello
+  chat1 new=2 last=B/101/-/second
+  chatg3
+  chat4
+> open 4
+  asks for messages of 4, visit 1, before now
+  chat2 new=1 last=C/102/-/hello
+  chat1 new=2 last=B/101/-/second
+  chatg3
+  chat4
+  open 4:
+> draft hm
+  asks to tell 4 that we write: true
+  chat2 new=1 last=C/102/-/hello
+  chat1 new=2 last=B/101/-/second
+  chatg3
+  chat4 draft=hm
+  open 4:
+> open 2
+  asks for messages of 2, visit 2, before now
+  chat2 new=1 last=C/102/-/hello
+  chat1 new=2 last=B/101/-/second
+  chatg3
+  chat4 draft=hm
+  open 2:
+> messages 2 all C/102/-/hello
+  chat2 new=1 last=C/102/-/hello
+  chat1 new=2 last=B/101/-/second
+  chatg3
+  chat4 draft=hm
+  open 2: [1 new] C/102/-/hello
+> removed 1 B
+  chat2 new=1 last=C/102/-/hello
+  chat1
+  chatg3
+  chat4 draft=hm
+  open 2: [1 new] C/102/-/hello
+> chats 1 2 g3 4
+  asks for messages of 2, visit 2, before now
+  chat2 new=1 last=C/102/-/hello
+  chat1
+  chatg3
+  chat4 draft=hm
+  open 2: [1 new] C/102/-/hello
+> removed 1 A B
+  chat2 new=1 last=C/102/-/hello
+  chat1
+  chatg3
+  chat4 draft=hm
+  open 2: [1 new] C/102/-/hello
+> chats 2 g3
+  asks for messages of 2, visit 2, before now
+  chat2 new=1 last=C/102/-/hello
+  chatg3
+  chat4 draft=hm
+  open 2: [1 new] C/102/-/hello
+> removed 2 C
+  chat2
+  chatg3
+  chat4 draft=hm
+  open 2:
+> chats g3
+  asks for messages of 2, visit 2, before now
+  chat2
+  chatg3
+  chat4 draft=hm
+  open 2:
+> close
+  chat2
+  chatg3
+  chat4 draft=hm
+> chats g3
+  chatg3
+  chat4 draft=hm

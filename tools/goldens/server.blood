@@ -29,6 +29,13 @@ priv struct Server {
     circles: Vec<Circle> = []
     /// What went over it, for the sample.
     log: Vec<str> = []
+    shelves: Vec<Shelf> = []
+    /// Whether another device changes the settings just before the next one does.
+    is_racing: bool = false
+    /// Whether it says that there is more, although there is not.
+    is_boasting: bool = false
+    /// What the media server has: where, and what.
+    files: Vec<(str, Vec<u8>)> = []
     /// Whether the next message breaks on its way.
     is_spoiling: bool = false
 }
@@ -128,6 +135,7 @@ priv fn Server.take_query(mut s: Server, line: u64, node: wire.Node) {
     let answer: Vec<wire.Node> = match space {
         "md" => s.take_link(line, node)
         "encrypt" => s.take_keys(line, node)
+        "w:sync:app:state" => take_settings(mut s, line, node)
         "usync" => s.find_devices(node)
         "w:g2" => s.find_circles(node)
         "w:m" => [wire.parent_node("media_conn", [

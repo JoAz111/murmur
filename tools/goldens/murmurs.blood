@@ -5,7 +5,8 @@
 /// `write M CHAT ID TEXT`, `answer M CHAT ID QUOTED TEXT`, `file M CHAT ID NAME`,
 /// `react M CHAT ID EMOJI`, `edit M CHAT ID WORD`, `delete M CHAT ID`, `fetch M CHAT ID`,
 /// `read M CHAT ID`, `open M CHAT`, `chats M`, `past M WHAT WAY`, `offline M`, `online M`,
-/// `wait SECONDS`, and `spoil`, which breaks the next message on its way.
+/// `wait SECONDS`, and `spoil`, which breaks the next message on its way. More are in
+/// `shelf.blood`, for the settings.
 namespace goldens
 
 priv const MURMURS_COUNT: u64 = 4
@@ -60,8 +61,6 @@ priv struct World {
     /// What each Murmur wants from the network, and has not got yet.
     orders: Vec<Vec<client.Order>>
     has_network: Vec<bool>
-    /// What the media server has: where, and what.
-    files: Vec<(str, Vec<u8>)> = []
     /// What the last one that wants to be linked shows.
     code: str = ""
     now: u64 = POST_START
@@ -148,18 +147,18 @@ priv fn obey(mut w: World, wires: Wires, at: u64, move order: client.Order) {
         .Send { bytes } => hear(mut w.server, at, bytes)
         .Upload { transfer, path, kind, .. } => {
             // The name of a file here is also what is in it.
-            let key = first_32(std.rand.stream_bytes(500 + w.files.len(), 32))
+            let key = first_32(std.rand.stream_bytes(500 + w.server.files.len(), 32))
             let (file, sealed) = wire.lock_file(kind, key, std.bytes.of_str(path))
-            file.path = "/v/${w.files.len()}?ccb=1"
-            w.files.push((file.path.clone(), sealed))
+            file.path = "/v/${w.server.files.len()}?ccb=1"
+            w.server.files.push((file.path.clone(), sealed))
             hand(mut w, wires, at, .Uploaded { transfer, file })
         }
         .Download { transfer, file, name, .. } => {
             let sealed: Vec<u8> = []
-            for f in w.files { if f.0 == file.path { sealed = f.1.clone() } }
+            for f in w.server.files { if f.0 == file.path { sealed = f.1.clone() } }
             let opened = try file.unlock(sealed)
             match move opened {
-                .Ok(plain) => if transfer.what is .History {
+                .Ok(plain) => if transfer.what is .History | .Settings {
                     hand(mut w, wires, at, .PieceCame { transfer, piece: plain })
                 } else {
                     let path = "$name with ${std.text.from_utf8_lossy(plain)}"
@@ -240,7 +239,7 @@ priv fn act(mut w: World, wires: Wires, words: Vec<str>, line: str) -> bool {
                 settle(mut w, wires)
             }
         }
-        _ => return false
+        _ => return act_on_shelf(mut w, wires, at, words)
     }
     true
 }
@@ -304,6 +303,9 @@ priv fn show_news(news: core.state.News) -> str {
         .ReadElsewhere { chat } => "read ${chat.text()} elsewhere"
         .Found { hits, .. } => "found ${hits.len()}"
         .Typing { chat, name, is_typing } => "$name writes in ${chat.text()}: $is_typing"
+        .Removed { chat, ids } => {
+            "loses in ${chat.text()}: ${std.text.join(ids, " ")}"
+        }
         .FileFailed { id, .. } => "has no file for $id"
     }
 }
