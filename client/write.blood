@@ -138,11 +138,16 @@ priv fn change(mut c: Client, chat: wire.Address, id: str, how: Change) needs {
         }
         .Edit { text } => {
             let (words, mentioned) = store.without_names(to, text)?
-            let letter = wire.note_letter(which, .Some(words.clone()), mentioned, now)
+            let around = wire.Around { mentioned }
+            let new = if store.attachment_of(to, id)? is .Some(file) {
+                file.caption = words.clone()
+                wire.attachment_letter(file, around)
+            } else { wire.text_letter(words, around) }
+            let letter = wire.note_letter(which, .Some(new), now)
             (store.edit_message(to, id, .None, words)?, letter)
         }
         .Delete => {
-            (store.delete_message(to, id, author)?, wire.note_letter(which, .None, [], now))
+            (store.delete_message(to, id, author)?, wire.note_letter(which, .None, now))
         }
     }
     if !is_done { return }

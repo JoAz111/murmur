@@ -71,9 +71,9 @@ priv fn message_offers(desk: Desk, message: core.chat.Message) -> Vec<Offer> {
     let age = now.saturating_sub(message.sent_at)
     if message.content is .Text { text } {
         out.push(Offer { label: "Copy", msg: .Copy { text: text.clone() } })
-        if message.author is .Me { .. } && is_out(message) && age < EDIT_SECONDS_MAX {
-            out.push(Offer { label: "Edit", msg: .State(.Edit { id: id.clone() }) })
-        }
+    }
+    if message.can_change() && age < EDIT_SECONDS_MAX {
+        out.push(Offer { label: "Edit", msg: .State(.Edit { id: id.clone() }) })
     }
     if message.content is .File { file } && file.state is .Here { path } {
         out.push(Offer { label: "Show in Finder", msg: .Reveal { path: path.clone() } })

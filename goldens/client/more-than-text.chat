@@ -24,3 +24,6 @@ forward 2 120363000000000001 F1 ada F2
 forward 1 bo A2 120363000000000001 F3
 fetch 2 120363000000000001 F3
 forward 1 bo A1 120363000000000001 F4
+edit 1 bo A2 The_map
+edit 2 ada A2 Mine
+write 1 bo A5 Last

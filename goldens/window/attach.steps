@@ -24,6 +24,16 @@ wait 4000
 picture attach-sent
 look
 notes
+hover Tomorrow then
+click Message menu
+wait 100
+click Edit
+wait 100
+type , at nine
+press enter
+wait 300
+picture attach-edited
+look
 click Noa Lindqvist
 wait 200
 answer

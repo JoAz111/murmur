@@ -265,14 +265,12 @@ priv fn edit(mut s: State, id: str) {
     assert !id.is_empty()
     stop_answering(mut s)
     let .Some(c) = Option.take(mut s.open) else { return }
-    let old = ""
-    if c.messages.find({ m => m.id == id }) is .Some(m) && m.author is .Me { .. } {
-        if m.content is .Text { text } { old = text.clone() }
-    }
-    if !old.is_empty() { c.editing = .Some(id.clone()) }
+    let old: Option<str> = .None
+    if c.messages.find({ m => m.id == id }) is .Some(m) && m.can_change() { old = m.words() }
+    if old.is_some() { c.editing = .Some(id.clone()) }
     s.open = .Some(c)
     assert s.open.is_some()
-    if !old.is_empty() { draft(mut s, old) }
+    if old is .Some(text) { draft(mut s, text.clone()) }
 }
 
 priv fn fetch(mut s: State, id: str) {

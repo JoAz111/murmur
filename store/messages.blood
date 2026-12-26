@@ -147,8 +147,8 @@ pub fn message_of(chat: wire.Address, id: str) -> Option<core.chat.Message> need
     .Some(to_message(row)?)
 }
 
-/// Changes what a message says, if it is a text. `author` is who may do that, or nobody for
-/// one of our own. Returns whether there was such a message.
+/// Changes what a message says, or what stands below its file. `author` is who may do that, or
+/// nobody for one of our own. Returns whether there was such a message.
 pub fn edit_message(
     chat: wire.Address,
     id: str,
@@ -157,6 +157,14 @@ pub fn edit_message(
 ) -> bool needs { sql.Db } fails { sql.Error } {
     let (address, who) = (chat.text(), text_of(author))
     if text.len() > core.chat.TEXT_BYTES_MAX { return false }
+    if said_of(chat, id)? is .File { file, around } {
+        let shown = if text.is_empty() { file.name.clone() } else { text.clone() }
+        let new = wire.Attachment { caption: text.clone(), ..file.clone() }
+        let letter = wire.attachment_letter(new, around)
+        return sql"UPDATE messages SET text = $shown, letter = $letter, is_edited = 1
+            WHERE chat = $address AND id = $id AND author IS $who".exec()? > 0
+    }
+    if text.is_empty() { return false }
     // Bots write in front of us, and that is no change of mind.
     let is_edited = !(author is .Some(by) && by.server is .Bot)
     let count = sql"UPDATE messages SET text = $text, is_edited = $is_edited, kind = $KIND_TEXT

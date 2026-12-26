@@ -137,6 +137,58 @@ look
         plus | Message | paperplane.fill
 notes
     Vera Lindgren | Sounds good! | with a photo
+hover Tomorrow then
+click Message menu
+wait 100
+click Edit
+wait 100
+type , at nine
+press enter
+wait 300
+picture attach-edited
+look
+    Chats | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Vera Lindgren | 14:41
+    Sounds good! | 5
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        13:05
+        Vera Lindgren | ellipsis
+        Tomorrow then, at nine
+        Edited | 14:41 | checkmark | checkmark
+        lake
+        doc.fill
+        File · 48 KB
+        14:41 | checkmark | checkmark
+        Route.pdf
+        doc.fill
+        PDF · 48 KB
+        14:41 | checkmark | checkmark
+        Ha, I knew it | 14:41
+        Let me check and tell you tonight | 14:41
+        Sounds good! | 14:41
+        plus | Message | paperplane.fill
 click Noa Lindqvist
 wait 200
 answer
@@ -174,16 +226,16 @@ look
         5 new messages
         Did the parcel arrive? | 13:03
         Tell me when you’re back | 13:05
-        Tomorrow then | checkmark | checkmark
-        14:41
+        Tomorrow then, at nine
+        checkmark | checkmark
+        Edited | 14:41
         lake
-        doc.fill
+        ↓ | doc.fill
         File · 48 KB
-        ↓ | checkmark | checkmark
-        14:41
-        plus | Message | Route.pdf | paperplane.fill
+        14:41 | checkmark | checkmark
+        plus | Message | paperplane.fill
+        Route.pdf
         doc.fill
         PDF · 48 KB
-        14:41 | checkmark | checkmark
 notes
     Vera Lindgren | Sounds good! | with a photo

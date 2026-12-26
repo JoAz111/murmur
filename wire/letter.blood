@@ -26,7 +26,7 @@ pub enum Said {
     File { file: Attachment, around: Around }
     /// Somebody's reaction to the message `id`. Without an emoji, they took it back.
     Reacted { id: str, emoji: str }
-    /// The message `id` now says `text`.
+    /// The message `id` now says `text`, or its file does.
     Edited { id: str, text: str }
     /// `author` is missing when it is a message of whoever deleted it. Anybody can claim another
     /// one, so it only counts if WhatsApp says that an admin did this.
@@ -100,23 +100,18 @@ pub fn reaction_letter(which: Which, emoji: str, milliseconds: u64) -> Vec<u8> {
     }) })
 }
 
-/// Takes a message of ours back, or changes what it says.
-pub fn note_letter(
-    which: Which,
-    text: Option<str>,
-    mentioned: Vec<Address>,
-    milliseconds: u64,
-) -> Vec<u8> {
+/// Takes a message of ours back, or puts a new one in its place.
+pub fn note_letter(which: Which, new: Option<Vec<u8>>, milliseconds: u64) -> Vec<u8> {
     assert which.id.is_some()
     // Only an admin changes what others wrote, and can only delete it.
-    let is_by_admin = text.is_none() && which.author.is_some()
+    let is_by_admin = new.is_none() && which.author.is_some()
     assert which.is_ours is .Some(true) || is_by_admin
     let about = Option.Some(which.clone())
-    let .Some(new) = text else {
+    if new.is_none() {
         return wire.proto.encode(Letter { note: .Some(Note { about, kind: .Some(.Delete) }) })
     }
-    let letter = Option.Some(text_letter(new, Around { mentioned: mentioned.clone() }))
-    let note = Note { about, kind: .Some(.Edit), letter, milliseconds: .Some(milliseconds) }
+    let (kind, letter) = (Option.Some(NoteKind.Edit), new.clone())
+    let note = Note { about, kind, letter, milliseconds: .Some(milliseconds) }
     wire.proto.encode(Letter { note: .Some(note) })
 }
 
@@ -219,7 +214,12 @@ priv fn read_note(note: Note) -> Said fails { BadLetter } {
         return .Deleted { id, author }
     }
     let .Some(bytes) = note.letter else { return .Nothing }
-    let .Some(text) = text_of(read_letter(bytes)?) else { return .Nothing }
+    let letter = read_letter(bytes)?
+    // Of a file, only the words below it can change.
+    if attachment_of(letter) is .Some((file, _)) {
+        return .Edited { id, text: file.caption.clone() }
+    }
+    let .Some(text) = text_of(letter) else { return .Nothing }
     assert !text.is_empty()
     .Edited { id, text }
 }

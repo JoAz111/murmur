@@ -140,6 +140,26 @@ pub fn File.label(file: File) -> str ensures { r => !r.is_empty() } {
     }
 }
 
+/// What was written: the text, or what stands below a file. Some files cannot have that.
+pub fn Message.words(message: Message) -> Option<str> {
+    assert !message.id.is_empty()
+    match message.content {
+        .Text { text } => .Some(text.clone())
+        .File { file } if file.kind is .Photo | .Video | .Gif | .Document => {
+            assert file.caption.len() <= TEXT_BYTES_MAX
+            .Some(file.caption.clone())
+        }
+        _ => .None
+    }
+}
+
+/// Whether we wrote it and others have it. How long WhatsApp allows a change is not said here.
+pub fn Message.can_change(message: Message) -> bool {
+    assert !message.id.is_empty()
+    let is_out = message.author is .Me { delivery: .Sent | .Delivered | .Read }
+    is_out && message.words().is_some()
+}
+
 /// A message in one line.
 pub fn Message.summary(message: Message) -> str {
     assert !message.id.is_empty()

@@ -114,3 +114,15 @@
 > fetch 2 120363000000000001 F3
   2 sees changed in 120363000000000001@g.us (Walkers): F3/1797638400/-/[map.pdf FileState.Here { path: map.pdf with map.pdf } ] forwarded
 > forward 1 bo A1 120363000000000001 F4
+> edit 1 bo A2 The_map
+  1 sees changed in 4912340000002@s.whatsapp.net (bo): A2/1797638400/delivered/[map.pdf FileState.Here { path: map.pdf } The_map] edited
+  - 3EB06C60291892DC626D4F to 94912340000002@lid: msg pkmsg pkmsg, since bo trusts
+  2 sees changed in 4912340000001@s.whatsapp.net (ada): A2/1797638400/-/[map.pdf FileState.Here { path: map.pdf with map.pdf } The_map] edited
+  - receipt inactive 3EB06C60291892DC626D4F to 94912340000001:1@lid
+> edit 2 ada A2 Mine
+> write 1 bo A5 Last
+  - A5 to 94912340000002@lid: msg pkmsg pkmsg, since bo trusts
+  1 A5 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): A5/1797638400/-/Last
+  - receipt inactive A5 to 94912340000001:1@lid
+  1 A5 to 4912340000002@s.whatsapp.net is delivered

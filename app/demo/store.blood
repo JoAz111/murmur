@@ -180,7 +180,9 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
             s.later(now_ms + 200, .Found { visit, hits, people: people(query) })
         }
         .Edit { chat, id, text } => s.change(now_ms, chat, id) { mut m =>
-            m.content = .Text { text: text.clone() }
+            m.content = if m.content is .File { file } {
+                .File { file: core.chat.File { caption: text.clone(), ..file.clone() } }
+            } else { .Text { text: text.clone() } }
             m.is_edited = true
         }
         .Delete { chat, id } => s.change(now_ms, chat, id) { mut m =>
