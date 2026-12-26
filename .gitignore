@@ -12,3 +12,6 @@
 *.sqlite
 
 .DS_Store
+
+# Icons and other artwork for your own computer only. Never published.
+assets/local/
