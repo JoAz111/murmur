@@ -33,6 +33,7 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
         .CloseMenu => desk.menu = .None
         .ShowMessage { id } => desk.show_message(id)
         .OpenFile { id } => desk.open_file(id)
+        .StepFile { is_newer } => desk.step_file(is_newer)
         .CloseFile => {
             desk.viewed = .None
             desk.focus = .Some(field_id())

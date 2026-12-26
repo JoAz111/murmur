@@ -69,7 +69,7 @@ pub const QUOTE_PAD: f32 = 6.0
 pub const QUOTE_HEIGHT: f32 = 44.0
 pub const REACTION_HEIGHT: f32 = 22.0
 /// How far the reactions hang out of a bubble.
-pub const REACTION_BELOW: f32 = 15.0
+pub const REACTION_BELOW: f32 = 17.0
 /// The files that will go with the next message, above the field.
 pub const TRAY_SIDE: f32 = 56.0
 /// The time in a bubble, and how far it stands from the last word.

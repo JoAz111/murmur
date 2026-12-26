@@ -78,7 +78,6 @@ priv fn reaction_capsule(
     let label = std.text.join(kinds, " ")
     if count > 1 { label.push(" $count") }
     let is_ours = !message.our_reaction.is_empty()
-    let edge = if is_ours { look.accent } else { look.line }
     let style = v.style(ui.Style {
         font: ui.Font { align: .Center, ..app.look.SMALL },
         color: .Some(look.text_second.color()),
@@ -86,8 +85,8 @@ priv fn reaction_capsule(
         bg: .Some(look.raised.color()),
         hover_bg: .Some(look.raised.color()),
         pressed_bg: .Some(look.field.color()),
-        border_w: 1.0,
-        border: .Some(edge.color()),
+        border_w: 1.5,
+        border: .Some(look.ground.color()),
     })
     let width = v.measure_text(label, app.look.SMALL) + 16.0
     let (w, h) = (ui.Sizing.Fixed(width), ui.Sizing.Fixed(app.look.REACTION_HEIGHT))

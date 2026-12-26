@@ -15,8 +15,20 @@ wait 6000
 click The harbour last night
 click Photo
 wait 500
+look
 picture files-photo
+press right
+wait 1500
+look
+picture files-newer
+click Older photo
+wait 300
+press left
+wait 300
+look
 press escape
+wait 100
+look
 click Video
 wait 1500
 scroll 420

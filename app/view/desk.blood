@@ -23,6 +23,8 @@ pub enum Msg {
     /// Gets a file, and then shows or plays it.
     OpenFile { id: str }
     CloseFile
+    /// To the next photo of the conversation, or the one before.
+    StepFile { is_newer: bool }
     Reveal { path: str }
     /// Lets the person choose files for the next message.
     Attach

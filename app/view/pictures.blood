@@ -46,9 +46,16 @@ priv fn Pictures.need(mut pictures: Pictures, key: str) -> bool {
     true
 }
 
-/// What nobody needed for the longest time, as long as there are too many.
+/// What nobody needed for the longest time, as long as there are too many. Those for the whole
+/// window take 20 MB each, so they go as soon as nobody looks.
 pub fn Pictures.spare(mut pictures: Pictures) -> Vec<ui.ImageId> {
     let out: Vec<ui.ImageId> = []
+    let turn = pictures.turn
+    pictures.rows.retain { row =>
+        let is_kept = row.used_at == turn || !row.key.starts_with(LARGE)
+        if !is_kept && row.image is .Some(image) { out.push(image) }
+        is_kept
+    }
     for _ in PICTURES_COUNT_MAX..std.num.max(pictures.rows.len(), PICTURES_COUNT_MAX) {
         let oldest: u64 = 0
         for i in 0..pictures.rows.len() {
@@ -122,13 +129,13 @@ pub fn Desk.jobs(mut desk: Desk) -> Vec<app.Job> {
             let source: app.Source = .File { path: path.clone() }
             jobs.push(.Paint { key: path.clone(), source, side: BUBBLE_SIDE })
         }
-        if desk.viewed is .Some(open) && open == id && file.state is .Here { path } {
-            let key = large_key(path)
-            if desk.pictures.need(key) {
-                let source: app.Source = .File { path: path.clone() }
-                jobs.push(.Paint { key, source, side: VIEWER_SIDE })
-            }
-        }
+    }
+    for id in desk.photos_near_viewed() {
+        let .Some(file) = desk.file_of(id) else { continue }
+        let .Here { path } = file.state else { continue }
+        let key = large_key(path)
+        if !desk.pictures.need(key) { continue }
+        jobs.push(.Paint { key, source: .File { path: path.clone() }, side: VIEWER_SIDE })
     }
     for who in desk.people_in_sight() {
         let .Some(face) = desk.state.face(who) else { continue }
@@ -142,7 +149,9 @@ pub fn Desk.jobs(mut desk: Desk) -> Vec<app.Job> {
     jobs
 }
 
-priv fn large_key(path: str) -> str { "large $path" }
+priv const LARGE: str = "large "
+
+priv fn large_key(path: str) -> str { "$LARGE$path" }
 
 /// Files that are not sent yet have no message, so they go by where they are.
 priv fn tray_id(file: core.chat.File) -> str {
@@ -178,41 +187,4 @@ pub fn Desk.missing(desk: Desk) -> Vec<str> {
         row.0.clone() for row in desk.files_in_sight()
         if row.1.state is .Away && loads_itself(desk.choices, row.1.kind)
     ]
-}
-
-/// A photo over the whole window. A click anywhere or Escape closes it.
-priv fn viewer_part(mut v: ui.View<Msg>, desk: Desk) {
-    let .Some(id) = desk.viewed else { return }
-    let .Some(file) = desk.file_of(id) else { return }
-    let look = desk.look
-    let over = v.style(ui.Style {
-        bg: .Some(ui.Color.from_rgb(0x000000, 0.97)), overlay: true, blocks_input: true,
-    })
-    v.stack("viewer", ui.Box { h: .Fill, style: over }) { mut v =>
-        v.key(.Escape, ui.Mods {}, .CloseFile)
-        v.rect("away", ui.Box { h: .Fill })
-        v.on_click(.CloseFile)
-        v.col("middle", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
-            v.decorative()
-            let room = ui.Size { w: v.width() - 80.0, h: v.height() - 120.0 }
-            let (w, h) = (
-                std.num.max(file.width.to_f32(), 1.0), std.num.max(file.height.to_f32(), 1.0),
-            )
-            let scale = std.num.min(room.w / w, room.h / h)
-            let size = ui.Size { w: w * scale, h: h * scale }
-            let image: Option<ui.ImageId> = if file.state is .Here { path } {
-                desk.pictures.find(large_key(path))
-            } else { .None }
-            let shown = if image.is_some() { image } else { desk.picture_of(id, file) }
-            if shown is .Some(which) { v.image("image", size, which) }
-        }
-        v.row("buttons", ui.Box { justify: .End, gap: 6.0, pad: ui.Insets.all(12.0) }) { mut v =>
-            if file.state is .Here { path } {
-                let find = Face { symbol: "folder", label: "Show in Finder", color: look.on_shade }
-                icon_button(mut v, look, "find", find, .Reveal { path: path.clone() })
-            }
-            let close = Face { symbol: "xmark", label: "Close", color: look.on_shade }
-            icon_button(mut v, look, "close", close, .CloseFile)
-        }
-    }
 }

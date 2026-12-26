@@ -188,6 +188,7 @@ priv fn hang_pictures(
     for id in desk.pictures.spare() {
         let _ = r.with_window(ui.app.MAIN) { mut w => w.release_image(id) }
     }
+    desk.look_further_back()
     for id in move desk.missing() { core.state.update(mut desk.state, .Fetch { id }) }
     has_news
 }

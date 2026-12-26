@@ -185,9 +185,9 @@ priv fn post(mut stage: Stage, kind: u32, mods: u32, a: i32, b: i32) needs { ui.
 }
 
 /// The keys that are not characters, by the numbers that systems send.
-priv const KEYS: [(str, i32); 7] = [
+priv const KEYS: [(str, i32); 8] = [
     ("tab", 9), ("enter", 13), ("escape", 27), ("back", 127),
-    ("up", 63_232), ("down", 63_233), ("left", 63_234),
+    ("up", 63_232), ("down", 63_233), ("left", 63_234), ("right", 63_235),
 ]
 
 priv fn press(mut stage: Stage, chord: str) needs { ui.WindowHost } fails { Wrong } {
