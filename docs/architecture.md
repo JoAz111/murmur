@@ -134,4 +134,5 @@ Read in its source at v0.0.23, on 26 December 2026.
    is possible.
 3. **A chat app.** The window, chat list, history and search.
 4. **Everything but calls.** Groups, photos, files and voice notes.
-5. **Voice**, then **video**.
+5. **Voice**, then **video**. The owner decided on 26 December 2026 that these wait until the rest is
+   done. What exists of the voice codec rests on the branch `agent/voice`.
