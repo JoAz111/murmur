@@ -1,0 +1,18 @@
+arrived 1 A/10/-/a
+arrived 2 B/20/-/b
+open 1
+messages 1 all A/10/-/a
+end
+open 2
+clock 1005
+messages 2 all B/20/-/b
+clock 1010
+end
+away
+clock 1020
+end
+clock 1021
+clock 1022
+arrived 2 C/30/-/c
+unread 2
+clock 1030

@@ -36,6 +36,8 @@ priv fn play_line(mut s: core.state.State, line: str) -> bool {
         "online" => core.state.receive(mut s, .Connection { connection: .Online })
         "close" => core.state.update(mut s, .Close)
         "front" => core.state.update(mut s, .Focus { is_focused: true })
+        "end" => core.state.update(mut s, .SeeEnd { is_seen: true })
+        "away" => core.state.update(mut s, .SeeEnd { is_seen: false })
         "behind" => core.state.update(mut s, .Focus { is_focused: false })
         "draft" => core.state.update(mut s, .Draft { text: rest })
         "send" => core.state.update(mut s, .Send { id: rest })

@@ -4,16 +4,20 @@ arrived 1 B/20/-/b
 arrived 1 C/40/-/c
 open 1
 messages 1 more A/10/-/a B/20/-/b M/30/sent/mine C/40/-/c
+end
+clock 1002
 older
 failed 1
 older
 messages 1 all Z/5/-/z
 open 2
 messages 2 all
+end
 behind
 arrived 2 X/50/-/x
 arrived 2 Y/60/-/y
 front
+clock 1004
 open-at 1 A
 messages 3 all A/10/-/a
 open-at 1 B

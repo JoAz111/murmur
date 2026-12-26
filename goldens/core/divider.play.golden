@@ -17,6 +17,14 @@
   chat2
   open 1:
 > messages 1 more A/10/-/a B/20/-/b M/30/sent/mine C/40/-/c
+  chat1 new=3 last=C/40/-/c
+  chat2
+  open 1: [3 new] A/10/-/a B/20/-/b M/30/sent/mine C/40/-/c
+> end
+  chat1 new=3 last=C/40/-/c
+  chat2
+  open 1: [3 new] A/10/-/a B/20/-/b M/30/sent/mine C/40/-/c
+> clock 1002
   asks to mark 1 as read until C
   chat1 last=C/40/-/c
   chat2
@@ -48,6 +56,10 @@
   chat1 last=C/40/-/c
   chat2
   open 2:
+> end
+  chat1 last=C/40/-/c
+  chat2
+  open 2:
 > behind
   chat1 last=C/40/-/c
   chat2
@@ -61,6 +73,10 @@
   chat1 last=C/40/-/c
   open 2: [1 new] X/50/-/x Y/60/-/y
 > front
+  chat2 new=2 last=Y/60/-/y
+  chat1 last=C/40/-/c
+  open 2: [1 new] X/50/-/x Y/60/-/y
+> clock 1004
   asks to mark 2 as read until Y
   chat2 last=Y/60/-/y
   chat1 last=C/40/-/c

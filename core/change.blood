@@ -10,8 +10,9 @@ pub fn update(mut s: State, move msg: Msg) {
         .Close => s.open = .None
         .Focus { is_focused } => {
             s.is_focused = is_focused
-            mark_open_read(mut s)
+            watch(mut s)
         }
+        .SeeEnd { is_seen } => see_end(mut s, is_seen)
         .Draft { text } => draft(mut s, text)
         .Send { id } => send_draft(mut s, id)
         .Retry { id } => retry(mut s, id)
@@ -65,11 +66,33 @@ priv fn open(mut s: State, chat: wire.Address, page: Page) {
     assert s.open.is_some()
 }
 
-/// A chat counts as read once its messages are there and the window is in front, not before.
+priv fn see_end(mut s: State, is_seen: bool) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    assert c.visit <= s.visit
+    c.sees_end = is_seen
+    s.open = .Some(c)
+    watch(mut s)
+    assert s.open.is_some()
+}
+
+/// Starts to count the time in which the person can see the newest message, or ends it.
+priv fn watch(mut s: State) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    let can_see = s.is_focused && c.sees_end && c.load is .Ready
+    if !can_see { c.watched_since = .None }
+    if can_see && c.watched_since.is_none() { c.watched_since = .Some(s.now) }
+    assert c.watched_since.is_some() == can_see
+    s.open = .Some(c)
+    assert s.open.is_some()
+}
+
+/// Others see that we read a chat, so going past it is not enough.
 priv fn mark_open_read(mut s: State) {
-    if !s.is_focused { return }
     let .Some(conversation) = s.open else { return }
-    if !(conversation.load is .Ready) { return }
+    let .Some(since) = conversation.watched_since else { return }
+    assert conversation.load is .Ready
+    let now: u64 = s.now
+    if now < since + WATCH_SECONDS_MIN { return }
     let chat = conversation.chat.clone()
     let .Some(at) = s.find(chat) else { return }
     assert s.chats[at].address == chat
@@ -151,11 +174,21 @@ priv fn toggle(mut s: State, chat: wire.Address, switch: Switch) {
             s.chats[at].is_marked_unread = !was_unread
             s.chats[at].unread_count = 0
             assert s.chats[at].is_unread() != was_unread
+            stop_watching(mut s, chat)
         }
     }
     send(mut s, .Store { chat: s.chats[at].clone() })
     sort(mut s)
     assert s.find(chat).is_some()
+}
+
+/// What someone marks as unread stays so, also while they still look at it.
+priv fn stop_watching(mut s: State, chat: wire.Address) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    if c.chat == chat { c.watched_since = .None }
+    assert c.visit <= s.visit
+    s.open = .Some(c)
+    assert s.open.is_some()
 }
 
 priv fn show_older(mut s: State) {

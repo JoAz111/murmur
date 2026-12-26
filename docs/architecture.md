@@ -87,7 +87,8 @@ writes these, and whoever works on a part asks before changing them.
 
 - The outside answers each `Effect` with `News`, and may be late, wrong or silent. The state copes.
 - Storage decides whether a message is new, since the state only remembers what is on screen.
-- A message counts as read when its chat is open and the window is in front.
+- A chat counts as read once its newest message has been in sight for a second, with the window in
+  front. Going past a chat tells nobody anything.
 - Randomness and time are passed in, as arguments.
 
 ## Where the knowledge comes from

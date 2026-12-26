@@ -5,12 +5,15 @@ namespace core.state
 pub fn receive(mut s: State, move news: News) {
     assert s.is_sound()
     match move news {
-        .Clock { now } => s.now = now
+        .Clock { now } => {
+            s.now = now
+            mark_open_read(mut s)
+        }
         .Connection { connection } => connect(mut s, connection)
         .Chats { chats } => take_chats(mut s, chats)
         .Messages { visit, messages, has_older } => {
             take_messages(mut s, visit, messages, has_older)
-            mark_open_read(mut s)
+            watch(mut s)
         }
         .MessagesFailed { visit } => fail_messages(mut s, visit)
         .Arrived { chat, name, message, is_new } => arrive(mut s, chat, name, message, is_new)

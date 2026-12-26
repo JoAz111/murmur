@@ -7,6 +7,9 @@ namespace core.state
 pub const OUTBOX_COUNT_MAX: u64 = 1_024
 pub const QUERY_BYTES_MAX: u64 = 256
 pub const HITS_COUNT_MAX: u64 = 100
+/// How long the end of a chat has to be in sight before it counts as read. The clock only knows
+/// whole seconds, so two of them make sure of one.
+pub const WATCH_SECONDS_MIN: u64 = 2
 
 /// What someone can switch on and off for a chat.
 @derive(Copy, Eq, Show)
@@ -23,6 +26,8 @@ pub enum Msg {
     Close
     /// The window came to the front, or went behind another.
     Focus { is_focused: bool }
+    /// The newest message of the open chat came into sight, or left it.
+    SeeEnd { is_seen: bool }
     /// The whole text in the field, after each change.
     Draft { text: str }
     /// Sends the draft. The window makes `id` from randomness.
@@ -94,6 +99,7 @@ pub struct Hit { pub chat: wire.Address, pub message: core.chat.Message }
 /// we know.
 @derive(Eq, Show)
 pub enum News {
+    /// Every second, while a chat is open.
     Clock { now: core.chat.Second }
     Connection { connection: Connection }
     /// All chats, as storage has them.
@@ -135,6 +141,9 @@ pub struct Conversation {
     pub divider: Option<Divider> = .None
     /// The message that a search found, to be shown first.
     pub target: Option<str> = .None
+    pub sees_end: bool = false
+    /// Since when the end has been in sight, with the window in front.
+    pub watched_since: Option<u64> = .None
 }
 
 @derive(Eq, Show)
