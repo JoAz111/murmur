@@ -1,4 +1,4 @@
-<img src="assets/icon/linux/256.png" width="128" alt="A blushing green face">
+<img src="assets/icon/linux/256.png" width="128" alt="Two speech bubbles that leave an M between them, on green">
 
 # Murmur
 

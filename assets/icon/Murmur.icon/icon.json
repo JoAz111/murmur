@@ -1,0 +1,162 @@
+{
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  },
+  "groups": [
+    {
+      "name": "Call",
+      "lighting": "individual",
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.37
+      },
+      "translucency-specializations": [
+        {
+          "value": {
+            "enabled": true,
+            "value": 0.08
+          }
+        },
+        {
+          "appearance": "dark",
+          "value": {
+            "enabled": true,
+            "value": 0.08
+          }
+        },
+        {
+          "appearance": "tinted",
+          "value": {
+            "enabled": true,
+            "value": 0.05
+          }
+        }
+      ],
+      "layers": [
+        {
+          "name": "Call",
+          "image-name": "02-Call.svg",
+          "glass": true,
+          "opacity": 1,
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.0000000,1.0000000,1.0000000,1.0000000",
+                  "srgb:0.9176471,0.9921569,0.9372549,1.0000000"
+                ]
+              }
+            },
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.0000000,1.0000000,1.0000000,1.0000000",
+                  "srgb:0.8666667,0.9764706,0.8980392,1.0000000"
+                ]
+              },
+              "appearance": "dark"
+            },
+            {
+              "value": {
+                "solid": "srgb:1.0000000,1.0000000,1.0000000,1.0000000"
+              },
+              "appearance": "tinted"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Reply",
+      "lighting": "individual",
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.37
+      },
+      "translucency-specializations": [
+        {
+          "value": {
+            "enabled": true,
+            "value": 0.05
+          }
+        },
+        {
+          "appearance": "dark",
+          "value": {
+            "enabled": true,
+            "value": 0.05
+          }
+        },
+        {
+          "appearance": "tinted",
+          "value": {
+            "enabled": true,
+            "value": 0.05
+          }
+        }
+      ],
+      "layers": [
+        {
+          "name": "Reply",
+          "image-name": "01-Reply.svg",
+          "glass": true,
+          "opacity": 1,
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.8274510,0.9843137,0.8666667,1.0000000",
+                  "srgb:0.6117647,0.9411765,0.7098039,1.0000000"
+                ]
+              }
+            },
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.4235294,0.9490196,0.6039216,1.0000000",
+                  "srgb:0.1215686,0.7686275,0.3725490,1.0000000"
+                ]
+              },
+              "appearance": "dark"
+            },
+            {
+              "value": {
+                "solid": "srgb:0.9529412,0.9529412,0.9529412,1.0000000"
+              },
+              "appearance": "tinted"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.2941176,0.9137255,0.5098039,1.0000000",
+          "srgb:0.0784314,0.7254902,0.3372549,1.0000000"
+        ]
+      }
+    },
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.0588235,0.2392157,0.1647059,1.0000000",
+          "srgb:0.0235294,0.0901961,0.0588235,1.0000000"
+        ]
+      },
+      "appearance": "dark"
+    },
+    {
+      "value": {
+        "solid": "srgb:0.0392157,0.0392157,0.0392157,1.0000000"
+      },
+      "appearance": "tinted"
+    }
+  ]
+}
