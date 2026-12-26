@@ -35,6 +35,11 @@ pub fn mark_sent(id: str) needs { sql.Db } fails { sql.Error } {
         AND place < (SELECT max(place) FROM outbox) - $SENT_COUNT_MAX".exec()?
 }
 
+/// It is not to leave any more.
+pub fn hold_back(id: str) needs { sql.Db } fails { sql.Error } {
+    let _ = sql"DELETE FROM outbox WHERE id = $id AND is_sent = 0".exec()?
+}
+
 pub fn sent_letter(id: str) -> Option<Vec<u8>> needs { sql.Db } fails { sql.Error } {
     sql"SELECT letter FROM outbox WHERE id = $id".scalar_opt<Vec<u8>>()?
 }

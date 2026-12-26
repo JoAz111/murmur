@@ -51,10 +51,14 @@ priv fn is_out(message: core.chat.Message) -> bool {
 priv fn message_offers(desk: Desk, message: core.chat.Message) -> Vec<Offer> {
     let id = message.id
     if desk.deleting is .Some(which) && which == id {
-        return [
-            Offer { label: "Delete for everyone", msg: .State(.Delete { id: id.clone() }) },
-            Offer { label: "Keep", msg: .CloseMenu },
-        ]
+        let ways: Vec<Offer> = []
+        if may_delete_for_all(desk, message) {
+            let msg: Msg = .State(.Delete { id: id.clone() })
+            ways.push(Offer { label: "Delete for everyone", msg })
+        }
+        ways.push(Offer { label: "Delete for me", msg: .State(.Forget { id: id.clone() }) })
+        ways.push(Offer { label: "Keep", msg: .CloseMenu })
+        return ways
     }
     let out: Vec<Offer> = []
     if is_out(message) {
@@ -77,13 +81,18 @@ priv fn message_offers(desk: Desk, message: core.chat.Message) -> Vec<Offer> {
     if message.author is .Me { delivery: .Failed } {
         out.push(Offer { label: "Try again", msg: .State(.Retry { id: id.clone() }) })
     }
+    out.push(Offer { label: "Delete…", msg: .AskDelete { id: id.clone() } })
+    out
+}
+
+/// One of ours, or any in a group that we lead, as long as WhatsApp still takes that.
+priv fn may_delete_for_all(desk: Desk, message: core.chat.Message) -> bool {
     let is_led = desk.state.open is .Some(c) && desk.state.find(c.chat) is .Some(at) &&
         desk.state.chats[at].is_led
     let is_ours_to_delete = message.author is .Me { .. } || is_led
-    if is_ours_to_delete && is_out(message) && age < DELETE_SECONDS_MAX {
-        out.push(Offer { label: "Delete…", msg: .AskDelete { id: id.clone() } })
-    }
-    out
+    let now: u64 = desk.state.now
+    is_ours_to_delete && is_out(message) &&
+        now.saturating_sub(message.sent_at) < DELETE_SECONDS_MAX
 }
 
 /// The message that an open menu can react to.

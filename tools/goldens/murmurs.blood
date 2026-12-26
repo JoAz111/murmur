@@ -255,13 +255,14 @@ priv fn act(mut w: World, wires: Wires, words: Vec<str>, line: str) -> bool {
         }
         "show" => hand(mut w, wires, at, .Asked { effect: .Link })
         "scan" => scan(mut w.server, at, owner(w.server, words[2]), w.picture)
-        "react" | "edit" | "delete" | "fetch" => {
+        "react" | "edit" | "delete" | "forget" | "fetch" => {
             let (chat, id) = (chat_named(w.server, words[2]), words[3].clone())
             let last = (words.get_view(4) ?? "").to_owned()
             hand(mut w, wires, at, .Asked { effect: match words[0] {
                 "react" => .React { chat, id, emoji: last.clone() }
                 "edit" => .Edit { chat, id, text: last.clone() }
                 "fetch" => .Fetch { chat, id }
+                "forget" => .Forget { chat, id }
                 _ => .Delete { chat, id }
             } })
         }

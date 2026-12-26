@@ -20,6 +20,7 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
         .Search { visit, query, is_for_people } => find(mut c, visit, query, is_for_people)?
         .Edit { chat, id, text } => change(mut c, chat, id, .Edit { text: text.clone() })?
         .Delete { chat, id } => change(mut c, chat, id, .Delete)?
+        .Forget { chat, id } => forget(mut c, chat, id)?
         .React { chat, id, emoji } => {
             change(mut c, chat, id, .React { emoji: emoji.clone() })?
         }

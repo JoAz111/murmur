@@ -81,12 +81,20 @@ pub struct SettingValue {
     @wire.proto.Protobuf(number: 5) pub pin: Option<Switch> = .None
     @wire.proto.Protobuf(number: 7) pub our_name: Option<NameSetting> = .None
     @wire.proto.Protobuf(number: 17) pub archive: Option<Switch> = .None
+    @wire.proto.Protobuf(number: 18) pub gone: Option<GoneSetting> = .None
     @wire.proto.Protobuf(number: 20) pub read: Option<Switch> = .None
     @wire.proto.Protobuf(number: 21) pub clear: Option<RangeSetting> = .None
     @wire.proto.Protobuf(number: 22) pub delete: Option<RangeSetting> = .None
     /// For contacts whose number we do not know.
     @wire.proto.Protobuf(number: 61) pub hidden_contact: Option<NameSetting> = .None
     @wire.proto.Protobuf(number: 89) pub roots: Option<RootsSetting> = .None
+}
+
+/// `DeleteMessageForMeAction`.
+@derive(Copy, Default, Eq, wire.proto.Protobuf)
+pub struct GoneSetting {
+    @wire.proto.Protobuf(number: 1) pub deletes_file: Option<bool> = .None
+    @wire.proto.Protobuf(number: 2) pub sent_at: Option<i64> = .None
 }
 
 /// `WASARootSecretAction`: what our messages to a bot are sealed with.

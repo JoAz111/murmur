@@ -79,29 +79,41 @@ pub fn preview_change(name: str, sealed: wire.SealedSetting, mut sum: [u8; 128])
     wire.add_to_sum(mut sum, sealed.proof(), false)
 }
 
-/// The settings of a chat that we take over and give away.
+/// The settings of a chat that we take over and give away. `Gone` is about one message, which was
+/// deleted on our devices only.
 @derive(Copy, Eq, Show, std.Name, std.FromName)
-pub enum ChatSetting { Muted, Pinned, Archived, Read }
+pub enum ChatSetting { Muted, Pinned, Archived, Read, Gone }
 
 @derive(sql.Row)
-priv struct WishRow { kind: str, chat: str, is_on: bool }
+priv struct WishRow { kind: str, chat: str, is_on: bool, id: str, author: str, sent_at: u64 }
 
 /// Something that we changed, and that the others have to hear of.
-pub struct Wish { pub kind: ChatSetting, pub chat: wire.Address, pub is_on: bool }
+pub struct Wish {
+    pub kind: ChatSetting
+    pub chat: wire.Address
+    pub is_on: bool
+    /// The message that is gone. `author` is empty when it was ours, or not in a group.
+    pub id: str = ""
+    pub author: str = ""
+    pub sent_at: u64 = 0
+}
 
 pub fn add_wish(wish: Wish) needs { sql.Db } fails { sql.Error } {
     let (kind, chat) = (wish.kind.name(), wish.chat.text())
-    let _ = sql"INSERT INTO wishes(kind, chat, is_on) VALUES($kind, $chat, ${wish.is_on})
-        ON CONFLICT(kind, chat) DO UPDATE SET is_on = excluded.is_on".exec()?
+    let _ = sql"INSERT INTO wishes(kind, chat, is_on, id, author, sent_at)
+        VALUES($kind, $chat, ${wish.is_on}, ${wish.id}, ${wish.author}, ${wish.sent_at})
+        ON CONFLICT(kind, chat, id) DO UPDATE SET is_on = excluded.is_on".exec()?
 }
 
 pub fn load_wishes(count_max: u64) -> Vec<Wish> needs { sql.Db } fails { sql.Error } {
-    let rows = sql"SELECT kind, chat, is_on FROM wishes ORDER BY rowid LIMIT $count_max"
-        .query_as<WishRow>()?
+    let rows = sql"SELECT kind, chat, is_on, id, author, sent_at FROM wishes ORDER BY rowid
+        LIMIT $count_max".query_as<WishRow>()?
     let wishes: Vec<Wish> = []
     for row in move rows {
         let kind = ChatSetting.from_name(row.kind) ?? fail sql.Error.Decode
-        wishes.push(Wish { kind, chat: stored_address(row.chat)?, is_on: row.is_on })
+        let (is_on, sent_at) = (row.is_on, row.sent_at)
+        let chat = stored_address(row.chat)?
+        wishes.push(Wish { kind, chat, is_on, id: row.id, author: row.author, sent_at })
     }
     wishes
 }
@@ -110,7 +122,7 @@ pub fn load_wishes(count_max: u64) -> Vec<Wish> needs { sql.Db } fails { sql.Err
 pub fn remove_wish(wish: Wish) needs { sql.Db } fails { sql.Error } {
     let (kind, chat) = (wish.kind.name(), wish.chat.text())
     let _ = sql"DELETE FROM wishes WHERE kind = $kind AND chat = $chat
-        AND is_on = ${wish.is_on}".exec()?
+        AND id = ${wish.id} AND is_on = ${wish.is_on}".exec()?
 }
 
 /// Takes over what another device set. What we changed ourselves meanwhile counts more. Returns
@@ -125,6 +137,8 @@ pub fn set_chat(chat: wire.Address, kind: ChatSetting, is_on: bool, until: u64) 
     let _ = sql"INSERT OR IGNORE INTO chats(address) VALUES($address)".exec()?
     let end = if is_on { std.num.min(until, MUTED_ALWAYS) } else { 0 }
     let count = match kind {
+        // That is about a message, and changes nothing about the chat.
+        .Gone => 0
         .Muted => sql"UPDATE chats SET muted_until = $end WHERE address = $address
             AND muted_until <> $end".exec()?
         .Pinned => sql"UPDATE chats SET is_pinned = $is_on WHERE address = $address

@@ -47,3 +47,17 @@ chats 1
 boast
 change ada pin_v1 bo
 chats 1
+write 2 700 G1 Who rows?
+write 1 700 G2 I do
+write 1 bo A9 Soon
+forget 1 700 G1
+forget 1 700 G2
+forget 1 bo A9
+open 1 700
+open 3 700
+chats 3
+offline 1
+write 1 bo A10 Never mind
+forget 1 bo A10
+online 1
+open 1 bo

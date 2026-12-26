@@ -155,7 +155,7 @@ priv fn Desk.tell(mut desk: Desk, move msg: core.state.Msg) {
             desk.focus = .Some(if id.is_some() { search_id() } else { field_id() })
             if id.is_some() { desk.uncover_list() }
         }
-        .Reply { .. } | .Edit { .. } | .React { .. } | .Delete { .. } => {
+        .Reply { .. } | .Edit { .. } | .React { .. } | .Delete { .. } | .Forget { .. } => {
             desk.focus = .Some(field_id())
         }
         .Toggle { chat, switch: .Archive } => {

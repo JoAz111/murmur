@@ -37,3 +37,12 @@ look
 click Delete for everyone
 wait 500
 look
+hover Where do I have to go?
+click Message menu
+wait 100
+click Delete…
+wait 100
+picture answer-forget
+click Delete for me
+wait 300
+look

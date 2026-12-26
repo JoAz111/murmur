@@ -180,6 +180,7 @@ priv fn show_effect(effect: core.state.Effect) -> str {
         }
         .Edit { chat, id, text } => "to change $id for ${chat.user} to $text"
         .Delete { chat, id } => "to delete $id for ${chat.user}"
+        .Forget { chat, id } => "to forget $id of ${chat.user}"
         .React { chat, id, emoji } => "to react to $id for ${chat.user} with $emoji"
         .Fetch { chat, id } => "to fetch $id for ${chat.user}"
         .Type { chat, is_typing } => "to tell ${chat.user} that we write: $is_typing"

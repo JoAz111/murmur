@@ -197,3 +197,70 @@
   3 chats: 700@g.us/Rowing/0/pinned/archived
 > chats 1
   1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+> write 2 700 G1 Who rows?
+  - G1 to 700@g.us: pkmsg pkmsg pkmsg pkmsg pkmsg pkmsg skmsg
+  2 G1 to 700@g.us is sent
+  3 gets in 700@g.us (Rowing): G1/1797638400/-/Who rows?
+  4 gets in 700@g.us (Rowing): G1/1797638400/-/Who rows?
+  1 gets in 700@g.us (Rowing): G1/1797638400/-/Who rows?
+  - receipt inactive G1 to 94912340000002:1@lid
+  - receipt inactive G1 to 94912340000002:1@lid
+  - receipt inactive G1 to 94912340000002:1@lid
+  2 G1 to 700@g.us is delivered
+> write 1 700 G2 I do
+  - G2 to 700@g.us: msg msg msg pkmsg pkmsg pkmsg skmsg
+  1 G2 to 700@g.us is sent
+  2 gets in 700@g.us (Rowing): G2/1797638400/-/I do
+  3 gets in 700@g.us (Rowing): G2/1797638400/sent/I do
+  4 gets in 700@g.us (Rowing): G2/1797638400/-/I do
+  - receipt inactive G2 to 94912340000001:1@lid
+  - receipt inactive G2 to 94912340000001:1@lid
+  - receipt inactive G2 to 94912340000001:1@lid
+  1 G2 to 700@g.us is delivered
+  3 G2 to 700@g.us is delivered
+> write 1 bo A9 Soon
+  - A9 to 94912340000002@lid: msg msg pkmsg pkmsg, since bo trusts
+  1 A9 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): A9/1797638400/-/Soon
+  3 gets in 4912340000002@s.whatsapp.net (bo of the book): A9/1797638400/sent/Soon
+  - ada trusts bo
+  - receipt inactive A9 to 94912340000001:1@lid
+  - receipt sender A9 to 94912340000001:1@lid
+  3 A9 to 4912340000002@s.whatsapp.net is delivered
+  1 A9 to 4912340000002@s.whatsapp.net is delivered
+> forget 1 700 G1
+  1 loses in 700@g.us: G1
+  1 chats: 700@g.us/Rowing/0/pinned/archived 4912340000002@s.whatsapp.net/bo of the book/0/pinned/archived 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived
+  - 0 shares deleteMessageForMe 700@g.us G1 0 94912340000002@lid: true, true
+  - 1 new in regular_high
+  3 loses in 700@g.us: G1
+  3 chats: 700@g.us/Rowing/0/pinned/archived 4912340000002@s.whatsapp.net/bo of the book/0/pinned/archived
+> forget 1 700 G2
+  1 loses in 700@g.us: G2
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/pinned/archived 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+  - 0 shares deleteMessageForMe 700@g.us G2 1 0: true, true
+  - 1 new in regular_high
+  3 loses in 700@g.us: G2
+  3 chats: 4912340000002@s.whatsapp.net/bo of the book/0/pinned/archived 700@g.us/Rowing/0/pinned/archived
+> forget 1 bo A9
+  1 loses in 4912340000002@s.whatsapp.net: A9
+  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+  - 0 shares deleteMessageForMe 4912340000002@s.whatsapp.net A9 1 0: true, true
+  - 1 new in regular_high
+  3 loses in 4912340000002@s.whatsapp.net: A9
+  3 chats: 700@g.us/Rowing/0/pinned/archived
+> open 1 700
+  1 messages:
+> open 3 700
+  3 messages:
+> chats 3
+  3 chats: 700@g.us/Rowing/0/pinned/archived
+> offline 1
+  1 is Connection.Offline
+> write 1 bo A10 Never mind
+> forget 1 bo A10
+  1 loses in 4912340000002@s.whatsapp.net: A10
+  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+> online 1
+> open 1 bo
+  1 messages:

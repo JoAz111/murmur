@@ -52,6 +52,8 @@ pub enum Msg {
     /// Passes it on to the chat that is open now.
     SendForward { id: str }
     Delete { id: str }
+    /// Deletes a message for us alone.
+    Forget { id: str }
     /// The draft becomes the text of a message of ours, and sending it changes that.
     Edit { id: str }
     /// Gets the file of a message.
@@ -106,6 +108,8 @@ pub enum Effect {
     Edit { chat: wire.Address, id: str, text: str }
     /// Takes a message of ours back, for everybody.
     Delete { chat: wire.Address, id: str }
+    /// Deletes a message on our own devices, and nowhere else.
+    Forget { chat: wire.Address, id: str }
     /// An empty emoji takes the reaction back.
     React { chat: wire.Address, id: str, emoji: str }
     /// Gets the file of a message.

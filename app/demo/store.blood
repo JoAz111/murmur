@@ -188,6 +188,10 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
                 id: m.id.clone(), author: m.author.clone(), sent_at: m.sent_at, content: .Deleted,
             }
         }
+        .Forget { chat, id } => if s.find(chat) is .Some(at) {
+            s.shelves[at].messages.retain { m => m.id != id }
+            s.later(now_ms, .Removed { chat, ids: [id] })
+        }
         .React { chat, id, emoji } => s.change(now_ms, chat, id) { mut m =>
             let old = m.our_reaction.clone()
             m.reactions.retain { r => r != old }

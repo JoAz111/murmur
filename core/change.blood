@@ -27,6 +27,7 @@ pub fn update(mut s: State, move msg: Msg) {
         .Forward { id } => pick_up(mut s, id)
         .SendForward { id } => pass_on(mut s, id)
         .Delete { id } => if chat_of_open(s) is .Some(chat) { send(mut s, .Delete { chat, id }) }
+        .Forget { id } => if chat_of_open(s) is .Some(chat) { send(mut s, .Forget { chat, id }) }
         .Edit { id } => edit(mut s, id)
         .Fetch { id } => fetch(mut s, id)
         .Meet { who } => meet(mut s, who)
