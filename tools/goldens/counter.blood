@@ -1,0 +1,12 @@
+/// Encrypts in counter mode what the sample says. The answers come from OpenSSL.
+namespace goldens
+
+/// `key start text`: the text encrypted, and `-` for no text. It is also decrypted again.
+priv fn describe_counter(line: str) -> str fails { std.Malformed } {
+    let parts = line.split(" ")
+    let (key, start) = (bytes32(parts[0])?, bytes16(parts[1])?)
+    let plain = part(parts[2])?
+    let sealed = cipher.apply_counter(key, start, plain)
+    if cipher.apply_counter(key, start, sealed) != plain { return "decrypts to something else" }
+    if sealed.is_empty() { "(empty)" } else { std.enc.hex_str(sealed) }
+}

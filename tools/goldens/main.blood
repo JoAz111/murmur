@@ -17,6 +17,7 @@ priv fn answer(name: str, text: str) -> str fails { std.Malformed } {
     if name.ends_with(".chunks") { return describe_received(text)? }
     if name.ends_with(".payloads") { return describe_sent(text)? }
     if name.ends_with(".cbc") { return line_by_line(text) { line => describe_cbc(line)? }? }
+    if name.ends_with(".ctr") { return line_by_line(text) { line => describe_counter(line)? }? }
     if name.ends_with(".opened") { return line_by_line(text) { line => describe_cbc_open(line)? }? }
     if name.ends_with(".sign") { return line_by_line(text) { line => describe_sign(line)? }? }
     if name.ends_with(".verify") { return line_by_line(text) { line => describe_verify(line)? }? }
