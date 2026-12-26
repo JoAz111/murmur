@@ -1,0 +1,22 @@
+/// The photos of people and groups.
+namespace store
+
+/// What we know of somebody's photo, and when WhatsApp told us.
+@derive(Eq, sql.Row)
+pub struct Face { pub id: str, pub photo: Vec<u8>, pub asked_at: u64 }
+
+pub fn face_of(who: wire.Address) -> Option<Face> needs { sql.Db } fails { sql.Error } {
+    let account = chat_address(who)?.text()
+    let rows = sql"SELECT id, photo, asked_at FROM faces WHERE account = $account".query_as<Face>()?
+    if rows.is_empty() { .None } else { .Some(rows[0].clone()) }
+}
+
+/// An empty photo means that there is none.
+pub fn set_face(who: wire.Address, face: Face) needs { sql.Db } fails { sql.Error } {
+    assert face.photo.is_empty() || !face.id.is_empty()
+    let account = chat_address(who)?.text()
+    let Face { id, photo, asked_at } = face.clone()
+    let _ = sql"INSERT INTO faces(account, id, photo, asked_at)
+        VALUES($account, $id, $photo, $asked_at) ON CONFLICT(account) DO UPDATE SET
+        id = excluded.id, photo = excluded.photo, asked_at = excluded.asked_at".exec()?
+}

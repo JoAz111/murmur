@@ -37,6 +37,8 @@ pub enum Order {
     Download { transfer: Transfer, file: wire.Locked, name: str, hosts: wire.MediaHosts }
     /// Encrypt the file at `path`, and give it to a media server.
     Upload { transfer: Transfer, path: str, kind: wire.FileKind, hosts: wire.MediaHosts }
+    /// Get a photo of somebody. Nothing about it is secret. `FaceCame` brings it.
+    GetFace { who: wire.Address, id: str, url: str }
 }
 
 /// Something that we asked WhatsApp, and wait for an answer to.
@@ -54,6 +56,7 @@ priv enum Topic {
     Bundles { devices: Vec<wire.Address> }
     /// What others may know of us.
     Privacy
+    Face { who: wire.Address }
     /// Whether everything before it was heard, these receipts too.
     Reads { reads: Vec<store.Read> }
     /// What is new in these collections of settings.
@@ -113,6 +116,9 @@ pub struct Client {
     /// Those that we started over with.
     priv restarted: Vec<str> = []
     priv refusals_count: u64 = 0
+    /// Those whose photos we should ask for, and when we may.
+    priv strangers: Vec<wire.Address> = []
+    priv faces_at: u64 = 0
     /// Whether somebody looks at the window.
     priv is_here: bool = false
     pub orders: Vec<Order> = []
@@ -178,6 +184,8 @@ pub enum Event {
     /// A media server has our file.
     Uploaded { transfer: Transfer, file: wire.Locked }
     TransferFailed { transfer: Transfer }
+    /// Empty when it could not be had.
+    FaceCame { who: wire.Address, id: str, photo: Vec<u8> }
     /// There was no safe place for our account.
     AccountLost
     /// The window wants something.
@@ -200,6 +208,7 @@ pub fn Client.take(mut c: Client, move event: Event) needs { sql.Db, std.sys.Ran
                 .PieceCame { transfer, piece } => take_piece_file(mut c, transfer, piece)?
                 .Uploaded { transfer, file } => take_upload(mut c, transfer, file)?
                 .TransferFailed { transfer } => fail_transfer(mut c, transfer)?
+                .FaceCame { who, id, photo } => keep_face(mut c, who, id, photo)?
                 .AccountLost => lose_account(mut c)?
                 .Asked { effect } => take_effect(mut c, effect)?
             }
@@ -230,7 +239,9 @@ priv fn forget_line(mut c: Client) {
     c.channel = .None
     c.is_online = false
     c.knows_privacy = false
-    c.questions = []
+    for q in std.mem.take(mut c.questions) {
+        if q.topic is .Face { who } { c.strangers.push(who.clone()) }
+    }
     c.flying = []
 }
 
@@ -329,13 +340,16 @@ priv fn question(
     to: wire.Address,
     move nodes: Vec<wire.Node>,
     move topic: Topic,
+    target: Option<wire.Address> = .None,
 ) {
     if c.questions.len() >= QUESTIONS_COUNT_MAX { return }
     let id = next_id(mut c)
-    send(mut c, wire.parent_node("iq", [
+    let attributes: Vec<wire.Attribute> = [
         wire.text_attribute("id", id), wire.text_attribute("xmlns", space),
         wire.text_attribute("type", kind), wire.address_attribute("to", to),
-    ], nodes))
+    ]
+    if target is .Some(who) { attributes.push(wire.address_attribute("target", who)) }
+    send(mut c, wire.parent_node("iq", attributes, nodes))
     c.questions.push(Question { id, topic, asked_at: c.now })
 }
 
@@ -360,6 +374,7 @@ priv fn tick(mut c: Client, now: u64) needs { sql.Db, std.sys.Random } fails { s
     fetch_piece(mut c)?
     ask_settings(mut c)?
     send_reads(mut c)?
+    ask_faces(mut c)?
     // Those that never heard where the servers are.
     let is_waiting = c.transfers.view_of().any { t => !t.is_ordered }
     if is_waiting { order_transfers(mut c)? }

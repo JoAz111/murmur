@@ -1,0 +1,91 @@
+/// The photos of people and groups. The window asks for those that it shows, and we ask WhatsApp
+/// where each one is, but not more than once a day. After `wacore/src/iq/contacts.rs` in
+/// whatsapp-rust v0.9.0.
+namespace client
+
+/// WhatsApp stops answering those who ask for too many at once.
+priv const FACE_QUESTIONS_COUNT_MAX: u64 = 4
+priv const STRANGERS_COUNT_MAX: u64 = 512
+priv const FACE_SECONDS_MAX: u64 = 86_400
+priv const FACE_WAIT_SECONDS: u64 = 60
+priv const FACE_WAIT_SECONDS_MAX: u64 = 3_600
+
+/// The window shows somebody. What we have is told at once, and then we look for a new one.
+priv fn meet(mut c: Client, who: wire.Address) needs { sql.Db } fails { sql.Error } {
+    let account = store.chat_address(who)?
+    if store.face_of(account)? is .Some(face) {
+        tell_face(mut c, account, face)
+        if face.asked_at + FACE_SECONDS_MAX > c.now { return }
+    }
+    look_for_face(mut c, account)?
+}
+
+priv fn look_for_face(mut c: Client, who: wire.Address) needs { sql.Db } fails { sql.Error } {
+    let is_there = c.strangers.contains(who) || c.strangers.len() >= STRANGERS_COUNT_MAX
+    if !is_there { c.strangers.push(who.clone()) }
+    ask_faces(mut c)?
+}
+
+priv fn tell_face(mut c: Client, who: wire.Address, face: store.Face) {
+    let shown = core.state.Face { who: who.clone(), id: face.id.clone(), photo: face.photo.clone() }
+    tell(mut c, .Face { face: shown })
+}
+
+/// Asks for the next ones, as long as we may.
+priv fn ask_faces(mut c: Client) needs { sql.Db } fails { sql.Error } {
+    if !c.is_online || c.now < c.faces_at { return }
+    let asked_count = [q.asked_at for q in c.questions if q.topic is .Face { .. }].len()
+    for _ in asked_count..std.num.max(FACE_QUESTIONS_COUNT_MAX, asked_count) {
+        let .Some(who) = c.strangers.try_remove(0) else { return }
+        let attributes: Vec<wire.Attribute> = [
+            wire.text_attribute("type", "preview"), wire.text_attribute("query", "url"),
+        ]
+        if store.face_of(who)? is .Some(face) && !face.id.is_empty() {
+            attributes.push(wire.text_attribute("id", face.id))
+        }
+        let picture = wire.parent_node("picture", attributes, [])
+        let target: Option<wire.Address> = .Some(who.clone())
+        question(mut c, "w:profile:picture", "get", whatsapp(), [picture], .Face { who }, target)
+    }
+}
+
+priv fn take_face(mut c: Client, answer: wire.Node, who: wire.Address) needs { sql.Db } fails {
+    sql.Error
+} {
+    let known = store.face_of(who)? ?? store.Face { id: "", photo: [], asked_at: 0 }
+    let now: u64 = c.now
+    match wire.read_face(answer) {
+        .Later { seconds } => {
+            let wait = std.num.min(seconds ?? FACE_WAIT_SECONDS, FACE_WAIT_SECONDS_MAX)
+            c.faces_at = c.now + wait
+            c.strangers.push(who.clone())
+        }
+        .Same => store.set_face(who, store.Face { asked_at: now, ..known })?
+        .Nothing => {
+            let face = store.Face { id: "", photo: [], asked_at: now }
+            store.set_face(who, face)?
+            if !known.photo.is_empty() { tell_face(mut c, who, face) }
+        }
+        .Found { id, url } => c.orders.push(.GetFace { who: who.clone(), id, url })
+        .Unclear => {}
+    }
+    ask_faces(mut c)?
+}
+
+/// Without a photo, there will be another try when the window asks again.
+priv fn keep_face(mut c: Client, who: wire.Address, id: str, photo: [u8]) needs { sql.Db } fails {
+    sql.Error
+} {
+    if photo.is_empty() || photo.len > core.state.FACE_BYTES_MAX { return }
+    let face = store.Face { id: id.clone(), photo: photo.to_vec(), asked_at: c.now }
+    store.set_face(who, face)?
+    tell_face(mut c, store.chat_address(who)?, face)
+}
+
+/// Somebody has another photo, or none any more. Those that nobody ever saw can wait.
+priv fn take_new_face(mut c: Client, node: wire.Node) needs { sql.Db } fails { sql.Error } {
+    let .Some(from) = node.address("from") else { return }
+    let change = node.child("set") ?? node.child("delete") ?? node.clone()
+    let who = store.chat_address(change.address("jid") ?? from)?
+    if store.face_of(who)?.is_some() { look_for_face(mut c, who)? }
+}

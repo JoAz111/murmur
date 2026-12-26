@@ -76,6 +76,7 @@ priv fn take_query(mut c: Client, node: wire.Node) needs {
         }
         .Devices { accounts } => if is_answer { take_devices(mut c, node, accounts)? }
         .Privacy => take_privacy(mut c, node)?
+        .Face { who } => take_face(mut c, node, who)?
         .Reads { reads } => {
             if is_answer { store.remove_reads(reads)? }
             send_reads(mut c)?
@@ -146,6 +147,7 @@ priv fn take_notice(mut c: Client, node: wire.Node) needs {
         // Somebody has another device, or one less. The next message asks which.
         "devices" => store.forget_devices(from)?
         "account_sync" => if node.child("privacy").is_some() { ask_privacy(mut c) }
+        "picture" => take_new_face(mut c, node)?
         "server_sync" => {
             for part in node.children() {
                 let name = part.attribute("name") ?? ""

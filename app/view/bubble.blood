@@ -26,7 +26,7 @@ priv fn bubble_row(
         if is_mine { message_menu(mut v, desk, subject.clone(), is_shown) }
         if is_group && message.author is .Other { address, name } {
             v.col("face", ui.Box { w: .Fixed(app.look.AVATAR_SMALL) }) { mut v =>
-                if run.is_last { avatar(mut v, look, name, address, app.look.AVATAR_SMALL) }
+                if run.is_last { avatar(mut v, desk, name, address, app.look.AVATAR_SMALL) }
             }
         }
         v.col("stack", ui.Box { w: .Hug, align: if is_mine { .End } else { .Start } }) { mut v =>

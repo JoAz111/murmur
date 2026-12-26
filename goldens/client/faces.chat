@@ -1,0 +1,25 @@
+account ada 4912340000001
+account bo 4912340000002
+account cy 4912340000003
+group 700 open Rowing ada bo cy
+link 1 ada
+face bo 11
+face 700 22
+meet 1 bo
+meet 1 700
+meet 1 cy
+meet 1 bo
+face bo 12
+face bo none
+face cy secret
+face cy far
+face cy busy
+wait 2
+face cy 33
+wait 4
+offline 1
+face bo 13
+meet 1 bo
+online 1
+wait 2
+wait 5

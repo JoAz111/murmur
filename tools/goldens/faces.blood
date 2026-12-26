@@ -1,0 +1,46 @@
+/// The photos of the invented WhatsApp.
+namespace goldens
+
+/// Changes a photo, and tells everybody.
+priv fn set_face(mut s: Server, who: wire.Address, id: str) {
+    s.faces.retain { f => f.0 != who }
+    s.faces.push((who.clone(), id.clone()))
+    let change = wire.parent_node(if id == "none" { "delete" } else { "set" }, [
+        wire.address_attribute("jid", who),
+    ], [])
+    for line in 0..s.lines.len() {
+        if s.lines[line].phone.is_none() { continue }
+        send_to(mut s, line, wire.parent_node("notification", [
+            wire.text_attribute("id", "photo"), wire.text_attribute("type", "picture"),
+            wire.address_attribute("from", who),
+        ], [change.clone()]))
+    }
+}
+
+/// Answers where the photo of the target is.
+priv fn find_face(mut s: Server, node: wire.Node) -> wire.Node {
+    let who = node.address("target") ?? wire.Address { user: "", server: .Phone }
+    let asked = node.child("picture") ?? node.clone()
+    let known = asked.attribute("id") ?? "nothing"
+    s.log.push("asks for ${who.text()}, knows $known")
+    let id = "none"
+    for face in s.faces { if face.0 == who { id = face.1.clone() } }
+    let code = match id {
+        "none" => "404"
+        "secret" => "401"
+        "busy" => "429"
+        _ => ""
+    }
+    if !code.is_empty() {
+        return wire.parent_node("picture", [], [wire.parent_node("error", [
+            wire.text_attribute("code", code), wire.text_attribute("backoff", "3"),
+        ], [])])
+    }
+    if id == known {
+        return wire.parent_node("picture", [wire.text_attribute("status", "304")], [])
+    }
+    let host = if id == "far" { "whatsapp.net.example" } else { "pps.whatsapp.net" }
+    wire.parent_node("picture", [
+        wire.text_attribute("id", id), wire.text_attribute("url", "https://$host/v/$id.jpg?a=b"),
+    ], [])
+}

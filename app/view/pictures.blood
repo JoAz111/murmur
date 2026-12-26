@@ -2,11 +2,12 @@
 /// was long out of sight goes again.
 namespace app.view
 
-priv const PICTURES_COUNT_MAX: u64 = 60
+priv const PICTURES_COUNT_MAX: u64 = 120
 /// Enough to be sharp in a bubble, and in the whole window.
 priv const BUBBLE_SIDE: u32 = 660
 priv const VIEWER_SIDE: u32 = 2_400
 priv const PREVIEW_SIDE: u32 = 100
+priv const FACE_SIDE: u32 = 96
 
 /// A picture that was asked for. Without an image, it is on its way, or there is none.
 pub struct Picture { pub key: str, pub image: Option<ui.ImageId> = .None, used_at: u64 }
@@ -75,6 +76,39 @@ priv fn Desk.files_in_sight(desk: Desk) -> Vec<(str, core.chat.File)> {
     out
 }
 
+priv fn face_key(face: core.state.Face) -> str { "face ${face.who.text()} ${face.id}" }
+
+pub fn Desk.face_image(desk: Desk, who: wire.Address) -> Option<ui.ImageId> {
+    let face = desk.state.face(who)?
+    if face.photo.is_empty() { .None } else { desk.pictures.find(face_key(face)) }
+}
+
+/// Everybody whose photo is in sight, or almost.
+pub fn Desk.people_in_sight(desk: Desk) -> Vec<wire.Address> {
+    let out: Vec<wire.Address> = []
+    let s = desk.state
+    let at = desk.list.list.shown()
+    for row in at.first..std.num.min(at.end, desk.list.rows.len()) {
+        match desk.list.rows[row] {
+            .Chat { index } if index < s.chats.len() => out.push(s.chats[index].address.clone())
+            .Hit { index } => if s.search is .Some(search) && index < search.hits.len() {
+                out.push(search.hits[index].chat.clone())
+            }
+            _ => {}
+        }
+    }
+    let .Some(c) = s.open else { return out }
+    out.push(c.chat.clone())
+    if c.chat.server != .Group { return out }
+    let shown = desk.talk.list.shown()
+    for row in shown.first..std.num.min(shown.end, desk.talk.rows.len()) {
+        let .Message { index, .. } = desk.talk.rows[row] else { continue }
+        if index >= c.messages.len() { continue }
+        if c.messages[index].author is .Other { address, .. } { out.push(address.clone()) }
+    }
+    out
+}
+
 /// What has to be painted for what is in sight now.
 pub fn Desk.jobs(mut desk: Desk) -> Vec<app.Job> {
     desk.pictures.turn += 1
@@ -94,6 +128,12 @@ pub fn Desk.jobs(mut desk: Desk) -> Vec<app.Job> {
                 jobs.push(.Paint { key, source, side: VIEWER_SIDE })
             }
         }
+    }
+    for who in desk.people_in_sight() {
+        let .Some(face) = desk.state.face(who) else { continue }
+        if face.photo.is_empty() || !desk.pictures.need(face_key(face)) { continue }
+        let source: app.Source = .Bytes { bytes: face.photo.clone() }
+        jobs.push(.Paint { key: face_key(face), source, side: FACE_SIDE })
     }
     for i in 0..desk.tray.len() {
         ask_preview(mut desk.pictures, mut jobs, tray_id(desk.tray[i]), desk.tray[i])

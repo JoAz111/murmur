@@ -1,0 +1,55 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> account cy 4912340000003
+> group 700 open Rowing ada bo cy
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Linking { code: FFLEBPAL }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is Connection.Online
+  1 chats: 700@g.us/Rowing/0
+> face bo 11
+> face 700 22
+> meet 1 bo
+  - asks for 4912340000002@s.whatsapp.net, knows nothing
+  1 sees 4912340000002@s.whatsapp.net as 11: photo at https://pps.whatsapp.net/v/11.jpg?a=b
+> meet 1 700
+  - asks for 700@g.us, knows nothing
+  1 sees 700@g.us as 22: photo at https://pps.whatsapp.net/v/22.jpg?a=b
+> meet 1 cy
+  - asks for 4912340000003@s.whatsapp.net, knows nothing
+> meet 1 bo
+  1 sees 4912340000002@s.whatsapp.net as 11: photo at https://pps.whatsapp.net/v/11.jpg?a=b
+> face bo 12
+  - asks for 4912340000002@s.whatsapp.net, knows 11
+  1 sees 4912340000002@s.whatsapp.net as 12: photo at https://pps.whatsapp.net/v/12.jpg?a=b
+> face bo none
+  - asks for 4912340000002@s.whatsapp.net, knows 12
+  1 sees no photo of 4912340000002@s.whatsapp.net
+> face cy secret
+  - asks for 4912340000003@s.whatsapp.net, knows nothing
+> face cy far
+  - asks for 4912340000003@s.whatsapp.net, knows nothing
+> face cy busy
+  - asks for 4912340000003@s.whatsapp.net, knows nothing
+> wait 2
+  2 is Connection.Unlinked
+  3 is Connection.Unlinked
+  4 is Connection.Unlinked
+> face cy 33
+> wait 4
+  - asks for 4912340000003@s.whatsapp.net, knows nothing
+  1 sees 4912340000003@s.whatsapp.net as 33: photo at https://pps.whatsapp.net/v/33.jpg?a=b
+> offline 1
+  1 is Connection.Offline
+> face bo 13
+> meet 1 bo
+  1 sees no photo of 4912340000002@s.whatsapp.net
+> online 1
+> wait 2
+  1 is Connection.Connecting
+  1 is Connection.Online
+  - asks for 4912340000002@s.whatsapp.net, knows nothing
+  1 sees 4912340000002@s.whatsapp.net as 13: photo at https://pps.whatsapp.net/v/13.jpg?a=b
+> wait 5

@@ -146,12 +146,18 @@ priv fn is_host_name(name: str) -> bool {
     true
 }
 
+/// A path on a server that cannot lead to another one.
+priv fn is_path(path: str) -> bool {
+    if !path.starts_with("/") || path.starts_with("//") { return false }
+    for letter in std.bytes.of_str(path) {
+        if letter <= ' ' || letter >= 127 || letter == '#' || letter == '\\' { return false }
+    }
+    true
+}
+
 /// Where to get a file. Nothing if its path leads elsewhere.
 pub fn Locked.download_url(f: Locked, host: str) -> Option<str> {
-    if !is_host_name(host) || !f.path.starts_with("/") || f.path.starts_with("//") { return .None }
-    for letter in std.bytes.of_str(f.path) {
-        if letter <= ' ' || letter >= 127 || letter == '#' || letter == '\\' { return .None }
-    }
+    if !is_host_name(host) || !is_path(f.path) { return .None }
     assert !f.path.contains(" ")
     let sign = if f.path.contains("?") { "&" } else { "?" }
     let url = "https://$host${f.path}${sign}token=${file_token(f.sealed_hash)}"

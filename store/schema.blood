@@ -73,14 +73,17 @@ CREATE TABLE reads(
     place INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, author TEXT NOT NULL,
     id TEXT NOT NULL
 );
+CREATE TABLE faces(
+    account TEXT PRIMARY KEY, id TEXT NOT NULL, photo BLOB NOT NULL, asked_at INTEGER NOT NULL
+);
 CREATE INDEX messages_by_time ON messages(chat, sent_at, id);
 CREATE INDEX messages_by_author ON messages(author);
 "
 
-priv const TABLE_NAMES: [str; 21] = [
+priv const TABLE_NAMES: [str; 22] = [
     "kept", "pre_keys", "sessions", "group_keys", "key_holders", "devices", "pairs", "names",
     "members", "groups", "chats", "messages", "marks", "reactions", "outbox", "pieces",
-    "settings_keys", "collections", "settings_proofs", "wishes", "reads",
+    "settings_keys", "collections", "settings_proofs", "wishes", "reads", "faces",
 ]
 
 /// Forgets everything. For when the phone unlinked us: another account may come next.

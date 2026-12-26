@@ -38,6 +38,7 @@ priv struct Server {
     is_boasting: bool = false
     /// What the media server has: where, and what.
     files: Vec<(str, Vec<u8>)> = []
+    faces: Vec<(wire.Address, str)> = []
     /// Whether the next message breaks on its way.
     is_spoiling: bool = false
 }
@@ -162,6 +163,7 @@ priv fn Server.take_query(mut s: Server, line: u64, node: wire.Node) {
         "w:m" => [wire.parent_node("media_conn", [
             wire.text_attribute("auth", "word"), wire.text_attribute("ttl", "300"),
         ], [wire.parent_node("host", [wire.text_attribute("hostname", "media.invalid")], [])])]
+        "w:profile:picture" => [find_face(mut s, node)]
         "privacy" => {
             let hides = if s.lines[line].phone is .Some(at) {
                 s.phones[at].hides_reads

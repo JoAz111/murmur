@@ -52,6 +52,8 @@ pub enum Msg {
     Edit { id: str }
     /// Gets the file of a message.
     Fetch { id: str }
+    /// Somebody came into sight, so their photo is needed.
+    Meet { who: wire.Address }
     /// Tries again to send a message that failed.
     Retry { id: str }
     Toggle { chat: wire.Address, switch: Switch }
@@ -93,6 +95,8 @@ pub enum Effect {
     React { chat: wire.Address, id: str, emoji: str }
     /// Gets the file of a message.
     Fetch { chat: wire.Address, id: str }
+    /// Gets the photo of a person or a group.
+    Meet { who: wire.Address }
     Type { chat: wire.Address, is_typing: bool }
     /// Whether somebody is looking at the window. Others see that we are online then.
     Appear { is_here: bool }
@@ -168,6 +172,8 @@ pub enum News {
     Removed { chat: wire.Address, ids: Vec<str> }
     /// The file of a message could not be had.
     FileFailed { chat: wire.Address, id: str }
+    /// What somebody looks like. An empty photo means that they have none.
+    Face { face: Face }
 }
 
 @derive(Copy, Eq, Show) pub enum Load { Waiting, Ready, Failed }
@@ -226,6 +232,8 @@ pub struct State {
     /// Pinned ones first, and then the newest.
     pub chats: Vec<core.chat.Chat> = []
     pub open: Option<Conversation> = .None
+    /// Of those that were in sight.
+    pub faces: Vec<Face> = []
     pub search: Option<Search> = .None
     pub shows_archived: bool = false
     pub filter: Filter = .All

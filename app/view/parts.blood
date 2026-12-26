@@ -91,14 +91,25 @@ priv fn icon_button(
     }
 }
 
-/// The first letter of a name, on a color that belongs to the person or group.
+/// The photo of a person or a group. Without one, it is the first letter of the name, on a color
+/// that belongs to them.
 priv fn avatar(
     mut v: ui.View<Msg>,
-    look: app.look.Palette,
+    desk: Desk,
     name: str,
     address: wire.Address,
     side: f32,
 ) {
+    let look = desk.look
+    if desk.face_image(address) is .Some(photo) {
+        let round = v.style(ui.Style { corners: .Circle, clip_children: true })
+        let frame = ui.Box { w: .Fixed(side), h: .Fixed(side), style: round }
+        v.stack("avatar", frame) { mut v =>
+            v.decorative()
+            v.image("photo", ui.Size { w: side, h: side }, photo)
+        }
+        return
+    }
     let word = name.trim_start()
     let bytes = std.bytes.of_str(word)
     let letter = word[0..ui.next_utf8_cluster(bytes.view_of(), 0, word.len())].upper()

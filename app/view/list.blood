@@ -159,11 +159,12 @@ priv struct Card {
 /// Draws a row. `below` draws its second line, and gets the width it has.
 priv fn card_row(
     mut v: ui.View<Msg>,
-    look: app.look.Palette,
+    desk: Desk,
     card: Card,
     width: f32,
     below: |mut ui.View<Msg>, f32| -> (),
 ) {
+    let look = desk.look
     let rest = if card.is_open { look.selected.color() } else { ui.Color.clear() }
     let over = if card.is_open { rest } else { look.hover.color() }
     let lit = v.style(ui.Style {
@@ -180,7 +181,7 @@ priv fn card_row(
         v.row("content", ui.Box {
             h: .Fill, align: .Center, gap: app.look.PAD, pad: spread(8.0, 0.0, 10.0, 0.0),
         }) { mut v =>
-            avatar(mut v, look, card.name, card.chat, app.look.AVATAR)
+            avatar(mut v, desk, card.name, card.chat, app.look.AVATAR)
             v.col("lines", ui.Box { w: .Fixed(inner) }) { mut v =>
                 v.row("top", ui.Box { align: .Center }) { mut v =>
                     let font = if card.is_new { app.look.NAME_NEW } else { app.look.NAME }
@@ -222,7 +223,7 @@ priv fn chat_row(
         has_menu: desk.has_menu(.Chat { chat: chat.address.clone() }),
         opens: .Open { chat: chat.address.clone() },
     }
-    card_row(mut v, look, card, width) { mut v, room =>
+    card_row(mut v, desk, card, width) { mut v, room =>
         let left = room
         if chat.is_muted { left -= app.look.SMALL_SYMBOL_SIDE + app.look.GAP }
         if chat.is_pinned { left -= app.look.SMALL_SYMBOL_SIDE + app.look.GAP }
@@ -320,7 +321,7 @@ priv fn hit_row(
         when: moment_label(hit.message.sent_at, s.now),
         opens: .OpenAt { chat: hit.chat.clone(), message: hit.message.id.clone() },
     }
-    card_row(mut v, desk.look, card, width) { mut v, room =>
+    card_row(mut v, desk, card, width) { mut v, room =>
         let text = around(hit.message.summary(), query)
         let whole = match hit.message.author {
             .Other { name, .. } if hit.chat.server is .Group => "$name: $text"

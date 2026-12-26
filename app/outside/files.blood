@@ -45,6 +45,9 @@ pub fn move_files(
                     .None => .TransferFailed { transfer: transfer.clone() }
                 }
             }
+            .GetFace { who, id, url } => {
+                .FaceCame { who: who.clone(), id: id.clone(), photo: get_face(url) }
+            }
             _ => continue
         }
         let _ = events.send(Event { number: ALWAYS, what })
@@ -82,6 +85,14 @@ priv fn get(file: wire.Locked, hosts: wire.MediaHosts) -> Vec<u8> needs { http.C
         return file.unlock(answer.body)?
     }
     fail NoServer {}
+}
+
+/// Empty if it cannot be had.
+priv fn get_face(url: str) -> Vec<u8> needs { http.Client } {
+    let request = http.ClientRequest.get(url).with_timeout(PATIENCE)
+        .with_max_response_bytes(core.state.FACE_BYTES_MAX)
+    let .Ok(answer) = try http.Client.execute(request) else { return [] }
+    if answer.is_ok() { answer.body.clone() } else { [] }
 }
 
 /// Encrypts a file, and gives it to the first server that takes it.

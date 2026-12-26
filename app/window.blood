@@ -133,6 +133,7 @@ priv fn hang_pictures(
             .Refused { visit, why } => if desk.takes(visit) { desk.writing.notice = why.clone() }
         }
     }
+    for who in move desk.people_in_sight() { core.state.update(mut desk.state, .Meet { who }) }
     for job in move desk.jobs() { app.Outside.give(job) }
     for id in desk.pictures.spare() {
         let _ = r.with_window(ui.app.MAIN) { mut w => w.release_image(id) }

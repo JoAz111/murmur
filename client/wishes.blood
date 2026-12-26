@@ -26,6 +26,7 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
             let to = store.chat_address(chat)?
             transfer(mut c, Transfer { chat: to, id: id.clone(), what: .Download })?
         }
+        .Meet { who } => meet(mut c, who)?
         .Type { chat, is_typing } => show_typing(mut c, chat, is_typing)?
         .Appear { is_here } => {
             c.is_here = is_here

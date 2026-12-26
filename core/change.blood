@@ -24,6 +24,7 @@ pub fn update(mut s: State, move msg: Msg) {
         .Delete { id } => if chat_of_open(s) is .Some(chat) { send(mut s, .Delete { chat, id }) }
         .Edit { id } => edit(mut s, id)
         .Fetch { id } => fetch(mut s, id)
+        .Meet { who } => meet(mut s, who)
         .Retry { id } => retry(mut s, id)
         .Toggle { chat, switch } => toggle(mut s, chat, switch)
         .ShowOlder => show_older(mut s)

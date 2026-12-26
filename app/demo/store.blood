@@ -191,6 +191,7 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
                 m.content = .File { file: core.chat.File { state, ..file.clone() } }
             }
         }
+        .Meet { who } => s.later(now_ms + 120, .Face { face: face_of(who) })
         .Type { .. } | .Appear { .. } => {}
         .Link { phone } => s.link(now_ms, phone)
         .StopLinking => s.due = []

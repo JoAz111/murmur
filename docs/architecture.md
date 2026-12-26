@@ -51,7 +51,7 @@ app/              opens the window, joins everything together
   studio/         paints pictures, and makes files ready to be sent
   demo/           the invented WhatsApp behind --demo and the scenarios
   platform/       each system's own parts
-client/           login, sending, receiving, asking, files, history, settings, presence
+client/           login, sending, receiving, asking, files, history, settings, presence, photos of people
 store/            the tables, and what is read from and written to them
 core/             chats and messages, the state, its Effects and its News
 call/             signals, relay, sound, video. Not there yet
@@ -118,6 +118,9 @@ writes these, and whoever works on a part asks before changing them.
 - A chat counts as read once its newest message has been in sight for a second, with the window in
   front. Going past a chat tells nobody anything.
 - Randomness and time are passed in, as arguments.
+- The photo of a person or a group is asked for when they are in sight, and again after a day or when
+  WhatsApp says that it changed. It is a few thousand bytes, so it lies in the database and is
+  forgotten with the rest.
 
 ## Where the knowledge comes from
 

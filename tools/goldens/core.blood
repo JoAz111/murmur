@@ -177,6 +177,7 @@ priv fn show_effect(effect: core.state.Effect) -> str {
         .Store { chat } => "to store ${show_chat(chat)}"
         .Search { visit, query } => "to search $query, visit $visit"
         .Link { phone } => "to link $phone"
+        .Meet { who } => "for the photo of ${who.text()}"
         .StopLinking => "to stop linking"
     }
 }

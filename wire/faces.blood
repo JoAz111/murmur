@@ -1,0 +1,56 @@
+/// What WhatsApp says about the photo of a person or a group. After `wacore/src/iq/contacts.rs` in
+/// whatsapp-rust v0.9.0.
+namespace wire
+
+@derive(Eq, Show)
+pub enum FaceAnswer {
+    Found { id: str, url: str }
+    /// The one that we have is still right.
+    Same
+    /// There is none, or we may not see it.
+    Nothing
+    /// We asked too often.
+    Later { seconds: Option<u64> }
+    /// Something that we do not know.
+    Unclear
+}
+
+pub fn read_face(answer: Node) -> FaceAnswer {
+    let picture = answer.child("picture") ?? answer.clone()
+    let refusal = if picture.child("error") is .Some(e) { e } else {
+        answer.child("error") ?? answer.clone()
+    }
+    match refusal.attribute("code") ?? "" {
+        "" => {}
+        "404" | "401" | "403" => return .Nothing
+        "429" => return .Later { seconds: parse_seconds(refusal) }
+        _ => return .Unclear
+    }
+    let status = picture.attribute("status") ?? ""
+    if status == "204" { return .Nothing }
+    if status == "500" || status == "405" { return .Unclear }
+    let .Some(id) = picture.attribute("id") else { return .Same }
+    let .Some(url) = picture.attribute("url") else { return .Same }
+    if id.is_empty() || !is_face_url(url) { return .Unclear }
+    assert url.starts_with(FACE_SCHEME)
+    assert !id.is_empty()
+    .Found { id, url }
+}
+
+priv fn parse_seconds(refusal: Node) -> Option<u64> {
+    (try std.num.parse_u64(refusal.attribute("backoff")?)).ok()
+}
+
+priv const FACE_SCHEME: str = "https://"
+priv const FACE_HOSTS: str = ".whatsapp.net"
+
+/// Whether an address leads to WhatsApp and nowhere else.
+priv fn is_face_url(url: str) -> bool {
+    if !url.starts_with(FACE_SCHEME) { return false }
+    let rest = url[FACE_SCHEME.len()..]
+    let end = rest.find("/") ?? return false
+    let host = rest[0..end]
+    assert host.len() == end
+    assert !host.contains("/")
+    is_host_name(host) && host.ends_with(FACE_HOSTS) && is_path(rest[end..])
+}

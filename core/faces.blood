@@ -1,0 +1,38 @@
+/// The photos of people and groups, as far as the window has needed them.
+namespace core.state
+
+/// Far more than fit in a window. The one that was asked for first goes first.
+pub const FACES_COUNT_MAX: u64 = 512
+/// WhatsApp makes them 96 pixels wide and high, which takes a few thousand bytes.
+pub const FACE_BYTES_MAX: u64 = 262_144
+
+/// `photo` is a JPEG. It is empty when there is none, or when we do not know yet. Every photo has
+/// another `id`.
+@derive(Eq, Show)
+pub struct Face { pub who: wire.Address, pub id: str = "", pub photo: Vec<u8> = [] }
+
+pub fn State.face(s: State, who: wire.Address) -> Option<Face> {
+    assert s.faces.len() <= FACES_COUNT_MAX
+    let at = s.faces.find_index({ face => face.who == who })?
+    assert s.faces[at].photo.len() <= FACE_BYTES_MAX
+    .Some(s.faces[at].clone())
+}
+
+/// Somebody came into sight. Asks for their photo, once.
+priv fn meet(mut s: State, who: wire.Address) {
+    if s.faces.any({ face => face.who == who }) { return }
+    if s.faces.len() == FACES_COUNT_MAX { let _ = s.faces.try_remove(0) }
+    s.faces.push(Face { who: who.clone() })
+    send(mut s, .Meet { who: who.clone() })
+    assert s.faces.len() <= FACES_COUNT_MAX
+    assert !s.outbox.is_empty()
+}
+
+/// Nobody in the window needs those that it never asked for.
+priv fn take_face(mut s: State, move face: Face) {
+    if face.photo.len() > FACE_BYTES_MAX { return }
+    let at = s.faces.find_index({ known => known.who == face.who }) ?? return
+    assert at < s.faces.len()
+    s.faces[at] = face
+    assert s.faces.len() <= FACES_COUNT_MAX
+}
