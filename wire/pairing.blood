@@ -1,0 +1,180 @@
+/// Linking this device to an account. The phone scans a picture, or its owner types a code, and
+/// WhatsApp then sends the phone's word that we belong to it. We check that word, sign it too, and
+/// send it back. After `wacore/src/{pair,adv}.rs` in whatsapp-rust v0.9.0.
+namespace wire
+
+/// Goes in front of whatever is signed, so that no signature can stand for something else.
+priv const ACCOUNT_MARK: [u8; 2] = [6, 0]
+priv const DEVICE_MARK: [u8; 2] = [6, 1]
+/// For a business that lets Meta run its phone.
+priv const HOSTED_MARK: [u8; 2] = [6, 5]
+priv const HOSTED: i32 = 1
+
+/// Why this device is not linked. Send [[refuse_pairing]] and start over with a new secret.
+@derive(Copy, Eq, Show, std.Name)
+pub enum PairingFault {
+    /// Something is missing in it, or is not what it should be.
+    Malformed
+    /// It was not made by the phone that got our secret.
+    WrongSecret
+    /// The account's key is no key.
+    BadKey
+    /// The account did not sign it, or signed it for another device.
+    BadSignature
+}
+
+/// The words for a picture, one at a time and in this order. WhatsApp takes the first for a minute
+/// and each of the others for 20 seconds. Answer the node with [[acknowledge]].
+pub fn read_references(request: Node) -> Vec<str> {
+    let references: Vec<str> = []
+    let .Some(offer) = request.child("pair-device") else { return references }
+    let .Nodes { nodes } = offer.content else { return references }
+    for n in nodes {
+        if n.tag != "ref" { continue }
+        let .Bytes { bytes } = n.content else { continue }
+        let text = bytes.to_str() ?? ""
+        if !text.is_empty() { references.push(text) }
+    }
+    assert references.len() <= nodes.len()
+    references
+}
+
+/// The text of the picture that the phone scans. `secret` is 32 random bytes, new for each try and
+/// kept for [[accept_pairing]]. Whoever sees this text can link in our place.
+pub fn picture_text(reference: str, device: Device, secret: [u8; 32]) -> str {
+    assert !reference.is_empty()
+    assert !reference.contains(",")
+    let text = reference.clone()
+    for key in [device.noise.public, device.identity.public, secret] {
+        text.push(",${std.enc.base64_str(key, .Standard)}")
+    }
+    text.push(",$PLATFORM_MARK")
+    // Each key is a comma and 44 letters.
+    assert text.len() == reference.len() + 3 * 45 + 2
+    text
+}
+
+/// Says that `request` arrived. There is nothing to say if it had no number.
+pub fn acknowledge(request: Node) -> Option<Node> {
+    .Some(server_query(request_id(request)?, "result", []))
+}
+
+/// Checks the phone's word in `request`, a node with `pair-success` in it, and signs it too.
+/// `secret` is the one in the picture, or from [[CodeLink.finish]]. Store the account first and
+/// then send the node: WhatsApp counts us as linked once it has it, and closes the connection.
+pub fn accept_pairing(
+    request: Node,
+    move device: Device,
+    secret: [u8; 32],
+    random: [u8; 64],
+) -> (Node, Account) fails { PairingFault } {
+    let .Some(success) = request.child("pair-success") else { fail .Malformed }
+    let .Some(id) = request_id(request) else { fail .Malformed }
+    let .Some(names) = success.child("device") else { fail .Malformed }
+    let .Some(address) = names.address("jid") else { fail .Malformed }
+    let hidden = names.address("lid")
+    if !is_own(address, hidden) { fail .Malformed }
+    let word = child_bytes(success, "device-identity") ?? []
+    let (proof, key_index) = try { countersign(word, device.identity, secret, random)? } catch {
+        proto.Error { .. } => fail PairingFault.Malformed
+        _ => ?
+    }
+    assert proof.len() > random.len()
+    let identity = bytes_node("device-identity", proof)
+    assert identity.attributes.is_empty()
+    identity.attributes.push(text_attribute("key-index", "$key_index"))
+    let sign = Node { tag: "pair-device-sign", content: .Nodes { nodes: [identity] } }
+    (server_query(id, "result", [sign]), Account { device, address, hidden, proof })
+}
+
+/// Checks both proofs around the word, the secret and the account's signature, and adds ours. Also
+/// gives the number that the phone has for us.
+priv fn countersign(
+    word: [u8],
+    identity: crypt.KeyPair,
+    secret: [u8; 32],
+    random: [u8; 64],
+) -> (Vec<u8>, u32) fails { PairingFault, proto.Error } {
+    let outer = decode_sealed_word(word)?
+    if outer.word.is_empty() || outer.seal.is_empty() { fail PairingFault.Malformed }
+    let sealed: Vec<u8> = if outer.kind == HOSTED { HOSTED_MARK.to_vec() } else { [] }
+    sealed.push_bytes(outer.word)
+    if !std.crypto.hmac_sha256_verify(secret, sealed, outer.seal) { fail PairingFault.WrongSecret }
+
+    let signed = decode_signed_word(outer.word)?
+    if signed.details.is_empty() { fail PairingFault.Malformed }
+    let details = decode_device_details(signed.details)?
+    let .Some(account) = to_key(signed.account) else { fail PairingFault.BadKey }
+    let message = (if details.kind == HOSTED { HOSTED_MARK } else { ACCOUNT_MARK }).to_vec()
+    message.push_bytes(signed.details)
+    message.push_bytes(identity.public)
+    assert message.len() == ACCOUNT_MARK.len() + signed.details.len() + 32
+    if !is_signed_by(account, message, signed.account_signature) { fail PairingFault.BadSignature }
+    let .Some(key_index) = details.key_index else { fail PairingFault.Malformed }
+
+    let ours = DEVICE_MARK.to_vec()
+    ours.push_bytes(message.view_range(ACCOUNT_MARK.len(), message.len()))
+    ours.push_bytes(account)
+    assert ours.len() == message.len() + account.len()
+    let signature = cipher.sign(identity.private, ours, random)
+    assert cipher.is_signed(identity.public, ours, signature)
+    let proof = encode_signed_word(signed, signature)
+    assert decode_signed_word(proof)?.details == signed.details
+    (proof, key_index)
+}
+
+/// Tells WhatsApp why `request` did not link us, in its own words.
+pub fn refuse_pairing(request: Node, fault: PairingFault) -> Option<Node> {
+    let (code, text) = match fault {
+        .WrongSecret => ("401", "hmac-mismatch")
+        .BadKey => ("401", "invalid-key")
+        .BadSignature => ("401", "signature-mismatch")
+        .Malformed => ("500", "internal-error")
+    }
+    let error = Node {
+        tag: "error",
+        attributes: [text_attribute("code", code), text_attribute("text", text)],
+        content: .Nothing,
+    }
+    assert code.len() == 3
+    .Some(server_query(request_id(request)?, "error", [error]))
+}
+
+/// What WhatsApp calls its question. Our answer has to say the same.
+priv fn request_id(request: Node) -> Option<str> {
+    let id = request.attribute("id")?
+    if id.is_empty() { .None } else { .Some(id) }
+}
+
+/// A question to WhatsApp itself, or an answer to one of its own.
+priv fn server_query(id: str, kind: str, move nodes: Vec<Node>) -> Node requires id.len() > 0 {
+    let attributes: Vec<Attribute> = [
+        text_attribute("to", Server.Phone.text()),
+        text_attribute("type", kind),
+        text_attribute("id", id),
+    ]
+    if kind == "set" { attributes.push(text_attribute("xmlns", "md")) }
+    assert attributes.len() >= 3
+    let content: Content = if nodes.is_empty() { .Nothing } else { .Nodes { nodes } }
+    Node { tag: "iq", attributes, content }
+}
+
+priv fn text_attribute(key: str, value: str) -> Attribute requires value.len() > 0 {
+    assert !key.is_empty()
+    Attribute { key: key.clone(), value: .Text { text: value.clone() } }
+}
+
+priv fn bytes_node(tag: str, bytes: [u8]) -> Node requires bytes.len > 0 {
+    assert !tag.is_empty()
+    Node { tag: tag.clone(), content: .Bytes { bytes: bytes.to_vec() } }
+}
+
+/// The bytes in the first node inside with this tag.
+priv fn child_bytes(node: Node, tag: str) -> Option<Vec<u8>> {
+    assert !tag.is_empty()
+    match node.child(tag)?.content {
+        .Bytes { bytes } => .Some(bytes.clone())
+        .Text { text } => .Some(std.bytes.of_str(text))
+        .Nothing | .Nodes { .. } => .None
+    }
+}

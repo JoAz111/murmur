@@ -1,0 +1,71 @@
+device ann: e6bc660cf34cc97dbc1c5cf1e11fd338df643ac6d865adf48d2d4d368d050d04
+device bob: 74c4d79465304ac578b364e84c8dc3934dc7dbc7686c04a2337da43d6f36f34c
+key bob: 5f20289f2e6824f2bd0f569800fa6d8655616fd35627da6c1e90ff9cb1e3cd08
+key bob: 209aa61e07b345cc92e1f872cd00d0839c99bb657acae493b7b5c4247ebd4e47
+bundle s0: ok
+start ann: bad signature
+bundle s31: ok
+start ann: bad signature
+bundle s32: ok
+start ann: bad signature
+bundle s62: ok
+start ann: bad signature
+bundle s63: ok
+start ann: bad signature
+bundle other: ok
+start ann: bad signature
+bundle key: ok
+start ann: bad signature
+bundle l1: ok
+start ann: malformed
+bundle l2: ok
+start ann: malformed
+bundle l3: ok
+start ann: bad signature
+bundle l1: ok
+start ann: malformed
+bundle l2: ok
+start ann: malformed
+bundle l3: ok
+start ann: bad signature
+bundle l1: ok
+start ann: malformed
+bundle l2: ok
+start ann: malformed
+bundle l3: ok
+start ann: bad signature
+bundle l1: ok
+start ann: malformed
+bundle l2: ok
+start ann: malformed
+bundle l3: ok
+start ann: bad signature
+bundle l1: ok
+start ann: malformed
+bundle l2: ok
+start ann: malformed
+bundle l3: ok
+start ann: bad signature
+bundle l1: ok
+start ann: malformed
+bundle l2: ok
+start ann: malformed
+bundle l3: ok
+start ann: bad signature
+bundle l1: ok
+start ann: malformed
+bundle l2: ok
+start ann: malformed
+bundle l3: ok
+start ann: bad signature
+bundle l1: ok
+start ann: ok
+bundle l2: ok
+start ann: ok
+bundle l3: ok
+start ann: bad signature
+send none: pkmsg 33084712210592973ccd496e3c5ccc6be22ba25cec463d76768378f261912852cdb0ae0af36b1a2105e6bc660cf34cc97dbc1c5cf1e11fd338df643ac6d865adf48d2d4d368d050d042242330a210545ffb54c9bb760189f7d4b6ab089187ec63fecea5925e8f84d8f5dfd70d00754100018002210c57e281afa4efd7f85e59cb33228c383cb01473b5af6705d28cc083007
+bundle good: ok
+start ann: ok
+send m: pkmsg 330847122105c5e627de7c439b0806dda967782af6a30d1915a1c62ac8dd42e6346900c6d07d1a2105e6bc660cf34cc97dbc1c5cf1e11fd338df643ac6d865adf48d2d4d368d050d042242330a2105b71d4042195d745582451f59a8d3a1091536279a2481c400ed8cb630af39250e100018002210883503448f6636fe6d490486a2ff4f2425a0b9eff240915728cc083007
+take m: at-last, used pre-key 71, is e6bc660cf34cc97dbc1c5cf1e11fd338df643ac6d865adf48d2d4d368d050d04

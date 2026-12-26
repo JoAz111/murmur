@@ -1,0 +1,100 @@
+# Two devices write to each other in turn, late, twice, and not at all.
+send early ann bob nobody
+device ann 1100 e6656ee4deee5b9cae1d838d52cb19ed4a3888a2a2b639f1441658f1d41718af
+device bob 1101 f1e9191312f8ed8d50f35f3f4bd6bd8657e20cbd233e5a56d76a61be976e96dd
+key bob 7 70c60054a897987e2a3b7a9c0386cb1ee2139d47b9cf4e417f7b6e1c6f1bd054
+key bob 71 550fa4aa531c6ac6f4172e294c8f9ae77743f6d6b0f4adfb2c9ddca826fa1fed
+bundle b 74c4d79465304ac578b364e84c8dc3934dc7dbc7686c04a2337da43d6f36f34c 7 5f20289f2e6824f2bd0f569800fa6d8655616fd35627da6c1e90ff9cb1e3cd08 2a707599abafd79112752b1ec718769c1ed63f74ac5575a8c9fe96e444ace1e61e20498ed11d04b8494c65d0485c959bbee492c7b26894209301287851105d00 71 209aa61e07b345cc92e1f872cd00d0839c99bb657acae493b7b5c4247ebd4e47
+bundle none-left 74c4d79465304ac578b364e84c8dc3934dc7dbc7686c04a2337da43d6f36f34c 7 5f20289f2e6824f2bd0f569800fa6d8655616fd35627da6c1e90ff9cb1e3cd08 2a707599abafd79112752b1ec718769c1ed63f74ac5575a8c9fe96e444ace1e61e20498ed11d04b8494c65d0485c959bbee492c7b26894209301287851105d00 - -
+start ann bob b efdd7e12f34bbfd74c8a2fe4299185d31373c8c15c532855fc58f7803fd8a5cc c0a9e1d6df66d2763d240295c8ca5d4928628a29cf22ba6c1d421cdb8b9a1086
+send a0 ann bob intro-0
+send a1 ann bob intro-1
+send a2 ann bob intro-2
+take a1 bob ann b9f6deca6a22d06c3b29647be76e4170da9747d89c180f42004df166034056ec
+take a0 bob ann 8a22de88a1fb518988c7f447e4f59f560b9a50bdc584743db2e50af5db424d76
+take a0 bob ann dc2ec70e6aff594126d6936a641f78ab5deae4682fbb0bf918e38c2da888c8d1
+take a1 bob ann 31287103c6a1623428abfdda4e25dfabe8eaa0f5a62ca6900dc5de36004db0a6
+send b0 bob ann answer
+send b1 bob ann -
+take b1 ann bob fe291660e0e72cf91efe2f34bcf5cb2a001b6c2531d25c66ede38c4a54649aa3
+# Ann has heard back, so she stops introducing herself. Her third message still did.
+send a3 ann bob plain
+take a3 bob ann 2693281575dfe1968f09a522b31325896feedb058ac0a5dfde28d8ecc76ea997
+take a2 bob ann 5d7b497036184dc1e0fe42221a2fb54d6c329bf79891427e9c427a97b04c2f00
+take b0 ann bob 98fe1ca29019c5c1a41056dcfeb8af27f33c87144fd7bf47d2be5943deec51ac
+# Lengths around a block of AES, and a long one.
+send l0 bob ann long:15
+take l0 ann bob 1a473ab675761bed63489110adb8040961a8f7409da94785176177f030784e7a
+send l1 bob ann long:16
+take l1 ann bob 0ccf0d884f0ca25a585db4a78e37b5e80202f2d0c0d7e0825e89182d1a53f214
+send l2 bob ann long:17
+take l2 ann bob 1da561ee6c1d1639680a4870dd63e112d57baf4faa74fab2bdcddd100cb79c47
+send l3 bob ann long:5000
+take l3 ann bob 2e4d5df3e9dbc07001384e6357a470cbda8c268c8a2694622b5b7bb919a03a33
+# Eight turns of the ratchet. Only the last five chains are kept, so the late ones are lost.
+send late-ann0 ann bob late-0
+send ann0 ann bob turn-0
+take ann0 bob ann d57d8b00b84f067a1805623dfd2936b5c657c7a2b980d6540ab047263808ee55
+send late-bob0 bob ann late-0
+send bob0 bob ann turn-0
+take bob0 ann bob 44690ef0e6352ee5d677fa8aaada11bd1eabd01b1efa7b6b83c72a5a33e65ea0
+send late-ann1 ann bob late-1
+send ann1 ann bob turn-1
+take ann1 bob ann 25d44a57de5c9e9c932c4b2b6bb9bcf2bdfd28b6b8ac94b997169e0a7f19adc7
+send late-bob1 bob ann late-1
+send bob1 bob ann turn-1
+take bob1 ann bob fd21c1c7b206b5b6b4d37106345e91c8998edefc50d5a34a16fde1c6d86e11eb
+send late-ann2 ann bob late-2
+send ann2 ann bob turn-2
+take ann2 bob ann 5d14a6727b8f8a6c4b8dd371678dc63ee3f4e25bb81652563f64e39b4fd382d6
+send late-bob2 bob ann late-2
+send bob2 bob ann turn-2
+take bob2 ann bob dcce0446b23c97617a41d0c277bd455294014676616da752ca149a7f861aee4b
+send late-ann3 ann bob late-3
+send ann3 ann bob turn-3
+take ann3 bob ann d9f74b08ce9bdd613f7f2f9f1d961ddcdd32a5972562079495045e7823b13aa6
+send late-bob3 bob ann late-3
+send bob3 bob ann turn-3
+take bob3 ann bob c50f04112631e9c11cfbe7e01e89bdbd4d9ff14cfd7e01a27e2781982eba8c2e
+send late-ann4 ann bob late-4
+send ann4 ann bob turn-4
+take ann4 bob ann 1c46fca8e084be4d3b78183b7aac8f2f775be3eddecab95372754682df368259
+send late-bob4 bob ann late-4
+send bob4 bob ann turn-4
+take bob4 ann bob 10f8ff2a9037cd58486de72f551c9be37506eddb1b7c76be58efbb28b12ff0fb
+send late-ann5 ann bob late-5
+send ann5 ann bob turn-5
+take ann5 bob ann cfc8beab04d458e3b93d5930b1c0792f19b3b06ff90d448d1422022870033de2
+send late-bob5 bob ann late-5
+send bob5 bob ann turn-5
+take bob5 ann bob 5d3145bfc781c249580af80cd3d9320b26a7ca170627da3d03de294027b1ac9d
+send late-ann6 ann bob late-6
+send ann6 ann bob turn-6
+take ann6 bob ann 9dd401f316c7a0341c9837577825ca9ddd0e572750f36e0f2b13ba8ce5698592
+send late-bob6 bob ann late-6
+send bob6 bob ann turn-6
+take bob6 ann bob 75565f82ef881a66200ab508d4ab172ac6e89a3ce6954605d07d6997e068bd8c
+send late-ann7 ann bob late-7
+send ann7 ann bob turn-7
+take ann7 bob ann 755a138cc843fe3ebd5ea9e1304197bb803b3f4ff10766f962bad4cb6b260f7c
+send late-bob7 bob ann late-7
+send bob7 bob ann turn-7
+take bob7 ann bob 425fa855f8ee6d58e8218801fc0fa9f2b8ecd450d9449ba1b2de805a434fa902
+take late-ann0 bob ann fccff7e654b9adde5e82787b8fbd6ed3ae4ba75278783adf467e7340088c7f87
+take late-bob0 ann bob 4500dcac4fd43aacaa8793451790bda1c2c74642bcb0721b1d79ccc750e546fe
+take late-ann1 bob ann 79617b12c2ae8f93f9bd847cd299d558019143334e53b73397110ecdc946e127
+take late-bob1 ann bob d513bf586eafdb41a9ea79d5d29768e4cd2c9da5fa247aacbc88a063305d229f
+take late-ann2 bob ann 5883366911509398ea3021b0f9d009ae1688f34c17ff7c01a579e9216e76578c
+take late-bob2 ann bob 1897fe1b6e0e5728f7aa1d9d1e923c5f76a14a98f5f1964cd4793663e97b3fad
+take late-ann3 bob ann 5f5c37a8a8361697893fbf63e7dcc5769ea0a6ceb146858d9e40c500fdc7e550
+take late-bob3 ann bob 2f3d2182d9999b371295e9977f173e24b84a545fe64179c280e45cb316cfc313
+take late-ann4 bob ann c044a0f1b982cf68ddd7488f2b5acc8bef42666bbf101b3b812970753a1dc5b9
+take late-bob4 ann bob e28b4b532b94235cae8420430bf2c802a2ed3d0cd9a1b91ad8a2703aa20ca950
+take late-ann5 bob ann 1fbd02f0a851bf5b22291da55dab5f8c25cdcf652b5573ef69717b5ccf5cb4d0
+take late-bob5 ann bob 10047da3426e43bb5dcd86dbf08f6565312a4b62dfd781eb6c29e686bab741bc
+take late-ann6 bob ann 467e733c5f02cb7919b2b8557f48d0b021b701a63553f3b9d1bd1b8856ead9fd
+take late-bob6 ann bob b6bcc33bc4d552d7d2dacb573afc849d9a351b8364434e2c266c89be0fef6775
+take late-ann7 bob ann 2d17e074158254ae3da096cfb7142e4db610392eafae17c2d0de7d95783e630f
+take late-bob7 ann bob 2e01deda340558c081518cf943f95debd5a4f31b7fff878f4d65cd07d8356929
+send end ann bob still-fine
+take end bob ann d5c7e8d290f7c4c2f3997cc23a7629b814c901804c3b31c8d7286a14d83bcac6

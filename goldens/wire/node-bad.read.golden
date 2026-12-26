@@ -1,0 +1,143 @@
+> 
+refused: CutShort
+> 00
+refused: CutShort
+> 01
+refused: CutShort
+> 02
+refused: BadCompression
+> 00f8
+refused: CutShort
+> 00f801
+refused: CutShort
+> 0000
+refused: NoTag or BadAddress
+> 00f800
+refused: NoTag or BadAddress
+> 00f90000
+refused: NoTag or BadAddress
+> 00f90001
+refused: CutShort
+> 00f80100
+refused: NoTag or BadAddress
+> 00f80300
+refused: NoTag or BadAddress
+> 00f8011900
+refused: Leftover 1
+> 00f801190000
+refused: Leftover 2
+> 00f80119f80119
+refused: Leftover 3
+> 00f80219
+refused: CutShort
+> 00f80219f0
+refused: UnknownMark 240
+> 00f80219f1
+refused: UnknownMark 241
+> 00f80219f2
+refused: UnknownMark 242
+> 00f80219f3
+refused: UnknownMark 243
+> 00f80219f4
+refused: UnknownMark 244
+> 00f801f0
+refused: UnknownMark 240
+> 00f801f8
+refused: UnknownMark 248
+> 00f801f9
+refused: UnknownMark 249
+> 00f8021af801
+refused: CutShort
+> 00f8021af801f0
+refused: UnknownMark 240
+> 00f8021af802f80119
+refused: CutShort
+> 00f80219fc05aa
+refused: CutShort
+> 00f80219fdffffff
+refused: CutShort
+> 00f80219feffffffff
+refused: CutShort
+> 00f80219fe7fffffffaa
+refused: CutShort
+> 00f8021af9ffff
+refused: CutShort
+> 00f8021af9fffff80119
+refused: CutShort
+> 00f8ff19
+refused: CutShort
+> 00f9ffff19
+refused: CutShort
+> 00f801fc01ff
+refused: NotUtf8
+> 00f801fc02c328
+refused: NotUtf8
+> 00f801fc03eda080
+refused: NotUtf8
+> 00f8031900
+refused: NoKey
+> 00f803190004
+refused: NoKey
+> 00f803190811
+iq
+  .id text to
+> 00f80219ff01c0
+refused: UnknownCharacter
+> 00f80219ff010c
+refused: UnknownCharacter
+> 00f80219ff811c
+refused: UnknownCharacter
+> 00f80219ff01d1
+refused: UnknownCharacter
+> 00f80219ff011e
+refused: UnknownCharacter
+> 00f80219ff05
+refused: CutShort
+> 00f80219fbff
+refused: CutShort
+> 00f80219ec
+refused: CutShort
+> 00f80319
+refused: CutShort
+> 00f8031911
+refused: CutShort
+> 00f8031911fafc0131fc0378797a
+refused: NoTag or BadAddress
+> 00f8031911fafc013100
+refused: NoTag or BadAddress
+> 00f8031911fafc0131
+refused: CutShort
+> 00f8031911f70204fc0131
+refused: NoTag or BadAddress
+> 00f8031911f70304fc0131
+refused: NoTag or BadAddress
+> 00f8031911f78304fc0131
+refused: NoTag or BadAddress
+> 00f8031911f701
+refused: CutShort
+> 00f8031911f7010400
+refused: NoTag or BadAddress
+> 00f8031911f6fc01310003fc036c6964
+refused: NoTag or BadAddress
+> 00f8031911f6fc0131000303
+refused: NoTag or BadAddress
+> 00f8031911f5fc013100030009fc046d736772
+refused: NoTag or BadAddress
+> 00f8031911f5fc01310003
+refused: CutShort
+> 00f8031911f8
+refused: UnknownMark 248
+> 02
+refused: BadCompression
+> 0278
+refused: BadCompression
+> 02789c
+refused: BadCompression
+> 02ffffffffffff
+refused: BadCompression
+> 02789c03000000000001
+refused: BadCompression
+> 02789cabcdef
+refused: BadCompression
+> 02f80119
+refused: BadCompression

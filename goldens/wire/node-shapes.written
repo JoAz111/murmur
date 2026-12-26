@@ -1,0 +1,92 @@
+iq
+
+iq
+  = text 
+
+iq
+  = text ping
+
+iq
+  = text hello there
+
+iq
+  = bytes 
+
+iq
+  = bytes 00ff
+
+iq
+  = nodes
+
+iq
+  = zeros 255
+
+iq
+  = zeros 256
+
+iq
+  = zeros 1048575
+
+iq
+  = zeros 1048576
+
+not-a-token
+  .also-not-a-token text neither is this
+  .empty text 
+  . text no key
+
+iq
+  .digits text 0123456789-.
+  .odd text 123
+  .one text 7
+  .dots text ...
+  .hex text 0123456789ABCDEF
+  .oddhex text ABC
+  .lower text abc
+  .mixed text 12a
+  .token text 0
+  .token text 00
+  .token text 1
+  .token text 401
+  .accent text é ü 日本
+  .control text a\00b\1fc\5cd
+
+iq
+  .a repeat 126 1
+  .b repeat 127 1
+  .c repeat 128 1
+  .d repeat 127 F
+  .e repeat 128 F
+  .f repeat 255 x
+  .g repeat 256 x
+  .h repeat 5000 é
+
+iq
+  = repeat 128 0
+
+iq
+  = repeat 70000 z
+
+list
+  one
+    two
+      three
+        = bytes 01
+      three
+    two
+      .x text y
+  one
+  one
+    = nodes
+
+message
+  .1 text a
+  .2 text b
+  .3 text c
+  .4 text d
+  .5 text e
+  .6 text f
+  .7 text g
+  .8 text h
+  .9 text i
+  = nodes

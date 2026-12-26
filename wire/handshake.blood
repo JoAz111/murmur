@@ -1,0 +1,272 @@
+/// How a connection becomes private: Noise XX with X25519, AES-256-GCM and SHA-256. We show a new
+/// key, the server answers with its own and proves who it is, and we answer with who we are. After
+/// `wacore/noise/src/{state,handshake}.rs` in whatsapp-rust v0.9.0, and noiseprotocol.org.
+namespace wire
+
+/// What a connection starts with: `WA`, the version of the protocol, and that of the dictionary
+/// that nodes are written with.
+priv const OPENING: [u8; 4] = ['W', 'A', 6, 3]
+/// Noise fills a short name up with zeros instead of hashing it.
+priv const PATTERN: [u8; 32] = build_pattern()
+pub const TAG_BYTES: u64 = 16
+
+priv fn build_pattern() -> [u8; 32] ensures { r => r[27] == '6' && r[28] == 0 } {
+    let pattern: [u8; 32] = [0; 32]
+    let count = std.slice.copy_bytes(mut pattern, b"Noise_XX_25519_AESGCM_SHA256")
+    assert count == 28
+    pattern
+}
+
+/// Why there is no connection. None of these gets better by going on: close it and start again.
+@derive(Copy, Eq, Show, std.Name)
+pub enum HandshakeFault {
+    /// This is no answer to a hello.
+    Malformed
+    /// A public key that would make the secret known to everyone.
+    BadKey
+    /// Changed on the way, or not meant for us.
+    BadTag
+    /// The certificate comes from someone that WhatsApp did not name.
+    WrongIssuer
+    /// A certificate, but for another server than the one we talk to.
+    WrongServer
+    /// The certificate was not signed by who should have signed it.
+    BadSignature
+}
+
+/// Why a frame cannot be sealed or opened. The connection is over after either.
+@derive(Copy, Eq, Show, std.Name)
+pub enum ChannelFault {
+    /// Changed on the way, out of order, or sealed for someone else.
+    BadTag
+    /// All numbers are used, and using one twice would give the key away.
+    UsedUp
+}
+
+/// A key, and how many times it was used. Each use counts, so both sides have to agree on the
+/// order.
+@derive(Copy)
+priv struct CountedKey { key: [u8; 32], count: u32 = 0 }
+
+/// The number for the next use, where AES-GCM wants it: at the end of twelve bytes.
+priv fn CountedKey.next(mut k: CountedKey) -> [u8; 12] fails { ChannelFault } {
+    if k.count == std.u32.MAX { fail .UsedUp }
+    let number: [u8; 12] = [0; 12]
+    std.bytes.store_u32_be_slice(mut number, 8, k.count)
+    k.count += 1
+    assert k.count > 0
+    assert number[0] == 0
+    number
+}
+
+/// `known` is sealed in too, but not sent: the other side has it already.
+priv fn CountedKey.seal(mut k: CountedKey, known: [u8], plain: [u8]) -> Vec<u8> fails {
+    ChannelFault
+} requires plain.len <= PAYLOAD_BYTES_MAX ensures { r => r.len() == plain.len + TAG_BYTES } {
+    let number = k.next()?
+    seal_with(k.key, number, known, plain)
+}
+
+priv fn seal_with(key: [u8; 32], number: [u8; 12], known: [u8], plain: [u8]) -> Vec<u8>
+    requires plain.len <= PAYLOAD_BYTES_MAX
+    ensures { r => r.len() == plain.len + TAG_BYTES }
+{
+    let sealed = std.bytes.Bytes.with_capacity(plain.len + TAG_BYTES)
+    try { std.crypto.aes_gcm_seal(key, number, known, plain, mut sealed)? } catch {
+        // The sizes above rule out each of these.
+        std.crypto.AeadError.BadTag | std.crypto.AeadError.InvalidKeyLength => assert false
+        std.crypto.AeadError.InvalidNonceLength | std.crypto.AeadError.InputTooLong => assert false
+    }
+    sealed.into_vec()
+}
+
+priv fn CountedKey.open(mut k: CountedKey, known: [u8], sealed: [u8]) -> Vec<u8> fails {
+    ChannelFault
+} {
+    let plain = std.bytes.Bytes.with_capacity(sealed.len)
+    let number = k.next()?
+    try { std.crypto.aes_gcm_open(k.key, number, known, sealed, mut plain)? } catch {
+        std.crypto.AeadError.BadTag | std.crypto.AeadError.InputTooLong => fail .BadTag
+        std.crypto.AeadError.InvalidKeyLength => assert false
+        std.crypto.AeadError.InvalidNonceLength => assert false
+    }
+    assert plain.len() + TAG_BYTES == sealed.len
+    plain.into_vec()
+}
+
+/// A connection that is up. It has a key for each direction.
+pub struct Channel { priv sending: CountedKey, priv receiving: CountedKey }
+
+/// `count` is how many frames went each way before, which is none for a new connection.
+pub fn Channel.new(sending: [u8; 32], receiving: [u8; 32], count: u32 = 0) -> Channel {
+    assert sending != receiving
+    Channel {
+        sending: CountedKey { key: sending, count },
+        receiving: CountedKey { key: receiving, count },
+    }
+}
+
+/// Seals what goes into the next frame. Send them in the order in which they were sealed.
+pub fn Channel.seal(mut c: Channel, plain: [u8]) -> Vec<u8> fails {
+    ChannelFault, TooLong
+} ensures { r => r.len() == plain.len + TAG_BYTES } {
+    let bytes_count = plain.len + TAG_BYTES
+    if bytes_count > PAYLOAD_BYTES_MAX { fail TooLong { bytes_count } }
+    c.sending.seal(b"", plain)?
+}
+
+/// Opens the payload of the next frame. Open them in the order in which they arrived.
+pub fn Channel.open(mut c: Channel, sealed: [u8]) -> Vec<u8> fails { ChannelFault } ensures {
+    r => r.len() + TAG_BYTES == sealed.len
+} {
+    c.receiving.open(b"", sealed)?
+}
+
+/// What both sides have said so far, and the secrets they share because of it.
+priv struct Transcript { hash: [u8; 32], salt: [u8; 32], key: CountedKey }
+
+priv fn Transcript.start() -> Transcript {
+    let t = Transcript { hash: PATTERN, salt: PATTERN, key: CountedKey { key: PATTERN } }
+    assert t.key.count == 0
+    t.hear(OPENING)
+    assert t.hash != t.salt
+    t
+}
+
+/// Takes in something that both sides know. If one of them knows it differently, nothing opens.
+priv fn Transcript.hear(mut t: Transcript, said: [u8]) {
+    let hash = std.crypto.Sha256.new()
+    hash.update(t.hash)
+    hash.update(said)
+    let before = t.hash
+    t.hash = hash.finish()
+    assert t.hash != before
+}
+
+/// Takes in the secret that only the owners of the two keys can work out.
+priv fn Transcript.agree(mut t: Transcript, private: [u8; 32], public: [u8; 32]) fails {
+    HandshakeFault
+} {
+    let shared = try { std.crypto.x25519_shared(private, public)? } catch {
+        std.crypto.X25519Error.LowOrderPoint => fail .BadKey
+    }
+    assert shared != [0; 32]
+    let (salt, key) = derive_two(t.salt, shared)
+    assert salt != t.salt
+    t.salt = salt
+    t.key = CountedKey { key }
+    assert t.key.count == 0
+    assert t.key.key != t.salt
+}
+
+priv fn Transcript.seal(mut t: Transcript, plain: [u8]) -> Vec<u8> fails {
+    ChannelFault
+} requires plain.len > 0 ensures { r => r.len() == plain.len + TAG_BYTES } {
+    let known = t.hash
+    let sealed = t.key.seal(known, plain)?
+    t.hear(sealed)
+    assert t.hash != known
+    sealed
+}
+
+priv fn Transcript.open(mut t: Transcript, sealed: [u8]) -> Vec<u8> fails {
+    ChannelFault
+} ensures { r => r.len() + TAG_BYTES == sealed.len } {
+    let known = t.hash
+    let plain = t.key.open(known, sealed)?
+    t.hear(sealed)
+    assert t.hash != known
+    plain
+}
+
+priv fn derive_two(salt: [u8; 32], secret: [u8]) -> ([u8; 32], [u8; 32]) {
+    let both: [u8; 64] = [0; 64]
+    let seed = std.crypto.hkdf_sha256_extract(salt, secret)
+    try { std.crypto.hkdf_sha256_expand_into(seed, b"", mut both)? } catch {
+        std.crypto.HkdfError.OutputTooLong => assert false
+    }
+    let (first, second) = (copy_key(both[0..32]), copy_key(both[32..64]))
+    assert first != second
+    (first, second)
+}
+
+/// A handshake that waits for the server's answer.
+pub struct Handshake {
+    priv transcript: Transcript
+    priv ephemeral: crypt.KeyPair
+    priv noise: crypt.KeyPair
+    priv payload: Vec<u8>
+    priv root: [u8; 32]
+}
+
+/// The handshake, and the first bytes to send. `random` has to be new for each connection.
+/// `payload` says who we are: [[login_payload]] or [[registration_payload]]. `root` is whose word
+/// we take for who the server is. Only an invented WhatsApp has another one.
+pub fn Handshake.start(
+    noise: crypt.KeyPair,
+    move payload: Vec<u8>,
+    random: [u8; 32],
+    root: [u8; 32] = WHATSAPP_ROOT,
+) -> (Handshake, Vec<u8>) fails { TooLong } requires !payload.is_empty() {
+    let ephemeral = crypt.key_pair(random)
+    assert ephemeral.public != noise.public
+    let transcript = Transcript.start()
+    transcript.hear(ephemeral.public)
+    let bytes = OPENING.to_vec()
+    bytes.push_bytes(to_frame(encode_client_hello(ephemeral.public))?)
+    assert bytes.len() > OPENING.len() + LENGTH_BYTES
+    (Handshake { transcript, ephemeral, noise, payload, root }, bytes)
+}
+
+/// Checks the server's answer, which is the payload of the first frame that arrives. Gives the last
+/// bytes to send, and the channel for everything after them.
+pub fn Handshake.receive(move h: Handshake, answer: [u8]) -> (Vec<u8>, Channel) fails {
+    HandshakeFault, TooLong
+} ensures { r => r.0.len() > LENGTH_BYTES } {
+    try { (move h).answer_server(answer)? } catch {
+        proto.Error { .. } => fail HandshakeFault.Malformed
+        ChannelFault.BadTag | ChannelFault.UsedUp => fail HandshakeFault.BadTag
+        _ => ?
+    }
+}
+
+priv fn Handshake.answer_server(move h: Handshake, answer: [u8]) -> (Vec<u8>, Channel) fails {
+    HandshakeFault, ChannelFault, TooLong, proto.Error
+} {
+    assert !h.payload.is_empty()
+    let hello = decode_server_hello(answer)?
+    let has_both = !hello.sealed_key.is_empty() && !hello.sealed_certificates.is_empty()
+    if !has_both { fail HandshakeFault.Malformed }
+    let .Some(theirs) = to_key(hello.ephemeral) else { fail HandshakeFault.Malformed }
+    let t = h.transcript
+    t.hear(theirs)
+    t.agree(h.ephemeral.private, theirs)?
+    let .Some(server) = to_key(t.open(hello.sealed_key)?) else { fail HandshakeFault.Malformed }
+    t.agree(h.ephemeral.private, server)?
+    check_certificates(t.open(hello.sealed_certificates)?, server, h.root)?
+
+    // The key that opened the certificates seals ours too, so this is its second use.
+    assert t.key.count == 1
+    let sealed_key = t.seal(h.noise.public)?
+    assert sealed_key.len() == 32 + TAG_BYTES
+    t.agree(h.noise.private, theirs)?
+    let sealed_payload = t.seal(h.payload)?
+    assert t.key.count == 1
+    let (sending, receiving) = derive_two(t.salt, b"")
+    let finish = encode_client_finish(sealed_key, sealed_payload)
+    (to_frame(finish)?, Channel.new(sending, receiving))
+}
+
+/// The 32 bytes of a key, if that is how many there are.
+priv fn to_key(bytes: [u8]) -> Option<[u8; 32]> {
+    if bytes.len == 32 { .Some(copy_key(bytes)) } else { .None }
+}
+
+/// A key out of the middle of something longer, where the length is known.
+priv fn copy_key(bytes: [u8]) -> [u8; 32] requires bytes.len == 32 {
+    let key: [u8; 32] = [0; 32]
+    let count = std.slice.copy_bytes(mut key, bytes)
+    assert count == 32
+    assert key[31] == bytes[31]
+    key
+}

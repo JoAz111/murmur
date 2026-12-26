@@ -8,8 +8,11 @@ commit as the code.
 
 ## whatsapp-rust
 
-`wire/frame.blood` and `cipher/signature.blood` are ported from [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) v0.9.0
-(commit `8574c261646cdfce780f0bb8a67dd592291852d2`).
+Everything in `wire` and `crypt`, except `wire/node.blood`, `wire/account.blood`, `crypt/keys.blood`,
+`crypt/prekeys.blood` and `crypt/record.blood`, and also `cipher/signature.blood`, is ported from
+[whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) v0.9.0
+(commit `8574c261646cdfce780f0bb8a67dd592291852d2`). `goldens/crypt/historical.talk` holds its test
+data, and `wire/tokens.blood` its list of words.
 
 ```
 MIT License

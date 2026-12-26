@@ -1,0 +1,50 @@
+/// Whether a server is WhatsApp's: WhatsApp signs a certificate for an issuer, and the issuer signs
+/// one for the server. After `verify_chain` in `wacore/noise/src/handshake.rs` in whatsapp-rust
+/// v0.9.0. Like there, the dates in the certificates are not looked at.
+namespace wire
+
+/// The key that WhatsApp signs its issuers with. The same in every client.
+pub const WHATSAPP_ROOT: [u8; 32] = [
+    0x14, 0x23, 0x75, 0x57, 0x4d, 0x0a, 0x58, 0x71, 0x66, 0xaa, 0xe7, 0x1e, 0xbe, 0x51, 0x64, 0x37,
+    0xc4, 0xa2, 0x8b, 0x73, 0xe3, 0x69, 0x5c, 0x6c, 0xe1, 0xf7, 0xf9, 0x54, 0x5d, 0xa8, 0xee, 0x6b,
+]
+/// The number that WhatsApp's own key goes by.
+priv const ROOT_SERIAL: u32 = 0
+
+/// Goes through `bytes` from the root down to `server`, and fails at the first thing that is wrong.
+priv fn check_certificates(bytes: [u8], server: [u8; 32], root: [u8; 32]) fails {
+    HandshakeFault, proto.Error
+} {
+    assert root != [0; 32]
+    let chain = decode_certificates(bytes)?
+    let has_both = !chain.issuer.details.is_empty() && !chain.server.details.is_empty()
+    if !has_both { fail HandshakeFault.Malformed }
+    let issuer = decode_certificate_details(chain.issuer.details)?
+    if issuer.issuer_serial != ROOT_SERIAL { fail HandshakeFault.WrongIssuer }
+    let .Some(issuer_key) = to_key(issuer.key) else { fail HandshakeFault.Malformed }
+    if issuer_key == [0; 32] { fail HandshakeFault.Malformed }
+    check_signature(chain.issuer, root)?
+
+    let leaf = decode_certificate_details(chain.server.details)?
+    if leaf.issuer_serial != issuer.serial { fail HandshakeFault.WrongIssuer }
+    if to_key(leaf.key) != .Some(server) { fail HandshakeFault.WrongServer }
+    assert leaf.key.len() == server.len()
+    assert issuer_key != [0; 32]
+    check_signature(chain.server, issuer_key)?
+}
+
+priv fn check_signature(certificate: Certificate, key: [u8; 32]) fails { HandshakeFault } {
+    assert key != [0; 32]
+    assert !certificate.details.is_empty()
+    let is_genuine = is_signed_by(key, certificate.details, certificate.signature)
+    if !is_genuine { fail HandshakeFault.BadSignature }
+}
+
+/// Whether `signature` is one at all, and made by the owner of `key`.
+priv fn is_signed_by(key: [u8; 32], message: [u8], signature: [u8]) -> bool {
+    let whole: [u8; 64] = [0; 64]
+    if signature.len != whole.len() { return false }
+    let count = std.slice.copy_bytes(mut whole, signature)
+    assert count == 64
+    cipher.is_signed(key, message, whole)
+}

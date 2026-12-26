@@ -8,6 +8,8 @@ Package {
         Dep { name: "check", caps: [.Fs, .Stdio, .Env, .Process] }
         Dep { name: "cipher", caps: [] }
         Dep { name: "core", caps: [] }
+        Dep { name: "crypt", caps: [] }
         Dep { name: "wire", caps: [] }
+        Dep { name: "proto", source: .Blood, caps: [] }
     ]
 }

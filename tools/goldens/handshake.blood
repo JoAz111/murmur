@@ -1,0 +1,125 @@
+/// Plays our side of the handshake against answers that whatsapp-rust v0.9.0 accepts or refuses,
+/// with its keys and randomness fixed. Each line is one case, its parts in hexadecimal, and `-` for
+/// nothing. Where we refuse, the answer is the name of the fault.
+namespace goldens
+
+priv fn describe_handshakes(name: str, text: str) -> str fails { std.Malformed } {
+    if name.ends_with(".channel") { return line_by_line(text) { l => describe_channel(l)? }? }
+    if name.ends_with(".register") { return line_by_line(text) { l => describe_register(l)? }? }
+    if name.ends_with(".login") { return line_by_line(text) { l => describe_login(l)? }? }
+    if name.ends_with(".account") { return line_by_line(text) { l => describe_kept(l)? }? }
+    line_by_line(text) { l => describe_handshake(l)? }?
+}
+
+/// `noise payload random root answer`, then two texts for us to seal and two frames to open. Gives
+/// the first bytes that we send, the last ones, and the four.
+priv fn describe_handshake(line: str) -> str fails { std.Malformed } {
+    let parts = line.split(" ")
+    let noise = crypt.key_pair(bytes32(parts[0])?)
+    let (random, root) = (bytes32(parts[2])?, bytes32(parts[3])?)
+    let (handshake, first) = try {
+        wire.Handshake.start(noise, part(parts[1])?, random, root)?
+    } catch {
+        std.Malformed { at } => fail std.Malformed { at }
+        wire.TooLong { .. } => return "TooLong"
+    }
+    let out = std.enc.hex_str(first)
+    let answer = part(parts[4])?
+    let (last, channel) = try { (move handshake).receive(answer)? } catch {
+        wire.TooLong { .. } => return "$out TooLong"
+        fault => return "$out ${fault.name()}"
+    }
+    out.push(" ${std.enc.hex_str(last)}")
+    for text in parts[5..7] { out.push(" ${seal(mut channel, part(text)?)}") }
+    for frame in parts[7..parts.len()] { out.push(" ${open(mut channel, part(frame)?)}") }
+    out
+}
+
+/// `sending receiving count`, then `seal:` or `open:` with the bytes, one after another.
+priv fn describe_channel(line: str) -> str fails { std.Malformed } {
+    let parts = line.split(" ")
+    let count = (std.num.parse_u64(parts[2]) ?? 0).to_u32()
+    let channel = wire.Channel.new(bytes32(parts[0])?, bytes32(parts[1])?, count)
+    let answers: Vec<str> = []
+    for step in parts[3..parts.len()] {
+        let bytes = part(step[5..step.len()].clone())?
+        answers.push(if step.starts_with("seal:") {
+            seal(mut channel, bytes)
+        } else {
+            open(mut channel, bytes)
+        })
+    }
+    spaced(answers)
+}
+
+priv fn seal(mut channel: wire.Channel, plain: [u8]) -> str {
+    try { hex_or_dash(channel.seal(plain)?) } catch {
+        wire.TooLong { .. } => "TooLong"
+        fault => fault.name()
+    }
+}
+
+priv fn open(mut channel: wire.Channel, sealed: [u8]) -> str {
+    try { hex_or_dash(channel.open(sealed)?) } catch { fault => fault.name() }
+}
+
+/// The random bytes of a device: what it says to be linked.
+priv fn describe_register(line: str) -> str fails { std.Malformed } {
+    std.enc.hex_str(wire.registration_payload(device_of(line)?))
+}
+
+/// `device address hidden logins`: what it says to log in.
+priv fn describe_login(line: str) -> str fails { std.Malformed } {
+    std.enc.hex_str(wire.login_payload(account_of(line)?))
+}
+
+/// The same line: stores the account, and reads it again. Every shorter piece of it, and every one
+/// with a byte too many, has to be refused.
+priv fn describe_kept(line: str) -> str fails { std.Malformed } {
+    let account = account_of(line)?
+    let kept = account.encode()
+    let .Some(again) = wire.decode_account(kept) else { return "not read again" }
+    if again.encode() != kept { return "read as another" }
+    if wire.login_payload(again) != wire.login_payload(account) { return "logs in as another" }
+    if again.proof != account.proof { return "with another proof" }
+    let refused_count: u64 = 0
+    for count in 0..kept.len() {
+        if wire.decode_account(kept.view_range(0, count)) is .None { refused_count += 1 }
+    }
+    if refused_count != kept.len() { return "read from a piece" }
+    kept.push(0)
+    if wire.decode_account(kept) is .Some(_) { "read with more behind it" } else { "kept" }
+}
+
+priv fn account_of(line: str) -> wire.Account fails { std.Malformed } {
+    let parts = line.split(" ")
+    let address = wire.parse_address(parts[1])
+    assert address is .Some(_)
+    wire.Account {
+        device: device_of(parts[0])?,
+        address: address ?? wire.Address { user: "", server: .Phone },
+        hidden: wire.parse_address(parts[2]),
+        proof: std.bytes.of_str(line),
+        logins_count: (std.num.parse_u64(parts[3]) ?? 0).to_u32(),
+    }
+}
+
+priv fn device_of(text: str) -> wire.Device fails { std.Malformed } {
+    let random: [u8; 164] = [0; 164]
+    let count = std.enc.hex_decode(text, mut random)?
+    assert count == 164
+    wire.new_device(random)
+}
+
+priv fn hex_or_dash(bytes: [u8]) -> str {
+    if bytes.len == 0 { "-" } else { std.enc.hex_str(bytes) }
+}
+
+priv fn spaced(parts: Vec<str>) -> str {
+    let out = ""
+    for p in parts {
+        if !out.is_empty() { out.push(" ") }
+        out.push(p)
+    }
+    out
+}

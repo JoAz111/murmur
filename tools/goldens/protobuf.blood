@@ -1,0 +1,106 @@
+/// Reads and writes Protobuf with the deriver. The structs name a few fields of three messages that
+/// whatsapp-rust v0.9.0 has too, and it gave the answers. Fields they leave out are in the samples.
+namespace goldens
+
+@derive(Copy, Eq, Show, wire.proto.Protobuf)
+priv enum Connection {
+    @wire.proto.Protobuf(number: 0) Cellular
+    @wire.proto.Protobuf(number: 1) Wifi
+}
+
+/// `ClientPayload` in WhatsApp's schema.
+@derive(Default, Eq, Show, wire.proto.Protobuf)
+priv struct Login {
+    @wire.proto.Protobuf(number: 1) username: Option<u64> = .None
+    @wire.proto.Protobuf(number: 3) passive: Option<bool> = .None
+    @wire.proto.Protobuf(number: 7) name: Option<str> = .None
+    @wire.proto.Protobuf(number: 9) session: Option<wire.proto.Fixed32> = .None
+    @wire.proto.Protobuf(number: 12) connection: Option<Connection> = .None
+    @wire.proto.Protobuf(number: 24) language: Option<i32> = .None
+    @wire.proto.Protobuf(number: 47) peripherals: Vec<str> = []
+    @wire.proto.Protobuf(number: 49) time: Option<i64> = .None
+}
+
+/// `LocationMessage`.
+@derive(Default, Eq, Show, wire.proto.Protobuf)
+priv struct Spot {
+    @wire.proto.Protobuf(number: 1) latitude: Option<f64> = .None
+    @wire.proto.Protobuf(number: 2) longitude: Option<f64> = .None
+    @wire.proto.Protobuf(number: 3) name: Option<str> = .None
+    @wire.proto.Protobuf(number: 6) is_live: Option<bool> = .None
+    @wire.proto.Protobuf(number: 7) accuracy: Option<u32> = .None
+    @wire.proto.Protobuf(number: 8) speed: Option<f32> = .None
+    @wire.proto.Protobuf(number: 16) picture: Option<Vec<u8>> = .None
+}
+
+/// `AppStateSyncKeyShare` and what is in it.
+@derive(Default, Eq, Show, wire.proto.Protobuf)
+priv struct KeyShare {
+    @wire.proto.Protobuf(number: 1) keys: Vec<Key> = []
+}
+
+@derive(Default, Eq, Show, wire.proto.Protobuf)
+priv struct Key {
+    @wire.proto.Protobuf(number: 1) id: Option<KeyId> = .None
+    @wire.proto.Protobuf(number: 2) data: Option<KeyData> = .None
+}
+
+@derive(Default, Eq, Show, wire.proto.Protobuf)
+priv struct KeyId {
+    @wire.proto.Protobuf(number: 1) id: Option<Vec<u8>> = .None
+}
+
+@derive(Default, Eq, Show, wire.proto.Protobuf)
+priv struct KeyData {
+    @wire.proto.Protobuf(number: 1) secret: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 2) fingerprint: Option<Fingerprint> = .None
+    @wire.proto.Protobuf(number: 3) time: Option<i64> = .None
+}
+
+@derive(Default, Eq, Show, wire.proto.Protobuf)
+priv struct Fingerprint {
+    @wire.proto.Protobuf(number: 1) id: Option<u32> = .None
+    @wire.proto.Protobuf(number: 2) current: Option<u32> = .None
+    @wire.proto.Protobuf(number: 3) devices: Vec<u32> = []
+}
+
+/// `kind bytes`: what is in them and the bytes when it is written again, or what is wrong.
+priv fn describe_fields(line: str) -> str fails { std.Malformed } {
+    let parts = line.split(" ")
+    let data = part(parts[1])?
+    match parts[0] {
+        "login" => read_and_write<Login>(data)
+        "spot" => read_and_write<Spot>(data)
+        "keys" => read_and_write<KeyShare>(data)
+        kind => "no struct for $kind"
+    }
+}
+
+priv fn read_and_write<T: wire.proto.Protobuf + Default + Show>(data: Vec<u8>) -> str {
+    let limits = proto.Options { max_message_bytes: 4_096, max_depth: 3, max_fields: 1_000 }
+    let message: T = try { wire.proto.decode(data, limits)? } catch {
+        proto.Error { fault, .. } => return say_fault(fault)
+    }
+    let back = wire.proto.encode(message)
+    if back.is_empty() { "$message -" } else { "$message ${std.enc.hex_str(back)}" }
+}
+
+/// In words that fit both Blood's errors and those of whatsapp-rust.
+priv fn say_fault(fault: proto.Fault) -> str {
+    match fault {
+        .TruncatedVarint | .TruncatedFixed { .. } | .LengthOutOfBounds { .. } => "cut short"
+        .UnterminatedGroup { .. } => "cut short"
+        .VarintOverflow => "a number too long"
+        .InvalidKey { .. } | .InvalidFieldNumber { .. } => "no such field number"
+        .InvalidWireType { .. } => "no such wire type"
+        .UnexpectedWire { number, want, got } => {
+            "field $number has wire type ${got.code()} and not ${want.code()}"
+        }
+        .InvalidUtf8 => "bad UTF-8"
+        .DepthLimit { .. } => "too deep"
+        .MessageTooLarge { .. } => "too large"
+        .FieldLimit { .. } => "too many fields"
+        .UnexpectedEndGroup { .. } | .MismatchedEndGroup { .. } => "a group ends wrongly"
+        .UnknownLimit { .. } | .BadPackedLength { .. } => "something we never ask for"
+    }
+}

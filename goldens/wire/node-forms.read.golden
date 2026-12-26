@@ -1,0 +1,128 @@
+> 00f80119
+iq
+> 00f90001190000
+refused: Leftover 2
+> 00f9000119
+iq
+> 00f80219f800
+iq
+  = nodes
+> 00f80219f90000
+iq
+  = nodes
+> 00f8021900
+iq
+> 00f80219fc00
+iq
+  = bytes 
+> 00f80219fd000001aa
+iq
+  = bytes aa
+> 00f80219fdf00001aa
+iq
+  = bytes aa
+> 00f80219fe00000001aa
+iq
+  = bytes aa
+> 00f8021904
+iq
+  = text type
+> 00f80219ec05
+iq
+  = text screen_width
+> 00f801fc036c6f6c
+lol
+> 00f801fd0000036c6f6c
+lol
+> 00f801fe000000036c6f6c
+lol
+> 00f80319fc00fc00
+iq
+  . text 
+> 00f803190800
+iq
+  .id text 
+> 00f80119
+iq
+> 01f80119
+iq
+> fdf80119
+iq
+> 00f80219ff00
+iq
+  = text 
+> 00f80219ff80
+iq
+  = text 
+> 00f80219ff01ff
+iq
+  = text \00\00
+> 00f80219ff0112
+iq
+  = text 12
+> 00f80219ff811f
+iq
+  = text 1
+> 00f80219ff8112
+iq
+  = text 1
+> 00f80219ff02ab0f
+iq
+  = text -.0\00
+> 00f80219fb0112
+iq
+  = text 12
+> 00f80219fbffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+refused: Leftover 6
+> 00f80219fb81ab
+iq
+  = text A
+> 00f80319fa0003ec05
+iq
+  .s.whatsapp.net text screen_width
+> 00f8031911fa0003
+iq
+  .to address s.whatsapp.net 0 
+> 00f8031911fa00fc04632e7573
+iq
+  .to address s.whatsapp.net 0 
+> 00f8031911fafc00fc036c6964
+iq
+  .to address lid 0 
+> 00f8031911f70004ff8615550001234f
+iq
+  .to address s.whatsapp.net 4 15550001234
+> 00f8031911f70104ff8210f0
+iq
+  .to address lid 4 10\00
+> 00f8031911f78004fc0131
+iq
+  .to address hosted 4 1
+> 00f8031911f78204fc0131
+iq
+  .to address hosted 4 1
+> 00f8031911f7fe04fc0131
+iq
+  .to address hosted 4 1
+> 00f8031911f78104fc0131
+iq
+  .to address hosted.lid 4 1
+> 00f8031911f70000fc0131
+iq
+  .to address s.whatsapp.net 0 1
+> 00f8031911f6fc01310003fc046d736772
+iq
+  .to address msgr 3 1
+> 00f8031911f5fc013100030009fc07696e7465726f70
+iq
+  .to address interop 3 1
+> 00f8031911f5fc013100030000fc07696e7465726f70
+iq
+  .to address interop 3 1
+> 00f801fafc013103
+1@s.whatsapp.net
+> 00f803fafc01310304
+refused: CutShort
+> 00f80219f70104fc0131
+iq
+  = text 1:4@lid

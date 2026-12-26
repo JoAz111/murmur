@@ -1,0 +1,125 @@
+/// Who we are to WhatsApp: the keys of this device, and the account that it is linked to.
+namespace wire
+
+/// The number of the first key that we sign. Changing it is up to whoever renews that key.
+pub const SIGNED_KEY_ID: u32 = 1
+/// WhatsApp takes no more. Stay there once it is reached.
+pub const LOGINS_MAX: u32 = 0x7fff_ffff
+/// Written in front of what storage keeps, so that an older Murmur does not misread it.
+priv const KEPT_VERSION: u8 = 1
+
+/// The keys of this device. Made once, before linking, and kept for as long as it is linked. It has
+/// no `Show`, like [[crypt.KeyPair]].
+pub struct Device {
+    /// Who we are to the server, on every connection.
+    pub noise: crypt.KeyPair
+    /// Who we are to everyone we write with.
+    pub identity: crypt.KeyPair
+    /// For others to write to us first, and signed with `identity`.
+    pub signed_key: crypt.KeyPair
+    pub signature: [u8; 64]
+    /// Tells this device from others that had the same address before.
+    pub registration: u32
+}
+
+/// A device that never was before. `random` has to be random, and used for nothing else.
+pub fn new_device(random: [u8; 164]) -> Device ensures { r => r.registration > 0 } {
+    let identity = crypt.key_pair(copy_key(random[32..64]))
+    let signed_key = crypt.key_pair(copy_key(random[64..96]))
+    let nonce: [u8; 64] = [0; 64]
+    let count = std.slice.copy_bytes(mut nonce, random[96..160])
+    assert count == 64
+    let signed = crypt.to_public_bytes(signed_key.public)
+    let signature = cipher.sign(identity.private, signed, nonce)
+    assert cipher.is_signed(identity.public, signed, signature)
+    let noise = crypt.key_pair(copy_key(random[0..32]))
+    assert noise.public != identity.public
+    Device {
+        noise,
+        identity,
+        signed_key,
+        signature,
+        registration: std.bytes.load_u32_be(random, 160) % 0x7fff_ffff + 1,
+    }
+}
+
+/// A device that is linked, with all that storage keeps to log in again. Whoever has this can read
+/// and write as its owner, so keep it where the system keeps passwords.
+pub struct Account {
+    pub device: Device
+    /// Our own address, with the number of this device.
+    pub address: Address
+    /// The same without the phone number. WhatsApp leaves it out for some accounts.
+    pub hidden: Option<Address>
+    /// The phone's word that this device is one of its own, signed by both. The first message to
+    /// anyone carries it.
+    pub proof: Vec<u8>
+    /// Count each login that worked, and store it again. WhatsApp is told.
+    pub logins_count: u32 = 0
+}
+
+pub fn Account.encode(a: Account) -> Vec<u8> ensures { r => r.len() > 0 } {
+    let w = std.bytes.Writer.new()
+    w.push_u8(KEPT_VERSION)
+    for pair in [a.device.noise, a.device.identity, a.device.signed_key] {
+        w.push_bytes(pair.private)
+    }
+    w.push_bytes(a.device.signature)
+    w.push_u32_be(a.device.registration)
+    w.push_u32_be(a.logins_count)
+    let hidden = if a.hidden is .Some(address) { address.text() } else { "" }
+    for text in [a.address.text(), hidden] {
+        assert text.len() <= std.u8.MAX.to_u64()
+        w.push_u8(text.len().to_u8())
+        w.push_bytes(std.bytes.of_str(text))
+    }
+    w.push_u32_be(a.proof.len().to_u32())
+    w.push_bytes(a.proof)
+    let bytes = w.into_vec()
+    // Better to stop here than to find out after the old one was overwritten.
+    assert decode_account(bytes) is .Some(_)
+    bytes
+}
+
+/// Reads what [[Account.encode]] writes. If there is nothing, storage was damaged, and the only way
+/// on is to link again.
+pub fn decode_account(bytes: [u8]) -> Option<Account> {
+    let r = std.bytes.Reader.new(bytes)
+    if r.u8()? != KEPT_VERSION { return .None }
+    let noise = crypt.key_pair(to_key(r.take(32)?)?)
+    let identity = crypt.key_pair(to_key(r.take(32)?)?)
+    let signed_key = crypt.key_pair(to_key(r.take(32)?)?)
+    let kept = r.take(64)?
+    if !is_signed_by(identity.public, crypt.to_public_bytes(signed_key.public), kept) {
+        return .None
+    }
+    let signature: [u8; 64] = [0; 64]
+    let count = std.slice.copy_bytes(mut signature, kept)
+    assert count == 64
+    let registration = r.u32_be()?
+    let logins_count = r.u32_be()?
+    if registration == 0 || logins_count > LOGINS_MAX { return .None }
+    let device = Device { noise, identity, signed_key, signature, registration }
+    let address = parse_address(take_text(mut r)?)?
+    let text = take_text(mut r)?
+    let hidden: Option<Address> = if text.is_empty() { .None } else { .Some(parse_address(text)?) }
+    if !is_own(address, hidden) { return .None }
+    let proof = r.take(r.u32_be()?.to_u64())?.to_vec()
+    if !r.is_empty() { return .None }
+    assert r.pos() == bytes.len
+    .Some(Account { device, address, hidden, proof, logins_count })
+}
+
+priv fn take_text(mut r: std.bytes.Reader) -> Option<str> {
+    let count = r.u8()?.to_u64()
+    let bytes = r.take(count)?
+    assert bytes.len == count
+    try { .Some(bytes.to_vec().to_str()?) } catch { std.Malformed { .. } => .None }
+}
+
+/// Whether we can log in with these. The number is what WhatsApp knows us by.
+priv fn is_own(address: Address, hidden: Option<Address>) -> bool {
+    if address.server != .Phone { return false }
+    if (std.num.parse_u64(address.user) ?? 0) == 0 { return false }
+    if hidden is .Some(h) { h.server == .Hidden } else { true }
+}

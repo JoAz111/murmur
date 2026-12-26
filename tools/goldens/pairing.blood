@@ -1,0 +1,192 @@
+/// Links an invented device to an invented phone, whose side whatsapp-rust v0.9.0 played with its
+/// keys and randomness fixed. Each line is one case, its parts in hexadecimal.
+namespace goldens
+
+/// Where the phone says that we are. What we do with it is in `handshake-login.login`.
+priv const LINKED_AS: str = "12025550111:1@s.whatsapp.net"
+
+priv fn describe_pairings(name: str, text: str) -> str fails { std.Malformed } {
+    if name.ends_with(".picture") { return line_by_line(text) { l => describe_picture(l)? }? }
+    if name.ends_with(".word") { return line_by_line(text) { l => describe_word(l)? }? }
+    if name.ends_with(".tries") { return line_by_line(text) { l => describe_tries(l)? }? }
+    line_by_line(text) { l => describe_code(l)? }?
+}
+
+/// `device secret reference`: the text of the picture.
+priv fn describe_picture(line: str) -> str fails { std.Malformed } {
+    let parts = line.split(" ")
+    let offer = node("iq", "id=1", [node("pair-device", "", [
+        with_text("ref", parts[2]), with_text("other", "no"),
+    ])])
+    let references = wire.read_references(offer)
+    if references.len() != 1 { return "${references.len()} references" }
+    let .Some(answer) = wire.acknowledge(offer) else { return "no answer" }
+    let picture = wire.picture_text(references[0], device_of(parts[0])?, bytes32(parts[1])?)
+    "$picture ${show_pairing(answer)}"
+}
+
+/// `device secret random id word`: what we answer to the phone's word.
+priv fn describe_word(line: str) -> str fails { std.Malformed } {
+    let parts = line.split(" ")
+    let device = device_of(parts[0])?
+    accept(move device, bytes32(parts[1])?, bytes64(parts[2])?, parts[3], part(parts[4])?)
+}
+
+priv fn accept(
+    move device: wire.Device,
+    secret: [u8; 32],
+    random: [u8; 64],
+    id: str,
+    word: Vec<u8>,
+) -> str {
+    let request = node("iq", "id=$id", [node("pair-success", "", [
+        node("device", "jid=$LINKED_AS lid=100000000000001:1@lid", []),
+        with_bytes("device-identity", word),
+    ])])
+    try {
+        let (answer, account) = wire.accept_pairing(request, move device, secret, random)?
+        if account.address.text() != LINKED_AS { return "linked as another" }
+        show_pairing(answer)
+    } catch {
+        fault => {
+            let .Some(answer) = wire.refuse_pairing(request, fault) else { return "no answer" }
+            "${fault.name()} ${show_pairing(answer)}"
+        }
+    }
+}
+
+/// `device phone random reference hidden identity random word random`: the whole way with a code.
+/// Gives the code, what we ask, what we finish with, the secret, and our answer to the word.
+priv fn describe_code(line: str) -> str fails { std.Malformed } {
+    let parts = line.split(" ")
+    let device = device_of(parts[0])?
+    let (ask, link) = try { ask(parts[1], device.noise.public, parts[2])? } catch {
+        std.Malformed { at } => fail std.Malformed { at }
+        fault => return fault.name()
+    }
+    let out = "${link.code} ${show_pairing(ask)}"
+    try {
+        link.confirm(link_node([with_bytes("link_code_pairing_ref", part(parts[3])?)], ""))?
+        let notice = hello(part(parts[3])?, part(parts[4])?, part(parts[5])?, "primary_hello")
+        let (finish, secret) = link.finish(notice, device.identity, "2", bytes76(parts[6])?, 0)?
+        let word = part(parts[7])?
+        let end = accept(move device, secret, bytes64(parts[8])?, "3", word)
+        "$out ${show_pairing(finish)} ${std.enc.hex_str(secret)} $end"
+    } catch {
+        std.Malformed { at } => fail std.Malformed { at }
+        fault => "$out ${fault.name()}"
+    }
+}
+
+/// `phone answer stage reference identity seconds tries`: what becomes of a code when things are
+/// not as they should be. `answer` is an error's number, `none`, or `ok`.
+priv fn describe_tries(line: str) -> str fails { std.Malformed } {
+    let parts = line.split(" ")
+    let zeros = "00".repeat(85)
+    let identity = crypt.key_pair([7; 32])
+    try {
+        let (_, link) = ask(parts[0], identity.public, zeros)?
+        link.confirm(match parts[1] {
+            "ok" => link_node([with_bytes("link_code_pairing_ref", [1, 2])], "")
+            "none" => link_node([], "")
+            code => node("iq", "type=error", [node("error", "code=$code", [])])
+        })?
+        let (key, hidden) = (part(parts[4])?, Vec.filled(80, 3u8))
+        let notice = hello(part(parts[3])?, hidden, key, parts[2])
+        let seconds = std.num.parse_u64(parts[5]) ?? 0
+        for _ in 0..std.num.parse_u64(parts[6]) ?? 0 {
+            let _ = link.finish(notice, identity, "2", bytes76("00".repeat(76))?, seconds)?
+        }
+        "finished"
+    } catch {
+        wire.CodeFault.Refused { code } => "refused $code"
+        std.Malformed { at } => fail std.Malformed { at }
+        fault => fault.name()
+    }
+}
+
+priv fn ask(phone: str, noise: [u8; 32], random: str) -> (wire.Node, wire.CodeLink) fails {
+    wire.CodeFault, std.Malformed
+} {
+    let bytes: [u8; 85] = [0; 85]
+    let count = std.enc.hex_decode(random, mut bytes)?
+    assert count == 85
+    wire.ask_for_code(phone, noise, "1", bytes, 0)?
+}
+
+priv fn bytes76(text: str) -> [u8; 76] fails { std.Malformed } {
+    let bytes: [u8; 76] = [0; 76]
+    let count = std.enc.hex_decode(text, mut bytes)?
+    assert count == 76
+    bytes
+}
+
+/// What WhatsApp sends once the person has typed the code.
+priv fn hello(reference: Vec<u8>, hidden: Vec<u8>, identity: Vec<u8>, stage: str) -> wire.Node {
+    link_node([
+        with_bytes("link_code_pairing_ref", reference),
+        with_bytes("link_code_pairing_wrapped_primary_ephemeral_pub", hidden),
+        with_bytes("primary_identity_pub", identity),
+    ], "stage=$stage")
+}
+
+priv fn link_node(move nodes: Vec<wire.Node>, attributes: str) -> wire.Node {
+    node("notification", "", [node("link_code_companion_reg", attributes, move nodes)])
+}
+
+/// `attributes` as `key=value key=value`.
+priv fn node(tag: str, attributes: str, move nodes: Vec<wire.Node>) -> wire.Node {
+    let n = wire.Node { tag: tag.clone(), content: .Nodes { nodes } }
+    for pair in attributes.split(" ") {
+        let at = pair.find("=") ?? continue
+        let text = pair[at + 1..pair.len()].clone()
+        n.attributes.push(wire.Attribute { key: pair[0..at].clone(), value: .Text { text } })
+    }
+    n
+}
+
+priv fn with_bytes(tag: str, bytes: [u8]) -> wire.Node {
+    wire.Node { tag: tag.clone(), content: .Bytes { bytes: bytes.to_vec() } }
+}
+
+priv fn with_text(tag: str, text: str) -> wire.Node {
+    with_bytes(tag, std.bytes.of_str(text))
+}
+
+/// A node on one line. Its attributes are sorted, as their order means nothing.
+priv fn show_pairing(n: wire.Node) -> str {
+    let out = ""
+    // The end of a node waits below what is inside it.
+    let waiting: Vec<Option<wire.Node>> = [.Some(n.clone())]
+    // Ends: each round takes one off, and puts on only what was inside that.
+    while !waiting.is_empty() {
+        let .Some(node) = waiting.pop() ?? .None else {
+            out.push("</>")
+            continue
+        }
+        out.push("<${node.tag}${show_attributes(node)}>")
+        waiting.push(.None)
+        match node.content {
+            .Nothing => {}
+            .Text { text } => out.push("\"$text\"")
+            .Bytes { bytes } => out.push(hex_or_dash(bytes))
+            .Nodes { nodes } => {
+                for i in 0..nodes.len() {
+                    waiting.push(.Some(nodes[nodes.len() - 1 - i].clone()))
+                }
+            }
+        }
+    }
+    out
+}
+
+priv fn show_attributes(n: wire.Node) -> str {
+    let attributes = [match a.value {
+        .Text { text } => " ${a.key}=\"$text\""
+        .Address { address } => " ${a.key}=<${address.text()}>"
+    } for a in n.attributes]
+    attributes.sort()
+    let out = ""
+    for a in attributes { out.push(a) }
+    out
+}

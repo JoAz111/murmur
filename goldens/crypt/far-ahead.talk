@@ -1,0 +1,30 @@
+# 2000 messages may be missing, and 25000 from ourselves. 2000 keys are kept.
+device ann 1100 e6656ee4deee5b9cae1d838d52cb19ed4a3888a2a2b639f1441658f1d41718af
+device bob 1101 f1e9191312f8ed8d50f35f3f4bd6bd8657e20cbd233e5a56d76a61be976e96dd
+key bob 7 70c60054a897987e2a3b7a9c0386cb1ee2139d47b9cf4e417f7b6e1c6f1bd054
+key bob 71 550fa4aa531c6ac6f4172e294c8f9ae77743f6d6b0f4adfb2c9ddca826fa1fed
+bundle b 74c4d79465304ac578b364e84c8dc3934dc7dbc7686c04a2337da43d6f36f34c 7 5f20289f2e6824f2bd0f569800fa6d8655616fd35627da6c1e90ff9cb1e3cd08 2a707599abafd79112752b1ec718769c1ed63f74ac5575a8c9fe96e444ace1e61e20498ed11d04b8494c65d0485c959bbee492c7b26894209301287851105d00 71 209aa61e07b345cc92e1f872cd00d0839c99bb657acae493b7b5c4247ebd4e47
+start ann bob b 7683917cd438d2f8b80ab4ba009cb6a0c888377f8040cd0b5fe8bf3671a936e5 bd3c6079769e9ec22e38302af1d5ac059b23ab3bec29519ff3bc480aa96292ce
+send hello ann bob hello
+take hello bob ann bbf4b6e99a67520a77ef3c0ed6370f003c4fcfe82c02adfa9fdd2a5b27329cfd
+send hi bob ann hi
+take hi ann bob 9453ea3bf26b4a99b22758e57c4e1fc27707550a2b8243f541cf5f0495e7840c
+send first ann bob first
+send second ann bob second
+lose ann bob 1998
+send at-2000 ann bob at-2000
+send at-2001 ann bob at-2001
+take at-2001 bob ann 8b3312201c0ca6a2a349e9c5d7847c30bbc3bac4d1aa3dea80670e150df57be4
+take at-2000 bob ann c51071b3c87c343109ae0a747ae71ab3975ded3e1483a4d9682237cff3d36464
+take at-2001 bob ann bd89f74a200a456e48c642e022c50bdbaa966b45cbd6bfd75b597ee4e7bc1eb1
+take first bob ann 3a26ad69a5f9426da316cc7ae81ccb0107693f4104e4f5cf20b61914a54b434c
+take first bob ann 54123168ce6c50b2ed4f0cefb5e077bc12af076d6e110dc4ef27cbbfe8d3ce4d
+# More are lost, and so the oldest key goes. The later ones stay.
+lose ann bob 1000
+send recent ann bob recent
+lose ann bob 900
+send last ann bob last
+take last bob ann d7c38de6a48d8c631b6e09958d6abfe1dd8ae2103e5d68f6e0c70dd18269c4bd
+take second bob ann d07f00e7b944edbd8284d5dca89b106d9ab7c9a17c7fd92d99e531434f5dd2e5
+take recent bob ann b7d19c8d22b64fb0450362becae756bfff4059fca80bac3093166708018ec024
+take recent bob ann 906d9300b6f0c28d21e30dc4360d829ab5298896ccc1e0c8c5f3442f813d8468

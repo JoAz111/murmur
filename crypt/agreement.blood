@@ -1,0 +1,291 @@
+/// One agreement with a device of somebody else: Signal's X3DH for the first secret, and its double
+/// ratchet to change it with every answer.
+/// After `wacore/libsignal/src/engine/pairwise.rs` in whatsapp-rust v0.9.0, without Kyber.
+namespace crypt
+
+priv const RECEIVING_COUNT_MAX: u64 = 5
+/// How far ahead a message to ourselves may be. Our phone sends a new device a lot at once.
+priv const AHEAD_COUNT_OWN_MAX: u32 = 25_000
+
+/// The keys of the messages that come in while the other side keeps the same ratchet.
+@derive(bind.Pack)
+priv struct Receiving { ratchet: Key, chain: Chain }
+
+/// We started, and have not heard back yet. So each message still has to introduce us.
+@derive(Copy, bind.Pack)
+priv struct Pending { pre_key_id: Option<u32>, signed_id: u32, registration: u32 }
+
+/// One agreement, as it moves along.
+@derive(bind.Pack)
+pub struct State {
+    /// Both identities. Every MAC covers them.
+    priv own: Key
+    priv other: Key
+    /// The key that whoever started made for it. It tells one agreement from another.
+    priv base: Key
+    priv root: Key
+    priv ratchet: KeyPair
+    priv sending: Chain
+    /// The last number in the sending chain before this one.
+    priv previous: u32 = 0
+    /// The oldest first.
+    priv receiving: Vec<Receiving> = []
+    priv pending: Option<Pending> = .None
+}
+
+/// Overwrites what is secret. For a state that is about to be dropped.
+pub fn State.wipe(mut state: State) {
+    std.mem.volatile_zero(mut state.root.bytes)
+    std.mem.volatile_zero(mut state.ratchet.private)
+    state.sending.wipe()
+    for receiving in mut state.receiving { receiving.chain.wipe() }
+    assert state.root.bytes == NO_SALT
+    assert state.ratchet.private == NO_SALT
+}
+
+pub fn State.is_sound(state: State) -> bool {
+    if state.receiving.len() > RECEIVING_COUNT_MAX { return false }
+    for receiving in state.receiving { if !receiving.chain.is_sound() { return false } }
+    state.sending.is_sound()
+}
+
+/// A secret for a private and a public key. Some public keys only ever give zeros: nobody has
+/// those by accident.
+priv fn agree(private: [u8; 32], public: [u8; 32]) -> Key fails { Failure } {
+    let secret = try { std.crypto.x25519_shared(private, public)? } catch {
+        std.crypto.X25519Error.LowOrderPoint => fail .Malformed
+    }
+    assert secret != NO_SALT
+    Key { bytes: secret }
+}
+
+/// The first root and chain, out of three or four secrets that only the two of us can work out.
+priv fn agree_first(secrets: Vec<Key>) -> (Key, Chain) {
+    assert secrets.len() >= 3
+    assert secrets.len() <= 4
+    let input = Vec.filled(32, 0xffu8)
+    // Room for all at once, so that no secret stays behind in a smaller buffer.
+    input.reserve(32 * secrets.len())
+    for secret in secrets { input.push_bytes(secret.bytes) }
+    let made: [u8; 64] = [0; 64]
+    derive(NO_SALT, input, b"WhisperText", mut made)
+    std.mem.volatile_zero(mut input)
+    split_root(mut made)
+}
+
+/// The next root and a new chain, out of the last root and one more secret.
+priv fn turn(root: Key, private: [u8; 32], public: [u8; 32]) -> (Key, Chain) fails { Failure } {
+    let secret = agree(private, public)?
+    let made: [u8; 64] = [0; 64]
+    derive(root.bytes, secret.bytes, b"WhisperRatchet", mut made)
+    std.mem.volatile_zero(mut secret.bytes)
+    let (next, chain) = split_root(mut made)
+    assert next.bytes != root.bytes
+    assert chain.next == 0
+    (next, chain)
+}
+
+priv fn split_root(mut made: [u8; 64]) -> (Key, Chain) {
+    let root = key_at(made, 0)
+    let chain = Chain { key: key_at(made, 32) }
+    std.mem.volatile_zero(mut made)
+    assert root.bytes != chain.key.bytes
+    assert made == [0; 64]
+    (root, chain)
+}
+
+/// 5 times the order of the curve, less 1. X25519 can multiply with it, and it turns a point of the
+/// right order into its opposite, which has the same bytes. No other point stays the same.
+priv const TO_OPPOSITE: [u8; 32] = [
+    0xa0, 0x23, 0xcd, 0xd0, 0x83, 0xef, 0x5b, 0xb8, 0x2f, 0x10, 0xd6, 0x2e, 0x59, 0xe1, 0x5a, 0x68,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x50,
+]
+
+/// Whether a phone could have made this key. Others that lead to the same secrets exist, and with
+/// them an old message could be passed off as the start of a new session.
+priv fn is_genuine(public: [u8; 32]) -> bool {
+    public != NO_SALT && std.crypto.x25519(TO_OPPOSITE, public) == public
+}
+
+/// The agreement that we start with `bundle`.
+pub fn State.start(own: Account, bundle: Bundle, random: [[u8; 32]; 2]) -> State fails {
+    Failure
+} {
+    let signed = to_public_bytes(bundle.signed.public)
+    if !cipher.is_signed(bundle.identity, signed, bundle.signature) { fail .BadSignature }
+    assert random[0] != random[1]
+    let (base, ratchet) = (key_pair(random[0]), key_pair(random[1]))
+    let secrets: Vec<Key> = [
+        agree(own.identity.private, bundle.signed.public)?,
+        agree(base.private, bundle.identity)?,
+        agree(base.private, bundle.signed.public)?,
+    ]
+    if bundle.one_time is .Some(key) { secrets.push(agree(base.private, key.public)?) }
+    let (first, answers) = agree_first(secrets)
+    let (root, sending) = turn(first, ratchet.private, bundle.signed.public)?
+    assert sending.key.bytes != answers.key.bytes
+    let pre_key_id: Option<u32> = if bundle.one_time is .Some(key) { .Some(key.id) } else { .None }
+    State {
+        own: Key { bytes: own.identity.public },
+        other: Key { bytes: bundle.identity },
+        base: Key { bytes: base.public },
+        root,
+        ratchet,
+        sending,
+        // Until they turn the ratchet, their answers use the signed pre-key as one.
+        receiving: [Receiving { ratchet: Key { bytes: bundle.signed.public }, chain: answers }],
+        pending: .Some(Pending {
+            pre_key_id, signed_id: bundle.signed.id, registration: own.registration,
+        }),
+    }
+}
+
+/// The same agreement from the other side, for whom `hello` was meant.
+pub fn State.join(hello: Introduction, keys: OwnKeys) -> State fails { Failure } {
+    let .Some(signed) = keys.signed else { fail .UnknownPreKey { id: hello.signed_id } }
+    if signed.id != hello.signed_id { fail .UnknownPreKey { id: hello.signed_id } }
+    if !is_genuine(hello.base.bytes) { fail .Malformed }
+    let identity = keys.account.identity
+    let secrets: Vec<Key> = [
+        agree(signed.pair.private, hello.identity.bytes)?,
+        agree(identity.private, hello.base.bytes)?,
+        agree(signed.pair.private, hello.base.bytes)?,
+    ]
+    if hello.pre_key_id is .Some(id) {
+        let .Some(one_time) = keys.one_time else { fail .UnknownPreKey { id } }
+        if one_time.id != id { fail .UnknownPreKey { id } }
+        secrets.push(agree(one_time.pair.private, hello.base.bytes)?)
+    }
+    let (root, sending) = agree_first(secrets)
+    assert sending.next == 0
+    assert root.bytes != sending.key.bytes
+    State {
+        own: Key { bytes: identity.public },
+        other: hello.identity,
+        base: hello.base,
+        root,
+        ratchet: signed.pair,
+        sending,
+    }
+}
+
+/// What AES and the MAC need for one message.
+priv struct Cover { cipher: [u8; 32], mac: [u8; 32], start: [u8; 16] }
+
+priv fn cover(seed: Key) -> Cover {
+    let made: [u8; 80] = [0; 80]
+    derive(NO_SALT, seed.bytes, b"WhisperMessageKeys", mut made)
+    let start = std.simd.u8x16.to_array(std.simd.u8x16.load(made, 64))
+    let all = Cover { cipher: key_at(made, 0).bytes, mac: key_at(made, 32).bytes, start }
+    std.mem.volatile_zero(mut made)
+    assert all.cipher != all.mac
+    assert made == [0; 80]
+    all
+}
+
+priv fn Cover.wipe(mut cover: Cover) {
+    std.mem.volatile_zero(mut cover.cipher)
+    std.mem.volatile_zero(mut cover.mac)
+    assert cover.cipher == NO_SALT
+    assert cover.mac == NO_SALT
+}
+
+/// The proof that `from` wrote `covered` to `to`. Only its first bytes are sent.
+priv fn prove(key: [u8; 32], from: Key, to: Key, covered: [u8]) -> [u8; 32] {
+    assert covered.len > 0
+    let mac = std.crypto.HmacSha256.new(key)
+    mac.update(to_public_bytes(from.bytes))
+    mac.update(to_public_bytes(to.bytes))
+    mac.update(covered)
+    let proof = mac.finish()
+    mac.wipe()
+    proof
+}
+
+/// The next message, without an introduction.
+pub fn State.seal(mut state: State, plain: [u8]) -> Vec<u8> requires !state.sending.is_used_up() {
+    let counter = state.sending.next
+    let seed = state.sending.step()
+    let cover = cover(seed)
+    let sealed = cipher.encrypt_cbc(cover.cipher, cover.start, plain)
+    let letter = write_letter(state.ratchet.public, counter, state.previous, sealed)
+    let proof = prove(cover.mac, state.own, state.other, letter)
+    letter.push_bytes(proof[0..MAC_BYTES])
+    cover.wipe()
+    std.mem.volatile_zero(mut seed.bytes)
+    assert state.sending.next == counter + 1
+    assert letter.len() > sealed.len() + MAC_BYTES
+    letter
+}
+
+/// The text of `letter`, and the state after it. `state` itself stays as it is.
+pub fn State.open(state: State, letter: Letter, random: [u8; 32]) -> (Vec<u8>, State) fails {
+    Failure
+} {
+    let known = state.receiving.find_index { r => r.ratchet.bytes == letter.ratchet.bytes }
+    let (root, chain) = if known is .Some(at) {
+        (state.root, state.receiving[at].chain.clone())
+    } else { turn(state.root, state.ratchet.private, letter.ratchet.bytes)? }
+    let read = try state.read(mut chain, letter)
+    let plain = match move read {
+        .Ok(plain) => plain
+        .Err(why) => {
+            chain.wipe()
+            fail why
+        }
+    }
+    assert plain.len() < letter.sealed.len
+    let next = state.clone()
+    errdefer next.wipe()
+    next.pending = .None
+    if known is .Some(at) {
+        next.receiving[at].chain.wipe()
+        next.receiving[at].chain = chain
+    } else {
+        next.turn_ratchet(root, Receiving { ratchet: letter.ratchet, chain }, key_pair(random))?
+    }
+    assert next.pending.is_none()
+    assert next.base.bytes == state.base.bytes
+    assert next.other.bytes == state.other.bytes
+    (plain, next)
+}
+
+/// The text of `letter`, with a key from `chain`.
+priv fn State.read(state: State, mut chain: Chain, letter: Letter) -> Vec<u8> fails { Failure } {
+    let is_own = state.own.bytes == state.other.bytes
+    let ahead_max = if is_own { AHEAD_COUNT_OWN_MAX } else { AHEAD_COUNT_MAX }
+    let seed = chain.take(letter.counter, ahead_max)?
+    assert chain.next > letter.counter
+    let cover = cover(seed)
+    defer cover.wipe()
+    std.mem.volatile_zero(mut seed.bytes)
+    let proof = prove(cover.mac, state.other, state.own, letter.covered)
+    assert letter.mac.len == MAC_BYTES
+    if !std.crypto.ct_eq(proof[0..MAC_BYTES], letter.mac) { fail .BadMac }
+    try { cipher.decrypt_cbc(cover.cipher, cover.start, letter.sealed)? } catch {
+        cipher.BadPadding {} => fail .Malformed
+    }
+}
+
+/// The other side has a new ratchet, so we make one as well. `root` is the one after theirs.
+priv fn State.turn_ratchet(
+    mut state: State,
+    root: Key,
+    move receiving: Receiving,
+    ratchet: KeyPair,
+) -> () fails { Failure } {
+    let (next, sending) = turn(root, ratchet.private, receiving.ratchet.bytes)?
+    if state.receiving.len() == RECEIVING_COUNT_MAX {
+        state.receiving[0].chain.wipe()
+        let _ = state.receiving.try_remove(0)
+    }
+    state.receiving.push(receiving)
+    state.previous = state.sending.next.saturating_sub(1)
+    state.sending.wipe()
+    std.mem.volatile_zero(mut state.ratchet.private)
+    assert sending.next == 0
+    state.sending = sending
+    state.ratchet = ratchet
+    state.root = next
+    assert state.receiving.len() <= RECEIVING_COUNT_MAX
+}

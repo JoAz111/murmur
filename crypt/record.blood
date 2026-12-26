@@ -1,0 +1,67 @@
+/// How sessions, groups and pre-keys are stored: a letter for what it is, a version, and then the
+/// values in order. The format is our own. What cannot be read is `Malformed`, and never half read.
+namespace crypt
+
+priv const RECORD_VERSION: u8 = 1
+/// More than the largest session: 41 states with 5 full chains each.
+priv const RECORD_BYTES_MAX: u64 = 32 << 20
+
+priv fn pack_record<T: bind.Pack>(mark: u8, value: T) -> Vec<u8> ensures { r => r.len() > 2 } {
+    let bytes: Vec<u8> = [mark, RECORD_VERSION]
+    bind.Pack.pack(value, mut bytes.items)
+    assert bytes.len() <= RECORD_BYTES_MAX
+    bytes
+}
+
+priv fn unpack_record<T: bind.Pack>(mark: u8, bytes: [u8]) -> T fails { Failure } {
+    try {
+        let reader = bind.reader_with_limit(bytes, RECORD_BYTES_MAX)?
+        bind.expect_header(bytes, mut reader, [mark], RECORD_VERSION)?
+        let value: T = bind.Pack.unpack(bytes, mut reader)?
+        bind.finished(bytes, reader)?
+        assert bytes[0] == mark
+        assert bytes.len <= RECORD_BYTES_MAX
+        value
+    } catch { std.Malformed { .. } | bind.TooLarge { .. } => fail .Malformed }
+}
+
+/// 32 bytes that can be stored. It has no `Show` on purpose, as most of them are secret.
+@derive(Copy)
+priv struct Key { bytes: [u8; 32] }
+
+impl bind.Pack for Key {
+    fn pack(x: Self, mut out: buf<u8>) {
+        let before = out.len()
+        for k in 0..4 { bind.put_le(mut out, std.bytes.load_u64_le(x.bytes, 8 * k), 8) }
+        assert out.len() == before + 32
+    }
+    fn unpack(bytes: [u8], mut r: bind.Reader) -> Self fails { std.Malformed } {
+        let from = r.at
+        let key: [u8; 32] = [0; 32]
+        for k in 0..4 {
+            std.bytes.store_u64_le_slice(mut key, 8 * k, bind.get_le(bytes, mut r, 8)?)
+        }
+        assert r.at == from + 32
+        assert r.at <= bytes.len
+        Key { bytes: key }
+    }
+}
+
+impl bind.Pack for KeyPair {
+    fn pack(x: Self, mut out: buf<u8>) {
+        assert x.private != x.public
+        bind.Pack.pack(Key { bytes: x.private }, mut out)
+        bind.Pack.pack(Key { bytes: x.public }, mut out)
+    }
+    fn unpack(bytes: [u8], mut r: bind.Reader) -> Self fails { std.Malformed } {
+        let private: Key = bind.Pack.unpack(bytes, mut r)?
+        let public: Key = bind.Pack.unpack(bytes, mut r)?
+        assert r.at <= bytes.len
+        KeyPair { private: private.bytes, public: public.bytes }
+    }
+}
+
+/// The 32 bytes of `bytes` that start at `at`.
+priv fn key_at(bytes: [u8], at: u64) -> Key requires at + 32 <= bytes.len {
+    Key { bytes: std.simd.u8x32.to_array(std.simd.u8x32.load(bytes, at)) }
+}

@@ -1,0 +1,99 @@
+/// Keys that only move forward: each message gets one of its own, and none leads back to an
+/// earlier one. Sessions and groups both use them.
+/// After `wacore/libsignal/src/engine/state.rs` in whatsapp-rust v0.9.0.
+namespace crypt
+
+/// So many keys are kept for messages that are still to come. The oldest go first.
+pub const SKIPPED_COUNT_MAX: u64 = 2_000
+/// So many messages may be missing before one.
+pub const AHEAD_COUNT_MAX: u32 = 2_000
+
+/// The key of a message that has not come yet.
+@derive(Copy, bind.Pack)
+priv struct Skipped { counter: u32, seed: Key }
+
+@derive(bind.Pack)
+pub struct Chain {
+    priv key: Key
+    /// The number of the next message.
+    priv next: u32 = 0
+    /// In order of their counters.
+    priv skipped: Vec<Skipped> = []
+}
+
+/// Whether the chain can go no further, after four billion messages.
+pub fn Chain.is_used_up(chain: Chain) -> bool { chain.next == std.u32.MAX }
+
+/// The key of the next message.
+pub fn Chain.step(mut chain: Chain) -> Key requires !chain.is_used_up() {
+    let seed = std.crypto.hmac_sha256(chain.key.bytes, [1u8])
+    let key = std.crypto.hmac_sha256(chain.key.bytes, [2u8])
+    assert seed != key
+    std.mem.volatile_zero(mut chain.key.bytes)
+    chain.key = Key { bytes: key }
+    chain.next += 1
+    assert chain.next > 0
+    Key { bytes: seed }
+}
+
+/// The key of message `counter`, which is then gone. Those of the messages before it are kept.
+pub fn Chain.take(mut chain: Chain, counter: u32, ahead_max: u32) -> Key fails { Failure } {
+    assert chain.skipped.len() <= SKIPPED_COUNT_MAX
+    if counter < chain.next {
+        let at = chain.skipped.find_index { s => s.counter == counter } ?? fail .Duplicate
+        let found = chain.skipped[at].seed
+        std.mem.volatile_zero(mut chain.skipped[at].seed.bytes)
+        let _ = chain.skipped.try_remove(at)
+        assert chain.skipped.len() < SKIPPED_COUNT_MAX
+        return found
+    }
+    if counter - chain.next > ahead_max { fail .TooFarAhead }
+    // The last number of all stays unused, so that the next one always fits.
+    if counter == std.u32.MAX { fail .TooFarAhead }
+    for at in chain.next..counter {
+        let seed = chain.step()
+        if (counter - at).to_u64() <= SKIPPED_COUNT_MAX {
+            chain.skipped.push(Skipped { counter: at, seed })
+        }
+    }
+    let extra = chain.skipped.len().saturating_sub(SKIPPED_COUNT_MAX)
+    if extra > 0 {
+        let kept = chain.skipped.slice(extra, chain.skipped.len())
+        for skipped in mut chain.skipped { std.mem.volatile_zero(mut skipped.seed.bytes) }
+        chain.skipped = kept
+    }
+    assert chain.next == counter
+    assert chain.skipped.len() <= SKIPPED_COUNT_MAX
+    chain.step()
+}
+
+/// Overwrites what is secret. For a chain that is about to be dropped.
+pub fn Chain.wipe(mut chain: Chain) {
+    std.mem.volatile_zero(mut chain.key.bytes)
+    for skipped in mut chain.skipped { std.mem.volatile_zero(mut skipped.seed.bytes) }
+    assert chain.key.bytes == NO_SALT
+}
+
+/// Whether a chain from storage is one that we could have written.
+pub fn Chain.is_sound(chain: Chain) -> bool {
+    if chain.skipped.len() > SKIPPED_COUNT_MAX { return false }
+    let from: u32 = 0
+    for skipped in chain.skipped {
+        if skipped.counter < from || skipped.counter >= chain.next { return false }
+        from = skipped.counter + 1
+    }
+    true
+}
+
+/// Fills `made` with what HKDF makes of `input`. `use_name` keeps one use apart from another.
+priv fn derive(salt: [u8; 32], input: [u8], use_name: [u8], mut made: [u8]) {
+    assert made.len <= std.crypto.HKDF_SHA256_MAX_LEN
+    assert use_name.len > 0
+    let extract = std.crypto.hkdf_sha256_extract(salt, input)
+    try { std.crypto.hkdf_sha256_expand_into(extract, use_name, mut made)? } catch {
+        std.crypto.HkdfError.OutputTooLong => { assert false }
+    }
+    std.mem.volatile_zero(mut extract)
+}
+
+priv const NO_SALT: [u8; 32] = [0; 32]

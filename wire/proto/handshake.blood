@@ -1,0 +1,198 @@
+/// The Protobuf messages of the handshake and of linking, with only the fields that we use. Their
+/// numbers come from `waproto/src/whatsapp.proto` in whatsapp-rust v0.9.0.
+namespace wire
+
+/// Each of these is small, so whatever is not is hostile.
+priv const LIMITS: proto.Options = proto.Options {
+    max_message_bytes: 1 << 16, max_depth: 4, max_fields: 64,
+}
+
+/// The two fields that most of these messages start with.
+priv fn encode_pair(first: [u8], second: Option<Vec<u8>>) -> Vec<u8> ensures {
+    r => r.len() > first.len
+} {
+    let w = proto.Writer.new()
+    w.present_bytes(1, first)
+    if second is .Some(bytes) { w.present_bytes(2, bytes) }
+    w.finish()
+}
+
+/// What we say first, inside a `HandshakeMessage`.
+priv fn encode_client_hello(ephemeral: [u8; 32]) -> Vec<u8> ensures { r => r.len() == 36 } {
+    let w = proto.Writer.new()
+    w.message(2, encode_pair(ephemeral, .None))
+    w.finish()
+}
+
+/// What we say last, inside a `HandshakeMessage`.
+priv fn encode_client_finish(sealed_key: [u8], sealed_payload: Vec<u8>) -> Vec<u8>
+    requires sealed_key.len == 32 + TAG_BYTES
+    ensures { r => r.len() > sealed_key.len + sealed_payload.len() }
+{
+    let w = proto.Writer.new()
+    w.message(4, encode_pair(sealed_key, .Some(sealed_payload.clone())))
+    w.finish()
+}
+
+priv struct ServerHello {
+    ephemeral: Vec<u8> = []
+    sealed_key: Vec<u8> = []
+    sealed_certificates: Vec<u8> = []
+}
+
+priv fn decode_server_hello(data: [u8]) -> ServerHello fails { proto.Error } {
+    let m = ServerHello {}
+    let outer = proto.Reader.new(data, LIMITS)?
+    // Ends: each round reads one field, and there are at most `max_fields`.
+    while outer.next(data)? is .Some(hello) {
+        if hello.number() != 3 { continue }
+        let r = outer.child(data, hello)?
+        // Ends: each round reads one field, and there are at most `max_fields`.
+        while r.next(data)? is .Some(f) {
+            match f.number() {
+                1 => m.ephemeral = r.bytes(data, f)?
+                2 => m.sealed_key = r.bytes(data, f)?
+                3 => m.sealed_certificates = r.bytes(data, f)?
+                _ => {}
+            }
+        }
+    }
+    assert m.ephemeral.len() <= data.len
+    assert m.sealed_key.len() <= data.len
+    assert m.sealed_certificates.len() <= data.len
+    m
+}
+
+priv struct Certificate { details: Vec<u8> = [], signature: Vec<u8> = [] }
+
+priv fn decode_certificate(data: [u8]) -> Certificate fails { proto.Error } {
+    let m = Certificate {}
+    let r = proto.Reader.new(data, LIMITS)?
+    // Ends: each round reads one field, and there are at most `max_fields`.
+    while r.next(data)? is .Some(f) {
+        match f.number() {
+            1 => m.details = r.bytes(data, f)?
+            2 => m.signature = r.bytes(data, f)?
+            _ => {}
+        }
+    }
+    assert m.details.len() <= data.len
+    assert m.signature.len() <= data.len
+    m
+}
+
+priv struct CertificateChain {
+    server: Certificate = Certificate {}
+    issuer: Certificate = Certificate {}
+}
+
+priv fn decode_certificates(data: [u8]) -> CertificateChain fails { proto.Error } {
+    let m = CertificateChain {}
+    let r = proto.Reader.new(data, LIMITS)?
+    // Ends: each round reads one field, and there are at most `max_fields`.
+    while r.next(data)? is .Some(f) {
+        match f.number() {
+            1 => m.server = decode_certificate(r.bytes_view(data, f)?)?
+            2 => m.issuer = decode_certificate(r.bytes_view(data, f)?)?
+            _ => {}
+        }
+    }
+    assert m.server.details.len() <= data.len
+    assert m.issuer.details.len() <= data.len
+    m
+}
+
+/// What a certificate says: who has `key`, and which one signed it.
+priv struct CertificateDetails { serial: u32 = 0, issuer_serial: u32 = 0, key: Vec<u8> = [] }
+
+priv fn decode_certificate_details(data: [u8]) -> CertificateDetails fails { proto.Error } {
+    let m = CertificateDetails {}
+    let r = proto.Reader.new(data, LIMITS)?
+    // Ends: each round reads one field, and there are at most `max_fields`.
+    while r.next(data)? is .Some(f) {
+        match f.number() {
+            1 => m.serial = r.uint32(data, f)?
+            2 => m.issuer_serial = r.uint32(data, f)?
+            3 => m.key = r.bytes(data, f)?
+            _ => {}
+        }
+    }
+    assert m.key.len() <= data.len
+    m
+}
+
+/// The phone's word that a device is one of its own, and the seal that only who has the secret can
+/// make. WhatsApp calls it `ADVSignedDeviceIdentityHMAC`.
+priv struct SealedWord { word: Vec<u8> = [], seal: Vec<u8> = [], kind: i32 = 0 }
+
+priv fn decode_sealed_word(data: [u8]) -> SealedWord fails { proto.Error } {
+    let m = SealedWord {}
+    let r = proto.Reader.new(data, LIMITS)?
+    // Ends: each round reads one field, and there are at most `max_fields`.
+    while r.next(data)? is .Some(f) {
+        match f.number() {
+            1 => m.word = r.bytes(data, f)?
+            2 => m.seal = r.bytes(data, f)?
+            3 => m.kind = r.enum_i32(data, f)?
+            _ => {}
+        }
+    }
+    assert m.word.len() <= data.len
+    assert m.seal.len() <= data.len
+    m
+}
+
+/// The word itself, `ADVSignedDeviceIdentity`. The signature of the device is ours to add.
+priv struct SignedWord {
+    details: Vec<u8> = []
+    account: Vec<u8> = []
+    account_signature: Vec<u8> = []
+}
+
+priv fn decode_signed_word(data: [u8]) -> SignedWord fails { proto.Error } {
+    let m = SignedWord {}
+    let r = proto.Reader.new(data, LIMITS)?
+    // Ends: each round reads one field, and there are at most `max_fields`.
+    while r.next(data)? is .Some(f) {
+        match f.number() {
+            1 => m.details = r.bytes(data, f)?
+            2 => m.account = r.bytes(data, f)?
+            3 => m.account_signature = r.bytes(data, f)?
+            _ => {}
+        }
+    }
+    assert m.details.len() <= data.len
+    assert m.account.len() <= data.len
+    assert m.account_signature.len() <= data.len
+    m
+}
+
+priv fn encode_signed_word(m: SignedWord, device_signature: [u8; 64]) -> Vec<u8>
+    requires m.account.len() == 32
+    ensures { r => r.len() > m.details.len() + m.account.len() + device_signature.len() }
+{
+    let w = proto.Writer.new()
+    w.present_bytes(1, m.details)
+    w.present_bytes(2, m.account)
+    w.present_bytes(3, m.account_signature)
+    w.present_bytes(4, device_signature)
+    w.finish()
+}
+
+/// Which device it is about, `ADVDeviceIdentity`.
+@derive(Copy)
+priv struct DeviceDetails { key_index: Option<u32> = .None, kind: i32 = 0 }
+
+priv fn decode_device_details(data: [u8]) -> DeviceDetails fails { proto.Error } {
+    let m = DeviceDetails {}
+    let r = proto.Reader.new(data, LIMITS)?
+    // Ends: each round reads one field, and there are at most `max_fields`.
+    while r.next(data)? is .Some(f) {
+        match f.number() {
+            3 => m.key_index = .Some(r.uint32(data, f)?)
+            5 => m.kind = r.enum_i32(data, f)?
+            _ => {}
+        }
+    }
+    m
+}

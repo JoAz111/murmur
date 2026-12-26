@@ -3,5 +3,5 @@ Package {
     name: "crypt"
     version: "0.0.1"
     caps: []
-    deps: [Dep { name: "cipher", caps: [] }]
+    deps: [Dep { name: "cipher", caps: [] }, Dep { name: "proto", source: .Blood, caps: [] }]
 }

@@ -1,0 +1,68 @@
+iq
+  .to address s.whatsapp.net 0 
+  .to address s.whatsapp.net 0 15550001234
+  .to address s.whatsapp.net 1 15550001234
+  .to address s.whatsapp.net 255 15550001234
+  .to address lid 0 100000012345678
+  .to address lid 7 100000012345678
+  .to address lid 7 100000012345678.1
+  .to address hosted 0 15550001234
+  .to address hosted 99 15550001234
+  .to address hosted.lid 0 100000012345678
+  .to address hosted.lid 99 100000012345678
+  .to address g.us 0 120363000000000001
+  .to address g.us 0 15550001234-1500000000
+  .to address g.us 0 
+  .to address broadcast 0 status
+  .to address newsletter 0 120363000000000002
+  .to address msgr 0 100000000000001
+  .to address msgr 3 100000000000001
+  .to address interop 0 15550001234
+  .to address interop 3 15550001234
+  .to address bot 0 13135550002
+  .to address bot 3 13135550002
+  .to address call 0 ABCDEF
+
+iq
+  .to text s.whatsapp.net
+  .to text @s.whatsapp.net
+  .to text 15550001234@s.whatsapp.net
+  .to text 15550001234:1@s.whatsapp.net
+  .to text 15550001234:0@s.whatsapp.net
+  .to text 15550001234:255@s.whatsapp.net
+  .to text 15550001234.2@s.whatsapp.net
+  .to text 15550001234.2:3@s.whatsapp.net
+  .to text 15550001234_2:3@s.whatsapp.net
+  .to text 15550001234.300:3@s.whatsapp.net
+  .to text 15550001234@c.us
+  .to text 15550001234:4@c.us
+  .to text 100000012345678.1:4@lid
+  .to text 100000012345678:4@lid
+  .to text 15550001234.1:4@hosted
+  .to text 100000012345678.1:4@hosted.lid
+  .to text 120363000000000001@g.us
+  .to text 120363000000000001:2@g.us
+  .to text g.us
+  .to text status@broadcast
+  .to text ABCDEF@call
+  .to text 13135550002:3@bot
+  .to text abcdefghijklmnopqrstuvwxyzabcdefg@s.whatsapp.net
+  .to text abcdefghijklmnopqrstuvwxyzabcdefgh@s.whatsapp.net
+
+iq
+  = text 15550001234:1@s.whatsapp.net
+
+iq
+  .name text me@home.example
+
+iq
+  .name text @
+
+iq
+  .name text a@b@c@lid
+
+iq
+  .name text a@b@c@
+
+15550001234@s.whatsapp.net
+  .100000012345678:4@lid text x

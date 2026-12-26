@@ -1,0 +1,11 @@
+deep 1
+deep 2
+deep 32
+zeros 0
+zeros 1
+zeros 255
+zeros 65536
+zeros 1048576
+zeros 16777208
+zeros 16777209
+zeros 40000000

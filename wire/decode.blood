@@ -1,0 +1,296 @@
+/// Reads what [[encode_node]] writes, and all else that the format allows. What arrives may be
+/// hostile: every length is held against what is there before memory is set aside, and depth,
+/// number of parts and unpacked size are limited. Ported from `wacore/binary/src/decoder.rs` in
+/// whatsapp-rust v0.9.0.
+namespace wire
+
+/// The most that a compressed node may grow to.
+pub const NODE_BYTES_MAX: u64 = 1 << 24
+/// Nodes and attributes together. A part takes two bytes to send and a hundred to hold, so without
+/// a limit one message could take gigabytes. This is a full list of 65,535 with seven parts each.
+pub const NODE_PARTS_MAX: u64 = 1 << 19
+
+/// Why bytes are no node.
+@derive(Copy, Eq, Show)
+pub enum BadNode {
+    /// It ends too early, or claims to be longer than it is.
+    CutShort
+    /// It goes on after its end.
+    Leftover { bytes_count: u64 }
+    /// This byte does not stand for a value here.
+    UnknownMark { mark: u8 }
+    /// A packed character that does not exist.
+    UnknownCharacter
+    NotUtf8
+    NoTag
+    NoKey
+    BadAddress
+    BadCompression
+    TooDeep
+    TooManyParts
+    TooLarge
+}
+
+/// A node whose inner nodes are still being read.
+priv struct Open {
+    tag: str
+    attributes: Vec<Attribute>
+    nodes: Vec<Node>
+    left_count: u64
+}
+
+/// The node in `bytes`, which is what a frame holds once decrypted. Nothing of it is kept if it
+/// fails, and the connection can go on.
+pub fn decode_node(bytes: [u8]) -> Node fails { BadNode } ensures { r => !r.tag.is_empty() } {
+    if bytes.len == 0 { fail .CutShort }
+    assert FORMAT_PLAIN & FORMAT_COMPRESSED == 0
+    if bytes[0] & FORMAT_COMPRESSED == 0 { return read_tree(bytes[1..bytes.len])? }
+    read_tree(unpack(bytes[1..bytes.len])?)?
+}
+
+priv fn unpack(bytes: [u8]) -> Vec<u8> fails { BadNode }
+    ensures { r => r.len() <= NODE_BYTES_MAX }
+{
+    let options = std.compress.deflate.Options { max_out: NODE_BYTES_MAX }
+    let plain: Vec<u8> = []
+    try {
+        let size = std.compress.deflate.inflate_zlib_consumed_into(bytes, options, mut plain)?
+        assert size.written == plain.len()
+        assert size.consumed <= bytes.len
+    } catch {
+        std.compress.deflate.Error.OutputTooLarge => fail .TooLarge
+        std.compress.deflate.Error.Malformed
+        | std.compress.deflate.Error.Truncated
+        | std.compress.deflate.Error.ChecksumMismatch
+        | std.compress.deflate.Error.BlockLimit
+        | std.compress.deflate.Error.UnsupportedDictionary => fail .BadCompression
+    }
+    plain
+}
+
+priv fn read_tree(bytes: [u8]) -> Node fails { BadNode } {
+    let r = std.bytes.Reader.new(bytes)
+    let open: Vec<Open> = []
+    let parts_count: u64 = 0
+    // Ends: each round reads a node, and there are at most NODE_PARTS_MAX of those.
+    loop {
+        assert open.len() <= NODE_DEPTH_MAX
+        if open.len() == NODE_DEPTH_MAX { fail .TooDeep }
+        let (node, inside_count) = read_head(mut r)?
+        parts_count += 1 + node.attributes.len()
+        if parts_count > NODE_PARTS_MAX { fail .TooManyParts }
+        if inside_count > 0 {
+            open.push(Open {
+                tag: node.tag, attributes: node.attributes, nodes: [], left_count: inside_count,
+            })
+            continue
+        }
+        // Ends: each round closes a node that was open, or stops.
+        loop (whole: Node = node) {
+            if open.is_empty() {
+                assert parts_count > 0
+                if r.remaining() > 0 { fail .Leftover { bytes_count: r.remaining() } }
+                return whole
+            }
+            let last = open.len() - 1
+            assert open[last].left_count > 0
+            open[last].left_count -= 1
+            open[last].nodes.push(move whole)
+            if open[last].left_count > 0 { break }
+            let closed = open.pop() ?? break
+            assert closed.left_count == 0
+            assert !closed.nodes.is_empty()
+            continue(Node {
+                tag: closed.tag,
+                attributes: closed.attributes,
+                content: .Nodes { nodes: closed.nodes },
+            })
+        }
+    }
+}
+
+/// A node without the nodes inside it, and how many of those follow.
+priv fn read_head(mut r: std.bytes.Reader) -> (Node, u64) fails { BadNode }
+    ensures { r => !r.0.tag.is_empty() && r.1 <= 65_535 }
+{
+    let start = r.pos()
+    let count = read_count(mut r)? ?? fail .UnknownMark { mark: read_byte(mut r)? }
+    if count == 0 { fail .NoTag }
+    let tag = read_text(mut r)? ?? ""
+    if tag.is_empty() { fail .NoTag }
+    let attributes: Vec<Attribute> = []
+    for _ in 0..(count - 1) / 2 {
+        let key = read_text(mut r)? ?? fail .NoKey
+        attributes.push(Attribute { key, value: read_value(mut r)? ?? .Text { text: "" } })
+    }
+    assert attributes.len() == (count - 1) / 2
+    assert r.pos() >= start + count
+    // The tag, then pairs, then the content. So an even number has content.
+    if count % 2 == 1 { return (Node { tag, attributes, content: .Nothing }, 0) }
+    if r.peek_u8() == .Some(MARK_NOTHING) {
+        let _ = read_byte(mut r)?
+        return (Node { tag, attributes, content: .Nothing }, 0)
+    }
+    if read_count(mut r)? is .Some(inside_count) {
+        return (Node { tag, attributes, content: .Nodes { nodes: [] } }, inside_count)
+    }
+    let content: Content = if read_length(mut r)? is .Some(length) {
+        .Bytes { bytes: take(mut r, length)?.to_vec() }
+    } else {
+        .Text { text: read_text(mut r)? ?? "" }
+    }
+    (Node { tag, attributes, content }, 0)
+}
+
+priv fn read_byte(mut r: std.bytes.Reader) -> u8 fails { BadNode } { r.u8() ?? fail .CutShort }
+
+priv fn take(mut r: std.bytes.Reader, count: u64) -> [u8] fails { BadNode }
+    ensures { r => r.len == count }
+{
+    r.take(count) ?? fail .CutShort
+}
+
+/// How many parts a list has, if one is next.
+priv fn read_count(mut r: std.bytes.Reader) -> Option<u64> fails { BadNode }
+    ensures { r => (r ?? 0) <= 65_535 }
+{
+    let mark = r.peek_u8() ?? fail .CutShort
+    if mark != MARK_NOTHING && mark != MARK_LIST_8 && mark != MARK_LIST_16 { return .None }
+    let _ = read_byte(mut r)?
+    if mark == MARK_NOTHING { return .Some(0) }
+    if mark == MARK_LIST_8 { return .Some(read_byte(mut r)?.to_u64()) }
+    .Some((r.u16_be() ?? fail .CutShort).to_u64())
+}
+
+/// How long the bytes are, if some are next. Nothing says yet that so many are there.
+priv fn read_length(mut r: std.bytes.Reader) -> Option<u64> fails { BadNode }
+    ensures { r => (r ?? 0) < 1 << 32 }
+{
+    let mark = r.peek_u8() ?? fail .CutShort
+    if mark < MARK_BYTES_8 || mark > MARK_BYTES_32 { return .None }
+    let _ = read_byte(mut r)?
+    if mark == MARK_BYTES_8 { return .Some(read_byte(mut r)?.to_u64()) }
+    if mark == MARK_BYTES_32 { return .Some((r.u32_be() ?? fail .CutShort).to_u64()) }
+    // Only 20 of the 24 bits count.
+    let length = std.bytes.load_u24_be(take(mut r, 3)?, 0).to_u64() & 0xf_ffff
+    assert length < 1 << 20
+    .Some(length)
+}
+
+/// The next value, or nothing if it says so.
+priv fn read_value(mut r: std.bytes.Reader) -> Option<Value> fails { BadNode } {
+    let start = r.pos()
+    let mark = r.peek_u8() ?? fail .CutShort
+    if !is_address(mark) {
+        let text = read_word(mut r)? ?? return .None
+        return .Some(.Text { text })
+    }
+    let _ = read_byte(mut r)?
+    let address = if mark == MARK_ADDRESS {
+        let user = read_word(mut r)? ?? ""
+        to_address(user, .None, read_server(mut r)?)?
+    } else if mark == MARK_ADDRESS_DEVICE {
+        let code = read_byte(mut r)?
+        let device = read_byte(mut r)?.to_u64()
+        let user = read_word(mut r)? ?? fail .BadAddress
+        let server = device_server(code) ?? fail .BadAddress
+        // What we read we can write.
+        assert device_code(server).is_some()
+        to_address(user, .Some(device), server)?
+    } else {
+        assert mark == MARK_ADDRESS_INTEROP || mark == MARK_ADDRESS_MESSENGER
+        let user = read_word(mut r)? ?? fail .BadAddress
+        let device = (r.u16_be() ?? fail .CutShort).to_u64()
+        let is_interop = mark == MARK_ADDRESS_INTEROP
+        // Which other network it is. We do not write to those, so nobody can be mixed up.
+        if is_interop { let _ = take(mut r, 2)? }
+        let expected: Server = if is_interop { .Interop } else { .Messenger }
+        if read_server(mut r)? != expected { fail .BadAddress }
+        to_address(user, .Some(device), expected)?
+    }
+    assert r.pos() >= start + 3
+    .Some(.Address { address })
+}
+
+priv fn is_address(mark: u8) -> bool {
+    mark == MARK_ADDRESS || (mark >= MARK_ADDRESS_INTEROP && mark <= MARK_ADDRESS_DEVICE)
+}
+
+/// A value of which only the text matters: a tag, a key or content.
+priv fn read_text(mut r: std.bytes.Reader) -> Option<str> fails { BadNode } {
+    match read_value(mut r)? {
+        .None => .None
+        .Some(.Text { text }) => .Some(text.clone())
+        .Some(.Address { address }) => .Some(address.text())
+    }
+}
+
+/// A value that is no address, as addresses never hold another one.
+priv fn read_word(mut r: std.bytes.Reader) -> Option<str> fails { BadNode } {
+    if read_length(mut r)? is .Some(length) {
+        return .Some(std.bytes.to_str(take(mut r, length)?) ?? fail .NotUtf8)
+    }
+    let mark = read_byte(mut r)?
+    assert mark < MARK_BYTES_8 || mark > MARK_BYTES_32
+    if is_address(mark) { fail .BadAddress }
+    if mark == MARK_NOTHING { return .None }
+    if mark == MARK_DIGITS { return .Some(read_packed(mut r, DIGITS)?) }
+    if mark == MARK_HEX { return .Some(read_packed(mut r, HEX)?) }
+    if mark > MARK_DICTIONARY_LAST { fail .UnknownMark { mark } }
+    let token = mark.to_u64()
+    if mark >= MARK_DICTIONARY_FIRST {
+        let dictionary = (mark - MARK_DICTIONARY_FIRST).to_u64()
+        token = TOKENS_SHORT_COUNT + 256 * dictionary + read_byte(mut r)?.to_u64()
+    }
+    assert token > 0
+    assert token < TOKENS_COUNT
+    .Some(TOKENS[token].clone())
+}
+
+/// [[FILLER]] counts as a zero character where there is no other for it, as in whatsapp-rust.
+priv fn read_packed(mut r: std.bytes.Reader, characters: str) -> str fails { BadNode } {
+    assert characters.len() == 12 || characters.len() == 16
+    let head = read_byte(mut r)?
+    let count = (head & ~ODD).to_u64()
+    assert count <= PACKED_CHARACTERS_MAX
+    let text: Vec<u8> = []
+    for b in take(mut r, count)? {
+        for half in [b >> 4, b & 15] {
+            let place = half.to_u64()
+            if place < characters.len() {
+                text.push(characters.byte(place))
+            } else if half == FILLER { text.push(0) } else { fail .UnknownCharacter }
+        }
+    }
+    assert text.len() <= 2 * PACKED_CHARACTERS_MAX
+    assert text.len() % 2 == 0
+    if head & ODD != 0 && !text.is_empty() { text.truncate(text.len() - 1) }
+    text.into_str() ?? fail .NotUtf8
+}
+
+priv fn read_server(mut r: std.bytes.Reader) -> Server fails { BadNode } {
+    find_server(read_word(mut r)? ?? "") ?? fail .BadAddress
+}
+
+/// The server that `code` stands for in an address with a device.
+priv fn device_server(code: u8) -> Option<Server> {
+    for row in DEVICE_SERVERS { if row.1 == code { return .Some(row.0) } }
+    // WhatsApp Web takes every other even code from 128 for the first of the two.
+    if code >= 128 && code % 2 == 0 { .Some(.HostedPhone) } else { .None }
+}
+
+/// Goes through the text, so that nobody has two addresses: a device in the name is moved to its
+/// place, and what [[parse_address]] would not read back is refused.
+priv fn to_address(user: str, device: Option<u64>, server: Server) -> Address fails { BadNode }
+    requires (device ?? 0) <= 65_535
+{
+    if user.contains("@") { fail .BadAddress }
+    let host = server.text()
+    let text = if device is .Some(d) { "$user:$d@$host" } else { "$user@$host" }
+    let is_server = user.is_empty() && device.is_none()
+    let address = parse_address(if is_server { host } else { text }) ?? fail .BadAddress
+    assert address.server == server
+    assert address.user.len() <= USER_BYTES_MAX
+    assert address.user.is_empty() == is_server
+    address
+}

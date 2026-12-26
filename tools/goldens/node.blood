@@ -1,0 +1,242 @@
+/// Nodes as text, for the samples. A line is a tag, `.key value` or `= content`, and stands two
+/// spaces further in than the node it belongs to. A character below the space, or a `\`, is `\` and
+/// two hexadecimal digits, and so is a `.` that a tag starts with. The answers come from
+/// whatsapp-rust v0.9.0, except in `node-ours`, where we refuse on purpose what it takes.
+namespace goldens
+
+/// Each block of lines is a node. The answer has its bytes, and what they read as.
+priv fn describe_written(text: str) -> str fails { std.Malformed } {
+    let out = ""
+    for block in text.trim_end().split("\n\n") {
+        let bytes = wire.encode_node(parse_node(block)?)
+        let back = describe_node(bytes)
+        out.push(if bytes.len() <= 6_000 { std.enc.hex_str(bytes) } else { show_long(bytes) })
+        out.push(if back == "$block\n" { "\nreads back the same\n\n" } else { "\n$back\n" })
+    }
+    out
+}
+
+/// Each line is the bytes of a node: in hexadecimal, or made by a rule. `cut` tries every start.
+priv fn describe_read(line: str) -> str fails { std.Malformed } {
+    let shown = if line.len() > 100 { line[0..100].clone() } else { line.clone() }
+    let (kind, rest) = split_word(line)
+    let answer = match kind {
+        "cut" => describe_cuts(std.enc.hex_decode_vec(rest)?)
+        "deep" => describe_node(deep_node(std.num.parse_u64(rest) ?? 0))
+        "zeros" => describe_node(zipped_node(std.num.parse_u64(rest) ?? 0))
+        "many" => describe_wide(describe_node(wide_node(std.num.parse_u64(rest) ?? 0)))
+        _ => describe_node(std.enc.hex_decode_vec(line)?)
+    }
+    "> $shown\n${answer[0..answer.len() - 1]}"
+}
+
+priv fn describe_cuts(bytes: [u8]) -> str {
+    let read_count: u64 = 0
+    for count in 0..bytes.len {
+        if !describe_node(bytes[0..count]).starts_with("refused") { read_count += 1 }
+    }
+    "$read_count of ${bytes.len} cuts are read\n"
+}
+
+/// So many nodes inside each other.
+priv fn deep_node(count: u64) -> Vec<u8> {
+    let bytes: Vec<u8> = [0]
+    for _ in 1..count { bytes.push_bytes(b"\xf8\x02\x29\xf8\x01") }
+    bytes.push_bytes(b"\xf8\x01\x29")
+    bytes
+}
+
+/// The nodes alone would be thousands of the same line.
+priv fn describe_wide(answer: str) -> str {
+    if answer.starts_with("refused") { answer.clone() } else { "${answer.lines().len()} nodes\n" }
+}
+
+/// So many lists of 65,535 nodes in one node, and compressed.
+priv fn wide_node(count: u64) -> Vec<u8> {
+    let plain: Vec<u8> = [0xf8, 0x02, 0x29, 0xf8, count.to_u8()]
+    for _ in 0..count {
+        plain.push_bytes(b"\xf8\x02\x29\xf9\xff\xff")
+        for _ in 0..65_535 { plain.push_bytes(b"\xf8\x01\x29") }
+    }
+    zipped(plain)
+}
+
+/// A node with so many zeros in it, compressed.
+priv fn zipped_node(count: u64) -> Vec<u8> {
+    let plain: Vec<u8> = [0xf8, 0x02, 0x29]
+    if count < 256 {
+        plain.push(252)
+        plain.push(count.to_u8())
+    } else if count < 1 << 20 {
+        plain.push(253)
+        plain.push_u24_be(count.to_u32())
+    } else {
+        plain.push(254)
+        plain.push_u32_be(count.to_u32())
+    }
+    plain.append_move(Vec.filled(count, 0u8))
+    zipped(plain)
+}
+
+priv fn zipped(plain: [u8]) -> Vec<u8> {
+    let bytes: Vec<u8> = [2]
+    let _ = std.compress.deflate.deflate_zlib_into(plain, mut bytes)
+    bytes
+}
+
+/// What the bytes read as, or why they do not.
+priv fn describe_node(bytes: [u8]) -> str {
+    try { show_node(wire.decode_node(bytes)?) } catch {
+        wire.BadNode.Leftover { bytes_count } => "refused: Leftover $bytes_count\n"
+        wire.BadNode.UnknownMark { mark } => "refused: UnknownMark $mark\n"
+        // whatsapp-rust has one name for both.
+        wire.BadNode.NoTag | wire.BadNode.BadAddress => "refused: NoTag or BadAddress\n"
+        why => "refused: ${std.text.show(why).replace("BadNode.", "")}\n"
+    }
+}
+
+priv fn show_node(node: wire.Node) -> str {
+    let out = ""
+    let waiting: Vec<(wire.Node, u64)> = [(node.clone(), 0)]
+    // Ends: each round shows a node, and adds only those inside it.
+    while !waiting.is_empty() {
+        let (next, depth) = waiting.pop() ?? break
+        let pad = "  ".repeat(depth)
+        let tag = escape(next.tag)
+        out.push(if tag.starts_with(".") { "$pad\\2e${tag[1..tag.len()]}\n" } else { "$pad$tag\n" })
+        for a in next.attributes {
+            out.push("$pad  .${escape(a.key)} ${show_value(a.value)}\n")
+        }
+        match next.content {
+            .Nothing => {}
+            .Text { text } => out.push("$pad  = ${show_text(text)}\n")
+            .Bytes { bytes } => out.push("$pad  = ${show_long(bytes)}\n")
+            .Nodes { nodes } => {
+                if nodes.is_empty() { out.push("$pad  = nodes\n") }
+                for i in 0..nodes.len() {
+                    waiting.push((nodes[nodes.len() - 1 - i].clone(), depth + 1))
+                }
+            }
+        }
+    }
+    out
+}
+
+priv fn show_value(value: wire.Value) -> str {
+    match value {
+        .Text { text } => show_text(text)
+        .Address { address } => {
+            "address ${address.server.text()} ${address.device} ${escape(address.user)}"
+        }
+    }
+}
+
+priv fn show_text(text: str) -> str {
+    if text.len() > 200 { "long ${show_long(std.bytes.of_str(text))}" } else {
+        "text ${escape(text)}"
+    }
+}
+
+priv fn show_long(bytes: [u8]) -> str {
+    if bytes.len <= 32 { return "bytes ${std.enc.hex_str(bytes)}" }
+    "${bytes.len} bytes ${std.enc.hex_str(std.crypto.sha256(bytes)[0..8])}"
+}
+
+priv fn escape(text: str) -> str {
+    let out: Vec<u8> = []
+    for b in std.bytes.of_str(text) {
+        if b >= ' ' && b != '\\' {
+            out.push(b)
+        } else {
+            out.push('\\')
+            out.push_bytes(std.enc.hex_str([b]))
+        }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn unescape(text: str) -> str fails { std.Malformed } {
+    let parts = text.split("\\")
+    let out = std.bytes.of_str(parts[0])
+    for i in 1..parts.len() {
+        out.push_bytes(std.enc.hex_decode_vec(parts[i][0..2].clone())?)
+        out.push_bytes(std.bytes.of_str(parts[i][2..parts[i].len()].clone()))
+    }
+    out.to_str()?
+}
+
+/// The first word, and what is behind it.
+priv fn split_word(text: str) -> (str, str) {
+    let at = text.find(" ") ?? return (text.clone(), "")
+    (text[0..at].clone(), text[at + 1..text.len()].clone())
+}
+
+priv fn parse_node(block: str) -> wire.Node fails { std.Malformed } {
+    let open: Vec<wire.Node> = []
+    for line in block.lines() {
+        let body = line.trim_start()
+        let depth = (line.len() - body.len()) / 2
+        if open.len() > 1 { close_nodes(mut open, std.num.max(depth, 1)) }
+        if body.starts_with(".") {
+            let (key, value) = split_word(body[1..body.len()].clone())
+            let last = open.len() - 1
+            open[last].attributes.push(wire.Attribute {
+                key: unescape(key)?, value: parse_value(value)?,
+            })
+        } else if body.starts_with("= ") {
+            let last = open.len() - 1
+            open[last].content = parse_content(body[2..body.len()].clone())?
+        } else { open.push(wire.Node { tag: unescape(body)?, content: .Nothing }) }
+    }
+    close_nodes(mut open, 1)
+    open[0].clone()
+}
+
+/// Puts the innermost nodes into those around them, until `count` are left.
+priv fn close_nodes(mut open: Vec<wire.Node>, count: u64) {
+    for _ in count..open.len() {
+        let node = open.pop() ?? break
+        let last = open.len() - 1
+        let nodes: Vec<wire.Node> = match open[last].content {
+            .Nodes { nodes } => nodes.clone()
+            _ => []
+        }
+        nodes.push(move node)
+        open[last].content = .Nodes { nodes }
+    }
+}
+
+priv fn parse_text(kind: str, rest: str) -> Option<str> fails { std.Malformed } {
+    match kind {
+        "text" => .Some(unescape(rest)?)
+        "repeat" => {
+            let (count, letter) = split_word(rest)
+            .Some(letter.repeat(std.num.parse_u64(count) ?? 0))
+        }
+        _ => .None
+    }
+}
+
+priv fn parse_value(text: str) -> wire.Value fails { std.Malformed } {
+    let (kind, rest) = split_word(text)
+    if parse_text(kind, rest)? is .Some(plain) { return .Text { text: plain } }
+    let (server, more) = split_word(rest)
+    let (device, user) = split_word(more)
+    for row in wire.SERVERS {
+        if row.1 != server { continue }
+        let number = std.num.parse_u64(device) ?? 0
+        return .Address { address: wire.Address { user, server: row.0, device: number.to_u16() } }
+    }
+    fail std.Malformed { at: 0 }
+}
+
+priv fn parse_content(text: str) -> wire.Content fails { std.Malformed } {
+    let (kind, rest) = split_word(text)
+    if parse_text(kind, rest)? is .Some(plain) { return .Text { text: plain } }
+    match kind {
+        "bytes" => .Bytes { bytes: std.enc.hex_decode_vec(rest)? }
+        "zeros" => .Bytes { bytes: Vec.filled(std.num.parse_u64(rest) ?? 0, 0u8) }
+        "nodes" => .Nodes { nodes: [] }
+        _ => fail std.Malformed { at: 0 }
+    }
+}

@@ -1,0 +1,209 @@
+/// Linking to a phone with eight letters instead of a picture. We show a code, the person types it
+/// on their phone, and only who knows the code can read the keys that both sides swap. After
+/// `wacore/src/pair_code.rs` in whatsapp-rust v0.9.0. In order: [[ask_for_code]], then
+/// [[CodeLink.confirm]], then [[CodeLink.finish]], and at last [[accept_pairing]].
+namespace wire
+
+/// How long a code is good for.
+pub const CODE_SECONDS: u64 = 180
+/// How often the phone may try with one code.
+pub const ATTEMPTS_MAX: u64 = 3
+/// Makes guessing a code slow. It also takes us a moment, so do not do it where the window waits.
+priv const ROUNDS_COUNT: u32 = 1 << 17
+/// Without 0, I, O and U, which are easily taken for something else.
+priv const LETTERS: str = "123456789ABCDEFGHJKLMNPQRSTVWXYZ"
+priv const PHONE_DIGITS_MIN: u64 = 7
+/// The most that a number has anywhere in the world, by E.164.
+priv const PHONE_DIGITS_MAX: u64 = 15
+/// A key hidden with the code: what the code was mixed with, where counting starts, the key.
+priv const HIDDEN_BYTES: u64 = 32 + 16 + 32
+priv const LINK_TAG: str = "link_code_companion_reg"
+
+@derive(Copy, Eq, Show, std.Name)
+pub enum CodeFault {
+    /// No phone number with its country in front, as in 12025550111.
+    BadPhone
+    /// WhatsApp says no. 429 and often 400 mean too many codes, so wait. 452 means that this
+    /// account can only link with a picture.
+    Refused { code: u64 }
+    /// An answer without what has to be in it.
+    Malformed
+    /// It belongs to another code. The one we show stays good.
+    OtherCode
+    Expired
+    TooManyAttempts
+    /// WhatsApp wants this code gone. Ask for a new one.
+    Replaced
+    /// A public key that would make the secret known to everyone.
+    BadKey
+}
+
+/// A code that we show, and what we need once the phone answers. It lives only in memory: after a
+/// restart, ask for a new one.
+pub struct CodeLink {
+    pub code: str
+    /// The address of the account that we want to be linked to.
+    priv phone: str
+    priv ephemeral: crypt.KeyPair
+    priv expires_at: u64
+    /// Empty until WhatsApp has confirmed the code.
+    priv reference: Vec<u8> = []
+    priv attempts_count: u64 = 0
+}
+
+/// The question to send, and the code to show once WhatsApp has confirmed it. `phone` may have
+/// spaces and signs in it. `noise` is the public key of the device that wants to link. `now` is in
+/// seconds, on any clock that only goes forward.
+pub fn ask_for_code(phone: str, noise: [u8; 32], id: str, random: [u8; 85], now: u64) -> (
+    Node, CodeLink,
+) fails { CodeFault } requires id.len() > 0 {
+    let digits = ""
+    for b in std.bytes.of_str(phone) { if b >= '0' && b <= '9' { digits.push_byte(b) } }
+    let is_whole = digits.len() >= PHONE_DIGITS_MIN && digits.len() <= PHONE_DIGITS_MAX
+    if !is_whole || digits.starts_with("0") { fail .BadPhone }
+    let code = write_code(random[0..5])
+    let ephemeral = crypt.key_pair(copy_key(random[5..37]))
+    let hidden = random[37..85].to_vec()
+    hidden.push_bytes(cover(code, random[37..85], ephemeral.public))
+    assert hidden.len() == HIDDEN_BYTES
+
+    let address = Address { user: digits, server: .Phone }.text()
+    let query = code_query(id, address, "companion_hello", [
+        bytes_node("link_code_pairing_wrapped_companion_ephemeral_pub", hidden),
+        bytes_node("companion_server_auth_key_pub", noise),
+        bytes_node("companion_platform_id", std.bytes.of_str(PLATFORM_MARK)),
+        bytes_node("companion_platform_display", std.bytes.of_str(PLATFORM_NAME)),
+        bytes_node("link_code_pairing_nonce", [0]),
+    ])
+    assert code.len() == 8
+    (query, CodeLink { code, phone: address, ephemeral, expires_at: now + CODE_SECONDS })
+}
+
+/// Reads WhatsApp's answer to [[ask_for_code]]. Show the code after this, and not before.
+pub fn CodeLink.confirm(mut link: CodeLink, answer: Node) fails { CodeFault } {
+    if answer.child("error") is .Some(error) {
+        fail .Refused { code: std.num.parse_u64(error.attribute("code") ?? "") ?? 0 }
+    }
+    let .Some(answered) = answer.child(LINK_TAG) else { fail .Malformed }
+    let reference = child_bytes(answered, "link_code_pairing_ref") ?? []
+    if reference.is_empty() { fail .Malformed }
+    assert link.attempts_count == 0
+    link.reference = reference
+    assert !link.reference.is_empty()
+}
+
+/// Reads the notice that comes when the person has typed the code. Gives the answer to send, and
+/// the secret that [[accept_pairing]] needs next. The phone may try again, and then the newest
+/// secret counts. Nobody can tell here that the code was mistyped: the phone then cannot read our
+/// answer, says so to its owner, and goes quiet. So give up after a minute without news.
+pub fn CodeLink.finish(
+    mut link: CodeLink,
+    notice: Node,
+    identity: crypt.KeyPair,
+    id: str,
+    random: [u8; 76],
+    now: u64,
+) -> (Node, [u8; 32]) fails { CodeFault } requires id.len() > 0 {
+    let .Some(registration) = notice.child(LINK_TAG) else { fail .Malformed }
+    let .Some(reference) = child_bytes(registration, "link_code_pairing_ref") else {
+        fail .Malformed
+    }
+    if link.reference.is_empty() || reference != link.reference { fail .OtherCode }
+    let stage = registration.attribute("stage") ?? ""
+    if stage == "refresh_code" { fail .Replaced }
+    let hidden = child_bytes(registration, "link_code_pairing_wrapped_primary_ephemeral_pub") ?? []
+    let phone_identity = to_key(child_bytes(registration, "primary_identity_pub") ?? [])
+    let .Some(theirs) = phone_identity else { fail .Malformed }
+    if stage != "primary_hello" || hidden.len() != HIDDEN_BYTES { fail .Malformed }
+    if now > link.expires_at { fail .Expired }
+    if link.attempts_count >= ATTEMPTS_MAX { fail .TooManyAttempts }
+    link.attempts_count += 1
+    assert link.attempts_count <= ATTEMPTS_MAX
+
+    let ephemeral = copy_key(cover(link.code, hidden.view_range(0, 48), hidden.view_range(48, 80)))
+    let shared = agree(link.ephemeral.private, ephemeral)?
+    let parts = shared.to_vec()
+    parts.push_bytes(agree(identity.private, theirs)?)
+    parts.push_bytes(random[0..32])
+    assert parts.len() == 96
+    let secret = derive_key(b"", parts, b"adv_secret")
+
+    let bundle = identity.public.to_vec()
+    bundle.push_bytes(theirs)
+    bundle.push_bytes(random[0..32])
+    assert bundle.len() == 96
+    let key = derive_key(random[32..64], shared, b"link_code_pairing_key_bundle_encryption_key")
+    let number: [u8; 12] = [0; 12]
+    let count = std.slice.copy_bytes(mut number, random[64..76])
+    assert count == 12
+    let sealed = random[32..76].to_vec()
+    sealed.push_bytes(seal_with(key, number, b"", bundle))
+    let answer = code_query(id, link.phone, "companion_finish", [
+        bytes_node("link_code_pairing_wrapped_key_bundle", sealed),
+        bytes_node("companion_identity_public", identity.public),
+        bytes_node("link_code_pairing_ref", reference),
+    ])
+    (answer, secret)
+}
+
+/// Five bytes as eight letters, five bits for each.
+priv fn write_code(random: [u8]) -> str requires random.len == 5 ensures { r => r.len() == 8 } {
+    let bits: u64 = 0
+    for b in random { bits = (bits << 8) | b.to_u64() }
+    let letters = std.bytes.of_str(LETTERS)
+    assert letters.len() == 32
+    let code = ""
+    for i in 0..8 { code.push_byte(letters[(bits >> (35 - 5 * i)) & 31] & 127) }
+    code
+}
+
+/// Hides `key` with the code, and shows it again when used again. `mixed` is the salt, and then
+/// where counting starts.
+priv fn cover(code: str, mixed: [u8], key: [u8]) -> Vec<u8>
+    requires mixed.len == 48
+    ensures { r => r.len() == key.len }
+{
+    let password: [u8; 32] = [0; 32]
+    let salt = mixed[0..32]
+    try {
+        let letters = std.bytes.of_str(code)
+        std.crypto.pbkdf2_hmac_sha256_into(letters, salt, ROUNDS_COUNT, mut password)?
+    } catch { e => assert false }
+    let start: [u8; 16] = [0; 16]
+    let count = std.slice.copy_bytes(mut start, mixed[32..48])
+    assert count == 16
+    cipher.apply_counter(password, start, key)
+}
+
+priv fn agree(private: [u8; 32], public: [u8; 32]) -> [u8; 32] fails { CodeFault } {
+    let shared = try { std.crypto.x25519_shared(private, public)? } catch {
+        std.crypto.X25519Error.LowOrderPoint => fail .BadKey
+    }
+    assert shared != [0; 32]
+    shared
+}
+
+priv fn derive_key(salt: [u8], secret: [u8], purpose: [u8]) -> [u8; 32] {
+    let key: [u8; 32] = [0; 32]
+    let seed = std.crypto.hkdf_sha256_extract(salt, secret)
+    try { std.crypto.hkdf_sha256_expand_into(seed, purpose, mut key)? } catch {
+        std.crypto.HkdfError.OutputTooLong => assert false
+    }
+    assert key != seed
+    key
+}
+
+priv fn code_query(id: str, phone: str, stage: str, move nodes: Vec<Node>) -> Node {
+    assert phone.contains("@")
+    assert !nodes.is_empty()
+    let attributes: Vec<Attribute> = [
+        text_attribute("jid", phone),
+        text_attribute("stage", stage),
+    ]
+    // On the phone, a message then says that someone wants to link.
+    if stage == "companion_hello" {
+        attributes.push(text_attribute("should_show_push_notification", "true"))
+    }
+    let link = Node { tag: LINK_TAG, attributes, content: .Nodes { nodes } }
+    server_query(id, "set", [link])
+}

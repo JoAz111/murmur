@@ -1,0 +1,60 @@
+> deep 1
+get
+> deep 2
+get
+  get
+> deep 32
+get
+  get
+    get
+      get
+        get
+          get
+            get
+              get
+                get
+                  get
+                    get
+                      get
+                        get
+                          get
+                            get
+                              get
+                                get
+                                  get
+                                    get
+                                      get
+                                        get
+                                          get
+                                            get
+                                              get
+                                                get
+                                                  get
+                                                    get
+                                                      get
+                                                        get
+                                                          get
+                                                            get
+                                                              get
+> zeros 0
+get
+  = bytes 
+> zeros 1
+get
+  = bytes 00
+> zeros 255
+get
+  = 255 bytes 80bd5cb5a9ca35dc
+> zeros 65536
+get
+  = 65536 bytes de2f256064a0af79
+> zeros 1048576
+get
+  = 1048576 bytes 30e14955ebf13522
+> zeros 16777208
+get
+  = 16777208 bytes 1cb2fa023bf794e3
+> zeros 16777209
+refused: TooLarge
+> zeros 40000000
+refused: TooLarge

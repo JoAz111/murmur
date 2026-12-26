@@ -1,0 +1,175 @@
+/// The bytes of Signal's messages: a version, a few Protobuf fields, and what proves that they are
+/// genuine. After `wacore/libsignal/src/engine/wire.rs` in whatsapp-rust v0.9.0.
+namespace crypt
+
+/// The version is in the upper half of the first byte, and the oldest accepted one in the lower.
+priv const VERSION: u8 = 3
+/// Between two devices, this stands for a session that was agreed upon with Kyber too.
+priv const VERSION_KYBER: u8 = 4
+priv const VERSION_BYTE: u8 = 0x33
+priv const MAC_BYTES: u64 = 8
+priv const SIGNATURE_BYTES: u64 = 64
+pub const MESSAGE_BYTES_MAX: u64 = 16 << 20
+/// Leaves room for the padding, the keys and the fields around it.
+pub const PLAIN_BYTES_MAX: u64 = MESSAGE_BYTES_MAX - 1_024
+priv const FIELDS_COUNT_MAX: u64 = 9
+
+@derive(Copy)
+priv enum Value { Missing, Number { value: u64 }, Bytes { from: u64, to: u64 }, Other }
+
+/// The fields of one message. The last one counts if a number comes twice.
+pub struct Fields { priv body: [u8], priv values: [Value; 9] }
+
+priv fn read_fields(body: [u8]) -> Fields fails { Failure } {
+    if body.len > MESSAGE_BYTES_MAX { fail .Malformed }
+    let values: [Value; 9] = [.Missing; 9]
+    try {
+        let options = proto.Options { max_message_bytes: MESSAGE_BYTES_MAX, max_fields: 1_000 }
+        let reader = proto.Reader.new(body, options)?
+        // Ends: each round moves past one field of `body`.
+        while reader.next(body)? is .Some(field) {
+            let number = field.number().to_u64()
+            if number >= FIELDS_COUNT_MAX { continue }
+            values[number] = match field.wire() {
+                .Varint => .Number { value: reader.uint64(body, field)? }
+                .LengthDelimited => {
+                    let count = reader.bytes_view(body, field)?.len
+                    assert count <= field.end()
+                    assert field.end() <= body.len
+                    .Bytes { from: field.end() - count, to: field.end() }
+                }
+                _ => .Other
+            }
+        }
+    } catch { proto.Error { .. } => fail .Malformed }
+    Fields { body, values }
+}
+
+pub fn Fields.optional_number(fields: Fields, field: u64) -> Option<u32> fails {
+    Failure
+} requires field < FIELDS_COUNT_MAX {
+    // Protobuf has no field 0.
+    assert field > 0
+    match fields.values[field] {
+        .Missing => .None
+        .Number { value } if value <= std.u32.MAX.to_u64() => .Some(value.to_u32())
+        _ => fail .Malformed
+    }
+}
+
+pub fn Fields.number(fields: Fields, field: u64) -> u32 fails { Failure } {
+    assert field < FIELDS_COUNT_MAX
+    fields.optional_number(field)? ?? fail .Malformed
+}
+
+pub fn Fields.bytes(fields: Fields, field: u64) -> [u8] fails {
+    Failure
+} requires field < FIELDS_COUNT_MAX {
+    match fields.values[field] {
+        .Bytes { from, to } => {
+            assert from <= to
+            assert to <= fields.body.len
+            fields.body[from..to]
+        }
+        _ => fail .Malformed
+    }
+}
+
+pub fn Fields.public(fields: Fields, field: u64) -> Key fails { Failure } {
+    Key { bytes: from_public_bytes(fields.bytes(field)?) ?? fail .Malformed }
+}
+
+/// What stands between the version and the last `proof_bytes`.
+priv fn body_of(bytes: [u8], proof_bytes: u64) -> [u8] fails { Failure } {
+    if bytes.len == 0 { fail .Malformed }
+    let version = bytes[0] >> 4
+    if version == VERSION_KYBER { fail .NeedsKyber }
+    if version != VERSION { fail .UnsupportedVersion { version } }
+    if bytes.len < 1 + proof_bytes { fail .Malformed }
+    let body = bytes[1..bytes.len - proof_bytes]
+    assert body.len < bytes.len
+    assert body.len <= bytes.len - proof_bytes
+    body
+}
+
+/// A message in a session.
+priv struct Letter {
+    ratchet: Key
+    counter: u32
+    sealed: [u8]
+    /// All that the MAC covers.
+    covered: [u8]
+    mac: [u8]
+}
+
+priv fn read_letter(bytes: [u8]) -> Letter fails { Failure } {
+    let fields = read_fields(body_of(bytes, MAC_BYTES)?)?
+    let _ = fields.optional_number(3)?
+    let end = bytes.len - MAC_BYTES
+    let sealed = fields.bytes(4)?
+    assert end > 0
+    assert sealed.len < end
+    Letter {
+        ratchet: fields.public(1)?,
+        counter: fields.number(2)?,
+        sealed,
+        covered: bytes[0..end],
+        mac: bytes[end..bytes.len],
+    }
+}
+
+/// `counter` counts in the chain of `ratchet`, and `previous` is the last one of the chain before.
+priv fn write_letter(ratchet: [u8; 32], counter: u32, previous: u32, sealed: [u8]) -> Vec<u8> {
+    assert sealed.len > 0
+    assert sealed.len % 16 == 0
+    assert counter < std.u32.MAX
+    assert previous < std.u32.MAX
+    let w = proto.Writer.with_capacity(sealed.len + 64)
+    w.raw([VERSION_BYTE])
+    w.present_bytes(1, to_public_bytes(ratchet))
+    w.present_uint32(2, counter)
+    w.present_uint32(3, previous)
+    w.present_bytes(4, sealed)
+    w.finish()
+}
+
+/// The first messages of a session. They bring along what the other side needs to join it.
+priv struct Introduction {
+    pre_key_id: Option<u32>
+    signed_id: u32
+    base: Key
+    identity: Key
+    letter: [u8]
+}
+
+priv fn read_introduction(bytes: [u8]) -> Introduction fails { Failure } {
+    let fields = read_fields(body_of(bytes, 0)?)?
+    // A session with Kyber may still write version 3, but it always names the key and its secret.
+    if !(fields.values[7] is .Missing) || !(fields.values[8] is .Missing) { fail .NeedsKyber }
+    let _ = fields.optional_number(5)?
+    let letter = fields.bytes(4)?
+    assert letter.len < bytes.len
+    assert fields.body.len == bytes.len - 1
+    Introduction {
+        pre_key_id: fields.optional_number(1)?,
+        signed_id: fields.number(6)?,
+        base: fields.public(2)?,
+        identity: fields.public(3)?,
+        letter,
+    }
+}
+
+priv fn write_introduction(pending: Pending, base: Key, own: Key, letter: [u8]) -> Vec<u8> {
+    assert letter.len > MAC_BYTES
+    assert letter[0] == VERSION_BYTE
+    assert base.bytes != own.bytes
+    let w = proto.Writer.with_capacity(letter.len + 128)
+    w.raw([VERSION_BYTE])
+    if pending.pre_key_id is .Some(id) { w.present_uint32(1, id) }
+    w.present_bytes(2, to_public_bytes(base.bytes))
+    w.present_bytes(3, to_public_bytes(own.bytes))
+    w.present_bytes(4, letter)
+    w.present_uint32(5, pending.registration)
+    w.present_uint32(6, pending.signed_id)
+    w.finish()
+}

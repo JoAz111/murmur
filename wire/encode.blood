@@ -1,0 +1,293 @@
+/// Writes a node in WhatsApp's binary format. There is one right way to write each text: as a
+/// token, packed, as an address or as it is, tried in that order. Ported from
+/// `wacore/binary/src/encoder.rs` in whatsapp-rust v0.9.0.
+namespace wire
+
+/// The byte in front of a node: nothing, or that the rest is compressed. We never compress.
+priv const FORMAT_PLAIN: u8 = 0
+priv const FORMAT_COMPRESSED: u8 = 2
+
+// The first byte of a value says what follows. Below 236 it is a token itself.
+priv const MARK_NOTHING: u8 = 0
+priv const MARK_DICTIONARY_FIRST: u8 = 236
+priv const MARK_DICTIONARY_LAST: u8 = 239
+/// An address of another network. We only read it, as [[Address]] has no room for the network.
+priv const MARK_ADDRESS_INTEROP: u8 = 245
+priv const MARK_ADDRESS_MESSENGER: u8 = 246
+priv const MARK_ADDRESS_DEVICE: u8 = 247
+priv const MARK_LIST_8: u8 = 248
+priv const MARK_LIST_16: u8 = 249
+priv const MARK_ADDRESS: u8 = 250
+priv const MARK_HEX: u8 = 251
+priv const MARK_BYTES_8: u8 = 252
+priv const MARK_BYTES_20: u8 = 253
+priv const MARK_BYTES_32: u8 = 254
+priv const MARK_DIGITS: u8 = 255
+
+/// The two sets of characters that are packed, two in a byte. The place of each is its half byte.
+priv const DIGITS: str = "0123456789-."
+priv const HEX: str = "0123456789ABCDEF"
+/// The last half byte, when the number of characters is odd.
+priv const FILLER: u8 = 15
+/// In the byte that counts the bytes, when the number of characters is odd.
+priv const ODD: u8 = 128
+priv const PACKED_CHARACTERS_MAX: u64 = 127
+/// Longer texts with an `@` stay text.
+priv const ADDRESS_BYTES_MAX: u64 = 48
+
+/// How the server of an address with a device is written.
+priv const DEVICE_SERVERS: [(Server, u8); 4] = [
+    (.Phone, 0), (.Hidden, 1), (.HostedPhone, 128), (.HostedHidden, 129),
+]
+
+/// `node` as it goes into a frame, once encrypted. We build the nodes, so one without a tag, deeper
+/// than [[NODE_DEPTH_MAX]] or with too many parts is a mistake of ours, and stops the app.
+pub fn encode_node(node: Node) -> Vec<u8> ensures { r => r.len() > 2 } {
+    let out: Vec<u8> = [FORMAT_PLAIN]
+    // The way to the node that is next: its place in the first node, then its place in that one.
+    let path: Vec<u64> = []
+    // Ends: each round writes a node, and moves `path` on to the one behind it.
+    loop {
+        assert path.len() < NODE_DEPTH_MAX
+        let next = node_at(node, path)
+        write_head(mut out, next)
+        // At least the format, how long the list is, and a tag.
+        assert out.len() >= 4
+        match next.content {
+            .Nothing => {}
+            .Text { text } => write_text(mut out, text)
+            .Bytes { bytes } => write_bytes(mut out, bytes)
+            .Nodes { nodes } => write_list(mut out, nodes.len())
+        }
+        path.push(0)
+        // Ends: each round shortens `path`, or stops.
+        while !path.is_empty() {
+            let last = path.len() - 1
+            if path[last] < inside_count(node_at(node, path[0..last])) { break }
+            path.truncate(last)
+            if last > 0 { path[last - 1] += 1 }
+        }
+        if path.is_empty() { return out }
+    }
+}
+
+priv fn node_at(node: Node, path: [u64]) -> view Node from { node }
+    requires path.len < NODE_DEPTH_MAX
+{
+    let at: view Node = node
+    for place in path { at = inside(at, place) }
+    assert !at.tag.is_empty()
+    at
+}
+
+priv fn inside(node: Node, place: u64) -> view Node from { node } {
+    let .Nodes { nodes } = node.content else { return node }
+    assert place < nodes.len()
+    assert !nodes[place].tag.is_empty()
+    nodes[place]
+}
+
+priv fn inside_count(node: Node) -> u64 ensures { r => r <= 65_535 } {
+    if node.content is .Nodes { nodes } { nodes.len() } else { 0 }
+}
+
+/// How many parts the node has, its tag and its attributes.
+priv fn write_head(mut out: Vec<u8>, node: Node) {
+    assert !node.tag.is_empty()
+    assert node.attributes.len() < 32_768
+    let content_count: u64 = if node.content is .Nothing { 0 } else { 1 }
+    let start = out.len()
+    write_list(mut out, 1 + 2 * node.attributes.len() + content_count)
+    write_text(mut out, node.tag)
+    for a in node.attributes {
+        write_text(mut out, a.key)
+        match a.value {
+            .Text { text } => write_text(mut out, text)
+            .Address { address } => write_address(mut out, address)
+        }
+    }
+    // Every part is at least a byte, behind two that count them.
+    assert out.len() >= start + 3 + 2 * node.attributes.len()
+}
+
+priv fn write_list(mut out: Vec<u8>, count: u64) requires count <= 65_535 {
+    if count == 0 {
+        out.push(MARK_NOTHING)
+    } else if count < 256 {
+        out.push(MARK_LIST_8)
+        out.push(count.to_u8())
+    } else {
+        out.push(MARK_LIST_16)
+        out.push_u16_be(count.to_u16())
+    }
+}
+
+priv fn write_bytes(mut out: Vec<u8>, bytes: [u8]) requires bytes.len < 1 << 32 {
+    if bytes.len < 256 {
+        out.push(MARK_BYTES_8)
+        out.push(bytes.len.to_u8())
+    } else if bytes.len < 1 << 20 {
+        out.push(MARK_BYTES_20)
+        out.push_u24_be(bytes.len.to_u32())
+    } else {
+        out.push(MARK_BYTES_32)
+        out.push_u32_be(bytes.len.to_u32())
+    }
+    out.push_bytes(bytes)
+    assert out.len() >= bytes.len + 2
+}
+
+/// Writes `text` the shortest way. A short one with an `@` counts as an address. Behind a server
+/// that we do not know, the rest is written like a text of its own, as whatsapp-rust does.
+priv fn write_text(mut out: Vec<u8>, text: str) {
+    let start: u64 = 0
+    // Ends: each round moves `start` behind an `@`, or stops.
+    while true {
+        let rest: view str = text[start..text.len()]
+        let at = rest.find("@") ?? rest.len()
+        if at == rest.len() || rest.len() > ADDRESS_BYTES_MAX { return write_word(mut out, rest) }
+        let server = find_server(rest[at + 1..rest.len()])
+        let (user_end, device) = split_user(rest[0..at], server)
+        let user: view str = rest[0..user_end]
+        if server is .Some(known) {
+            assert rest.len() <= ADDRESS_BYTES_MAX
+            if device is .Some(d) { return write_device(mut out, user, d, known) }
+            return write_pair(mut out, user, known)
+        }
+        write_user(mut out, user)
+        start += at + 1
+        assert start <= text.len()
+    }
+}
+
+/// Where the name ends in what stands before the `@`, and the device behind it. An `_` or a `.`
+/// with a number is left out: it says which app someone uses, which only old addresses do.
+priv fn split_user(user: str, server: Option<Server>) -> (u64, Option<u8>)
+    ensures { r => r.0 <= user.len() }
+{
+    assert !user.contains("@")
+    let colon = user.find(":") ?? user.len()
+    let device = number_behind(user, colon, user.len())
+    let end = if device.is_some() { colon } else { user.len() }
+    assert end <= colon || device.is_none()
+    let line = user[0..end].find("_") ?? end
+    if number_behind(user, line, end).is_some() { end = line }
+    if server is .Some(.Phone) | .Some(.HostedPhone) | .Some(.HostedHidden) {
+        let dot = user[0..end].rfind(".") ?? end
+        if number_behind(user, dot, end).is_some() { end = dot }
+    }
+    let .Some(known) = server else { return (end, .None) }
+    if device_code(known).is_some() { (end, device) } else { (end, .None) }
+}
+
+/// The number from 0 to 255 between the character at `mark` and `end`.
+priv fn number_behind(text: str, mark: u64, end: u64) -> Option<u8>
+    requires mark <= end && end <= text.len()
+{
+    if mark == end { return .None }
+    assert ":_.".contains(text[mark..mark + 1])
+    let number = std.num.parse_u64(text[mark + 1..end]) ?? return .None
+    if number > 255 { .None } else { .Some(number.to_u8()) }
+}
+
+/// The byte that stands for `server` in an address with a device. The others drop the device.
+priv fn device_code(server: Server) -> Option<u8> {
+    for row in DEVICE_SERVERS { if row.0 == server { return .Some(row.1) } }
+    .None
+}
+
+/// A device over 255 fits nowhere, and may come from a hostile address. It then stays in the name,
+/// as it does when such an address is written from text.
+priv fn write_address(mut out: Vec<u8>, address: Address) {
+    assert address.user.len() <= USER_BYTES_MAX
+    // Nobody would read it back as the same address.
+    assert !address.user.contains("@")
+    assert address.device == 0 || !address.user.is_empty()
+    if address.device == 0 || device_code(address.server).is_none() {
+        write_pair(mut out, address.user, address.server)
+    } else if address.device > 255 {
+        write_pair(mut out, "${address.user}:${address.device}", address.server)
+    } else {
+        assert address.device > 0
+        write_device(mut out, address.user, address.device.to_u8(), address.server)
+    }
+}
+
+priv fn write_pair(mut out: Vec<u8>, user: str, server: Server) {
+    assert user.len() <= USER_BYTES_MAX + 6
+    write_user(mut out, user)
+    let start = out.len()
+    write_word(mut out, server.text())
+    assert out.len() > start
+}
+
+/// The first half of an address without a device. The server follows.
+priv fn write_user(mut out: Vec<u8>, user: str) {
+    assert !user.contains("@")
+    out.push(MARK_ADDRESS)
+    let start = out.len()
+    if user.is_empty() { out.push(MARK_NOTHING) } else { write_word(mut out, user) }
+    assert out.len() > start
+}
+
+priv fn write_device(mut out: Vec<u8>, user: str, device: u8, server: Server) {
+    let code = device_code(server)
+    assert code.is_some()
+    assert !user.contains("@")
+    out.push(MARK_ADDRESS_DEVICE)
+    out.push(code ?? 0)
+    out.push(device)
+    let start = out.len()
+    write_word(mut out, user)
+    assert out.len() > start
+}
+
+/// Writes `text` as a token, packed, or as it is.
+priv fn write_word(mut out: Vec<u8>, text: str) {
+    if text.is_empty() || text.len() > PACKED_CHARACTERS_MAX { return write_bytes(mut out, text) }
+    if find_token(text) is .Some(token) {
+        assert TOKENS[token] == text
+        write_token(mut out, token)
+    } else if pack(DIGITS, text) is .Some(halves) {
+        write_packed(mut out, MARK_DIGITS, text.len(), halves)
+    } else if pack(HEX, text) is .Some(halves) {
+        write_packed(mut out, MARK_HEX, text.len(), halves)
+    } else { write_bytes(mut out, text) }
+}
+
+priv fn write_token(mut out: Vec<u8>, token: u64) requires token < TOKENS_COUNT {
+    assert token > 0
+    if token < TOKENS_SHORT_COUNT { return out.push(token.to_u8()) }
+    let place = token - TOKENS_SHORT_COUNT
+    assert place < 4 * 256
+    out.push(MARK_DICTIONARY_FIRST + (place / 256).to_u8())
+    out.push((place % 256).to_u8())
+}
+
+/// The place in `characters` of each one in `text`, if all are there. Their number is made even.
+priv fn pack(characters: str, text: str) -> Option<Vec<u8>> requires characters.len() <= 16 {
+    let halves = Vec.with_capacity<u8>(text.len() + 1)
+    for b in std.bytes.of_str(text) {
+        let place = std.text.find_byte_in(characters, 0, characters.len(), b)
+        if place == characters.len() { return .None }
+        halves.push(place.to_u8())
+    }
+    assert halves.len() == text.len()
+    if halves.len() % 2 == 1 { halves.push(FILLER) }
+    .Some(halves)
+}
+
+priv fn write_packed(mut out: Vec<u8>, mark: u8, characters_count: u64, halves: Vec<u8>)
+    requires characters_count <= PACKED_CHARACTERS_MAX
+{
+    assert characters_count > 0
+    assert halves.len() == characters_count + characters_count % 2
+    out.push(mark)
+    out.push((halves.len() / 2).to_u8() | (if characters_count % 2 == 1 { ODD } else { 0 }))
+    for i in 0..halves.len() / 2 {
+        let (high, low) = (halves[2 * i], halves[2 * i + 1])
+        assert high < 16
+        assert low < 16
+        out.push((high << 4) | low)
+    }
+}

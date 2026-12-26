@@ -3,4 +3,9 @@ Package {
     name: "wire"
     version: "0.0.1"
     caps: []
+    deps: [
+        Dep { name: "cipher", caps: [] }
+        Dep { name: "crypt", caps: [] }
+        Dep { name: "proto", source: .Blood, caps: [] }
+    ]
 }

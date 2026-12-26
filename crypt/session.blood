@@ -1,0 +1,219 @@
+/// Everything we share with one device of somebody else: the agreement in use, and older ones for
+/// messages that are still on their way.
+/// After `wacore/libsignal/src/protocol/operations.rs` in whatsapp-rust v0.9.0.
+///
+/// Nothing here changes when it fails. After it succeeds, store the session before anything that
+/// came out of it is sent or shown. Otherwise a crash could use a key twice.
+namespace crypt
+
+pub const ARCHIVED_COUNT_MAX: u64 = 40
+
+/// Who we are on this device. Every introduction tells the number.
+pub struct Account { pub identity: KeyPair, pub registration: u32 }
+
+/// What decrypting may need of ours. [[needed_keys]] tells which pre-keys to look up. One that is
+/// not there any more stays `.None`.
+pub struct OwnKeys {
+    pub account: Account
+    pub signed: Option<PreKey> = .None
+    pub one_time: Option<PreKey> = .None
+}
+
+/// An encrypted message. WhatsApp marks it `pkmsg` when it introduces us, and `msg` when not.
+@derive(Eq, Show)
+pub struct Sealed { pub is_introduction: bool, pub bytes: Vec<u8> }
+
+/// It has no `Show`, so that nobody logs what a message says.
+pub struct Opened {
+    pub plain: Vec<u8>
+    /// Delete this one-time pre-key, together with storing the session.
+    pub used_pre_key: Option<u32> = .None
+    /// Store this as the identity of the device. It is new to the session.
+    pub new_identity: Option<[u8; 32]> = .None
+}
+
+/// Starts out empty, for a device that we never talked to.
+@derive(bind.Pack)
+pub struct Session {
+    /// The newest last.
+    priv states: Vec<State> = []
+    /// Whether the last of them is in use. If not, there is nothing to encrypt with.
+    priv is_open: bool = false
+}
+
+pub fn Session.new() -> Session ensures { r => !r.is_open } { Session {} }
+
+/// Whether there is an agreement to encrypt with. If not, fetch a bundle and start one.
+pub fn Session.can_encrypt(session: Session) -> bool {
+    session.is_open && !session.states[session.states.len() - 1].sending.is_used_up()
+}
+
+/// The identity that messages are encrypted for.
+pub fn Session.identity(session: Session) -> Option<[u8; 32]> {
+    if !session.is_open { return .None }
+    assert !session.states.is_empty()
+    .Some(session.states[session.states.len() - 1].other.bytes)
+}
+
+/// Starts an agreement with the device that `bundle` came from, and archives the one before.
+/// Store the identity in the bundle as that of the device.
+/// `random` has to be new each time.
+pub fn Session.start(
+    mut session: Session,
+    own: Account,
+    bundle: Bundle,
+    random: [[u8; 32]; 2],
+) -> () fails { Failure } {
+    let state = State.start(own, bundle, random)?
+    session.use_state(state, .None)?
+    assert session.can_encrypt()
+    assert session.states.len() <= ARCHIVED_COUNT_MAX + 1
+}
+
+/// Stops using the agreement, and keeps it for messages that are still on their way.
+/// The next to authenticate itself may then have another identity.
+pub fn Session.archive(mut session: Session) {
+    session.is_open = false
+    session.drop_oldest(ARCHIVED_COUNT_MAX)
+    assert !session.can_encrypt()
+    assert session.states.len() <= ARCHIVED_COUNT_MAX
+}
+
+pub fn Session.encrypt(mut session: Session, plain: [u8]) -> Sealed fails { Failure } {
+    if !session.can_encrypt() { fail .NoSession }
+    if plain.len > PLAIN_BYTES_MAX { fail .TooLong }
+    let last = session.states.len() - 1
+    let letter = session.states[last].seal(plain)
+    assert letter.len() > plain.len
+    assert session.states[last].sending.next > 0
+    let (own, base) = (session.states[last].own, session.states[last].base)
+    match session.states[last].pending {
+        .Some(pending) => Sealed {
+            is_introduction: true, bytes: write_introduction(pending, base, own, letter),
+        }
+        .None => Sealed { is_introduction: false, bytes: letter }
+    }
+}
+
+/// The pre-keys that a message was made for.
+@derive(Copy, Eq, Show)
+pub struct NeededKeys { pub signed: u32, pub one_time: Option<u32> }
+
+/// Which pre-keys to look up before decrypting. None for a message without an introduction.
+pub fn needed_keys(message: Sealed) -> Option<NeededKeys> fails { Failure } {
+    if !message.is_introduction { return .None }
+    let hello = read_introduction(message.bytes)?
+    assert hello.letter.len < message.bytes.len()
+    assert message.bytes.len() <= MESSAGE_BYTES_MAX + 1
+    .Some(NeededKeys { signed: hello.signed_id, one_time: hello.pre_key_id })
+}
+
+/// Decrypts a message from this device. `random` has to be new each time.
+pub fn Session.decrypt(
+    mut session: Session,
+    message: Sealed,
+    keys: OwnKeys,
+    random: [u8; 32],
+) -> Opened fails { Failure } {
+    if !message.is_introduction {
+        let letter = read_letter(message.bytes)?
+        return session.open_any(letter, random)?
+    }
+    let hello = read_introduction(message.bytes)?
+    let letter = read_letter(hello.letter)?
+    // Several messages may introduce the same agreement. Its pre-keys are gone after the first.
+    let known = session.states.find_index { s =>
+        s.base.bytes == hello.base.bytes && s.other.bytes == hello.identity.bytes
+    }
+    if known is .Some(at) {
+        let (plain, next) = session.states[at].open(letter, random)?
+        return Opened { plain, new_identity: session.use_state(next, known)? }
+    }
+    let joined = State.join(hello, keys)?
+    defer joined.wipe()
+    assert joined.base.bytes == hello.base.bytes
+    assert joined.pending.is_none()
+    let (plain, next) = joined.open(letter, random)?
+    Opened { plain, used_pre_key: hello.pre_key_id, new_identity: session.use_state(next, .None)? }
+}
+
+/// Tries every agreement, since the message does not say which one it belongs to.
+priv fn Session.open_any(mut session: Session, letter: Letter, random: [u8; 32]) -> Opened fails {
+    Failure
+} {
+    let why: Failure = .NoSession
+    let count = session.states.len()
+    assert count <= ARCHIVED_COUNT_MAX + 1
+    for i in 0..count {
+        let at = count - 1 - i
+        let opened = try session.states[at].open(letter, random)
+        match move opened {
+            .Ok((plain, next)) => {
+                return Opened { plain, new_identity: session.use_state(next, .Some(at))? }
+            }
+            // The first reason is that of the agreement in use. A duplicate is always certain.
+            .Err(failure) => if why == .NoSession || failure == .Duplicate { why = failure }
+        }
+    }
+    assert session.states.len() == count
+    fail why
+}
+
+/// Makes `next` the agreement in use, instead of the one at `from`. Gives its identity if that is
+/// new. Everything that can fail comes before the first change.
+priv fn Session.use_state(
+    mut session: Session,
+    move next: State,
+    from: Option<u64>,
+) -> Option<[u8; 32]> fails { Failure } {
+    let identity = next.other.bytes
+    if session.identity() is .Some(before) && before != identity {
+        next.wipe()
+        fail .ChangedIdentity
+    }
+    assert next.is_sound()
+    let count = session.states.len()
+    let is_new = count == 0 || session.states[count - 1].other.bytes != identity
+    if from is .Some(at) {
+        assert at < count
+        session.states[at].wipe()
+        let _ = session.states.try_remove(at)
+    }
+    session.states.push(next)
+    session.is_open = true
+    session.drop_oldest(ARCHIVED_COUNT_MAX + 1)
+    assert session.states.len() <= ARCHIVED_COUNT_MAX + 1
+    if is_new { .Some(identity) } else { .None }
+}
+
+priv fn Session.drop_oldest(mut session: Session, count_max: u64) {
+    if session.states.len() <= count_max { return }
+    assert session.states.len() == count_max + 1
+    session.states[0].wipe()
+    let _ = session.states.try_remove(0)
+    assert session.states.len() == count_max
+}
+
+priv const SESSION_MARK: u8 = 'S'
+
+/// For storage. The bytes hold private keys.
+pub fn Session.encode(session: Session) -> Vec<u8> ensures { r => r.len() > 2 } {
+    assert session.is_sound()
+    pack_record(SESSION_MARK, session)
+}
+
+/// Reads what [[Session.encode]] writes. Anything else is `Malformed`.
+pub fn Session.decode(bytes: [u8]) -> Session fails { Failure } {
+    let session: Session = unpack_record(SESSION_MARK, bytes)?
+    if !session.is_sound() { fail .Malformed }
+    assert session.identity().is_some() == session.is_open
+    session
+}
+
+/// Whether a session from storage is one that we could have written.
+pub fn Session.is_sound(session: Session) -> bool {
+    if session.states.len() > ARCHIVED_COUNT_MAX + 1 { return false }
+    if session.is_open && session.states.is_empty() { return false }
+    for state in session.states { if !state.is_sound() { return false } }
+    true
+}

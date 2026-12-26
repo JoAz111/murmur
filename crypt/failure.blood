@@ -1,0 +1,27 @@
+/// Why a message cannot be encrypted or decrypted. Each asks for something else from the caller.
+namespace crypt
+
+@derive(Copy, Eq, Show)
+pub enum Failure {
+    /// Nothing to encrypt or decrypt with. Fetch a bundle and start, or ask for a sender key.
+    NoSession
+    /// Not meant for this session, or changed on the way. Ask for the message again.
+    BadMac
+    /// Whoever wrote this does not own the key that it goes by.
+    BadSignature
+    /// Decrypted before, or so late that its key is gone. Not worth asking for again.
+    Duplicate
+    /// It claims to come after more messages than anyone could have missed.
+    TooFarAhead
+    /// It was made for a pre-key of ours that was not handed over. Most likely it was used before.
+    UnknownPreKey { id: u32 }
+    /// All is genuine, but this device has another identity than before, as after installing
+    /// WhatsApp again. To go on with the new one, call [[Session.archive]] and try again.
+    ChangedIdentity
+    /// It wants a secret agreed upon with Kyber too, which we do not know how to do.
+    NeedsKyber
+    UnsupportedVersion { version: u8 }
+    Malformed
+    /// Too long for the other side to accept.
+    TooLong
+}

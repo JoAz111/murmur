@@ -1,0 +1,117 @@
+/// What we tell WhatsApp about ourselves at the end of the handshake: a new device that wants to be
+/// linked, or one that logs in. After `wacore/src/{store/device,client_profile}.rs` in
+/// whatsapp-rust v0.9.0.
+namespace wire
+
+/// The version of WhatsApp Web that we speak like. WhatsApp turns away versions that are too old,
+/// so this is the one value here that goes stale.
+pub const VERSION: [u32; 3] = [2, 3000, 1_054_751_086]
+/// The name that the phone lists us under.
+priv const NAME: str = "Murmur"
+/// Our own version, which the phone gets too.
+priv const NAME_VERSION: [u32; 3] = [0, 1, 0]
+/// The kind of client when linking: one in the browser that is none of the known ones.
+priv const PLATFORM_MARK: str = "9"
+/// The name when linking with a code. WhatsApp refuses names that are not a browser with a system.
+priv const PLATFORM_NAME: str = "Chrome (Mac OS)"
+
+/// `Platform.WEB` in WhatsApp's list.
+priv const PLATFORM_WEB: i32 = 14
+priv const CONNECTED_BY_WIFI: i32 = 1
+priv const CONNECTED_BY_USER: i32 = 1
+priv const SYSTEM_VERSION: str = "0.1.0"
+/// The network that a phone would name. A computer has none.
+priv const NO_NETWORK: str = "000"
+/// The kinds of history that we can take, by their field in `HistorySyncConfig`: polls, calls,
+/// groups and the like. What we do not know in them, we skip.
+priv const HISTORY_FIELDS: [proto.FieldNumber; 12] = [4, 6, 7, 8, 9, 10, 11, 12, 14, 15, 21, 22]
+
+/// For a device that is not linked yet.
+pub fn registration_payload(device: Device) -> Vec<u8> ensures { r => r.len() > 0 } {
+    let version = "${VERSION[0]}.${VERSION[1]}.${VERSION[2]}"
+    let keys = proto.Writer.new()
+    let number: [u8; 4] = [0; 4]
+    std.bytes.store_u32_be_slice(mut number, 0, device.registration)
+    assert device.registration > 0
+    keys.present_bytes(1, number)
+    keys.present_bytes(2, [crypt.KEY_KIND])
+    keys.present_bytes(3, device.identity.public)
+    std.bytes.store_u32_be_slice(mut number, 0, SIGNED_KEY_ID)
+    assert number[0] == 0
+    keys.present_bytes(4, number[1..4])
+    keys.present_bytes(5, device.signed_key.public)
+    keys.present_bytes(6, device.signature)
+    keys.present_bytes(7, std.crypto.md5(std.bytes.of_str(version)))
+    keys.present_bytes(8, encode_properties())
+
+    let w = start_payload()
+    w.message(19, keys.finish())
+    w.present_bool(33, false)
+    w.finish()
+}
+
+/// For a device that is linked.
+pub fn login_payload(account: Account) -> Vec<u8> ensures { r => r.len() > 0 } {
+    assert is_own(account.address, account.hidden)
+    let w = proto.Writer.new()
+    let phone = std.num.parse_u64(account.address.user) ?? 0
+    assert phone > 0
+    assert account.logins_count <= LOGINS_MAX
+    w.present_uint64(1, phone)
+    w.raw(start_payload().view_of())
+    w.present_uint32(18, account.address.device.to_u32())
+    w.present_int32(24, account.logins_count.to_i32())
+    // Send what waited for us while we were away.
+    w.present_bool(33, true)
+    // Our storage never went by phone numbers, so nothing in it had to move.
+    w.present_bool(41, false)
+    w.finish()
+}
+
+/// What both have in common, which is fields 3 to 13.
+priv fn start_payload() -> proto.Writer ensures { r => r.len() > 0 } {
+    let agent = proto.Writer.new()
+    agent.present_enum_i32(1, PLATFORM_WEB)
+    agent.message(2, encode_version(VERSION))
+    agent.present_string(3, NO_NETWORK)
+    agent.present_string(4, NO_NETWORK)
+    agent.present_string(5, SYSTEM_VERSION)
+    agent.present_string(6, "")
+    agent.present_string(7, "Desktop")
+    agent.present_string(8, SYSTEM_VERSION)
+    agent.present_enum_i32(10, 0)
+    agent.present_string(11, "en")
+    agent.present_string(12, "US")
+    let web = proto.Writer.new()
+    web.present_enum_i32(4, 0)
+
+    let w = proto.Writer.new()
+    w.present_bool(3, false)
+    w.message(5, agent.finish())
+    w.message(6, web.finish())
+    w.present_enum_i32(12, CONNECTED_BY_WIFI)
+    w.present_enum_i32(13, CONNECTED_BY_USER)
+    w
+}
+
+/// What the phone shows about us, and which history it may send.
+priv fn encode_properties() -> Vec<u8> ensures { r => r.len() > NAME.len() } {
+    let history = proto.Writer.new()
+    for field in HISTORY_FIELDS { history.present_bool(field, true) }
+    let w = proto.Writer.new()
+    w.present_string(1, NAME)
+    w.message(2, encode_version(NAME_VERSION))
+    w.present_enum_i32(3, 0)
+    // The last months, and not everything there ever was.
+    w.present_bool(4, false)
+    w.message(5, history.finish())
+    w.finish()
+}
+
+priv fn encode_version(version: [u32; 3]) -> Vec<u8> ensures { r => r.len() >= 6 } {
+    let w = proto.Writer.new()
+    w.present_uint32(1, version[0])
+    w.present_uint32(2, version[1])
+    w.present_uint32(3, version[2])
+    w.finish()
+}

@@ -1,0 +1,130 @@
+message
+  .id text 3EB0C767D0D1A2B3C4D5
+  .to address s.whatsapp.net 0 15550001234
+  .type text text
+  .phash text 2:aGVsbG8x
+  participants
+    to
+      .jid address s.whatsapp.net 0 15550001234
+      enc
+        .v text 2
+        .type text pkmsg
+        = bytes 33080112210511223344556677889900
+    to
+      .jid address lid 4 100000012345678
+      enc
+        .v text 2
+        .type text msg
+        = bytes 330a21055566
+  device-identity
+    = bytes 0a120801
+
+message
+  .from address g.us 0 120363000000000001
+  .participant address lid 2 100000012345678
+  .participant_pn address s.whatsapp.net 0 15550001234
+  .addressing_mode text lid
+  .id text AC1234567890ABCDEF1234567890ABCD
+  .t text 1700000000
+  .notify text Ada Example
+  .type text media
+  .offline text 0
+  enc
+    .v text 2
+    .type text skmsg
+    .mediatype text image
+    = zeros 300
+
+receipt
+  .id text 3EB0C767D0D1A2B3C4D5
+  .from address s.whatsapp.net 0 15550001234
+  .type text read
+  .t text 1700000001
+  list
+    item
+      .id text 3EB0C767D0D1A2B3C4D6
+    item
+      .id text 3EB0C767D0D1A2B3C4D7
+
+receipt
+  .id text 3A0011223344556677
+  .to address s.whatsapp.net 3 15550001234
+  .type text retry
+  retry
+    .count text 1
+    .id text 3A0011223344556677
+    .t text 1700000002
+    .v text 1
+  registration
+    = bytes 00003039
+
+iq
+  .id text 12345.67-8
+  .xmlns text encrypt
+  .type text set
+  .to address s.whatsapp.net 0 
+  registration
+    = bytes 00003039
+  type
+    = bytes 05
+  list
+    key
+      id
+        = bytes 000001
+      value
+        = zeros 32
+  skey
+    id
+      = bytes 000001
+    signature
+      = zeros 64
+
+iq
+  .from address s.whatsapp.net 0 
+  .id text 12345.67-9
+  .type text error
+  error
+    .code text 404
+    .text text item-not-found
+
+iq
+  .id text 5
+  .to address s.whatsapp.net 0 
+  .type text get
+  .xmlns text w:p
+  ping
+
+presence
+  .type text available
+  .name text Ada
+
+presence
+  .from address lid 0 100000012345678
+  .type text unavailable
+  .last text 1700000003
+
+chatstate
+  .from address s.whatsapp.net 0 15550001234
+  composing
+    .media text audio
+
+ack
+  .class text receipt
+  .id text 3EB0C767D0D1A2B3C4D5
+  .from address g.us 0 120363000000000001
+
+notification
+  .from address s.whatsapp.net 0 
+  .type text server_sync
+  .id text 1234567890
+  collection
+    .name text regular_high
+    .version text 57
+
+success
+  .t text 1700000004
+  .lid address lid 4 100000012345678
+  .display_name text Ada
+
+stream:error
+  .code text 515

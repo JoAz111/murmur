@@ -1,0 +1,45 @@
+/// Keys that wait on WhatsApp's server, so that others can write to us while we are away.
+namespace crypt
+
+/// A pre-key of ours. Most are used once and then deleted. One is signed, and serves everybody
+/// until it is replaced.
+@derive(bind.Pack)
+pub struct PreKey { pub id: u32, pub pair: KeyPair }
+
+/// A pre-key of somebody else.
+@derive(Copy, Eq, Show)
+pub struct PublicPreKey { pub id: u32, pub public: [u8; 32] }
+
+/// What the server gives us to start a session with a device.
+pub struct Bundle {
+    pub identity: [u8; 32]
+    pub signed: PublicPreKey
+    pub signature: [u8; 64]
+    /// Missing when the server has run out of them.
+    pub one_time: Option<PublicPreKey>
+}
+
+/// Proves to others that `key` is ours. `random` has to be new each time.
+pub fn sign_pre_key(identity: KeyPair, key: PreKey, random: [u8; 64]) -> [u8; 64] {
+    assert key.pair.public != identity.public
+    let message = to_public_bytes(key.pair.public)
+    let signature = cipher.sign(identity.private, message, random)
+    assert cipher.is_signed(identity.public, message, signature)
+    signature
+}
+
+priv const PRE_KEY_MARK: u8 = 'P'
+
+/// For storage. The bytes hold a private key.
+pub fn PreKey.encode(key: PreKey) -> Vec<u8> ensures { r => r.len() > 2 * 32 } {
+    assert key_pair(key.pair.private).public == key.pair.public
+    pack_record(PRE_KEY_MARK, key)
+}
+
+/// Reads what [[PreKey.encode]] writes. Anything else is `Malformed`.
+pub fn PreKey.decode(bytes: [u8]) -> PreKey fails { Failure } {
+    let key: PreKey = unpack_record(PRE_KEY_MARK, bytes)?
+    if key_pair(key.pair.private).public != key.pair.public { fail .Malformed }
+    assert bytes.len > 2 * key.pair.private.len()
+    key
+}

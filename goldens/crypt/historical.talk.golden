@@ -1,0 +1,24 @@
+device ann: 2c0594fbf8d479caf6d217944b3a2cff3fa2c552ee3e40c4c09ce16eb664a332
+device bob: 2c0594fbf8d479caf6d217944b3a2cff3fa2c552ee3e40c4c09ce16eb664a332
+session ann: ok
+session bob: ok
+send first: msg 330a21053deb49e428ea7b4ed677196945ce521a41f7bee04e04e06df97badfda6abbc6b10001800222035e5582eb8ad64f83d604fcb6db0db8b4a0d018b13a6506c190ca1057e9bc961640230311aeffa28
+raw first: ok
+take first: historical v3 first message
+send reply: msg 330a2105d88ce666e1ef8070f7ec2b674d3731f7041a7efceb60295f646d563c4b6cd5731000180022208a34f6eabef47662d55e90e819d9f0b11ae3786730681e42ae48bbaeb70c63acf9fe91cd751cbef2
+raw reply: ok
+take reply: historical v3 reply
+session ann: ok
+session bob: ok
+send again: msg 330a2105d88ce666e1ef8070f7ec2b674d3731f7041a7efceb60295f646d563c4b6cd5731000180022208a34f6eabef47662d55e90e819d9f0b11ae3786730681e42ae48bbaeb70c63acf9fe91cd751cbef2
+take reply: historical v3 reply
+raw kyber: ok
+take kyber: needs kyber
+group bob: ok
+raw late0: ok
+hear late0: synthetic delayed historical message
+hear late0: duplicate
+group bob: ok
+raw late1: ok
+hear late1: synthetic delayed historical message
+hear late1: duplicate

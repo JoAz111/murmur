@@ -1,0 +1,59 @@
+> deep 32
+get
+  get
+    get
+      get
+        get
+          get
+            get
+              get
+                get
+                  get
+                    get
+                      get
+                        get
+                          get
+                            get
+                              get
+                                get
+                                  get
+                                    get
+                                      get
+                                        get
+                                          get
+                                            get
+                                              get
+                                                get
+                                                  get
+                                                    get
+                                                      get
+                                                        get
+                                                          get
+                                                            get
+                                                              get
+> deep 33
+refused: TooDeep
+> deep 100
+refused: TooDeep
+> deep 100000
+refused: TooDeep
+> many 7
+458753 nodes
+> many 8
+refused: TooManyParts
+> 00f8031911fafa000303
+refused: NoTag or BadAddress
+> 00f8031911fafafafafafafafafafafafafafafafafafafafafa
+refused: NoTag or BadAddress
+> 00f8031911fafc01400003
+refused: NoTag or BadAddress
+> 00f8031911fafc0331403203
+refused: NoTag or BadAddress
+> 00f8031911fafc05313a3a333203
+refused: NoTag or BadAddress
+> 00f8031911f70003fc03313a32
+refused: NoTag or BadAddress
+> 00f8031911f70003fc00
+refused: NoTag or BadAddress
+> 00f801fc00
+refused: NoTag or BadAddress

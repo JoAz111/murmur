@@ -1,0 +1,392 @@
+/// Protobuf from a struct, with one line for each field. `proto`, Blood's own package, cuts the
+/// bytes into fields. This says which field goes where:
+///
+/// ```blood
+/// @derive(Copy, Eq, Show, wire.proto.Protobuf)
+/// pub enum Mood {
+///     @wire.proto.Protobuf(number: 0) Calm
+///     @wire.proto.Protobuf(number: 4) Cross
+/// }
+///
+/// @derive(Default, Eq, Show, wire.proto.Protobuf)
+/// pub struct Letter {
+///     @wire.proto.Protobuf(number: 1) pub text: Option<str> = .None
+///     @wire.proto.Protobuf(number: 2) pub mood: Option<Mood> = .None
+///     @wire.proto.Protobuf(number: 5) pub pages: Vec<Page> = []
+/// }
+///
+/// let limits = proto.Options { max_message_bytes: 65_536, max_depth: 8, max_fields: 1_000 }
+/// let letter: Letter = wire.proto.decode(bytes, limits)?
+/// let same = wire.proto.encode(letter)
+/// ```
+///
+/// - Every field is an `Option`, which is `.None` when it was not there, or a `Vec`, which repeats.
+///   What is there is written, also when it is 0 or empty. Numbers must go up from line to line, so
+///   the bytes come out in that order. The compiler refuses anything else.
+/// - A field may hold `str`, `Vec<u8>` for bytes, `u32`, `u64`, `i32`, `i64`, `bool`, `f32`, `f64`,
+///   [[Fixed32]], and any struct or enum that derives this. `Vec<u32>` is written packed, as
+///   WhatsApp does everywhere, and read either way.
+/// - Fields we do not name are skipped, and are gone when the message is written again. Whoever
+///   checks a signature keeps the bytes it was made over. A message inside another may be a
+///   `Vec<u8>` for that, or to open it later.
+/// - A number that an enum does not name counts as a field we do not know.
+/// - A field with the wrong wire type, bytes cut short, bad UTF-8, or more than the limits allow is
+///   a `proto.Error`, which says what and where.
+///
+/// All of it is what the Protobuf code of whatsapp-rust v0.9.0 (`waproto/src/protobuf`) does.
+namespace wire.proto
+
+@derive(Copy)
+pub struct ProtobufAttrs {
+    pub number: i64
+}
+
+@deriver(
+    wire.proto.derive_protobuf,
+    attrs: wire.proto.ProtobufAttrs,
+    uses: [
+        wire.proto.put_optional,
+        wire.proto.put_repeated,
+        wire.proto.put_packed,
+        wire.proto.take_optional,
+        wire.proto.take_repeated,
+        wire.proto.take_packed,
+        wire.proto.take_message,
+        Option,
+        proto.Field.number,
+        proto.Reader.enum_i32,
+        proto.Writer.present_enum_i32,
+    ],
+)
+pub trait Protobuf {
+    /// Writes the value as the field `number`.
+    fn put(value: Self, number: proto.FieldNumber, mut w: proto.Writer) {
+        let inner = proto.Writer.new()
+        Protobuf.put_fields(value, mut inner)
+        w.message(number, inner.view_of())
+    }
+    /// The value of a field. `old` is what an earlier field with the same number gave.
+    fn take(at: Place, move old: Option<Self>) -> Option<Self> from { old } fails { proto.Error }
+    /// Writes what is in a message. Nothing else has fields.
+    fn put_fields(_message: Self, mut _w: proto.Writer) {}
+    /// Reads one field of a message.
+    fn take_field(mut _message: Self, _at: Place) fails { proto.Error } {}
+}
+
+/// Where a field is.
+pub struct Place {
+    pub data: [u8]
+    pub reader: proto.Reader
+    pub field: proto.Field
+}
+
+/// The bytes of a message, without its length.
+pub fn encode<T: Protobuf>(message: T) -> Vec<u8> {
+    let w = proto.Writer.new()
+    Protobuf.put_fields(message, mut w)
+    w.finish()
+}
+
+/// The message in all of `data`. For lists, `max_fields` is also how many items fit in memory.
+pub fn decode<T: Protobuf + Default>(
+    data: [u8],
+    limits: proto.Options,
+) -> T from {} fails { proto.Error } {
+    assert limits.max_message_bytes > 0
+    assert limits.max_depth > 0
+    assert limits.max_fields > 0
+    let message: T = Default.default()
+    let reader = proto.Reader.new(data, limits)?
+    assert data.len <= limits.max_message_bytes
+    take_fields(mut message, data, mut reader)?
+    message
+}
+
+priv fn take_fields<T: Protobuf>(
+    mut message: T,
+    data: [u8],
+    mut reader: proto.Reader,
+) fails { proto.Error } {
+    // Ends: each round takes a field out of the bytes that are left.
+    while reader.next(data)? is .Some(field) {
+        assert field.start() < field.end()
+        assert field.end() <= data.len
+        Protobuf.take_field(mut message, Place { data, reader, field })?
+    }
+    assert reader.is_empty()
+}
+
+/// A message that comes twice counts as one: the second adds to the first.
+pub fn take_message<T: Protobuf + Default + std.Storable>(
+    at: Place,
+    move old: Option<T>,
+) -> Option<T> from { old } fails { proto.Error } {
+    assert at.field.end() <= at.data.len
+    let message: T = old ?? Default.default()
+    let reader = at.reader.child(at.data, at.field)?
+    assert at.field.wire() is .LengthDelimited
+    assert reader.depth() <= reader.options().max_depth
+    take_fields(mut message, at.data, mut reader)?
+    .Some(message)
+}
+
+pub fn put_optional<T: Protobuf>(
+    slot: Option<T>,
+    number: proto.FieldNumber,
+    mut w: proto.Writer,
+) {
+    let before = w.len()
+    if slot is .Some(value) { Protobuf.put(value, number, mut w) }
+    // What is there takes up room, even when it is 0 or empty: that is how presence shows.
+    assert w.len() >= before
+    assert (w.len() > before) == (slot is .Some(_))
+}
+
+pub fn take_optional<T: Protobuf + std.Storable>(
+    mut slot: Option<T>,
+    at: Place,
+) fails { proto.Error } {
+    assert at.field.start() < at.field.end()
+    assert at.field.end() <= at.data.len
+    slot = Protobuf.take(at, std.mem.replace(mut slot, .None))?
+}
+
+pub fn put_repeated<T: Protobuf>(values: Vec<T>, number: proto.FieldNumber, mut w: proto.Writer) {
+    let before = w.len()
+    for value in values { Protobuf.put(value, number, mut w) }
+    // At least a number and a length for each.
+    assert w.len() >= before + 2 * values.len()
+    assert (w.len() > before) == !values.is_empty()
+}
+
+pub fn take_repeated<T: Protobuf + std.Storable>(
+    mut values: Vec<T>,
+    at: Place,
+) fails { proto.Error } {
+    assert at.field.start() < at.field.end()
+    assert at.field.end() <= at.data.len
+    let old: Option<T> = .None
+    if Protobuf.take(at, move old)? is .Some(value) { values.push(value) }
+}
+
+pub fn put_packed(values: Vec<u32>, number: proto.FieldNumber, mut w: proto.Writer) {
+    let before = w.len()
+    w.packed_uint32(number, values)
+    assert w.len() >= before + values.len()
+    assert (w.len() > before) == !values.is_empty()
+}
+
+pub fn take_packed(mut values: Vec<u32>, at: Place) fails { proto.Error } {
+    let before = values.len()
+    at.reader.read_repeated_uint32(at.data, at.field, mut values)?
+    assert values.len() >= before
+    assert values.len() - before <= at.field.end() - at.field.start()
+}
+
+/// Four bytes on the wire, whatever the number. `fixed32` and `sfixed32` in a schema.
+@derive(Copy, Eq, Show)
+pub struct Fixed32 { pub value: i32 }
+
+impl Protobuf for str {
+    fn put(value: Self, number: proto.FieldNumber, mut w: proto.Writer) {
+        w.present_string(number, value)
+    }
+    fn take(at: Place, move _old: Option<Self>) -> Option<Self> fails { proto.Error } {
+        .Some(at.reader.string(at.data, at.field)?)
+    }
+}
+
+impl Protobuf for Vec<u8> {
+    fn put(value: Self, number: proto.FieldNumber, mut w: proto.Writer) {
+        w.present_bytes(number, value)
+    }
+    fn take(at: Place, move _old: Option<Self>) -> Option<Self> fails { proto.Error } {
+        .Some(at.reader.bytes(at.data, at.field)?)
+    }
+}
+
+impl Protobuf for bool {
+    fn put(value: Self, number: proto.FieldNumber, mut w: proto.Writer) {
+        w.present_bool(number, value)
+    }
+    fn take(at: Place, move _old: Option<Self>) -> Option<Self> fails { proto.Error } {
+        .Some(at.reader.bool(at.data, at.field)?)
+    }
+}
+
+impl Protobuf for u32 {
+    fn put(value: Self, number: proto.FieldNumber, mut w: proto.Writer) {
+        w.present_uint32(number, value)
+    }
+    fn take(at: Place, move _old: Option<Self>) -> Option<Self> fails { proto.Error } {
+        .Some(at.reader.uint32(at.data, at.field)?)
+    }
+}
+
+impl Protobuf for u64 {
+    fn put(value: Self, number: proto.FieldNumber, mut w: proto.Writer) {
+        w.present_uint64(number, value)
+    }
+    fn take(at: Place, move _old: Option<Self>) -> Option<Self> fails { proto.Error } {
+        .Some(at.reader.uint64(at.data, at.field)?)
+    }
+}
+
+impl Protobuf for i32 {
+    fn put(value: Self, number: proto.FieldNumber, mut w: proto.Writer) {
+        w.present_int32(number, value)
+    }
+    fn take(at: Place, move _old: Option<Self>) -> Option<Self> fails { proto.Error } {
+        .Some(at.reader.int32(at.data, at.field)?)
+    }
+}
+
+impl Protobuf for i64 {
+    fn put(value: Self, number: proto.FieldNumber, mut w: proto.Writer) {
+        w.present_int64(number, value)
+    }
+    fn take(at: Place, move _old: Option<Self>) -> Option<Self> fails { proto.Error } {
+        .Some(at.reader.int64(at.data, at.field)?)
+    }
+}
+
+impl Protobuf for f32 {
+    fn put(value: Self, number: proto.FieldNumber, mut w: proto.Writer) {
+        w.present_float(number, value)
+    }
+    fn take(at: Place, move _old: Option<Self>) -> Option<Self> fails { proto.Error } {
+        .Some(at.reader.float(at.data, at.field)?)
+    }
+}
+
+impl Protobuf for f64 {
+    fn put(value: Self, number: proto.FieldNumber, mut w: proto.Writer) {
+        w.present_double(number, value)
+    }
+    fn take(at: Place, move _old: Option<Self>) -> Option<Self> fails { proto.Error } {
+        .Some(at.reader.double(at.data, at.field)?)
+    }
+}
+
+impl Protobuf for Fixed32 {
+    fn put(value: Self, number: proto.FieldNumber, mut w: proto.Writer) {
+        w.present_sfixed32(number, value.value)
+    }
+    fn take(at: Place, move _old: Option<Self>) -> Option<Self> fails { proto.Error } {
+        .Some(Fixed32 { value: at.reader.sfixed32(at.data, at.field)? })
+    }
+}
+
+priv fn refuse(field: str, reason: str) -> std.meta.Refused {
+    assert !reason.is_empty()
+    std.meta.Refused { field: field.clone(), reason: reason.clone() }
+}
+
+@budget(max_steps: 4_000_000)
+pub fn derive_protobuf(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta.Refused } {
+    match std.meta.def_info(s, s.target).shape {
+        .Struct { linear: false, fields } => derive_message(s, fields)?
+        .Enum { linear: false, variants } => derive_enum(s, variants)?
+        _ => fail refuse("", "Protobuf is for a struct, or for an enum of plain names")
+    }
+}
+
+/// The number that `attributes` give, which has to be more than the one before.
+priv fn number_of(
+    name: str,
+    attributes: Vec<std.meta.AttrArg>,
+    before: i64,
+) -> i64 fails { std.meta.Refused } {
+    assert !name.is_empty()
+    let number = std.meta.attr_int(attributes, "number", -1)?
+    if number <= before {
+        fail refuse(name, "needs a @Protobuf(number: ..) above $before, the one before it")
+    }
+    if number > proto.MAX_FIELD_NUMBER.to_i64() { fail refuse(name, "$number is too large") }
+    assert number >= 0
+    assert number > before
+    number
+}
+
+priv fn derive_message(
+    s: std.meta.Schema,
+    fields: Vec<std.meta.Field>,
+) -> std.meta.DerivePlan fails { std.meta.Refused } {
+    let b = std.meta.builder(s)
+    let (message, w) = (std.meta.param(mut b, 0), std.meta.param(mut b, 1))
+    let at = std.meta.param(mut b, 1)
+    let puts: Vec<std.meta.Expr> = []
+    let takes: Vec<std.meta.MatchArm> = []
+    let number: i64 = 0
+    for field in fields {
+        number = number_of(field.name, field.attrs, number)?
+        assert number > 0
+        let kind = if std.meta.instance_item(s, field.ty, "std.Option") is .Some(_) {
+            "optional"
+        } else if std.meta.instance_item(s, field.ty, "std.Vec") is .Some(item) {
+            if std.meta.ty_node(s, item) is .Scalar { .. } { "packed" } else { "repeated" }
+        } else {
+            fail refuse(field.name, "has to be an Option or a Vec, to show whether it was there")
+        }
+        let put = std.meta.declared_use(s, "wire.proto.put_$kind")?
+        let take = std.meta.declared_use(s, "wire.proto.take_$kind")?
+        let slot = std.meta.field_expr(mut b, message, field.name)
+        let written = std.meta.uint_lit(mut b, number.to_u64())
+        puts.push(quote { $put($slot, $written, mut $w) })
+        let read = std.meta.push_pat(mut b, .Lit { lit: .U32 { value: number.to_u32() } })
+        takes.push(std.meta.arm(mut b, read, quote { $take(mut $slot, $at)? }))
+    }
+    assert puts.len() == fields.len()
+    assert takes.len() == fields.len()
+    let take_message = std.meta.declared_use(s, "wire.proto.take_message")?
+    let old = std.meta.param(mut b, 1)
+    let place = std.meta.param(mut b, 0)
+    std.meta.emit(b, [
+        implement("put_fields", std.meta.block_stmts(mut b, puts))
+        implement("take_field", quote { match proto.Field.number($at.field) { ..$takes, _ => () } })
+        implement("take", quote { $take_message($place, move $old)? })
+    ])
+}
+
+priv fn derive_enum(
+    s: std.meta.Schema,
+    variants: Vec<std.meta.Variant>,
+) -> std.meta.DerivePlan fails { std.meta.Refused } {
+    let b = std.meta.builder(s)
+    let puts: Vec<std.meta.MatchArm> = []
+    let takes: Vec<std.meta.MatchArm> = []
+    let option = std.meta.declared_use(s, "std.Option")?
+    let number: i64 = -1
+    for variant in variants {
+        number = number_of(variant.name, variant.attrs, number)?
+        if !variant.fields.is_empty() { fail refuse(variant.name, "cannot hold anything") }
+        assert number <= std.i32.MAX.to_i64()
+        let name = std.meta.variant_bind_pat(mut b, s.target, variant.name, "", [])
+        puts.push(std.meta.arm(mut b, name, std.meta.uint_lit(mut b, number.to_u64())))
+        let read = std.meta.push_pat(mut b, .Lit { lit: .I32 { value: number.to_i32() } })
+        let known = std.meta.enum_unit(mut b, s.target, variant.name)
+        takes.push(std.meta.arm(mut b, read, quote { $option.Some { value: $known } }))
+    }
+    assert puts.len() == variants.len()
+    assert takes.len() == variants.len()
+    let (value, written, w) = (
+        std.meta.param(mut b, 0),
+        std.meta.param(mut b, 1),
+        std.meta.param(mut b, 2),
+    )
+    let (at, old) = (std.meta.param(mut b, 0), std.meta.param(mut b, 1))
+    std.meta.emit(b, [
+        implement("put", quote {
+            proto.Writer.present_enum_i32(mut $w, $written, match $value { ..$puts })
+        })
+        implement("take", quote {
+            match proto.Reader.enum_i32($at.reader, $at.data, $at.field)? { ..$takes, _ => $old }
+        })
+    ])
+}
+
+priv fn implement(name: str, body: std.meta.Expr) -> std.meta.ImplFn {
+    assert !name.is_empty()
+    assert name == "put_fields" || name.starts_with("take") || name == "put"
+    std.meta.ImplFn { name: name.clone(), overflow: .Default, body }
+}

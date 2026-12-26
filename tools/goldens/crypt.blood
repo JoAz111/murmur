@@ -1,0 +1,274 @@
+/// Plays conversations between invented devices, one step a line, and writes down what each step
+/// gives. whatsapp-rust v0.9.0 plays the same lines in a small program, and its answers are the
+/// goldens. All randomness is in the sample. After every step the sessions go through storage, and
+/// after every failure nothing in them may have changed.
+///
+/// - `device NAME REGISTRATION PRIVATE`, `key NAME ID PRIVATE`: who there is, and their pre-keys.
+/// - `bundle LABEL IDENTITY SIGNED-ID SIGNED SIGNATURE ID PUBLIC`: what a server would hand out.
+/// - `start FROM TO BUNDLE BASE RATCHET`, `archive AT PEER`.
+/// - `send LABEL FROM TO TEXT`, `take LABEL AT PEER RANDOM`, `lose FROM TO COUNT`.
+/// - `share LABEL FROM SIGNING CHAIN ID`, `learn LABEL AT PEER`: sender keys of a group.
+/// - `shout LABEL FROM TEXT RANDOM`, `hear LABEL AT PEER`, `drop FROM COUNT`: messages to it.
+/// - `raw LABEL pkmsg|msg BYTES`, `flip LABEL NEW AT BITS`, `cut LABEL NEW COUNT`: attacks.
+/// - `session AT PEER BYTES`, `group AT PEER BYTES`: a record from storage.
+namespace goldens
+
+/// What the devices know, and what is on its way between them.
+priv struct Stage {
+    accounts: Map<str, crypt.Account> = Map.new()
+    pre_keys: Map<str, crypt.PreKey> = Map.new()
+    bundles: Map<str, crypt.Bundle> = Map.new()
+    messages: Map<str, crypt.Sealed> = Map.new()
+    /// By `NAME>PEER`.
+    sessions: Map<str, crypt.Session> = Map.new()
+    groups: Map<str, crypt.Group> = Map.new()
+}
+
+priv fn talk(text: str) -> str fails { std.Malformed } {
+    let stage = Stage {}
+    let out = ""
+    for line in text.lines() {
+        if line.is_empty() || line.starts_with("#") { continue }
+        let w = line.split(" ")
+        let answer = try { stage.step(w)? } catch {
+            std.NotFound { .. } => "no such label"
+            std.Malformed { at } => fail std.Malformed { at }
+            why => explain(why)
+        }
+        out.push("${w[0]} ${w[1]}: $answer\n")
+    }
+    out
+}
+
+priv fn explain(why: crypt.Failure) -> str {
+    match why {
+        .NoSession => "no session"
+        .BadMac => "bad mac"
+        .BadSignature => "bad signature"
+        .Duplicate => "duplicate"
+        .TooFarAhead => "too far ahead"
+        .UnknownPreKey { id } => "unknown pre-key $id"
+        .ChangedIdentity => "changed identity"
+        .NeedsKyber => "needs kyber"
+        .UnsupportedVersion { version } => "unsupported version $version"
+        .Malformed => "malformed"
+        .TooLong => "too long"
+    }
+}
+
+priv fn Stage.step(mut stage: Stage, w: Vec<str>) -> str fails {
+    crypt.Failure, std.Malformed, std.NotFound
+} {
+    match w[0] {
+        "device" => {
+            let identity = crypt.key_pair(bytes32(w[3])?)
+            let registration = number(w[2]).to_u32()
+            stage.accounts.insert(w[1].clone(), crypt.Account { identity, registration })
+            std.enc.hex_str(identity.public)
+        }
+        "key" => {
+            let id = number(w[2]).to_u32()
+            let key = crypt.PreKey { id, pair: crypt.key_pair(bytes32(w[3])?) }
+            stage.pre_keys.insert("${w[1]}/$id", crypt.PreKey.decode(key.encode())?)
+            std.enc.hex_str(key.pair.public)
+        }
+        "bundle" => {
+            stage.bundles.insert(w[1].clone(), bundle(w)?)
+            "ok"
+        }
+        "raw" => {
+            let sealed = crypt.Sealed { is_introduction: w[2] == "pkmsg", bytes: part(w[3])? }
+            stage.messages.insert(w[1].clone(), sealed)
+            "ok"
+        }
+        "flip" | "cut" => stage.attack(w)?
+        "session" => {
+            stage.sessions.insert("${w[1]}>${w[2]}", crypt.Session.decode(part(w[3])?)?)
+            "ok"
+        }
+        "group" => {
+            stage.groups.insert("${w[1]}>${w[2]}", crypt.Group.decode(part(w[3])?)?)
+            "ok"
+        }
+        "share" | "learn" | "shout" | "hear" | "drop" => stage.in_group(w)?
+        _ => stage.in_session(w)?
+    }
+}
+
+priv fn bundle(w: Vec<str>) -> crypt.Bundle fails { std.Malformed } {
+    let one_time: Option<crypt.PublicPreKey> = if w[6] == "-" { .None } else {
+        .Some(crypt.PublicPreKey {
+            id: number(w[6]).to_u32(), public: bytes32(w[7])?,
+        })
+    }
+    crypt.Bundle {
+        identity: bytes32(w[2])?,
+        signed: crypt.PublicPreKey {
+            id: number(w[3]).to_u32(), public: bytes32(w[4])?,
+        },
+        signature: bytes64(w[5])?,
+        one_time,
+    }
+}
+
+/// `flip LABEL NEW AT BITS` or `cut LABEL NEW COUNT`. `AT` may count from the end: `-1`.
+priv fn Stage.attack(mut stage: Stage, w: Vec<str>) -> str fails {
+    std.Malformed, std.NotFound
+} {
+    let sealed = stage.messages.get(w[1])?
+    if w[0] == "cut" { sealed.bytes.truncate(number(w[3])) } else {
+        let at = if w[3].starts_with("-") {
+            sealed.bytes.len() - number(w[3][1..w[3].len()].clone())
+        } else { number(w[3]) }
+        sealed.bytes[at] = sealed.bytes[at] ^ part(w[4])?[0]
+    }
+    stage.messages.insert(w[2].clone(), sealed)
+    "ok"
+}
+
+priv fn Stage.in_session(mut stage: Stage, w: Vec<str>) -> str fails {
+    crypt.Failure, std.Malformed
+} {
+    let is_labelled = w[0] == "send" || w[0] == "take"
+    let (at, peer) = if is_labelled { (w[2].clone(), w[3].clone()) } else {
+        (w[1].clone(), w[2].clone())
+    }
+    let session = stage.sessions.get("$at>$peer") ?? crypt.Session.new()
+    let before = session.encode()
+    let answer = try { stage.use_session(mut session, w, at)? } catch {
+        std.NotFound { .. } => "no such label"
+        std.Malformed { at } => fail std.Malformed { at }
+        why => if session.encode() != before { "failed, but changed the session" } else {
+            explain(why)
+        }
+    }
+    // Storage is part of every step.
+    stage.sessions.insert("$at>$peer", crypt.Session.decode(session.encode())?)
+    answer
+}
+
+priv fn Stage.use_session(
+    mut stage: Stage,
+    mut session: crypt.Session,
+    w: Vec<str>,
+    at: str,
+) -> str fails { crypt.Failure, std.Malformed, std.NotFound } {
+    match w[0] {
+        "start" => {
+            let random = [bytes32(w[4])?, bytes32(w[5])?]
+            session.start(stage.accounts.get(at)?, stage.bundles.get(w[3])?, random)?
+            "ok"
+        }
+        "archive" => {
+            session.archive()
+            "ok"
+        }
+        "lose" => {
+            for _ in 0..number(w[3]) { let _ = session.encrypt(b"lost")? }
+            "ok"
+        }
+        "send" => {
+            let sealed = session.encrypt(words(w[4])?)?
+            let shown = show_sealed(sealed)
+            stage.messages.insert(w[1].clone(), sealed)
+            shown
+        }
+        "take" => stage.take(mut session, w, at)?
+        other => "what is $other?"
+    }
+}
+
+priv fn Stage.take(
+    mut stage: Stage,
+    mut session: crypt.Session,
+    w: Vec<str>,
+    at: str,
+) -> str fails { crypt.Failure, std.Malformed, std.NotFound } {
+    let sealed = stage.messages.get(w[1])?
+    let keys = crypt.OwnKeys { account: stage.accounts.get(at)? }
+    if crypt.needed_keys(sealed)? is .Some(needed) {
+        keys.signed = stage.pre_keys.get_cloned("$at/${needed.signed}")
+        if needed.one_time is .Some(id) { keys.one_time = stage.pre_keys.get_cloned("$at/$id") }
+    }
+    let opened = session.decrypt(sealed, keys, bytes32(w[4])?)?
+    let out = show_plain(opened.plain)
+    if opened.used_pre_key is .Some(id) {
+        let _ = stage.pre_keys.remove("$at/$id")
+        out.push(", used pre-key $id")
+    }
+    if opened.new_identity is .Some(identity) { out.push(", is ${std.enc.hex_str(identity)}") }
+    out
+}
+
+priv fn Stage.in_group(mut stage: Stage, w: Vec<str>) -> str fails {
+    crypt.Failure, std.Malformed
+} {
+    let is_drop = w[0] == "drop"
+    let at = if is_drop { w[1].clone() } else { w[2].clone() }
+    let peer = if w[0] == "learn" || w[0] == "hear" { w[3].clone() } else { at.clone() }
+    let group = stage.groups.get("$at>$peer") ?? crypt.Group.new()
+    let before = group.encode()
+    let answer = try { stage.use_group(mut group, w)? } catch {
+        std.NotFound { .. } => "no such label"
+        std.Malformed { at } => fail std.Malformed { at }
+        why => if group.encode() == before { explain(why) } else { "failed, but changed the group" }
+    }
+    // Storage is part of every step.
+    stage.groups.insert("$at>$peer", crypt.Group.decode(group.encode())?)
+    answer
+}
+
+priv fn Stage.use_group(mut stage: Stage, mut group: crypt.Group, w: Vec<str>) -> str fails {
+    crypt.Failure, std.Malformed, std.NotFound
+} {
+    match w[0] {
+        "share" => {
+            let bytes = group.distribute([bytes32(w[3])?, bytes32(w[4])?, bytes32(w[5])?])
+            stage.keep_bytes(w[1], bytes)
+        }
+        "shout" => {
+            let random = bytes64(w[4])?
+            stage.keep_bytes(w[1], group.encrypt(words(w[3])?, random)?)
+        }
+        "drop" => {
+            for _ in 0..number(w[2]) { let _ = group.encrypt(b"lost", [1; 64])? }
+            "ok"
+        }
+        "learn" => {
+            group.accept(stage.messages.get(w[1])?.bytes)?
+            "ok"
+        }
+        _ => show_plain(group.decrypt(stage.messages.get(w[1])?.bytes)?)
+    }
+}
+
+priv fn Stage.keep_bytes(mut stage: Stage, label: str, move bytes: Vec<u8>) -> str {
+    let shown = show_digest(bytes)
+    stage.messages.insert(label.clone(), crypt.Sealed { is_introduction: false, bytes })
+    shown
+}
+
+/// A word as it is, `-` for nothing, `long:500` for as many `a`s, and `hex:00` for any bytes.
+priv fn words(text: str) -> Vec<u8> fails { std.Malformed } {
+    if text == "-" { return [] }
+    if text.starts_with("hex:") { return part(text[4..text.len()].clone())? }
+    if text.starts_with("long:") { return Vec.filled(number(text[5..text.len()].clone()), 'a') }
+    std.bytes.of_str(text)
+}
+
+priv fn show_plain(plain: Vec<u8>) -> str {
+    if plain.is_empty() { return "-" }
+    if plain.len() > 64 { return show_digest(plain) }
+    std.text.from_utf8_lossy(plain)
+}
+
+priv fn show_sealed(sealed: crypt.Sealed) -> str {
+    let kind = if sealed.is_introduction { "pkmsg" } else { "msg" }
+    "$kind ${show_digest(sealed.bytes)}"
+}
+
+/// All of it up to 400 bytes, and otherwise its size and SHA-256.
+priv fn show_digest(bytes: Vec<u8>) -> str {
+    if bytes.len() <= 400 { return std.enc.hex_str(bytes) }
+    "${bytes.len()} bytes, ${std.enc.hex_str(std.crypto.sha256(bytes))}"
+}

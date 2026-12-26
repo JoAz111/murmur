@@ -1,0 +1,14 @@
+iq
+  .to text 15550001234:256@s.whatsapp.net
+
+iq
+  .to text 15550001234:@s.whatsapp.net
+
+iq
+  .to text 15550001234_2:x@s.whatsapp.net
+
+iq
+  .to text :3@s.whatsapp.net
+
+iq
+  .to address s.whatsapp.net 256 15550001234

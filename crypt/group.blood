@@ -1,0 +1,189 @@
+/// Groups encrypt a message once for everybody. Each device has a chain of its own for that, which
+/// it gives to every other device through their session. One `Group` is one device in one group:
+/// ours to encrypt with, or that of somebody else to decrypt with.
+/// After `wacore/libsignal/src/engine/sender.rs` in whatsapp-rust v0.9.0.
+///
+/// Nothing here changes when it fails. After it succeeds, store the group before anything that
+/// came out of it is sent or shown.
+namespace crypt
+
+/// So many chains are kept for one device. A new one replaces the last after somebody has left.
+pub const SENDER_COUNT_MAX: u64 = 5
+
+priv const NO_KEY: Key = Key { bytes: [0; 32] }
+
+@derive(bind.Pack)
+priv struct Sender {
+    id: u32
+    chain: Chain
+    public: Key
+    /// Zeros in the chain of somebody else. No real one is. In an `Option` it could not be wiped.
+    private: Key = NO_KEY
+}
+
+@derive(bind.Pack)
+pub struct Group {
+    /// The newest last.
+    priv senders: Vec<Sender> = []
+}
+
+pub fn Group.new() -> Group ensures { r => r.senders.len() == 0 } { Group {} }
+
+/// Whether we have a chain to encrypt with. Only after [[Group.distribute]].
+pub fn Group.can_encrypt(group: Group) -> bool {
+    if group.senders.is_empty() { return false }
+    let sender = group.senders[group.senders.len() - 1]
+    sender.private.bytes != NO_KEY.bytes && !sender.chain.is_used_up()
+}
+
+/// What others need to decrypt our next messages, but none before them. Makes a chain if there is
+/// none, and then the group has to be stored. Send it through sessions only, as it is secret.
+/// `random` has to be new each time.
+pub fn Group.distribute(mut group: Group, random: [[u8; 32]; 3]) -> Vec<u8> {
+    if !group.can_encrypt() {
+        assert random[0] != random[1]
+        let pair = key_pair(random[0])
+        group.keep(Sender {
+            id: std.bytes.load_u32_le(random[2], 0) & 0x7fff_ffff,
+            chain: Chain { key: Key { bytes: random[1] } },
+            public: Key { bytes: pair.public },
+            private: Key { bytes: pair.private },
+        })
+    }
+    assert group.can_encrypt()
+    let sender = group.senders[group.senders.len() - 1]
+    // Others may read it as a number with a sign.
+    assert sender.id <= 0x7fff_ffff
+    let w = proto.Writer.with_capacity(96)
+    w.raw([VERSION_BYTE])
+    w.present_uint32(1, sender.id)
+    w.present_uint32(2, sender.chain.next)
+    w.present_bytes(3, sender.chain.key.bytes)
+    w.present_bytes(4, to_public_bytes(sender.public.bytes))
+    w.finish()
+}
+
+/// Takes in what [[Group.distribute]] gave on another device. It must have come through a session
+/// with that same device.
+pub fn Group.accept(mut group: Group, distribution: [u8]) -> () fails { Failure } {
+    let fields = read_fields(body_of(distribution, 0)?)?
+    let (id, next, key) = (fields.number(1)?, fields.number(2)?, fields.bytes(3)?)
+    if key.len != 32 { fail .Malformed }
+    let public = fields.public(4)?
+    let sender = Sender { id, chain: Chain { key: key_at(key, 0), next }, public }
+    let at = group.senders.find_index { s => s.id == id } ?? group.senders.len()
+    if group.senders.try_remove(at) is .Some(known) {
+        // The same chain again must not bring back keys that were used.
+        if known.public.bytes == public.bytes { sender = known } else { known.wipe() }
+    }
+    group.keep(sender)
+    assert group.senders[group.senders.len() - 1].id == id
+    assert group.senders[group.senders.len() - 1].public.bytes == public.bytes
+}
+
+priv fn Group.keep(mut group: Group, move sender: Sender) {
+    assert group.senders.len() <= SENDER_COUNT_MAX
+    if group.senders.len() == SENDER_COUNT_MAX {
+        group.senders[0].wipe()
+        let _ = group.senders.try_remove(0)
+    }
+    group.senders.push(sender)
+    assert group.senders.len() <= SENDER_COUNT_MAX
+}
+
+/// Overwrites what is secret. For a chain that is about to be dropped.
+priv fn Sender.wipe(mut sender: Sender) {
+    sender.chain.wipe()
+    std.mem.volatile_zero(mut sender.private.bytes)
+    assert sender.private.bytes == NO_KEY.bytes
+    assert sender.chain.key.bytes == NO_KEY.bytes
+}
+
+/// What AES needs for one message to a group: the key, and how to start.
+priv fn cover_group(seed: Key) -> ([u8; 32], [u8; 16]) {
+    let made: [u8; 48] = [0; 48]
+    derive(NO_SALT, seed.bytes, b"WhisperGroup", mut made)
+    let start = std.simd.u8x16.to_array(std.simd.u8x16.load(made, 0))
+    let key = key_at(made, 16).bytes
+    std.mem.volatile_zero(mut made)
+    assert key != seed.bytes
+    assert made == [0; 48]
+    (key, start)
+}
+
+/// `random` has to be new each time: it goes into the signature.
+pub fn Group.encrypt(mut group: Group, plain: [u8], random: [u8; 64]) -> Vec<u8> fails {
+    Failure
+} {
+    if !group.can_encrypt() { fail .NoSession }
+    if plain.len > PLAIN_BYTES_MAX { fail .TooLong }
+    let last = group.senders.len() - 1
+    let counter = group.senders[last].chain.next
+    let seed = group.senders[last].chain.step()
+    let (key, start) = cover_group(seed)
+    let sealed = cipher.encrypt_cbc(key, start, plain)
+    assert sealed.len() > plain.len
+    let w = proto.Writer.with_capacity(sealed.len() + 96)
+    w.raw([VERSION_BYTE])
+    w.present_uint32(1, group.senders[last].id)
+    w.present_uint32(2, counter)
+    w.present_bytes(3, sealed)
+    let letter = w.finish()
+    letter.push_bytes(cipher.sign(group.senders[last].private.bytes, letter, random))
+    std.mem.volatile_zero(mut seed.bytes)
+    std.mem.volatile_zero(mut key)
+    assert letter.len() > sealed.len() + SIGNATURE_BYTES
+    assert group.senders[last].chain.next > counter
+    letter
+}
+
+/// Decrypts a message to the group from this device.
+pub fn Group.decrypt(mut group: Group, message: [u8]) -> Vec<u8> fails { Failure } {
+    let fields = read_fields(body_of(message, SIGNATURE_BYTES)?)?
+    let (id, counter, sealed) = (fields.number(1)?, fields.number(2)?, fields.bytes(3)?)
+    let at = group.senders.find_index { s => s.id == id } ?? fail .NoSession
+    let end = message.len - SIGNATURE_BYTES
+    let signature: [u8; 64] = [0; 64]
+    let count = std.slice.copy_bytes(mut signature, message[end..message.len])
+    assert count == SIGNATURE_BYTES
+    if !cipher.is_signed(group.senders[at].public.bytes, message[0..end], signature) {
+        fail .BadSignature
+    }
+    let chain = group.senders[at].chain.clone()
+    errdefer chain.wipe()
+    let seed = chain.take(counter, AHEAD_COUNT_MAX)?
+    assert chain.next > counter
+    let (key, start) = cover_group(seed)
+    defer std.mem.volatile_zero(mut key)
+    std.mem.volatile_zero(mut seed.bytes)
+    let plain = try { cipher.decrypt_cbc(key, start, sealed)? } catch {
+        cipher.BadPadding {} => fail .Malformed
+    }
+    assert plain.len() < sealed.len
+    group.senders[at].chain.wipe()
+    group.senders[at].chain = chain
+    assert group.is_sound()
+    plain
+}
+
+priv const GROUP_MARK: u8 = 'G'
+
+/// For storage. The bytes hold private keys.
+pub fn Group.encode(group: Group) -> Vec<u8> ensures { r => r.len() > 2 } {
+    assert group.is_sound()
+    pack_record(GROUP_MARK, group)
+}
+
+/// Reads what [[Group.encode]] writes. Anything else is `Malformed`.
+pub fn Group.decode(bytes: [u8]) -> Group fails { Failure } {
+    let group: Group = unpack_record(GROUP_MARK, bytes)?
+    if !group.is_sound() { fail .Malformed }
+    group
+}
+
+/// Whether a group from storage is one that we could have written.
+pub fn Group.is_sound(group: Group) -> bool {
+    if group.senders.len() > SENDER_COUNT_MAX { return false }
+    for sender in group.senders { if !sender.chain.is_sound() { return false } }
+    true
+}
