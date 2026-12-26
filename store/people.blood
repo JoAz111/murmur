@@ -39,7 +39,9 @@ pub fn learn_pair(a: wire.Address, b: wire.Address) needs { sql.Db } fails { sql
     let _ = sql"INSERT INTO pairs(hidden, phone) VALUES($hidden, $phone)
         ON CONFLICT(hidden) DO UPDATE SET phone = excluded.phone".exec()?
     let to_hidden = Move { from: phone.clone(), to: hidden.clone() }
-    for table in ["sessions", "group_keys", "key_holders", "devices", "members", "marks"] {
+    for table in [
+        "sessions", "group_keys", "key_holders", "devices", "members", "marks", "trust",
+    ] {
         to_hidden.apply(table, "account")?
     }
     let to_phone = Move { from: hidden.clone(), to: phone.clone() }

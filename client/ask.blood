@@ -159,19 +159,20 @@ priv fn ask_members(mut c: Client, chat: wire.Address) {
 
 priv fn take_groups(mut c: Client, answer: wire.Node) needs { sql.Db } fails { sql.Error } {
     let groups = if answer.child("groups") is .Some(list) { list.children() } else { [] }
-    for group in groups { take_group(group)? }
+    for group in groups { let _ = take_group(c, group)? }
     store.keep("has_groups", [1])?
     tell(mut c, .Chats { chats: store.load_chats(c.now)? })
 }
 
-/// Learns the name and the members of one group.
-priv fn take_group(group: wire.Node) needs { sql.Db } fails { sql.Error } {
-    if group.tag != "group" { return }
-    let id = group.attribute("id") ?? return
+/// Learns the name and the members of one group. Returns whether what we may do in it changed.
+priv fn take_group(c: Client, group: wire.Node) -> bool needs { sql.Db } fails { sql.Error } {
+    if group.tag != "group" { return false }
+    let id = group.attribute("id") ?? return false
     let text = if id.contains("@") { id } else { "$id@g.us" }
-    let .Some(chat) = wire.parse_address(text) else { return }
-    if chat.server != .Group { return }
+    let .Some(chat) = wire.parse_address(text) else { return false }
+    if chat.server != .Group { return false }
     if group.attribute("subject") is .Some(name) { store.set_group_name(chat, name)? }
+    let is_led = false
     let accounts: Vec<wire.Address> = []
     for member in group.children() {
         if member.tag != "participant" { continue }
@@ -179,8 +180,12 @@ priv fn take_group(group: wire.Node) needs { sql.Db } fails { sql.Error } {
         for other in ["lid", "phone_number"] {
             if member.address(other) is .Some(known) { store.learn_pair(address, known)? }
         }
+        // An admin, or whoever made the group.
+        let has_role = !(member.attribute("type") ?? "").is_empty()
+        if has_role && is_us(c, address) { is_led = true }
         accounts.push(address)
     }
     let is_hidden = (group.attribute("addressing_mode") ?? "") == "lid"
     store.set_members(chat, store.Members { is_hidden, accounts })?
+    store.set_led(chat, is_led)?
 }

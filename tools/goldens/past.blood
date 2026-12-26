@@ -43,7 +43,8 @@ priv fn past_with_bo(bo: Phone) -> wire.PastChat {
             past_item("E1", hidden, 3, .Some(edit)), reacted,
             past_item("P1", hidden, 4, past_text("Is teh boat ready")),
         ],
-        unread_count: .Some(1), pinned_at: .Some(5),
+        unread_count: .Some(1), pinned_at: .Some(5), our_token_at: .Some(POST_START - DAY),
+        token: .Some(std.bytes.of_str("bo trusted")), token_at: .Some(POST_START - DAY),
     }
 }
 

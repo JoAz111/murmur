@@ -1,0 +1,16 @@
+dark
+wait 1000
+click Sunday climbers
+wait 1500
+press cmd+down
+wait 500
+hover Who has the long rope?
+click Message menu
+wait 100
+look
+picture admin-menu
+click Delete…
+wait 100
+click Delete for everyone
+wait 500
+look

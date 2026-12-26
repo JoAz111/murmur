@@ -23,42 +23,44 @@
   - A1 to 94912340000002@lid: pkmsg pkmsg pkmsg
   1 A1 to 4912340000002@s.whatsapp.net is sent
   2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Hello Bo
+  - ada trusts bo
   - receipt inactive A1 to 94912340000001:1@lid
   1 A1 to 4912340000002@s.whatsapp.net is delivered
 > answer 2 ada B1 A1 And hello to you
-  - B1 to 94912340000001@lid: msg pkmsg pkmsg
+  - B1 to 94912340000001@lid: msg pkmsg pkmsg, since ada trusts
   2 B1 to 4912340000001@s.whatsapp.net is sent
   1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/A1 And hello to you answers A1 of : quoted
+  - bo trusts ada
   - receipt inactive B1 to 94912340000002:1@lid
   2 B1 to 4912340000001@s.whatsapp.net is delivered
 > react 2 ada A1 👋
   2 sees changed in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Hello Bo 👋 ours 👋
-  - 3EB09A1C3D771FBCAF4F11 to 94912340000001@lid: msg pkmsg pkmsg
+  - 3EB09A1C3D771FBCAF4F11 to 94912340000001@lid: msg pkmsg pkmsg, since ada trusts
   1 sees changed in 4912340000002@s.whatsapp.net (bo): A1/1797638400/delivered/Hello Bo 👋
   - receipt inactive 3EB09A1C3D771FBCAF4F11 to 94912340000002:1@lid
 > react 1 bo B1 ❤️
   1 sees changed in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/A1 And hello to you answers A1 of : quoted ❤️ ours ❤️
-  - 3EB0201F346302428002CD to 94912340000002@lid: msg pkmsg pkmsg
+  - 3EB0201F346302428002CD to 94912340000002@lid: msg pkmsg pkmsg, since bo trusts
   2 sees changed in 4912340000001@s.whatsapp.net (ada): B1/1797638400/delivered/A1 And hello to you answers A1 of ada: quoted ❤️
   - receipt inactive 3EB0201F346302428002CD to 94912340000001:1@lid
 > react 2 ada A1
   2 sees changed in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Hello Bo
-  - 3EB0125DA74C79B76D9AF7 to 94912340000001@lid: msg pkmsg pkmsg
+  - 3EB0125DA74C79B76D9AF7 to 94912340000001@lid: msg pkmsg pkmsg, since ada trusts
   1 sees changed in 4912340000002@s.whatsapp.net (bo): A1/1797638400/delivered/Hello Bo
   - receipt inactive 3EB0125DA74C79B76D9AF7 to 94912340000002:1@lid
 > edit 1 bo A1 Goodbye
   1 sees changed in 4912340000002@s.whatsapp.net (bo): A1/1797638400/delivered/Goodbye edited
-  - 3EB060180D29C151AE1543 to 94912340000002@lid: msg pkmsg pkmsg
+  - 3EB060180D29C151AE1543 to 94912340000002@lid: msg pkmsg pkmsg, since bo trusts
   2 sees changed in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Goodbye edited
   - receipt inactive 3EB060180D29C151AE1543 to 94912340000001:1@lid
 > delete 1 bo A1
   1 sees changed in 4912340000002@s.whatsapp.net (bo): A1/1797638400/delivered/!
-  - 3EB039B34E0FD82FCD9256 to 94912340000002@lid: msg pkmsg pkmsg
+  - 3EB039B34E0FD82FCD9256 to 94912340000002@lid: msg pkmsg pkmsg, since bo trusts
   2 sees changed in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/!
   - receipt inactive 3EB039B34E0FD82FCD9256 to 94912340000001:1@lid
 > edit 2 ada A1 Mine
 > file 1 bo A2 map.pdf
-  - A2 to 94912340000002@lid: msg/document pkmsg/document pkmsg/document
+  - A2 to 94912340000002@lid: msg/document pkmsg/document pkmsg/document, since bo trusts
   1 A2 to 4912340000002@s.whatsapp.net is sent
   2 gets in 4912340000001@s.whatsapp.net (ada): A2/1797638400/-/[map.pdf FileState.Away ]
   - receipt inactive A2 to 94912340000001:1@lid
@@ -81,7 +83,7 @@
 > fetch 1 120363000000000001 B9
   1 has no file for B9
 > file 1 bo A3 ../../.pro:file
-  - A3 to 94912340000002@lid: msg/document pkmsg/document pkmsg/document
+  - A3 to 94912340000002@lid: msg/document pkmsg/document pkmsg/document, since bo trusts
   1 A3 to 4912340000002@s.whatsapp.net is sent
   2 gets in 4912340000001@s.whatsapp.net (ada): A3/1797638400/-/[../../.pro:file FileState.Away ]
   - receipt inactive A3 to 94912340000001:1@lid

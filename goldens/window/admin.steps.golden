@@ -1,0 +1,115 @@
+wait 1000
+click Sunday climbers
+wait 1500
+press cmd+down
+wait 500
+hover Who has the long rope?
+click Message menu
+wait 100
+look
+    Chats | gearshape
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Sunday climbers | ellipsis
+        Idris
+        I | 293. 👍 | 2:02
+        294. Meeting at the usual place, seven sharp. The gate closes at eight
+        3:32 | checkmark | checkmark
+        Noa Lindqvist
+        295. Who is in on Sunday? | 5:02
+        Priya
+        P | 296. Me! | 6:32
+        Noa Lindqvist
+        297. I can take three people and the ropes, if someone brings a second set of quickdraws
+        8:02
+        Idris
+        I | 298. Count me in | 9:32
+        299. The hut was full last time, so we should call them before Friday
+        11:02 | checkmark | checkmark
+        Idris
+        I | 300. 👍 | 👍 | 12:32 | ❤️ | 😂 | 😮 | 😢 | 🙏
+        Reply
+        Priya
+        P | Weather looks good for the north wall | Copy | 14:02
+        Delete…
+        Idris
+        I | Who has the long rope? | 14:20 | ellipsis
+        plus | Message | paperplane.fill
+picture admin-menu
+click Delete…
+wait 100
+click Delete for everyone
+wait 500
+look
+    Chats | gearshape
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Message deleted | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Sunday climbers | ellipsis
+        Idris
+        I | 293. 👍 | 2:02
+        294. Meeting at the usual place, seven sharp. The gate closes at eight
+        3:32 | checkmark | checkmark
+        Noa Lindqvist
+        295. Who is in on Sunday? | 5:02
+        Priya
+        P | 296. Me! | 6:32
+        Noa Lindqvist
+        297. I can take three people and the ropes, if someone brings a second set of quickdraws
+        8:02
+        Idris
+        I | 298. Count me in | 9:32
+        299. The hut was full last time, so we should call them before Friday
+        11:02 | checkmark | checkmark
+        Idris
+        I | 300. 👍 | 12:32
+        Priya
+        P | Weather looks good for the north wall | 14:02
+        Idris
+        I | Message deleted | 14:20
+        plus | Message | paperplane.fill

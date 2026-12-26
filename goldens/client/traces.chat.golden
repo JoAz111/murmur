@@ -40,22 +40,24 @@
   - A1 to 94912340000002@lid: pkmsg pkmsg pkmsg
   1 A1 to 4912340000002@s.whatsapp.net is sent
   2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/This must not show up
+  - ada trusts bo
   - receipt inactive A1 to 94912340000001:1@lid
   1 A1 to 4912340000002@s.whatsapp.net is delivered
 > write 2 ada B1 And neither must this
-  - B1 to 94912340000001@lid: msg pkmsg pkmsg
+  - B1 to 94912340000001@lid: msg pkmsg pkmsg, since ada trusts
   2 B1 to 4912340000001@s.whatsapp.net is sent
   1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/And neither must this
+  - bo trusts ada
   - receipt inactive B1 to 94912340000002:1@lid
   2 B1 to 4912340000001@s.whatsapp.net is delivered
 > react 1 bo B1 👍
   1 sees changed in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/And neither must this 👍 ours 👍
-  - 3EB0C155C4BE445921FC66 to 94912340000002@lid: msg pkmsg pkmsg
+  - 3EB0C155C4BE445921FC66 to 94912340000002@lid: msg pkmsg pkmsg, since bo trusts
   2 sees changed in 4912340000001@s.whatsapp.net (ada): B1/1797638400/delivered/And neither must this 👍
   - receipt inactive 3EB0C155C4BE445921FC66 to 94912340000001:1@lid
 > face bo secret
 > meet 1 bo
-  - asks for 4912340000002@s.whatsapp.net, knows nothing
+  - asks for 4912340000002@s.whatsapp.net, knows nothing, since bo trusts
   1 sees no photo of 4912340000002@s.whatsapp.net
 > trace 1
   < notification type=devices
@@ -66,11 +68,15 @@
   < iq type=result: list
   > message type=text: participants, device-identity
   < ack
+  > iq xmlns=privacy type=set: tokens
+  < iq type=result
   < receipt type=inactive
   > ack type=inactive
   < message type=text: enc type=msg, device-identity
   > receipt type=inactive
-  > message type=reaction: participants, device-identity
+  < notification type=privacy_token: tokens
+  > ack type=privacy_token
+  > message type=reaction: participants, device-identity, tctoken
   < ack
   < receipt type=inactive
   > ack type=inactive
@@ -80,7 +86,7 @@
   < iq type=result: picture
 > spoil
 > write 2 ada B2 Broken on its way
-  - B2 to 94912340000001@lid: msg pkmsg pkmsg
+  - B2 to 94912340000001@lid: msg pkmsg pkmsg, since ada trusts
   2 B2 to 4912340000001@s.whatsapp.net is sent
   - receipt retry B2 to 94912340000002:1@lid
   - B2 to 94912340000001:1@lid: msg#1
@@ -94,7 +100,7 @@
   < message type=text: enc type=msg count=1
   > receipt type=inactive
 > file 1 bo F1 private.pdf
-  - F1 to 94912340000002@lid: msg/document pkmsg/document pkmsg/document
+  - F1 to 94912340000002@lid: msg/document pkmsg/document pkmsg/document, since bo trusts
   1 F1 to 4912340000002@s.whatsapp.net is sent
   2 gets in 4912340000001@s.whatsapp.net (ada): F1/1797638400/-/[private.pdf FileState.Away ]
   - receipt inactive F1 to 94912340000001:1@lid
@@ -102,7 +108,7 @@
 > trace 1
   > iq xmlns=w:m type=set: media_conn
   < iq type=result: media_conn
-  > message type=media: participants, device-identity
+  > message type=media: participants, device-identity, tctoken
   < ack
   < receipt type=inactive
   > ack type=inactive

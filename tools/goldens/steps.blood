@@ -32,6 +32,11 @@ priv fn act_on_line(mut w: World, wires: Wires, at: u64, words: Vec<str>) -> boo
             for text in move std.mem.take(mut w.traces[at]) { w.out.push("  $text\n") }
         }
         "spoil" => w.server.is_spoiling = true
+        "doubt" => w.server.is_doubting = true
+        "sleep" => {
+            w.now += DAY * (std.num.parse_u64(words.get_view(1) ?? "") ?? 1)
+            for i in 0..MURMURS_COUNT { hand(mut w, wires, i, .Tick { now: w.now }) }
+        }
         "wait" => {
             let seconds = std.num.parse_u64(words.get_view(1) ?? "") ?? 0
             for _ in 0..seconds {

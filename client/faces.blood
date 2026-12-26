@@ -43,7 +43,9 @@ priv fn ask_faces(mut c: Client) needs { sql.Db } fails { sql.Error } {
         if store.face_of(who)? is .Some(face) && !face.id.is_empty() {
             attributes.push(wire.text_attribute("id", face.id))
         }
-        let picture = wire.parent_node("picture", attributes, [])
+        let nodes: Vec<wire.Node> = []
+        if trust_node(c, who)? is .Some(token) { nodes.push(token) }
+        let picture = wire.parent_node("picture", attributes, nodes)
         let target: Option<wire.Address> = .Some(who.clone())
         question(mut c, "w:profile:picture", "get", whatsapp(), [picture], .Face { who }, target)
     }

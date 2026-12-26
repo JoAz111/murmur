@@ -27,7 +27,8 @@ pub enum Said {
     Reacted { id: str, emoji: str }
     /// The message `id` now says `text`.
     Edited { id: str, text: str }
-    /// `author` is missing when it is a message of whoever deleted it.
+    /// `author` is missing when it is a message of whoever deleted it. Anybody can claim another
+    /// one, so it only counts if WhatsApp says that an admin did this.
     Deleted { id: str, author: Option<Address> }
     /// To be shown, but we do not know how.
     Unknown
@@ -90,7 +91,9 @@ pub fn reaction_letter(which: Which, emoji: str, milliseconds: u64) -> Vec<u8> {
 /// Takes a message of ours back, or changes what it says.
 pub fn note_letter(which: Which, text: Option<str>, milliseconds: u64) -> Vec<u8> {
     assert which.id.is_some()
-    assert which.is_ours is .Some(true)
+    // Only an admin changes what others wrote, and can only delete it.
+    let is_by_admin = text.is_none() && which.author.is_some()
+    assert which.is_ours is .Some(true) || is_by_admin
     let about = Option.Some(which.clone())
     let .Some(new) = text else {
         return wire.proto.encode(Letter { note: .Some(Note { about, kind: .Some(.Delete) }) })

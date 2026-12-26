@@ -41,6 +41,8 @@ priv struct Server {
     faces: Vec<(wire.Address, str)> = []
     /// Whether the next message breaks on its way.
     is_spoiling: bool = false
+    /// Whether the next message arrives without the word that an admin sent it.
+    is_doubting: bool = false
 }
 
 priv fn send_to(mut s: Server, to: u64, node: wire.Node) {
@@ -167,8 +169,15 @@ priv fn Server.take_query(mut s: Server, line: u64, node: wire.Node) {
             wire.text_attribute("auth", "word"), wire.text_attribute("ttl", "300"),
         ], [wire.parent_node("host", [wire.text_attribute("hostname", "media.invalid")], [])])]
         "w:profile:picture" => [find_face(mut s, node)]
-        "privacy" => take_privacy(mut s, line, node)
-        "passive" | "w:p" | "urn:xmpp:whatsapp:dirty" => []
+        "privacy" => if node.child("tokens") is .Some(tokens) {
+            pass_trust(mut s, line, tokens)
+            []
+        } else { take_privacy(mut s, line, node) }
+        "passive" | "urn:xmpp:whatsapp:dirty" => []
+        "w:p" => {
+            s.log.push("is asked whether it still hears")
+            []
+        }
         _ => {
             s.log.push("? iq $space")
             []
@@ -286,6 +295,8 @@ priv fn Server.find_circles(s: Server, node: wire.Node) -> Vec<wire.Node> {
             wire.address_attribute("jid", device_at(s.phones[m], 0, circle.is_hidden)),
             wire.address_attribute("phone_number", device_at(s.phones[m], 0, false)),
         ], []) for m in circle.members]
+        // Whoever is named first made the group.
+        members[0].attributes.push(wire.text_attribute("type", "superadmin"))
         groups.push(wire.parent_node("group", [
             wire.text_attribute("id", circle.address.user),
             wire.text_attribute("subject", circle.name),

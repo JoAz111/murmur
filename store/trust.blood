@@ -1,0 +1,39 @@
+/// Who trusts whom. An `account` here goes by its hidden address, like the keys.
+namespace store
+
+/// What somebody gave us, if that was not before `since`.
+pub fn token_of(who: wire.Address, since: u64) -> Option<Vec<u8>> needs { sql.Db } fails {
+    sql.Error
+} {
+    let account = key_address(who.account())?.text()
+    sql"SELECT token FROM trust WHERE account = $account AND given_at >= $since"
+        .scalar_opt<Vec<u8>>()?
+}
+
+/// When we last gave them ours, if that was not before `since`.
+pub fn trusted_at(who: wire.Address, since: u64) -> Option<u64> needs { sql.Db } fails {
+    sql.Error
+} {
+    let account = key_address(who.account())?.text()
+    sql"SELECT ours_at FROM trust WHERE account = $account AND ours_at >= $since"
+        .scalar_opt<u64>()?
+}
+
+/// Keeps what somebody gave us, unless we have a newer one.
+pub fn keep_token(who: wire.Address, token: Vec<u8>, given_at: u64) needs { sql.Db } fails {
+    sql.Error
+} {
+    assert !token.is_empty()
+    let account = key_address(who.account())?.text()
+    let _ = sql"INSERT INTO trust(account, token, given_at) VALUES($account, $token, $given_at)
+        ON CONFLICT(account) DO UPDATE SET token = excluded.token, given_at = excluded.given_at
+        WHERE excluded.given_at >= ifnull(trust.given_at, 0)".exec()?
+}
+
+/// Notes that we gave them ours.
+pub fn note_trusted(who: wire.Address, at: u64) needs { sql.Db } fails { sql.Error } {
+    let account = key_address(who.account())?.text()
+    let _ = sql"INSERT INTO trust(account, ours_at) VALUES($account, $at)
+        ON CONFLICT(account) DO UPDATE SET ours_at = max(ifnull(ours_at, 0), excluded.ours_at)"
+        .exec()?
+}

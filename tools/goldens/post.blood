@@ -17,7 +17,7 @@ priv fn pass_message(mut s: Server, line: u64, node: wire.Node) {
     let shown = "$id to ${to.text()}:"
     for w in words { shown.push(" $w") }
     if shared.is_some() { shown.push(" skmsg") }
-    s.log.push(shown)
+    s.log.push("$shown${shown_trust(node)}")
     let is_spoiled = std.mem.replace(mut s.is_spoiling, false)
     for other in 0..s.lines.len() {
         if other == line || s.lines[other].phone.is_none() { continue }
@@ -28,6 +28,7 @@ priv fn pass_message(mut s: Server, line: u64, node: wire.Node) {
         if node.child("device-identity") is .Some(proof) { parts.push(proof) }
         send_to(mut s, other, wire.parent_node("message", outside(s, line, other, node, to), parts))
     }
+    s.is_doubting = false
     send_to(mut s, line, wire.parent_node("ack", [
         wire.text_attribute("class", "message"), wire.text_attribute("id", id),
         wire.address_attribute("from", to),
@@ -108,6 +109,10 @@ priv fn outside(
         wire.text_attribute("type", node.attribute("type") ?? "?"),
         wire.text_attribute("notify", from.name),
     ]
+    let change = node.attribute("edit") ?? ""
+    if !change.is_empty() && !s.is_doubting {
+        attributes.push(wire.text_attribute("edit", change))
+    }
     if to.server is .Group {
         let is_hidden = node.attribute("addressing_mode") == .Some("lid")
         attributes.push(wire.address_attribute("from", to))

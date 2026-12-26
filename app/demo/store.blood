@@ -122,6 +122,7 @@ priv fn open_store(is_linked: bool, opened_ns: u64) -> Store {
                 is_pinned: seed.is_pinned,
                 is_muted: seed.is_muted,
                 is_archived: seed.is_archived,
+                is_led: seed.is_led,
                 draft: seed.draft.clone(),
             },
             messages,

@@ -85,8 +85,17 @@ priv fn change(mut c: Client, chat: wire.Address, id: str, how: Change) needs {
 } fails { sql.Error } {
     let to = store.chat_address(chat)?
     let .Some(message) = store.message_of(to, id)? else { return }
-    // Everybody may react, but only the author may change what is there.
-    if !(how is .React { .. }) && !(message.author is .Me { .. }) { return }
+    let author: Option<wire.Address> = match message.author {
+        .Me { .. } => .None
+        .Other { address, .. } => .Some(address.clone())
+    }
+    let may_change = match how {
+        .React { .. } => true
+        .Edit { .. } => author.is_none()
+        // An admin of a group may delete what others wrote.
+        .Delete => author.is_none() || store.is_led(to)?
+    }
+    if !may_change { return }
     let which = which_of(c, to, message)?
     let now = c.now * 1_000
     let (is_done, letter) = match how {
@@ -97,7 +106,7 @@ priv fn change(mut c: Client, chat: wire.Address, id: str, how: Change) needs {
             let letter = wire.note_letter(which, .Some(text.clone()), now)
             (store.edit_message(to, id, .None, text)?, letter)
         }
-        .Delete => (store.delete_message(to, id, .None)?, wire.note_letter(which, .None, now))
+        .Delete => (store.delete_message(to, id, author)?, wire.note_letter(which, .None, now))
     }
     if !is_done { return }
     tell_message(mut c, to, id, false)?

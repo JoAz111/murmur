@@ -67,7 +67,11 @@ priv fn take_query(mut c: Client, node: wire.Node) needs {
         .Hosts => take_hosts(mut c, node)?
         .AllGroups => if is_answer { take_groups(mut c, node)? }
         .Members { chat } => {
-            if node.child("group") is .Some(group) { take_group(group)? } else {
+            if node.child("group") is .Some(group) {
+                if take_group(c, group)? {
+                    tell(mut c, .Chats { chats: store.load_chats(c.now)? })
+                }
+            } else {
                 // We are not in it any more, so nothing can be sent there.
                 fail_waiting(mut c, chat)?
             }
@@ -77,6 +81,7 @@ priv fn take_query(mut c: Client, node: wire.Node) needs {
         .Privacy => take_privacy(mut c, node)?
         // Whether it worked or not, WhatsApp knows best how it is now.
         .SetPrivacy => ask_privacy(mut c)
+        .Trust { who, at } => if is_answer { store.note_trusted(who, at)? }
         .Leave => forget_account(mut c)?
         .Face { who } => take_face(mut c, node, who)?
         .Reads { reads } => {
@@ -164,8 +169,10 @@ priv fn take_notice(mut c: Client, node: wire.Node) needs {
                 session.archive()
                 store.save_session(from, session)?
                 store.forget_devices(from)?
+                renew_trust(mut c, from)?
             }
         }
+        "privacy_token" => take_trust(mut c, node)?
         "w:gp2" => {
             for change in node.children() {
                 if change.tag == "subject" && change.attribute("subject") is .Some(name) {

@@ -8,6 +8,7 @@ namespace store
 pub fn migrations() -> Vec<sql.Migration> { [
     sql.Migration { version: 1, name: "start", up: TABLES },
     sql.Migration { version: 2, name: "by account", up: BY_ACCOUNT },
+    sql.Migration { version: 3, name: "trust", up: TRUST },
 ] }
 
 priv const TABLES: str = "
@@ -91,10 +92,19 @@ CREATE INDEX reactions_by_account ON reactions(account);
 CREATE INDEX marks_by_account ON marks(account);
 "
 
-priv const TABLE_NAMES: [str; 22] = [
+priv const TRUST: str = "
+CREATE TABLE trust(
+    account TEXT PRIMARY KEY, token BLOB, given_at INTEGER, ours_at INTEGER,
+    CHECK ((token IS NULL) = (given_at IS NULL))
+);
+ALTER TABLE chats ADD COLUMN is_led INTEGER NOT NULL DEFAULT 0;
+"
+
+priv const TABLE_NAMES: [str; 23] = [
     "kept", "pre_keys", "sessions", "group_keys", "key_holders", "devices", "pairs", "names",
     "members", "groups", "chats", "messages", "marks", "reactions", "outbox", "pieces",
     "settings_keys", "collections", "settings_proofs", "wishes", "reads", "faces",
+    "trust",
 ]
 
 /// Forgets everything. For when the phone unlinked us: another account may come next.

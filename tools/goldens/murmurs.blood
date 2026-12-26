@@ -8,8 +8,9 @@
 /// `react M CHAT ID EMOJI`, `edit M CHAT ID WORD`, `delete M CHAT ID`, `fetch M CHAT ID`,
 /// `read M CHAT ID`, `open M CHAT`, `chats M`, `past M WHAT WAY`, `offline M`, `online M`,
 /// `privacy M reads|last|online REACH`, `clear M`, `unlink M`,
-/// `face CHAT ID|none|secret|busy|far`, what the photo is, `meet M CHAT`, who shows it,
-/// `trace M`, what happened since the last time, `wait SECONDS`, and `spoil`, which breaks the
+/// `face CHAT ID|none|secret|friends|busy|far`, what the photo is, `meet M CHAT`, who shows it,
+/// `trace M`, what happened since the last time, `wait SECONDS`, `sleep DAYS`, `doubt`, after which
+/// the next message says nothing about an admin, and `spoil`, which breaks the
 /// next message on its way. More are in `shelf.blood`, for the settings.
 namespace goldens
 

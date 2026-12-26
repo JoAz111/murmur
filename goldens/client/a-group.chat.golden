@@ -56,8 +56,10 @@
   3 C1 to 120363000000000001@g.us is delivered
 > read 2 120363000000000001 A1
   - receipt read A1 to 94912340000001@lid
+  - is asked whether it still hears
 > read 3 120363000000000001 A1
   - receipt read A1 to 94912340000001@lid
+  - is asked whether it still hears
   1 A1 to 120363000000000001@g.us is read
 > write 1 120363000000000002 A2 Bread?
   - A2 to 120363000000000002@g.us: msg pkmsg pkmsg skmsg

@@ -1,0 +1,67 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> account cy 4912340000003
+> group 700 hidden Rowing ada bo cy
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 chats: 700@g.us/Rowing/0
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> link 2 bo
+  2 is Connection.Unlinked
+  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
+  2 is Connection.Connecting
+  2 is Connection.Connecting
+  2 is 4912340000002@s.whatsapp.net ()
+  2 is Connection.Online
+  2 chats: 700@g.us/Rowing/0
+  2 is 4912340000002@s.whatsapp.net (), known: everyone everyone everyone
+> link 3 cy
+  3 is Connection.Unlinked
+  3 is Connection.Scanning { text: 2@abc,VpQlyAVliT6H5CEEednkHRGD3BU/cTUH5B8eF0D3Jnw=,LP5+4yrOk19AmNGIdjYzXSMAX1BUXjrzhRHo7veZ2j0=,Zq+1YlSGz1x+TfxIBUhr+GBgBM0BP8o1zFBED30hjYg=,7 }
+  3 is Connection.Connecting
+  3 is Connection.Connecting
+  3 is 4912340000003@s.whatsapp.net ()
+  3 is Connection.Online
+  3 chats: 700@g.us/Rowing/0
+  3 is 4912340000003@s.whatsapp.net (), known: everyone everyone everyone
+> write 1 700 A1 Who rows on Sunday?
+  - A1 to 700@g.us: pkmsg pkmsg pkmsg pkmsg pkmsg skmsg
+  1 A1 to 700@g.us is sent
+  2 gets in 700@g.us (Rowing): A1/1797638400/-/Who rows on Sunday?
+  3 gets in 700@g.us (Rowing): A1/1797638400/-/Who rows on Sunday?
+  - receipt inactive A1 to 94912340000001:1@lid
+  - receipt inactive A1 to 94912340000001:1@lid
+  1 A1 to 700@g.us is delivered
+> write 2 700 B1 I do
+  - B1 to 700@g.us: msg pkmsg pkmsg pkmsg pkmsg skmsg
+  2 B1 to 700@g.us is sent
+  3 gets in 700@g.us (Rowing): B1/1797638400/-/I do
+  1 gets in 700@g.us (Rowing): B1/1797638400/-/I do
+  - receipt inactive B1 to 94912340000002:1@lid
+  - receipt inactive B1 to 94912340000002:1@lid
+  2 B1 to 700@g.us is delivered
+> write 1 700 A2 And who steers?
+  - A2 to 700@g.us: skmsg
+  1 A2 to 700@g.us is sent
+  2 gets in 700@g.us (Rowing): A2/1797638400/-/And who steers?
+  3 gets in 700@g.us (Rowing): A2/1797638400/-/And who steers?
+  - receipt inactive A2 to 94912340000001:1@lid
+  - receipt inactive A2 to 94912340000001:1@lid
+  1 A2 to 700@g.us is delivered
+> write 2 700 B2 Not me
+  - B2 to 700@g.us: skmsg
+  2 B2 to 700@g.us is sent
+  3 gets in 700@g.us (Rowing): B2/1797638400/-/Not me
+  1 gets in 700@g.us (Rowing): B2/1797638400/-/Not me
+  - receipt inactive B2 to 94912340000002:1@lid
+  - receipt inactive B2 to 94912340000002:1@lid
+  2 B2 to 700@g.us is delivered
+> read 3 700 B2
+  - receipt read A2 to 94912340000001@lid
+  - receipt read B2 to 94912340000002@lid
+  - is asked whether it still hears

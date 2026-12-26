@@ -26,7 +26,8 @@ priv fn shape_of(letter: [u8]) -> Shape {
         .File { file, .. } => Shape { kind: "media", media: file.locked.kind.server_name() }
         .Reacted { .. } => Shape { kind: "reaction", is_quiet: true }
         .Edited { .. } => Shape { change: "1", is_quiet: true }
-        .Deleted { .. } => Shape { change: "7" }
+        // An admin deletes what somebody else wrote.
+        .Deleted { author, .. } => Shape { change: if author.is_some() { "8" } else { "7" } }
         .Text { .. } | .Unknown | .Nothing => Shape {}
     }
 }
@@ -161,6 +162,7 @@ priv fn direct_message(mut c: Client, parcel: store.Parcel) -> Option<wire.Node>
     }
     let nodes: Vec<wire.Node> = [wire.parent_node("participants", [], parts)]
     if has_introduction { nodes.push(proof_node(c)) }
+    if trust_node(c, chat)? is .Some(token) { nodes.push(token) }
     .Some(message_node(to, parcel.id, shape, nodes))
 }
 
@@ -242,6 +244,7 @@ priv fn take_answer(mut c: Client, node: wire.Node) needs { sql.Db, std.sys.Rand
     let is_refused = node.attribute("error").is_some()
     store.mark_sent(id)?
     deliver(mut c, flying.chat, id, if is_refused { .Failed } else { .Sent })?
+    if !is_refused { give_trust(mut c, flying.chat)? }
     if flying.chat.server is .Group && node.attribute("phash").is_some() {
         // It has other devices in its list than we do. Ask again before the next message.
         store.forget_members(flying.chat)?

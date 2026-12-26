@@ -34,6 +34,7 @@
   2 B1 to 4912340000001@s.whatsapp.net is sent
   3 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/Nobody told me whether you read this
   1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/Nobody told me whether you read this
+  - bo trusts ada
   - receipt inactive B1 to 94912340000002:1@lid
   - receipt inactive B1 to 94912340000002:1@lid
   2 B1 to 4912340000001@s.whatsapp.net is delivered
@@ -47,34 +48,38 @@
   2 G1 to 700@g.us is delivered
 > read 1 bo B1
   - receipt read-self B1 to 94912340000002@lid
+  - is asked whether it still hears
   3 read 4912340000002@s.whatsapp.net elsewhere
 > read 1 700 G1
   - receipt read G1 to 4912340000002@s.whatsapp.net
+  - is asked whether it still hears
   2 G1 to 700@g.us is read
   3 read 700@g.us elsewhere
 > write 1 bo A1 I did
-  - A1 to 94912340000002@lid: msg pkmsg pkmsg pkmsg
+  - A1 to 94912340000002@lid: msg pkmsg pkmsg pkmsg, since bo trusts
   1 A1 to 4912340000002@s.whatsapp.net is sent
   2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/I did
   3 gets in 4912340000002@s.whatsapp.net (bo): A1/1797638400/sent/I did
+  - ada trusts bo
   - receipt inactive A1 to 94912340000001:1@lid
   - receipt sender A1 to 94912340000001:1@lid
   3 A1 to 4912340000002@s.whatsapp.net is delivered
   1 A1 to 4912340000002@s.whatsapp.net is delivered
 > read 2 ada A1
   - receipt read A1 to 94912340000001@lid
+  - is asked whether it still hears
   3 A1 to 4912340000002@s.whatsapp.net is read
   1 A1 to 4912340000002@s.whatsapp.net is read
 > offline 1
   1 is Connection.Offline
 > write 2 ada B2 And this?
-  - B2 to 94912340000001@lid: msg pkmsg pkmsg pkmsg
+  - B2 to 94912340000001@lid: msg pkmsg pkmsg pkmsg, since ada trusts
   2 B2 to 4912340000001@s.whatsapp.net is sent
   3 gets in 4912340000002@s.whatsapp.net (bo): B2/1797638400/-/And this?
   - receipt inactive B2 to 94912340000002:1@lid
   2 B2 to 4912340000001@s.whatsapp.net is delivered
 > write 2 ada B3 And that?
-  - B3 to 94912340000001@lid: msg pkmsg pkmsg pkmsg
+  - B3 to 94912340000001@lid: msg pkmsg pkmsg pkmsg, since ada trusts
   2 B3 to 4912340000001@s.whatsapp.net is sent
   3 gets in 4912340000002@s.whatsapp.net (bo): B3/1797638400/-/And that?
   - receipt inactive B3 to 94912340000002:1@lid
@@ -100,4 +105,5 @@
   1 is Connection.Online
   1 is 4912340000001@s.whatsapp.net (), known: nobody everyone everyone
   - receipt read-self B3 to 94912340000002@lid
+  - is asked whether it still hears
   3 read 4912340000002@s.whatsapp.net elsewhere

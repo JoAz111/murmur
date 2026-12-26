@@ -20,9 +20,13 @@
 > show 2
   2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
 > wait 101
+  - is asked whether it still hears
+  - is asked whether it still hears
   2 is Connection.Scanning { text: 2@def,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
+  - is asked whether it still hears
   2 is Connection.Scanning { text: 2@ghi,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
   2 is Connection.LinkFailed { why: LinkFailure.Expired }
+  - is asked whether it still hears
 > show 2
   2 is Connection.Scanning { text: 2@abc,HJ2Ef7OM/y76KMdyxbDp/typqKzMf4PsrnMzfcDBsVU=,+Of51dUMdvtHwZ1sXoaYiowulShD6WRu+/AW11ZnBg8=,0o3HNnLi46bIDGDZCUuZqeXhap/KdITRCzgYHEBs8Hc=,7 }
 > scan 2 ada

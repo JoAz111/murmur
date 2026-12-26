@@ -12,6 +12,7 @@ priv struct Seed {
     is_pinned: bool = false
     is_muted: bool = false
     is_archived: bool = false
+    is_led: bool = false
     draft: str = ""
     /// How far the messages that went there have come.
     delivery: core.chat.Delivery = .Read
@@ -21,7 +22,7 @@ priv struct Seed {
 priv const SEEDS: [Seed; 30] = [
     Seed { name: "Noa Lindqvist", is_pinned: true, unread_count: 2 },
     Seed { name: "טיול לגליל ⛺️", kind: .Group, unread_count: 4 },
-    Seed { name: "Sunday climbers", kind: .Group, unread_count: 12 },
+    Seed { name: "Sunday climbers", kind: .Group, unread_count: 12, is_led: true },
     Seed { name: "Vera Lindgren", unread_count: 2 },
     Seed { name: "Theo Marchetti" },
     Seed { name: "Flat 4B", kind: .Group, is_muted: true, unread_count: 38 },

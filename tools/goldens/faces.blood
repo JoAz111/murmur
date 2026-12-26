@@ -22,12 +22,14 @@ priv fn find_face(mut s: Server, node: wire.Node) -> wire.Node {
     let who = node.address("target") ?? wire.Address { user: "", server: .Phone }
     let asked = node.child("picture") ?? node.clone()
     let known = asked.attribute("id") ?? "nothing"
-    s.log.push("asks for ${who.text()}, knows $known")
+    let trust = shown_trust(asked)
+    s.log.push("asks for ${who.text()}, knows $known$trust")
     let id = "none"
     for face in s.faces { if face.0 == who { id = face.1.clone() } }
     let code = match id {
         "none" => "404"
         "secret" => "401"
+        "friends" => if trust.is_empty() { "401" } else { "" }
         "busy" => "429"
         _ => ""
     }

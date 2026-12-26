@@ -14,6 +14,7 @@ priv struct ChatRow {
     is_pinned: bool
     is_muted: bool
     is_archived: bool
+    is_led: bool
     draft: str
 }
 
@@ -22,7 +23,7 @@ priv struct ChatRow {
 pub fn load_chats(now: u64) -> Vec<core.chat.Chat> needs { sql.Db } fails { sql.Error } {
     let count = core.chat.CHATS_COUNT_MAX
     let rows = sql"SELECT address, name, last_id, unread_count, is_marked_unread, is_pinned,
-        muted_until > $now AS is_muted, is_archived, draft FROM chats
+        muted_until > $now AS is_muted, is_archived, is_led, draft FROM chats
         WHERE last_id IS NOT NULL OR draft <> '' OR address LIKE '%@g.us'
         ORDER BY last_at DESC LIMIT $count"
         .query_as<ChatRow>()?
@@ -40,6 +41,7 @@ pub fn load_chats(now: u64) -> Vec<core.chat.Chat> needs { sql.Db } fails { sql.
             is_pinned: row.is_pinned,
             is_muted: row.is_muted,
             is_archived: row.is_archived,
+            is_led: row.is_led,
             draft: row.draft,
         })
     }
@@ -82,6 +84,18 @@ pub fn set_group_name(chat: wire.Address, name: str) needs { sql.Db } fails { sq
     let address = chat.text()
     let _ = sql"INSERT INTO chats(address, name) VALUES($address, $name)
         ON CONFLICT(address) DO UPDATE SET name = excluded.name".exec()?
+}
+
+/// Notes whether we are an admin of the group. Returns whether that is new.
+pub fn set_led(chat: wire.Address, is_led: bool) -> bool needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    sql"UPDATE chats SET is_led = $is_led WHERE address = $address AND is_led <> $is_led"
+        .exec()? > 0
+}
+
+pub fn is_led(chat: wire.Address) -> bool needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    sql"SELECT is_led FROM chats WHERE address = $address".scalar_opt<bool>()? ?? false
 }
 
 /// What the chat is called in the list.

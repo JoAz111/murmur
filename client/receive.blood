@@ -16,6 +16,8 @@ priv struct Envelope {
     /// Whether another device of ours sent it.
     is_ours: bool
     is_group: bool
+    /// Whether WhatsApp says that an admin deletes something in it.
+    is_by_admin: bool = false
     /// Whether it is from our phone to this device, and not a message at all.
     is_peer: bool
     /// Whom another device of ours wrote to.
@@ -39,6 +41,7 @@ priv fn read_envelope(c: Client, node: wire.Node) -> Option<Envelope> {
     } else { sender.account() }
     .Some(Envelope {
         id, chat, sender, is_ours, is_group, recipient,
+        is_by_admin: is_group && (node.attribute("edit") ?? "") == "8",
         is_peer: (node.attribute("category") ?? "") == "peer",
         sent_at: std.num.parse_u64(node.attribute("t") ?? "") ?? c.now,
     })
@@ -181,7 +184,8 @@ priv fn take_plain(mut c: Client, envelope: Envelope, plain: [u8]) needs {
 priv fn Envelope.to(e: Envelope, move chat: wire.Address) -> Envelope {
     Envelope {
         id: e.id.clone(), chat, sender: e.sender.clone(), is_ours: e.is_ours,
-        is_group: e.is_group, is_peer: e.is_peer, recipient: e.recipient.clone(),
+        is_group: e.is_group, is_by_admin: e.is_by_admin, is_peer: e.is_peer,
+        recipient: e.recipient.clone(),
         sent_at: e.sent_at, delivery: e.delivery,
     }
 }
@@ -210,8 +214,12 @@ priv fn apply(mut c: Client, envelope: Envelope, move said: wire.Said) -> Option
             if !store.edit_message(chat, id, author, text)? { return .None }
             (id, false)
         }
-        .Deleted { id, .. } => {
-            if !store.delete_message(chat, id, author)? { return .None }
+        .Deleted { id, author: named } => {
+            let whose = author
+            if envelope.is_by_admin && named is .Some(other) {
+                whose = if is_us(c, other) { .None } else { .Some(store.chat_address(other)?) }
+            }
+            if !store.delete_message(chat, id, whose)? { return .None }
             (id, false)
         }
         .Reacted { id, emoji } => {

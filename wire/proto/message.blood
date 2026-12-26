@@ -143,8 +143,12 @@ pub struct PastChat {
     @wire.proto.Protobuf(number: 13) pub name: Option<str> = .None
     @wire.proto.Protobuf(number: 16) pub is_archived: Option<bool> = .None
     @wire.proto.Protobuf(number: 19) pub is_marked_unread: Option<bool> = .None
+    /// What this person gave us to show that they trust us, and when. And when they got ours.
+    @wire.proto.Protobuf(number: 21) pub token: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 22) pub token_at: Option<u64> = .None
     @wire.proto.Protobuf(number: 24) pub pinned_at: Option<u32> = .None
     @wire.proto.Protobuf(number: 25) pub muted_until: Option<u64> = .None
+    @wire.proto.Protobuf(number: 28) pub our_token_at: Option<u64> = .None
     @wire.proto.Protobuf(number: 38) pub shown_name: Option<str> = .None
     @wire.proto.Protobuf(number: 39) pub phone: Option<str> = .None
     @wire.proto.Protobuf(number: 42) pub hidden: Option<str> = .None

@@ -10,12 +10,10 @@ pub fn add_read(chat: wire.Address, author: str, id: str) needs { sql.Db } fails
     let _ = sql"INSERT INTO reads(chat, author, id) VALUES($address, $author, $id)".exec()?
 }
 
-/// The oldest, and those after it from the same person in the same chat, as one receipt names them.
+/// The oldest ones, sorted by chat and person, as receipts name them.
 pub fn load_reads(count_max: u64) -> Vec<Read> needs { sql.Db } fails { sql.Error } {
-    sql"SELECT r.place, r.chat, r.author, r.id FROM reads r
-        JOIN (SELECT chat, author FROM reads ORDER BY place LIMIT 1) first
-        ON r.chat = first.chat AND r.author = first.author
-        ORDER BY r.place LIMIT $count_max".query_as<Read>()?
+    sql"SELECT place, chat, author, id FROM (SELECT * FROM reads ORDER BY place LIMIT $count_max)
+        ORDER BY chat, author, place".query_as<Read>()?
 }
 
 pub fn remove_reads(reads: Vec<Read>) needs { sql.Db } fails { sql.Error } {

@@ -74,7 +74,10 @@ priv fn message_offers(desk: Desk, message: core.chat.Message) -> Vec<Offer> {
     if message.author is .Me { delivery: .Failed } {
         out.push(Offer { label: "Try again", msg: .State(.Retry { id: id.clone() }) })
     }
-    if message.author is .Me { .. } && is_out(message) && age < DELETE_SECONDS_MAX {
+    let is_led = desk.state.open is .Some(c) && desk.state.find(c.chat) is .Some(at) &&
+        desk.state.chats[at].is_led
+    let is_ours_to_delete = message.author is .Me { .. } || is_led
+    if is_ours_to_delete && is_out(message) && age < DELETE_SECONDS_MAX {
         out.push(Offer { label: "Delete…", msg: .AskDelete { id: id.clone() } })
     }
     out

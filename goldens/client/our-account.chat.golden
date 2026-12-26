@@ -31,18 +31,21 @@
   - B1 to 94912340000001@lid: pkmsg pkmsg pkmsg
   2 B1 to 4912340000001@s.whatsapp.net is sent
   1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/Do you see this?
+  - bo trusts ada
   - receipt inactive B1 to 94912340000002:1@lid
   2 B1 to 4912340000001@s.whatsapp.net is delivered
 > read 1 bo B1
   - receipt read-self B1 to 94912340000002@lid
+  - is asked whether it still hears
 > file 1 bo F1 plan.pdf
-  - F1 to 94912340000002@lid: msg/document pkmsg/document pkmsg/document
+  - F1 to 94912340000002@lid: msg/document pkmsg/document pkmsg/document, since bo trusts
   1 F1 to 4912340000002@s.whatsapp.net is sent
   2 gets in 4912340000001@s.whatsapp.net (ada): F1/1797638400/-/[plan.pdf FileState.Away ]
+  - ada trusts bo
   - receipt inactive F1 to 94912340000001:1@lid
   1 F1 to 4912340000002@s.whatsapp.net is delivered
 > file 2 ada F2 map.pdf
-  - F2 to 94912340000001@lid: msg/document pkmsg/document pkmsg/document
+  - F2 to 94912340000001@lid: msg/document pkmsg/document pkmsg/document, since ada trusts
   2 F2 to 4912340000001@s.whatsapp.net is sent
   1 gets in 4912340000002@s.whatsapp.net (bo): F2/1797638400/-/[map.pdf FileState.Away ]
   - receipt inactive F2 to 94912340000002:1@lid
@@ -68,7 +71,7 @@
   1 is 4912340000001@s.whatsapp.net ()
   1 is Connection.Online
   1 is 4912340000001@s.whatsapp.net (), known: nobody contacts everyone
-  - F3 to 94912340000002@lid: msg/document pkmsg/document pkmsg/document
+  - F3 to 94912340000002@lid: msg/document pkmsg/document pkmsg/document, since bo trusts
   1 F3 to 4912340000002@s.whatsapp.net is sent
   2 gets in 4912340000001@s.whatsapp.net (ada): F3/1797638400/-/[later.pdf FileState.Away ]
   - receipt inactive F3 to 94912340000001:1@lid

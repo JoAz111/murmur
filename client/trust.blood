@@ -1,0 +1,82 @@
+/// Tokens that show who trusts whom. We give one to everybody we write to, and they give us theirs.
+/// WhatsApp may refuse a message to a stranger, or a photo that only some may see, without it.
+/// After `wacore/src/iq/tctoken.rs` and `src/send/tctoken_lifecycle.rs` in whatsapp-rust v0.9.0.
+namespace client
+
+/// A token counts for the week that it was given in, and the three after it.
+priv const TRUST_SECONDS: u64 = 604_800
+priv const TRUST_WEEKS_COUNT: u64 = 4
+priv const TOKEN_BYTES_MAX: u64 = 4_096
+
+/// When the week began that was `weeks_count` weeks ago. The clock may be wrong, even by decades.
+priv fn week_start(now: u64, weeks_count: u64) -> u64 {
+    let start = (now / TRUST_SECONDS).saturating_sub(weeks_count) * TRUST_SECONDS
+    assert start <= now
+    start
+}
+
+/// What they gave us, to go with a message or a question about them.
+priv fn trust_node(c: Client, who: wire.Address) -> Option<wire.Node> needs { sql.Db } fails {
+    sql.Error
+} {
+    if who.server is .Group || is_us(c, who) { return .None }
+    let .Some(token) = store.token_of(who, week_start(c.now, TRUST_WEEKS_COUNT - 1))? else {
+        return .None
+    }
+    .Some(wire.bytes_node("tctoken", token))
+}
+
+/// Gives them ours, once a week.
+priv fn give_trust(mut c: Client, who: wire.Address) needs { sql.Db } fails { sql.Error } {
+    if who.server is .Group || is_us(c, who) { return }
+    if store.trusted_at(who, week_start(c.now, 0))?.is_some() { return }
+    let is_waiting = waits_for(c) { topic => topic is .Trust { who: other, .. } && other == who }
+    if !is_waiting { send_trust(mut c, who, c.now)? }
+}
+
+/// They have new keys, and lost what we gave them.
+priv fn renew_trust(mut c: Client, who: wire.Address) needs { sql.Db } fails { sql.Error } {
+    let .Some(at) = store.trusted_at(who, week_start(c.now, TRUST_WEEKS_COUNT - 1))? else {
+        return
+    }
+    // Somebody may have turned the clock back since.
+    send_trust(mut c, who, std.num.min(at, c.now))?
+}
+
+priv fn send_trust(mut c: Client, who: wire.Address, at: u64) needs { sql.Db } fails {
+    sql.Error
+} {
+    assert at <= c.now
+    let token = wire.parent_node("token", [
+        wire.address_attribute("jid", store.chat_address(who)?), wire.text_attribute("t", "$at"),
+        wire.text_attribute("type", "trusted_contact"),
+    ], [])
+    let tokens = wire.parent_node("tokens", [], [token])
+    question(mut c, "privacy", "set", whatsapp(), [tokens], .Trust { who: who.clone(), at })
+}
+
+/// Somebody gave us theirs.
+priv fn take_trust(mut c: Client, notice: wire.Node) needs { sql.Db } fails { sql.Error } {
+    let .Some(from) = notice.address("from") else { return }
+    let hidden = notice.address("sender_lid") ?? from.clone()
+    store.learn_pair(hidden, from)?
+    let .Some(tokens) = notice.child("tokens") else { return }
+    for token in tokens.children() {
+        if (token.attribute("type") ?? "") != "trusted_contact" { continue }
+        let .Bytes { bytes } = token.content else { continue }
+        let at = std.num.parse_u64(token.attribute("t") ?? "") ?? continue
+        keep_token(mut c, hidden, bytes, at)?
+    }
+}
+
+priv fn keep_token(mut c: Client, who: wire.Address, token: [u8], given_at: u64) needs {
+    sql.Db
+} fails { sql.Error } {
+    if token.is_empty() || token.len > TOKEN_BYTES_MAX { return }
+    // Nothing from the future, which would never get old and keep out all that follow.
+    store.keep_token(who, token.to_vec(), std.num.min(given_at, c.now))?
+    // Perhaps we may see their photo now.
+    let account = store.chat_address(who)?
+    let is_hidden = store.face_of(account)? is .Some(face) && face.id.is_empty()
+    if is_hidden { look_for_face(mut c, account)? }
+}

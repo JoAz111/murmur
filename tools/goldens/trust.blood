@@ -1,0 +1,32 @@
+/// The tokens that the people of the invented WhatsApp give each other.
+namespace goldens
+
+/// Passes on what one account gives another. The words in a token say whose it is.
+priv fn pass_trust(mut s: Server, line: u64, tokens: wire.Node) {
+    let from = s.phones[s.lines[line].phone ?? 0]
+    let (hidden, phone) = (device_at(from, 0, true), device_at(from, 0, false))
+    for token in tokens.children() {
+        let to = token.address("jid") ?? continue
+        let at = phone_of(s, to) ?? continue
+        s.log.push("${from.name} trusts ${s.phones[at].name}")
+        let given = wire.Node {
+            tag: "token", attributes: [
+                wire.text_attribute("type", "trusted_contact"),
+                wire.text_attribute("t", token.attribute("t") ?? ""),
+            ], content: .Bytes { bytes: std.bytes.of_str("${from.name} trusts") },
+        }
+        for other in 0..s.lines.len() {
+            if s.lines[other].phone != .Some(at) { continue }
+            send_to(mut s, other, wire.parent_node("notification", [
+                wire.text_attribute("id", "trust"), wire.text_attribute("type", "privacy_token"),
+                wire.address_attribute("from", phone), wire.address_attribute("sender_lid", hidden),
+            ], [wire.parent_node("tokens", [], [given.clone()])]))
+        }
+    }
+}
+
+/// What a device shows us with a message or a question.
+priv fn shown_trust(node: wire.Node) -> str {
+    let .Some(bytes) = wire.child_bytes(node, "tctoken") else { return "" }
+    ", since ${std.text.from_utf8_lossy(bytes)}"
+}

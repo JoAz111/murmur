@@ -89,6 +89,8 @@ pub struct Chat {
     pub is_pinned: bool = false
     pub is_muted: bool = false
     pub is_archived: bool = false
+    /// Whether we are an admin of the group, and may delete what others write in it.
+    pub is_led: bool = false
     pub draft: str = ""
 }
 
