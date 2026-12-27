@@ -27,6 +27,7 @@ priv fn picture_part(
     file: core.chat.File,
     size: ui.Size,
     radius: f32,
+    is_covered: bool = false,
 ) {
     let look = desk.look
     let is_sticker = file.kind is .Sticker
@@ -47,6 +48,8 @@ priv fn picture_part(
             pressed_bg: .Some(clear),
         })
         v.button_box("open", file.label(), .Fill, .Fill, hit, .OpenFile { id: id.clone() })
+        // The number of those behind it stands there.
+        if is_covered { return }
         let is_movie = file.kind is .Video | .Gif
         if !(file.state is .Here { .. }) || is_movie {
             v.col("over", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>

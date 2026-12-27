@@ -76,7 +76,7 @@ priv fn tile_part(
     let .File { file } = message.content else { return }
     let look = desk.look
     v.stack(message.id, ui.Box { w: .Fixed(size.w), h: .Fixed(size.h) }) { mut v =>
-        picture_part(mut v, desk, message.id, file, size, TILE_RADIUS)
+        picture_part(mut v, desk, message.id, file, size, TILE_RADIUS, more > 0)
         if more > 0 {
             let shade = v.style(ui.Style { bg: .Some(look.shade.color()) })
             v.col("more", ui.Box {
