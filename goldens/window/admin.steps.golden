@@ -7,7 +7,7 @@ hover Who has the long rope?
 click Message menu
 wait 100
 look
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -49,10 +49,11 @@ look
         I | 298. Count me in | 9:32
         299. The hut was full last time, so we should call them before Friday
         11:02 | checkmark | checkmark
-        Idris | 👍 | ❤️ | 😂 | 😮 | 😢 | 🙏
+        👍 | ❤️ | 😂 | 😮 | 😢 | 🙏
+        Idris | Reply
         I | 300. 👍 | 12:32
-        Reply
         Forward…
+        Star
         Priya
         P | Weather looks good for the north wall | Copy | 14:02
         Delete…
@@ -65,7 +66,7 @@ wait 100
 click Delete for everyone
 wait 500
 look
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2

@@ -76,6 +76,8 @@ pub struct Message {
     pub is_edited: bool = false
     /// Whether somebody passed it on, and did not write it.
     pub is_forwarded: bool = false
+    /// Whether we marked it, to find it again.
+    pub is_starred: bool = false
     /// The emojis of everybody, one for each.
     pub reactions: Vec<str> = []
     /// The one among them that is ours, or empty.

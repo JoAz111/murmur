@@ -54,6 +54,8 @@ pub enum Msg {
     Delete { id: str }
     /// Deletes a message for us alone.
     Forget { id: str }
+    /// Marks a message with a star, or takes that away.
+    Star { id: str }
     /// The draft becomes the text of a message of ours, and sending it changes that.
     Edit { id: str }
     /// Gets the file of a message.
@@ -71,7 +73,7 @@ pub enum Msg {
     /// The whole text in the search field. Empty ends the search, unless it is for people.
     Search { query: str }
     /// Shows everybody whom one can write to, or the chats again.
-    FindPeople { is_on: bool }
+    Seek { what: Option<Sought> }
     /// Opens the chat with somebody, new or not.
     Begin { who: Person }
     ShowArchived { is_shown: bool }
@@ -114,6 +116,7 @@ pub enum Effect {
     Delete { chat: wire.Address, id: str }
     /// Deletes a message on our own devices, and nowhere else.
     Forget { chat: wire.Address, id: str }
+    Star { chat: wire.Address, id: str, is_on: bool }
     /// An empty emoji takes the reaction back.
     React { chat: wire.Address, id: str, emoji: str }
     /// Gets the file of a message.
@@ -132,7 +135,7 @@ pub enum Effect {
     /// Stores the chat as it is now, and tells our other devices.
     Store { chat: core.chat.Chat }
     /// Finds messages and people, or only people.
-    Search { visit: u64, query: str, is_for_people: bool }
+    Search { visit: u64, query: str, sought: Sought }
     SetPrivacy { what: Trait, reach: Reach }
     Measure
     ClearFiles
@@ -258,6 +261,11 @@ pub struct Conversation {
     pub watched_since: Option<u64> = .None
 }
 
+/// What a search is for: what was written, somebody to write to, or our own marks. Only the first
+/// needs words.
+@derive(Copy, Eq, Show)
+pub enum Sought { Words, People, Stars }
+
 @derive(Eq, Show)
 pub struct Search {
     pub query: str
@@ -266,8 +274,7 @@ pub struct Search {
     /// Messages. The chats whose names fit are in [[State.visible]].
     pub hits: Vec<Hit> = []
     pub people: Vec<Person> = []
-    /// Whether it is for somebody to write to, and not for what was written.
-    pub is_for_people: bool = false
+    pub sought: Sought = .Words
 }
 
 pub struct State {
@@ -326,7 +333,7 @@ pub fn State.find(s: State, chat: wire.Address) -> Option<u64> {
 
 /// The places in `chats` of what the list shows, in its order.
 pub fn State.visible(s: State) -> Vec<u64> {
-    if s.search is .Some(search) && search.is_for_people { return [] }
+    if s.search is .Some(search) && !(search.sought is .Words) { return [] }
     let query = if s.search is .Some(search) { search.query.lower() } else { "" }
     assert query.len() <= QUERY_BYTES_MAX * 3 // Lower case can take more bytes.
     let shown = [i for i in 0..s.chats.len() if shows(s, s.chats[i], query)]
@@ -370,7 +377,7 @@ pub fn State.unread_count(s: State) -> u64 {
 pub fn State.is_sound(s: State) -> bool {
     if s.chats.len() > core.chat.CHATS_COUNT_MAX { return false }
     if s.outbox.len() > OUTBOX_COUNT_MAX { return false }
-    if s.search is .Some(x) && x.query.is_empty() && !x.is_for_people { return false }
+    if s.search is .Some(x) && x.query.is_empty() && x.sought is .Words { return false }
     let .Some(open) = s.open else { return true }
     if open.messages.len() > core.chat.MESSAGES_COUNT_MAX { return false }
     s.find(open.chat).is_some()

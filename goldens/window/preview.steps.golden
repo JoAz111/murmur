@@ -13,7 +13,7 @@ click Look at Photo
 wait 300
 look
     To Vera Lindgren
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Not sent yet, 1 of 2
     Search | magnifyingglass
     All | Unread 7 | Groups
@@ -55,7 +55,7 @@ press right
 wait 300
 look
     To Vera Lindgren
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Not sent yet, 2 of 2
     Search | magnifyingglass
     All | Unread 6 | Groups
@@ -96,7 +96,7 @@ click Do not send
 wait 300
 look
     To Vera Lindgren
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Not sent yet
     Search | magnifyingglass
     All | Unread 6 | Groups
@@ -135,7 +135,7 @@ look
 click Do not send
 wait 300
 look
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 6 | Groups
     archivebox | Archived | 2

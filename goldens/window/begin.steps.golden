@@ -41,7 +41,7 @@ picture new-chat-found
 press enter
 wait 400
 look
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -79,7 +79,7 @@ type What can you do?
 press enter
 wait 1500
 look
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -127,7 +127,7 @@ press cmd+f
 type quist
 wait 800
 look
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     quist | magnifyingglass
     People
     Bram Quist

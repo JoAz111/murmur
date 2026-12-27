@@ -133,6 +133,7 @@ priv fn take_past_letter(
         let _ = apply(mut c, envelope, .Unknown)?
         return changes.push((envelope, .Deleted { id, author: .None }))
     }
+    if past.is_starred == .Some(true) { let _ = store.take_star(chat, id, true)? }
     let said = (try wire.read_said(bytes)).ok() ?? wire.Said.Unknown
     for r in past.reactions {
         let by = if r.about is .Some(about) { (about.is_ours, about.author.clone()) } else {

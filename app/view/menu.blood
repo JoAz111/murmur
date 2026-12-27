@@ -91,6 +91,8 @@ priv fn message_offers(desk: Desk, message: core.chat.Message) -> Vec<Offer> {
     }
     if is_out(message) && message.content is .Text { .. } | .File { .. } {
         out.push(Offer { label: "Forward…", msg: .State(.Forward { id: .Some(id.clone()) }) })
+        let label = if message.is_starred { "Remove star" } else { "Star" }
+        out.push(Offer { label, msg: .State(.Star { id: id.clone() }) })
     }
     let now: u64 = desk.state.now
     let age = now.saturating_sub(message.sent_at)

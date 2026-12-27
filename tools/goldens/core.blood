@@ -157,6 +157,7 @@ priv fn show_message(m: core.chat.Message) -> str {
     if m.quote is .Some(q) { out.push(" answers ${q.id} of ${q.author}: ${q.text}") }
     if m.is_edited { out.push(" edited") }
     if m.is_forwarded { out.push(" forwarded") }
+    if m.is_starred { out.push(" starred") }
     for r in m.reactions { out.push(" $r") }
     if !m.our_reaction.is_empty() { out.push(" ours ${m.our_reaction}") }
     out
@@ -182,6 +183,7 @@ priv fn show_effect(effect: core.state.Effect) -> str {
         .Delete { chat, id } => "to delete $id for ${chat.user}"
         .SetTimer { chat, seconds } => "to let ${chat.user} vanish after $seconds"
         .Forget { chat, id } => "to forget $id of ${chat.user}"
+        .Star { chat, id, is_on } => "to mark $id of ${chat.user} with a star: $is_on"
         .React { chat, id, emoji } => "to react to $id for ${chat.user} with $emoji"
         .Fetch { chat, id } => "to fetch $id for ${chat.user}"
         .Type { chat, is_typing } => "to tell ${chat.user} that we write: $is_typing"

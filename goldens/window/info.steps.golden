@@ -4,7 +4,7 @@ wait 500
 click 1 Sunday climbers
 wait 300
 look
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -51,7 +51,7 @@ wait 100
 click Priya
 wait 500
 look
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2

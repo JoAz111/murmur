@@ -179,36 +179,15 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
             if s.find(chat) is .Some(at) { s.shelves[at].chat.unread_count = 0 }
         }
         .Store { chat } => if s.find(chat.address) is .Some(at) { s.shelves[at].chat = chat }
-        .Search { visit, query, is_for_people } => {
-            let hits: Vec<core.state.Hit> = if is_for_people { [] } else { s.search(query) }
-            s.later(now_ms + 200, .Found { visit, hits, people: people(query) })
-        }
-        .Edit { chat, id, text } => s.change(now_ms, chat, id) { mut m =>
-            m.content = if m.content is .File { file } {
-                .File { file: core.chat.File { caption: text.clone(), ..file.clone() } }
-            } else { .Text { text: text.clone() } }
-            m.is_edited = true
-        }
-        .Delete { chat, id } => s.change(now_ms, chat, id) { mut m =>
-            m = core.chat.Message {
-                id: m.id.clone(), author: m.author.clone(), sent_at: m.sent_at, content: .Deleted,
-            }
+        .Search { visit, query, sought } => {
+            let hits: Vec<core.state.Hit> = if sought is .People { [] } else { s.search(query) }
+            if sought is .Stars { hits.retain { h => h.message.is_starred } }
+            let people = if sought is .Stars { [] } else { people(query) }
+            s.later(now_ms + 200, .Found { visit, hits, people })
         }
         .Forget { chat, id } => if s.find(chat) is .Some(at) {
             s.shelves[at].messages.retain { m => m.id != id }
             s.later(now_ms, .Removed { chat, ids: [id] })
-        }
-        .React { chat, id, emoji } => s.change(now_ms, chat, id) { mut m =>
-            let old = m.our_reaction.clone()
-            m.reactions.retain { r => r != old }
-            m.our_reaction = emoji.clone()
-            if !emoji.is_empty() { m.reactions.push(emoji.clone()) }
-        }
-        .Fetch { chat, id } => s.change(now_ms + 650, chat, id) { mut m =>
-            if m.content is .File { file } {
-                let state: core.chat.FileState = .Here { path: place_of(id) }
-                m.content = .File { file: core.chat.File { state, ..file.clone() } }
-            }
         }
         .Meet { who } => s.later(now_ms + 120, .Face { face: face_of(who) })
         .FindMembers { chat } => s.later(now_ms + 50, .Members {
@@ -216,7 +195,7 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
         })
         .Type { .. } | .Appear { .. } => {}
         .Link => s.link(now_ms)
-        other => s.ask_for_account(now_ms, other)
+        other => s.ask_for_change(now_ms, other)
     }
 }
 
@@ -263,22 +242,6 @@ pub fn Store.load(
     if page is .Since { message } { start = all.find_index({ m => m.id == message }) ?? start }
     let messages = [all[i].clone() for i in start..end]
     s.later(now_ms + 150, .Messages { visit, messages, has_older: start > 0 })
-}
-
-/// Changes a message, and tells the window.
-pub fn Store.change(
-    mut s: Store,
-    now_ms: u64,
-    chat: wire.Address,
-    id: str,
-    how: |mut core.chat.Message| -> () from { how },
-) {
-    let .Some(at) = s.find(chat) else { return }
-    let i = s.shelves[at].messages.find_index({ m => m.id == id }) ?? return
-    how(mut s.shelves[at].messages[i])
-    let message = s.shelves[at].messages[i].clone()
-    let name = s.shelves[at].chat.name.clone()
-    s.later(now_ms + 50, .Arrived { chat: chat.clone(), name, message, is_new: false })
 }
 
 /// The newest first.
@@ -384,7 +347,10 @@ pub fn Store.keep(mut s: Store, now_ms: u64, news: core.state.News) {
             for row in move std.mem.take(mut s.waiting) { s.send(now_ms, row.0, row.1) }
         }
         .Arrived { chat, message, .. } => if s.find(chat) is .Some(at) {
-            s.shelves[at].messages.push(message.clone())
+            let old = s.shelves[at].messages.find_index({ m => m.id == message.id })
+            if old is .Some(i) { s.shelves[at].messages[i] = message.clone() } else {
+                s.shelves[at].messages.push(message.clone())
+            }
         }
         .Delivery { chat, id, delivery } => if s.find(chat) is .Some(at) {
             for i in 0..s.shelves[at].messages.len() {

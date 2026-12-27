@@ -35,7 +35,10 @@ priv fn side(mut v: ui.View<Msg>, desk: Desk, width: f32) needs { std.sys.Clock 
 /// Why the list is empty.
 priv fn nothing_there(s: core.state.State) -> str {
     if s.search is .Some(search) {
-        if !search.is_for_people { return "Nothing found for “${search.query}”." }
+        if search.sought is .Stars && search.query.is_empty() {
+            return "Nothing has a star yet. The menu of a message can give it one."
+        }
+        if !(search.sought is .People) { return "Nothing found for “${search.query}”." }
         if !(search.load is .Ready) { return "" }
         return "Nobody found. For somebody new, type the whole number, with + and the country."
     }

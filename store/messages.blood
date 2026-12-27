@@ -26,13 +26,15 @@ priv struct MessageRow {
     letter: Vec<u8>
     path: Option<str>
     is_edited: bool
+    is_starred: bool
     reactions: Option<str>
     our_reaction: Option<str>
 }
 
 priv fn message_columns() -> sql.Query {
     sql"m.chat, m.id, m.author, n.name AS author_name, m.sent_at, m.kind, m.text, m.delivery,
-        m.letter, m.path, m.is_edited, (SELECT group_concat(r.emoji, ' ') FROM reactions r
+        m.letter, m.path, m.is_edited, ${has_star()} AS is_starred,
+        (SELECT group_concat(r.emoji, ' ') FROM reactions r
             WHERE r.chat = m.chat AND r.id = m.id) AS reactions,
         (SELECT r.emoji FROM reactions r
             WHERE r.chat = m.chat AND r.id = m.id AND r.account = '') AS our_reaction
@@ -67,7 +69,7 @@ priv fn to_message(move row: MessageRow) -> core.chat.Message needs { sql.Db } f
         id: row.id, author, sent_at: to_second(row.sent_at), content, reactions,
         quote: if around.quote is .Some(q) { .Some(to_quote(q)?) } else { .None },
         is_forwarded: around.forwards_count.is_some(),
-        is_edited: row.is_edited, our_reaction: row.our_reaction ?? "",
+        is_edited: row.is_edited, is_starred: row.is_starred, our_reaction: row.our_reaction ?? "",
     }
 }
 
@@ -186,6 +188,7 @@ pub fn delete_message(chat: wire.Address, id: str, author: Option<wire.Address>)
         kind = $KIND_DELETED WHERE chat = $address AND id = $id AND author IS $who".exec()?
     if count == 0 { return false }
     let _ = sql"DELETE FROM reactions WHERE chat = $address AND id = $id".exec()?
+    let _ = set_star(chat, id, false)?
     true
 }
 

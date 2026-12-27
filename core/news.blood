@@ -17,7 +17,10 @@ pub fn receive(mut s: State, move news: News) {
             watch(mut s)
         }
         .MessagesFailed { visit } => fail_messages(mut s, visit)
-        .Arrived { chat, name, message, is_new } => arrive(mut s, chat, name, message, is_new)
+        .Arrived { chat, name, message, is_new } => {
+            if !is_new { refresh_hit(mut s, chat, message) }
+            arrive(mut s, chat, name, message, is_new)
+        }
         .Delivery { chat, id, delivery } => deliver(mut s, chat, id, delivery)
         .ReadElsewhere { chat } => if s.find(chat) is .Some(at) {
             s.chats[at].unread_count = 0

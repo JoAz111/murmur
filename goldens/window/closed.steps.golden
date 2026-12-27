@@ -3,7 +3,7 @@ wait 1000
 click 1 +44 7700 900111
 wait 500
 look
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -61,7 +61,7 @@ wait 100
 click Delete for me
 wait 500
 look
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2

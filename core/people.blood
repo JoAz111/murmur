@@ -11,20 +11,20 @@ pub struct Person {
     pub is_admin: bool = false
 }
 
-/// Without words the search ends, unless it is for people. Then it shows all of them.
-priv fn search(mut s: State, query: str, is_for_people: bool) {
+/// Without words a search for words ends. The others then show all that there is.
+priv fn search(mut s: State, query: str, sought: Sought) {
     if query.len() > QUERY_BYTES_MAX { return }
     let before = Option.take(mut s.search)
-    if query.is_empty() && !is_for_people { return }
+    if query.is_empty() && sought is .Words { return }
     let visit = next_visit(mut s)
     // What was found stays until the answer comes, or the list would flicker at every letter.
-    let next = Search { query: query.clone(), visit, is_for_people }
-    if before is .Some(old) && old.is_for_people == is_for_people {
+    let next = Search { query: query.clone(), visit, sought }
+    if before is .Some(old) && old.sought == sought {
         next.hits = old.hits.clone()
         next.people = old.people.clone()
     }
     s.search = .Some(next)
-    send(mut s, .Search { visit, query: query.clone(), is_for_people })
+    send(mut s, .Search { visit, query: query.clone(), sought })
     assert s.search.is_some()
     assert visit == s.visit
 }
@@ -33,7 +33,7 @@ priv fn search(mut s: State, query: str, is_for_people: bool) {
 pub fn State.strangers(s: State) -> Vec<u64> {
     let .Some(search) = s.search else { return [] }
     let shown = [i for i in 0..search.people.len()
-        if search.is_for_people || s.find(search.people[i].address).is_none()]
+        if search.sought is .People || s.find(search.people[i].address).is_none()]
     assert shown.len() <= search.people.len()
     assert search.people.len() <= PEOPLE_COUNT_MAX
     shown

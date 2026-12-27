@@ -18,10 +18,11 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
             store.save_chat(chat, c.now)?
             ask_settings(mut c)?
         }
-        .Search { visit, query, is_for_people } => find(mut c, visit, query, is_for_people)?
+        .Search { visit, query, sought } => find(mut c, visit, query, sought)?
         .Edit { chat, id, text } => change(mut c, chat, id, .Edit { text: text.clone() })?
         .Delete { chat, id } => change(mut c, chat, id, .Delete)?
         .Forget { chat, id } => forget(mut c, chat, id)?
+        .Star { chat, id, is_on } => star(mut c, chat, id, is_on)?
         .React { chat, id, emoji } => {
             change(mut c, chat, id, .React { emoji: emoji.clone() })?
         }

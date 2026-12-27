@@ -1,0 +1,142 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> group 700 hidden Rowing ada bo
+> change ada star bo B2
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 chats: 700@g.us/Rowing/0
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> link 2 bo
+  2 is Connection.Unlinked
+  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
+  2 is Connection.Connecting
+  2 is Connection.Connecting
+  2 is 4912340000002@s.whatsapp.net ()
+  2 is Connection.Online
+  2 chats: 700@g.us/Rowing/0
+  2 is 4912340000002@s.whatsapp.net (), known: everyone everyone everyone
+> keys 1
+  - all of regular_high
+  - receipt peer_msg keys to 94912340000001@lid
+  1 chats: 700@g.us/Rowing/0
+> write 2 ada B1 Remember this
+  - B1 to 94912340000001@lid: pkmsg pkmsg pkmsg
+  2 B1 to 4912340000001@s.whatsapp.net is sent
+  1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/Remember this
+  - bo trusts ada
+  - receipt inactive B1 to 94912340000002:1@lid
+  2 B1 to 4912340000001@s.whatsapp.net is delivered
+> write 2 ada B2 It had a star before it came
+  - B2 to 94912340000001@lid: pkmsg pkmsg pkmsg
+  2 B2 to 4912340000001@s.whatsapp.net is sent
+  1 gets in 4912340000002@s.whatsapp.net (bo): B2/1797638400/-/It had a star before it came starred
+  - receipt inactive B2 to 94912340000002:1@lid
+  2 B2 to 4912340000001@s.whatsapp.net is delivered
+> write 2 700 G1 And this
+  - G1 to 700@g.us: pkmsg pkmsg pkmsg skmsg
+  2 G1 to 700@g.us is sent
+  1 gets in 700@g.us (Rowing): G1/1797638400/-/And this
+  - receipt inactive G1 to 94912340000002:1@lid
+  2 G1 to 700@g.us is delivered
+> write 1 bo A1 Mine
+  - A1 to 94912340000002@lid: msg msg pkmsg, since bo trusts
+  1 A1 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Mine
+  - ada trusts bo
+  - receipt inactive A1 to 94912340000001:1@lid
+  1 A1 to 4912340000002@s.whatsapp.net is delivered
+> link 3 ada
+  3 is Connection.Unlinked
+  3 is Connection.Scanning { text: 2@abc,VpQlyAVliT6H5CEEednkHRGD3BU/cTUH5B8eF0D3Jnw=,LP5+4yrOk19AmNGIdjYzXSMAX1BUXjrzhRHo7veZ2j0=,Zq+1YlSGz1x+TfxIBUhr+GBgBM0BP8o1zFBED30hjYg=,7 }
+  3 is Connection.Connecting
+  3 is Connection.Connecting
+  3 is 4912340000001@s.whatsapp.net ()
+  3 is Connection.Online
+  3 chats: 700@g.us/Rowing/0
+  3 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> keys 3
+  - all of regular_high
+  - receipt peer_msg keys to 94912340000001@lid
+  3 chats: 700@g.us/Rowing/0
+> open 3 bo
+  3 messages:
+> star 1 bo B1 on
+  1 sees changed in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/Remember this starred
+  - 0 shares star 94912340000002@lid B1 0 0: true, true
+  - 1 new in regular_high
+  3 chats: 700@g.us/Rowing/0
+> star 1 700 G1 on
+  1 sees changed in 700@g.us (Rowing): G1/1797638400/-/And this starred
+  - 0 shares star 700@g.us G1 0 94912340000002@lid: true, true
+  - 1 new in regular_high
+  3 chats: 700@g.us/Rowing/0
+> star 1 bo A1 on
+  1 sees changed in 4912340000002@s.whatsapp.net (bo): A1/1797638400/delivered/Mine starred
+  - 0 shares star 94912340000002@lid A1 1 0: true, true
+  - 1 new in regular_high
+  3 chats: 700@g.us/Rowing/0
+> stars 1
+  1 found 4
+> open 3 bo
+  3 messages:
+> open 3 700
+  3 messages:
+> stars 3
+  3 found 0
+> star 3 bo A1 off
+> change ada star bo B2 off
+  - 1 new in regular_high
+  1 sees changed in 4912340000002@s.whatsapp.net (bo): B2/1797638400/-/It had a star before it came
+  1 chats: 700@g.us/Rowing/1 4912340000002@s.whatsapp.net/bo/2
+  - 1 new in regular_high
+  3 chats: 700@g.us/Rowing/0
+> stars 1
+  1 found 3
+> offline 1
+  1 is Connection.Offline
+> star 1 bo B2 on
+  1 sees changed in 4912340000002@s.whatsapp.net (bo): B2/1797638400/-/It had a star before it came starred
+> change ada star bo B2 off
+  - 1 new in regular_high
+  3 chats: 700@g.us/Rowing/0
+> change ada star bo A1 off
+  - 1 new in regular_high
+  3 chats: 700@g.us/Rowing/0
+> online 1
+> wait 2
+  1 is Connection.Connecting
+  4 is Connection.Unlinked
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  - 2 new in regular_high
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+  1 sees changed in 4912340000002@s.whatsapp.net (bo): A1/1797638400/delivered/Mine
+  1 chats: 700@g.us/Rowing/1 4912340000002@s.whatsapp.net/bo/2
+  - 0 shares star 94912340000002@lid B2 0 0: true, true
+  - 1 new in regular_high
+  3 chats: 700@g.us/Rowing/0
+> open 1 bo
+  1 messages: A1/1797638400/delivered/Mine B1/1797638400/-/Remember this starred B2/1797638400/-/It had a star before it came starred
+> open 3 bo
+  3 messages:
+> delete 2 700 G1
+  2 sees changed in 700@g.us (Rowing): G1/1797638400/delivered/!
+  - 3EB075CAFABD7F22C6C245 to 700@g.us: pkmsg skmsg
+  1 sees changed in 700@g.us (Rowing): G1/1797638400/-/!
+  - receipt inactive 3EB075CAFABD7F22C6C245 to 94912340000002:1@lid
+  - receipt inactive 3EB075CAFABD7F22C6C245 to 94912340000002:1@lid
+> stars 1
+  1 found 2
+> change ada clearChat bo kindly
+  - 1 new in regular_high
+  1 loses in 4912340000002@s.whatsapp.net: A1
+  1 chats: 700@g.us/Rowing/1 4912340000002@s.whatsapp.net/bo/2
+  - 1 new in regular_high
+  3 chats: 700@g.us/Rowing/0
+> open 1 bo
+  1 messages: B1/1797638400/-/Remember this starred B2/1797638400/-/It had a star before it came starred

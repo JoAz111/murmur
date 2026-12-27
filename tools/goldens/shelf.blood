@@ -174,9 +174,15 @@ priv fn change_shelf(mut s: Server, words: Vec<str>) {
             value.roots = .Some(muse_roots(way))
             "regular_high"
         }
+        "star" => {
+            let is_on: Option<bool> = .Some(words.get_view(5) != .Some("off"))
+            value.star = .Some(wire.Switch { is_on })
+            index.append_move([way.clone(), "0", "0"])
+            "regular_high"
+        }
         "clearChat" => {
             value.clear = .Some(wire.RangeSetting { range })
-            index.push("1")
+            index.push(if way == "kindly" { "0" } else { "1" })
             "regular_high"
         }
         "deleteMessageForMe" => {

@@ -1,0 +1,36 @@
+account ada 4912340000001
+account bo 4912340000002
+group 700 hidden Rowing ada bo
+change ada star bo B2
+link 1 ada
+link 2 bo
+keys 1
+write 2 ada B1 Remember this
+write 2 ada B2 It had a star before it came
+write 2 700 G1 And this
+write 1 bo A1 Mine
+link 3 ada
+keys 3
+open 3 bo
+star 1 bo B1 on
+star 1 700 G1 on
+star 1 bo A1 on
+stars 1
+open 3 bo
+open 3 700
+stars 3
+star 3 bo A1 off
+change ada star bo B2 off
+stars 1
+offline 1
+star 1 bo B2 on
+change ada star bo B2 off
+change ada star bo A1 off
+online 1
+wait 2
+open 1 bo
+open 3 bo
+delete 2 700 G1
+stars 1
+change ada clearChat bo kindly
+open 1 bo

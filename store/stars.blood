@@ -1,0 +1,43 @@
+/// Which messages have a star.
+namespace store
+
+/// Returns whether that is new.
+pub fn set_star(chat: wire.Address, id: str, is_on: bool) -> bool needs { sql.Db } fails {
+    sql.Error
+} {
+    let address = chat.text()
+    if !is_on { return sql"DELETE FROM stars WHERE chat = $address AND id = $id".exec()? > 0 }
+    sql"INSERT OR IGNORE INTO stars(chat, id) VALUES($address, $id)".exec()? > 0
+}
+
+/// The same from another device. What we changed ourselves and nobody heard of yet counts more.
+pub fn take_star(chat: wire.Address, id: str, is_on: bool) -> bool needs { sql.Db } fails {
+    sql.Error
+} {
+    let (address, kind) = (chat.text(), ChatSetting.Starred.name())
+    let wishes_count = sql"SELECT count(*) FROM wishes WHERE kind = $kind AND chat = $address
+        AND id = $id".scalar<u64>()?
+    if wishes_count > 0 { false } else { set_star(chat, id, is_on)? }
+}
+
+priv fn has_star() -> sql.Query {
+    sql"EXISTS (SELECT 1 FROM stars s WHERE s.chat = m.chat AND s.id = m.id)"
+}
+
+@derive(sql.Row)
+priv struct StarRow { chat: str, id: str }
+
+/// The newest messages with a star that say `query` somewhere, or all of them without a query.
+pub fn starred(query: str) -> Vec<core.state.Hit> needs { sql.Db } fails { sql.Error } {
+    let (pattern, count) = (containing(query), core.state.HITS_COUNT_MAX)
+    let rows = sql"SELECT s.chat, s.id FROM stars s
+        JOIN messages m ON m.chat = s.chat AND m.id = s.id WHERE m.text LIKE $pattern
+        ESCAPE ${"\\"} ORDER BY m.sent_at DESC, m.id DESC LIMIT $count".query_as<StarRow>()?
+    let hits: Vec<core.state.Hit> = []
+    for row in rows {
+        let chat = stored_address(row.chat)?
+        let .Some(message) = message_of(chat, row.id)? else { continue }
+        hits.push(core.state.Hit { chat, message })
+    }
+    hits
+}

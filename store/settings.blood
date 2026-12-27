@@ -79,41 +79,53 @@ pub fn preview_change(name: str, sealed: wire.SealedSetting, mut sum: [u8; 128])
     wire.add_to_sum(mut sum, sealed.proof(), false)
 }
 
-/// The settings of a chat that we take over and give away. `Gone` is about one message, which was
-/// deleted on our devices only.
+/// The settings of a chat that we take over and give away. The last two are about one message:
+/// `Gone` was deleted on our devices only.
 @derive(Copy, Eq, Show, std.Name, std.FromName)
-pub enum ChatSetting { Muted, Pinned, Archived, Read, Gone }
+pub enum ChatSetting { Muted, Pinned, Archived, Read, Gone, Starred }
 
 @derive(sql.Row)
-priv struct WishRow { kind: str, chat: str, is_on: bool, id: str, author: str, sent_at: u64 }
+priv struct WishRow {
+    kind: str
+    chat: str
+    is_on: bool
+    id: str
+    is_ours: bool
+    author: str
+    sent_at: u64
+}
 
 /// Something that we changed, and that the others have to hear of.
 pub struct Wish {
     pub kind: ChatSetting
     pub chat: wire.Address
     pub is_on: bool
-    /// The message that is gone. `author` is empty when it was ours, or not in a group.
+    /// The message that it is about. `author` is empty when that is ours, or not in a group.
     pub id: str = ""
+    pub is_ours: bool = false
     pub author: str = ""
     pub sent_at: u64 = 0
 }
 
 pub fn add_wish(wish: Wish) needs { sql.Db } fails { sql.Error } {
     let (kind, chat) = (wish.kind.name(), wish.chat.text())
-    let _ = sql"INSERT INTO wishes(kind, chat, is_on, id, author, sent_at)
-        VALUES($kind, $chat, ${wish.is_on}, ${wish.id}, ${wish.author}, ${wish.sent_at})
+    let _ = sql"INSERT INTO wishes(kind, chat, is_on, id, is_ours, author, sent_at)
+        VALUES($kind, $chat, ${wish.is_on}, ${wish.id}, ${wish.is_ours}, ${wish.author},
+        ${wish.sent_at})
         ON CONFLICT(kind, chat, id) DO UPDATE SET is_on = excluded.is_on".exec()?
 }
 
 pub fn load_wishes(count_max: u64) -> Vec<Wish> needs { sql.Db } fails { sql.Error } {
-    let rows = sql"SELECT kind, chat, is_on, id, author, sent_at FROM wishes ORDER BY rowid
-        LIMIT $count_max".query_as<WishRow>()?
+    let rows = sql"SELECT kind, chat, is_on, id, is_ours, author, sent_at FROM wishes
+        ORDER BY rowid LIMIT $count_max".query_as<WishRow>()?
     let wishes: Vec<Wish> = []
     for row in move rows {
         let kind = ChatSetting.from_name(row.kind) ?? fail sql.Error.Decode
-        let (is_on, sent_at) = (row.is_on, row.sent_at)
         let chat = stored_address(row.chat)?
-        wishes.push(Wish { kind, chat, is_on, id: row.id, author: row.author, sent_at })
+        wishes.push(Wish {
+            kind, chat, is_on: row.is_on, id: row.id, is_ours: row.is_ours, author: row.author,
+            sent_at: row.sent_at,
+        })
     }
     wishes
 }
@@ -138,7 +150,7 @@ pub fn set_chat(chat: wire.Address, kind: ChatSetting, is_on: bool, until: u64) 
     let end = if is_on { std.num.min(until, MUTED_ALWAYS) } else { 0 }
     let count = match kind {
         // That is about a message, and changes nothing about the chat.
-        .Gone => 0
+        .Gone | .Starred => 0
         .Muted => sql"UPDATE chats SET muted_until = $end WHERE address = $address
             AND muted_until <> $end".exec()?
         .Pinned => sql"UPDATE chats SET is_pinned = $is_on WHERE address = $address
@@ -185,12 +197,20 @@ priv struct GoneRow { id: str }
 /// Messages that were removed, and the files that nothing here needs any more.
 pub struct Gone { pub ids: Vec<str>, pub paths: Vec<str> }
 
-/// Removes one message without a trace, or all up to a moment, and gives what those were.
-pub fn remove_messages(chat: wire.Address, id: Option<str>, until: u64) -> Gone needs {
-    sql.Db
-} fails { sql.Error } {
+/// Which messages are to go.
+pub enum Doomed { One { id: str }, Until { at: u64, keeps_stars: bool } }
+
+/// Removes messages without a trace, and gives what those were.
+pub fn remove_messages(chat: wire.Address, doomed: Doomed) -> Gone needs { sql.Db } fails {
+    sql.Error
+} {
     let address = chat.text()
-    let some = if id is .Some(one) { sql"id = $one" } else { sql"sent_at <= $until" }
+    let some = match doomed {
+        .One { id } => sql"id = $id"
+        .Until { at, keeps_stars } => if keeps_stars {
+            sql"sent_at <= $at AND id NOT IN (SELECT id FROM stars WHERE chat = $address)"
+        } else { sql"sent_at <= $at" }
+    }
     let gone = [r.id.clone() for r in sql"SELECT id FROM messages WHERE chat = $address AND $some"
         .query_as<GoneRow>()?]
     let paths: Vec<str> = []
@@ -200,6 +220,7 @@ pub fn remove_messages(chat: wire.Address, id: Option<str>, until: u64) -> Gone 
         let _ = sql"DELETE FROM messages WHERE chat = $address AND id = $one".exec()?
         let _ = sql"DELETE FROM reactions WHERE chat = $address AND id = $one".exec()?
         let _ = sql"DELETE FROM marks WHERE chat = $address AND id = $one".exec()?
+        let _ = set_star(chat, one, false)?
     }
     let _ = sql"UPDATE chats SET last_id = NULL, last_at = 0, unread_count = min(unread_count,
         (SELECT count(*) FROM messages WHERE chat = $address AND author IS NOT NULL))

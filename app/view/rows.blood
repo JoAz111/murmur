@@ -55,7 +55,7 @@ priv fn entries_of(s: core.state.State) -> (Vec<Entry>, Vec<str>) {
         }
         return (entries, names)
     }
-    if search.is_for_people {
+    if search.sought is .People {
         for index in s.strangers() {
             entries.push(.Person { index })
             names.push("person ${search.people[index].address.text()}")
@@ -80,8 +80,10 @@ priv fn entries_of(s: core.state.State) -> (Vec<Entry>, Vec<str>) {
         names.push("person ${search.people[index].address.text()}")
     }
     if search.load is .Ready && search.hits.is_empty() { return (entries, names) }
-    entries.push(.Heading("Messages"))
-    names.push("heading messages")
+    if search.sought is .Words {
+        entries.push(.Heading("Messages"))
+        names.push("heading messages")
+    }
     if !(search.load is .Ready) && search.hits.is_empty() {
         entries.push(.Note(if search.load is .Failed { "The search did not work." } else {
             "Searching…"

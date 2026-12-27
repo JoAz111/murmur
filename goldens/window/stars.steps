@@ -1,0 +1,24 @@
+light
+wait 1000
+click Vera Lindgren
+wait 500
+hover Did the parcel arrive?
+click Message menu
+wait 100
+look
+click Star
+wait 300
+look
+picture star-bubble
+click Starred
+wait 400
+look
+picture star-list
+click Did the parcel arrive?
+wait 300
+hover 2 Did the parcel arrive?
+click Message menu
+wait 100
+click Remove star
+wait 300
+look

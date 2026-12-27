@@ -1,0 +1,48 @@
+/// What changes about a message that is there already.
+namespace app.demo
+
+pub fn Store.ask_for_change(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
+    match move effect {
+        .Edit { chat, id, text } => s.change(now_ms, chat, id) { mut m =>
+            m.content = if m.content is .File { file } {
+                .File { file: core.chat.File { caption: text.clone(), ..file.clone() } }
+            } else { .Text { text: text.clone() } }
+            m.is_edited = true
+        }
+        .Delete { chat, id } => s.change(now_ms, chat, id) { mut m =>
+            m = core.chat.Message {
+                id: m.id.clone(), author: m.author.clone(), sent_at: m.sent_at, content: .Deleted,
+            }
+        }
+        .Star { chat, id, is_on } => s.change(now_ms, chat, id) { mut m => m.is_starred = is_on }
+        .React { chat, id, emoji } => s.change(now_ms, chat, id) { mut m =>
+            let old = m.our_reaction.clone()
+            m.reactions.retain { r => r != old }
+            m.our_reaction = emoji.clone()
+            if !emoji.is_empty() { m.reactions.push(emoji.clone()) }
+        }
+        .Fetch { chat, id } => s.change(now_ms + 650, chat, id) { mut m =>
+            if m.content is .File { file } {
+                let state: core.chat.FileState = .Here { path: place_of(id) }
+                m.content = .File { file: core.chat.File { state, ..file.clone() } }
+            }
+        }
+        other => s.ask_for_account(now_ms, other)
+    }
+}
+
+/// Changes a message, and tells the window.
+pub fn Store.change(
+    mut s: Store,
+    now_ms: u64,
+    chat: wire.Address,
+    id: str,
+    how: |mut core.chat.Message| -> () from { how },
+) {
+    let .Some(at) = s.find(chat) else { return }
+    let i = s.shelves[at].messages.find_index({ m => m.id == id }) ?? return
+    how(mut s.shelves[at].messages[i])
+    let message = s.shelves[at].messages[i].clone()
+    let name = s.shelves[at].chat.name.clone()
+    s.later(now_ms + 50, .Arrived { chat: chat.clone(), name, message, is_new: false })
+}

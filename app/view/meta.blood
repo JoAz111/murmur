@@ -2,12 +2,14 @@
 namespace app.view
 
 priv const EDITED: str = "Edited"
+priv const STAR_SIDE: f32 = 10.0
 
 priv fn meta_width(mut v: ui.View<Msg>, message: core.chat.Message) -> f32 needs { std.sys.Clock } {
     let time = v.measure_text(time_label(message.sent_at), app.look.META)
     let ticks = if message.author is .Me { .. } { app.look.TICKS_WIDTH + 3.0 } else { 0.0 }
     let edited = if message.is_edited { v.measure_text(EDITED, app.look.META) + 3.0 } else { 0.0 }
-    time + ticks + edited + app.look.META_GAP
+    let star = if message.is_starred { STAR_SIDE + 3.0 } else { 0.0 }
+    time + ticks + edited + star + app.look.META_GAP
 }
 
 /// When it was sent, and how far it came.
@@ -21,6 +23,7 @@ priv fn meta(
         w: .Hug, h: .Fixed(app.look.META_HEIGHT), align: .Center, gap: 3.0,
     }) { mut v =>
         let style = ink(mut v, app.look.META, color)
+        if message.is_starred { symbol(mut v, "star", "star.fill", STAR_SIDE, 8.0, color) }
         if message.is_edited { v.text("edited", EDITED, style) }
         v.text("time", time_label(message.sent_at), style)
         if message.author is .Me { delivery } { ticks(mut v, look, delivery, color) }

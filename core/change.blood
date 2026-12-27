@@ -28,6 +28,7 @@ pub fn update(mut s: State, move msg: Msg) {
         .SendForward { id } => pass_on(mut s, id)
         .Delete { id } => if chat_of_open(s) is .Some(chat) { send(mut s, .Delete { chat, id }) }
         .Forget { id } => if chat_of_open(s) is .Some(chat) { send(mut s, .Forget { chat, id }) }
+        .Star { id } => star(mut s, id)
         .Edit { id } => edit(mut s, id)
         .Fetch { id } => fetch(mut s, id)
         .ShowMembers => need_members(mut s)
@@ -37,10 +38,10 @@ pub fn update(mut s: State, move msg: Msg) {
         .SetTimer { chat, seconds } => send(mut s, .SetTimer { chat, seconds })
         .ShowOlder => show_older(mut s)
         .Search { query } => {
-            let is_for_people = s.search is .Some(before) && before.is_for_people
-            search(mut s, query, is_for_people)
+            let sought: Sought = if s.search is .Some(before) { before.sought } else { .Words }
+            search(mut s, query, sought)
         }
-        .FindPeople { is_on } => search(mut s, "", is_on)
+        .Seek { what } => search(mut s, "", what ?? .Words)
         .Begin { who } => begin(mut s, who)
         .ShowArchived { is_shown } => s.shows_archived = is_shown
         .ShowOnly { filter } => s.filter = filter

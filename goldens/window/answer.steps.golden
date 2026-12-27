@@ -5,7 +5,7 @@ hover Where do I have to go?
 click Message menu
 wait 100
 look
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -19,7 +19,8 @@ look
     Vera Lindgren | 13:05
     Tell me when you’re back | 2
     Theo Marchetti | 11:48
-    checkmark | checkmark | Sent you the address
+    checkmark | checkmark
+    Sent you the address
     Flat 4B | 10:15
     F
     Priya: The plumber comes at… | bell.slash | 38
@@ -36,9 +37,9 @@ look
         arrow.down
         0:42
         👍 | ❤️ | 😂 | 😮 | 😢 | 🙏
-        +1
-        Reply
+        Reply | +1
         Forward…
+        Star
         Copy
         All of the | weekend | 11:40 | checkmark | checkmark
         Delete…
@@ -66,7 +67,7 @@ type !
 press enter
 wait 500
 look
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -112,7 +113,7 @@ wait 100
 click Delete…
 wait 100
 look
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -156,7 +157,7 @@ look
 click Delete for everyone
 wait 500
 look
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2
@@ -202,7 +203,7 @@ picture answer-forget
 click Delete for me
 wait 300
 look
-    Chats | gearshape | square.and.pencil
+    Chats | star | gearshape | square.and.pencil
     Search | magnifyingglass
     All | Unread 7 | Groups
     archivebox | Archived | 2

@@ -17,8 +17,8 @@ pub enum Msg {
     StepName { index: u64 }
     StopNaming
     FocusSearch
-    /// Shows everybody whom one can write to.
-    FindPeople
+    /// Shows everybody whom one can write to, or everything with a star.
+    Seek(core.state.Sought)
     /// To the next thing that the search found, or the one before.
     StepFound { is_down: bool }
     OpenMenu(Menu)

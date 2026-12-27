@@ -13,6 +13,7 @@ pub fn migrations() -> Vec<sql.Migration> { [
     sql.Migration { version: 5, name: "gone", up: GONE },
     sql.Migration { version: 6, name: "timers", up: TIMERS },
     sql.Migration { version: 7, name: "about", up: ABOUT },
+    sql.Migration { version: 8, name: "stars", up: STARS },
 ] }
 
 priv const TABLES: str = "
@@ -139,11 +140,21 @@ ALTER TABLE chats ADD COLUMN about TEXT NOT NULL DEFAULT '';
 ALTER TABLE members ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0;
 "
 
-priv const TABLE_NAMES: [str; 24] = [
+/// A star can come before its message does. WhatsApp told those from before only once, so we start
+/// over with the settings that have them.
+priv const STARS: str = "
+CREATE TABLE stars(chat TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(chat, id)) WITHOUT ROWID;
+ALTER TABLE wishes ADD COLUMN is_ours INTEGER NOT NULL DEFAULT 0;
+UPDATE wishes SET is_ours = is_on, is_on = 1 WHERE kind = 'Gone';
+DELETE FROM collections WHERE name = 'regular_high';
+DELETE FROM settings_proofs WHERE collection = 'regular_high';
+"
+
+priv const TABLE_NAMES: [str; 25] = [
     "kept", "pre_keys", "sessions", "group_keys", "key_holders", "devices", "pairs", "names",
     "members", "groups", "chats", "messages", "marks", "reactions", "outbox", "pieces",
     "settings_keys", "collections", "settings_proofs", "wishes", "reads", "faces",
-    "trust", "secrets",
+    "trust", "secrets", "stars",
 ]
 
 /// Forgets everything. For when the phone unlinked us: another account may come next.

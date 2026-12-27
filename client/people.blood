@@ -18,12 +18,14 @@ priv struct Finding {
     found: Option<wire.Address> = .None
 }
 
-priv fn find(mut c: Client, visit: u64, query: str, is_for_people: bool) needs { sql.Db } fails {
-    sql.Error
-} {
-    if !is_for_people {
+priv fn find(mut c: Client, visit: u64, query: str, sought: core.state.Sought) needs {
+    sql.Db
+} fails { sql.Error } {
+    if !(sought is .People) {
         c.finding = .None
-        let (hits, people) = (store.search(query)?, store.find_people(query)?)
+        let is_starred = sought is .Stars
+        let hits = if is_starred { store.starred(query)? } else { store.search(query)? }
+        let people = if is_starred { [] } else { store.find_people(query)? }
         return tell(mut c, .Found { visit, hits, people })
     }
     let ask_at = c.now + NUMBER_WAIT_SECONDS

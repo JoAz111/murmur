@@ -47,7 +47,7 @@ pub fn learn_pair(a: wire.Address, b: wire.Address) needs { sql.Db } fails { sql
     let to_phone = Move { from: hidden.clone(), to: phone.clone() }
     for table in ["names", "faces"] { to_phone.apply(table, "account")? }
     to_phone.apply("messages", "chat")?
-    for table in ["marks", "reactions", "outbox"] { to_phone.apply(table, "chat")? }
+    for table in ["marks", "reactions", "outbox", "stars"] { to_phone.apply(table, "chat")? }
     to_phone.apply("reactions", "account")?
     let _ = sql"UPDATE messages SET author = $phone WHERE author = $hidden".exec()?
     to_phone.apply("chats", "address")?

@@ -4,12 +4,13 @@ namespace client
 
 /// How WhatsApp calls the settings of a chat, where it keeps them, and which version of each we
 /// write.
-priv const CHAT_SETTINGS: [(store.ChatSetting, str, str, i32); 5] = [
+priv const CHAT_SETTINGS: [(store.ChatSetting, str, str, i32); 6] = [
     (.Muted, "mute", "regular_high", 2),
     (.Pinned, "pin_v1", "regular_low", 5),
     (.Archived, "archive", "regular_low", 3),
     (.Read, "markChatAsRead", "regular_low", 3),
     (.Gone, "deleteMessageForMe", "regular_high", 3),
+    (.Starred, "star", "regular_high", 2),
 ]
 
 priv fn milliseconds(seconds: u64) -> i64 {
@@ -35,20 +36,23 @@ priv fn apply_setting(mut c: Client, s: wire.Setting) needs { sql.Db } fails { s
     }
     let chat = store.chat_address(named)?
     for row in CHAT_SETTINGS {
-        if row.1 != kind || row.0 is .Gone { continue }
+        if row.1 != kind || row.0 is .Gone | .Starred { continue }
         let .Some((is_on, until)) = read_switch(row.0, s.value) else { return }
         let has_changed = store.set_chat(chat, row.0, is_on, until)?
         store.set_shared_name(chat, named)?
         if has_changed && row.0 is .Read && is_on { tell(mut c, .ReadElsewhere { chat }) }
         return
     }
+    let detail = (s.index.get_view(2) ?? "").to_owned()
     let gone = match kind {
-        "deleteMessageForMe" => {
-            let id = (s.index.get_view(2) ?? return).to_owned()
-            store.remove_messages(chat, .Some(id), 0)?
+        "star" => {
+            let is_on = (s.value.star.clone() ?? return).is_on ?? false
+            if detail.is_empty() || !store.take_star(chat, detail, is_on)? { return }
+            return tell_message(mut c, chat, detail, false)?
         }
-        "clearChat" => remove_until(chat, s.value.clear)?
-        "deleteChat" => remove_until(chat, s.value.delete)?
+        "deleteMessageForMe" => store.remove_messages(chat, .One { id: detail })?
+        "clearChat" => remove_until(chat, s.value.clear, detail == "0")?
+        "deleteChat" => remove_until(chat, s.value.delete, false)?
         _ => return
     }
     let_go(mut c, chat, gone)
@@ -60,27 +64,50 @@ priv fn forget(mut c: Client, chat: wire.Address, id: str) needs {
 } fails { sql.Error } {
     let to = store.chat_address(chat)?
     let .Some(message) = store.message_of(to, id)? else { return }
-    let is_ours = message.author is .Me { .. }
     // What never left is on no other device.
     let is_only_here = message.author is .Me { delivery: .Waiting | .Failed }
     if is_only_here { store.hold_back(id)? } else {
-        let which = which_of(c, to, message)?
-        // For something about a message, `is_on` says whether that was ours.
-        store.add_wish(store.Wish {
-            kind: .Gone, chat: to.clone(), is_on: is_ours, id: id.clone(),
-            author: which.author ?? "", sent_at: message.sent_at,
-        })?
+        store.add_wish(wish_about(c, .Gone, to, message, true)?)?
     }
-    let_go(mut c, to, store.remove_messages(to, .Some(id.clone()), 0)?)
+    let_go(mut c, to, store.remove_messages(to, .One { id: id.clone() })?)
     tell(mut c, .Chats { chats: store.load_chats(c.now)? })
     ask_settings(mut c)?
 }
 
-priv fn remove_until(chat: wire.Address, setting: Option<wire.RangeSetting>) -> store.Gone needs {
-    sql.Db
+priv fn wish_about(
+    c: Client,
+    kind: store.ChatSetting,
+    chat: wire.Address,
+    message: core.chat.Message,
+    is_on: bool,
+) -> store.Wish needs { sql.Db } fails { sql.Error } {
+    store.Wish {
+        kind, chat: chat.clone(), is_on, id: message.id.clone(),
+        is_ours: message.author is .Me { .. },
+        author: which_of(c, chat, message)?.author ?? "", sent_at: message.sent_at,
+    }
+}
+
+/// Marks a message on all our devices, or takes that away.
+priv fn star(mut c: Client, chat: wire.Address, id: str, is_on: bool) needs {
+    sql.Db, std.sys.Random
 } fails { sql.Error } {
+    let to = store.chat_address(chat)?
+    let .Some(message) = store.message_of(to, id)? else { return }
+    if message.author is .Me { delivery: .Waiting | .Failed } { return }
+    if !store.set_star(to, id, is_on)? { return }
+    store.add_wish(wish_about(c, .Starred, to, message, is_on)?)?
+    tell_message(mut c, to, id, false)?
+    ask_settings(mut c)?
+}
+
+priv fn remove_until(
+    chat: wire.Address,
+    setting: Option<wire.RangeSetting>,
+    keeps_stars: bool,
+) -> store.Gone needs { sql.Db } fails { sql.Error } {
     let .Some(s) = setting else { return store.Gone { ids: [], paths: [] } }
-    store.remove_messages(chat, .None, last_at(s.range))?
+    store.remove_messages(chat, .Until { at: last_at(s.range), keeps_stars })?
 }
 
 /// Up to when something holds, in seconds.
@@ -104,7 +131,7 @@ priv fn read_switch(kind: store.ChatSetting, value: wire.SettingValue) -> Option
             let read = value.read.clone()?
             .Some((read.is_on ?? false, last_at(read.range)))
         }
-        .Gone => .None
+        .Gone | .Starred => .None
     }
 }
 
@@ -135,9 +162,9 @@ priv fn share_settings(mut c: Client) needs { sql.Db, std.sys.Random } fails { s
     for wish in wishes {
         let (_, kind, _, version) = place_of(wish.kind)
         let index: Vec<str> = [kind.clone(), store.shared_name(wish.chat)?]
-        if wish.kind is .Gone {
+        if wish.kind is .Gone | .Starred {
             let author = if wish.author.is_empty() { "0" } else { wish.author.clone() }
-            index.append_move([wish.id.clone(), if wish.is_on { "1" } else { "0" }, author])
+            index.append_move([wish.id.clone(), if wish.is_ours { "1" } else { "0" }, author])
         }
         let start: [u8; 16] = [0; 16]
         let count = std.slice.copy_bytes(mut start, random_32()[0..16])
@@ -190,6 +217,7 @@ priv fn value_for(c: Client, wish: store.Wish) -> wire.SettingValue needs { sql.
         .Gone => value.gone = .Some(wire.GoneSetting {
             deletes_file: .Some(true), sent_at: .Some(wish.sent_at.to_i64()),
         })
+        .Starred => value.star = .Some(wire.Switch { is_on: .Some(wish.is_on) })
     }
     value
 }

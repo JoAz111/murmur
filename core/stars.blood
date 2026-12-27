@@ -1,0 +1,24 @@
+/// The messages that we marked, to find them again.
+namespace core.state
+
+priv fn star(mut s: State, id: str) {
+    let .Some(c) = s.open else { return }
+    let .Some(message) = c.messages.find({ m => m.id == id }) else { return }
+    assert !message.id.is_empty()
+    assert s.find(c.chat).is_some()
+    send(mut s, .Star { chat: c.chat.clone(), id: id.clone(), is_on: !message.is_starred })
+}
+
+/// A message changed that a search found. Without its star, it is no longer among the stars.
+priv fn refresh_hit(mut s: State, chat: wire.Address, message: core.chat.Message) {
+    let .Some(search) = Option.take(mut s.search) else { return }
+    let count = search.hits.len()
+    if search.hits.find_index({ h => h.chat == chat && h.message.id == message.id }) is .Some(at) {
+        assert at < count
+        if search.sought is .Stars && !message.is_starred {
+            let _ = search.hits.try_remove(at)
+        } else { search.hits[at].message = message.clone() }
+    }
+    assert search.hits.len() <= count
+    s.search = .Some(search)
+}

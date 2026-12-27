@@ -76,6 +76,7 @@ pub struct OpenSetting {
 @derive(Default, Eq, wire.proto.Protobuf)
 pub struct SettingValue {
     @wire.proto.Protobuf(number: 1) pub milliseconds: Option<i64> = .None
+    @wire.proto.Protobuf(number: 2) pub star: Option<Switch> = .None
     @wire.proto.Protobuf(number: 3) pub contact: Option<ContactSetting> = .None
     @wire.proto.Protobuf(number: 4) pub mute: Option<MuteSetting> = .None
     @wire.proto.Protobuf(number: 5) pub pin: Option<Switch> = .None

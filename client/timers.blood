@@ -43,7 +43,7 @@ priv fn sweep(mut c: Client) needs { sql.Db } fails { sql.Error } {
     let over = store.overdue(c.now)?
     if over.is_empty() { return }
     for (chat, id) in over {
-        let_go(mut c, chat, store.remove_messages(chat, .Some(id.clone()), 0)?)
+        let_go(mut c, chat, store.remove_messages(chat, .One { id: id.clone() })?)
     }
     tell(mut c, .Chats { chats: store.load_chats(c.now)? })
 }
