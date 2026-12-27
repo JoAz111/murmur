@@ -46,6 +46,9 @@ pub enum Msg {
     Unfold { id: str }
     /// Makes everything larger or smaller. None is the normal size.
     Scale { step: Option<bool> }
+    /// Who is in the open group, and what it says about itself.
+    OpenInfo
+    CloseInfo
     OpenSettings
     CloseSettings
     Choose(app.Choices)
@@ -55,7 +58,7 @@ pub enum Msg {
 }
 
 @derive(Copy, Eq, Show)
-pub enum Pane { List, Talk }
+pub enum Pane { List, Talk, Info }
 
 /// What a menu is about.
 @derive(Eq)
@@ -77,6 +80,8 @@ pub struct Desk {
     pub look: app.look.Palette
     pub list: Reel<Entry> = Reel<Entry> { is_at_end: false }
     pub talk: Reel<Piece> = Reel<Piece> {}
+    /// The page about the open group, if it covers the conversation.
+    pub info: Option<Reel<Fact>> = .None
     pub writing: Writing = Writing {}
     pub waits: Waits = Waits {}
     /// The visit that `talk` and `writing` belong to.
@@ -175,9 +180,11 @@ pub fn Desk.refresh(mut desk: Desk) needs { std.sys.Clock } {
     let .Some(c) = desk.state.open else {
         desk.visit = 0
         desk.talk = Reel<Piece> {}
+        desk.info = .None
         return
     }
     if c.visit != desk.visit { desk.turn_to(c.visit, c.chat) }
+    desk.line_up_info()
     if desk.state.find(c.chat) is .Some(at) { desk.writing.follow(desk.state.chats[at].draft) }
     let (pieces, keys) = pieces_of(c)
     desk.talk.set(pieces, keys, .Rows) { piece => likely_height(c, piece) }
@@ -223,6 +230,7 @@ priv fn Desk.turn_to(mut desk: Desk, visit: u64, chat: wire.Address) {
     desk.unfolded = .None
     desk.menu = .None
     desk.viewed = .None
+    desk.info = .None
     desk.tray = []
     desk.packing_count = 0
     desk.writing = Writing { is_focused: desk.writing.is_focused }

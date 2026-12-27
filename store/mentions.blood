@@ -44,7 +44,7 @@ pub fn people_in(chat: wire.Address) -> Option<Vec<core.state.Person>> needs { s
             name = "$name ${user[end..user.len()]}"
         }
         seen.insert(name.clone(), 1)
-        out.push(core.state.Person { address, name })
+        out.push(core.state.Person { address, name, is_admin: members.admins.contains(account) })
     }
     out.sort_by { a, b => a.name.lower().cmp(b.name.lower()) }
     .Some(out)

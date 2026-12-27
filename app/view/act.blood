@@ -64,7 +64,7 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
             let scale_milli = next_scale(desk.choices.scale_milli, step)
             desk.choose(app.Choices { scale_milli, ..desk.choices })
         }
-        other => desk.act_on_settings(other)
+        other => desk.turn_page(other)
     }
     desk.refresh()
 }
@@ -82,9 +82,18 @@ priv fn Desk.step_found(mut desk: Desk, is_down: bool) {
     desk.list.show_row(rows[desk.found])
 }
 
-/// The part of [[act]] that belongs to the page with the settings.
-priv fn Desk.act_on_settings(mut desk: Desk, move msg: Msg) {
+/// The part of [[act]] that belongs to the pages about a group and with the settings.
+priv fn Desk.turn_page(mut desk: Desk, move msg: Msg) {
     match move msg {
+        .OpenInfo => {
+            desk.menu = .None
+            desk.info = .Some(Reel<Fact> { is_at_end: false })
+            core.state.update(mut desk.state, .ShowMembers)
+        }
+        .CloseInfo => {
+            desk.info = .None
+            desk.focus = .Some(field_id())
+        }
         .OpenSettings => {
             desk.menu = .None
             desk.doubt = .None
@@ -176,6 +185,7 @@ priv fn Desk.tell(mut desk: Desk, move msg: core.state.Msg) {
 
 priv fn Desk.roll(mut desk: Desk, pane: Pane, distance: f32) {
     if pane is .List { return desk.list.roll(distance, .Offset) }
+    if pane is .Info { return desk.roll_info(distance) }
     desk.talk.roll(distance, .Rows)
     desk.look_at_end()
     // Only for someone who scrolls up, and not again by itself after a failure.

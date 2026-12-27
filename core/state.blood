@@ -58,6 +58,8 @@ pub enum Msg {
     Edit { id: str }
     /// Gets the file of a message.
     Fetch { id: str }
+    /// Somebody wants to see who is in the open group.
+    ShowMembers
     /// Somebody came into sight, so their photo is needed.
     Meet { who: wire.Address }
     /// Tries again to send a message that failed.
@@ -196,8 +198,8 @@ pub enum News {
     ReadElsewhere { chat: wire.Address }
     /// It may come more than once for a search, whenever there is more to find.
     Found { visit: u64, hits: Vec<Hit>, people: Vec<Person> }
-    /// Who is in a group. No two of them have the same name.
-    Members { chat: wire.Address, members: Vec<Person> }
+    /// Who is in a group, and what it says about itself. No two of them have the same name.
+    Members { chat: wire.Address, members: Vec<Person>, about: str }
     /// Somebody writes in a chat, or stopped.
     Typing { chat: wire.Address, name: str, is_typing: bool }
     /// Messages are gone without a trace, because somebody removed them on another device of ours.
@@ -239,6 +241,8 @@ pub struct Conversation {
     pub divider: Option<Divider> = .None
     /// Who is in this group. Nothing if nobody asked.
     pub members: Option<Vec<Person>> = .None
+    /// What the group says about itself.
+    pub about: str = ""
     /// What the next message answers.
     pub reply: Option<core.chat.Quote> = .None
     /// Which message the draft will replace.

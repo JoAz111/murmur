@@ -242,6 +242,10 @@ priv fn begin(mut s: Server, words: Vec<str>) -> bool {
                 address, is_hidden: words[2] == "hidden", name: words[3].clone(), members,
             })
         }
+        "about" => {
+            let at = s.circles.find_index { x => x.address.user == words[1] } ?? return false
+            s.circles[at].about = std.text.join(words[2..words.len()].to_vec(), " ")
+        }
         _ => return false
     }
     true
@@ -355,8 +359,12 @@ priv fn show_news(news: core.state.News) -> str {
             out
         }
         .Typing { chat, name, is_typing } => "$name writes in ${chat.text()}: $is_typing"
-        .Members { chat, members } => {
-            "${chat.text()} has ${std.text.join([p.name.clone() for p in members], ", ")}"
+        .Members { chat, members, about } => {
+            let names = [
+                if p.is_admin { "${p.name} (admin)" } else { p.name.clone() } for p in members
+            ]
+            let words = if about.is_empty() { "" } else { ", about “$about”" }
+            "${chat.text()} has ${std.text.join(names, ", ")}$words"
         }
         .Removed { chat, ids } => {
             "loses in ${chat.text()}: ${std.text.join(ids, " ")}"

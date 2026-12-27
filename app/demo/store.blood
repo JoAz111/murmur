@@ -211,7 +211,9 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
             }
         }
         .Meet { who } => s.later(now_ms + 120, .Face { face: face_of(who) })
-        .FindMembers { chat } => s.later(now_ms + 50, .Members { chat, members: climbers() })
+        .FindMembers { chat } => s.later(now_ms + 50, .Members {
+            chat, members: climbers(), about: CLIMBERS_ABOUT,
+        })
         .Type { .. } | .Appear { .. } => {}
         .Link => s.link(now_ms)
         other => s.ask_for_account(now_ms, other)

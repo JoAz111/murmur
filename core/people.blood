@@ -4,7 +4,12 @@ namespace core.state
 pub const PEOPLE_COUNT_MAX: u64 = 1_000
 
 @derive(Eq, Show)
-pub struct Person { pub address: wire.Address, pub name: str }
+pub struct Person {
+    pub address: wire.Address
+    pub name: str
+    /// Of the group that it is about.
+    pub is_admin: bool = false
+}
 
 /// Without words the search ends, unless it is for people. Then it shows all of them.
 priv fn search(mut s: State, query: str, is_for_people: bool) {

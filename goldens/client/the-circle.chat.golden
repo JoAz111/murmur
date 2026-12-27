@@ -1,0 +1,25 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> account cy 4912340000003
+> group 700 hidden Rowing bo ada cy
+> group 701 open Baking ada bo
+> about 700 Every Sunday, if the lake allows. See example.com/lake
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 chats: 700@g.us/Rowing/0 701@g.us/Baking/0
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> members 1 700
+  1 700@g.us has +4912340000002 (admin), +4912340000003, You, about “Every Sunday, if the lake allows. See example.com/lake”
+  1 700@g.us has +4912340000002 (admin), +4912340000003, You, about “Every Sunday, if the lake allows. See example.com/lake”
+> members 1 701
+  1 701@g.us has +4912340000002, You (admin)
+  1 701@g.us has +4912340000002, You (admin)
+> about 700 Not in winter
+> members 1 700
+  1 700@g.us has +4912340000002 (admin), +4912340000003, You, about “Every Sunday, if the lake allows. See example.com/lake”
+  1 700@g.us has +4912340000002 (admin), +4912340000003, You, about “Not in winter”

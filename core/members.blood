@@ -1,4 +1,4 @@
-/// Whom one can mention in the open group.
+/// Who is in the open group.
 namespace core.state
 
 /// WhatsApp lets 1,024 people into a group.
@@ -8,7 +8,7 @@ pub const MEMBERS_COUNT_MAX: u64 = 2_048
 pub const NAME_START: str = "\u{2068}"
 pub const NAME_END: str = "\u{2069}"
 
-/// Asks once for each visit, and only if somebody begins to write a name.
+/// Asks once for each visit, and only if somebody begins to write a name or wants to see them.
 priv fn need_members(mut s: State) {
     let .Some(c) = Option.take(mut s.open) else { return }
     let chat = c.chat.clone()
@@ -20,14 +20,39 @@ priv fn need_members(mut s: State) {
     if !is_asked { send(mut s, .FindMembers { chat }) }
 }
 
-priv fn take_members(mut s: State, chat: wire.Address, move members: Vec<Person>) {
+priv fn take_members(
+    mut s: State,
+    chat: wire.Address,
+    move members: Vec<Person>,
+    move about: str,
+) {
     let .Some(c) = Option.take(mut s.open) else { return }
     assert c.visit <= s.visit
     if c.chat == chat && c.members.is_some() && members.len() <= MEMBERS_COUNT_MAX {
+        assert !chat.user.is_empty()
         c.members = .Some(members)
+        c.about = about
     }
     s.open = .Some(c)
     assert s.open.is_some()
+}
+
+/// Everybody in the open group by their place in `members`: we first, and then the admins.
+pub fn State.members_in_order(s: State) -> Vec<u64> {
+    let .Some(c) = s.open else { return [] }
+    let members = c.members ?? return []
+    assert members.len() <= MEMBERS_COUNT_MAX
+    let (admins, others): (Vec<u64>, Vec<u64>) = ([], [])
+    let out: Vec<u64> = []
+    for index in 0..members.len() {
+        if s.is_ours(members[index].address) { out.push(index) } else if members[index].is_admin {
+            admins.push(index)
+        } else { others.push(index) }
+    }
+    out.append_move(admins)
+    out.append_move(others)
+    assert out.len() == members.len()
+    out
 }
 
 /// The others in the open group who have a word in their name that starts with `query`.
@@ -45,6 +70,6 @@ pub fn State.members_like(s: State, query: str) -> Vec<Person> {
     found
 }
 
-priv fn State.is_ours(s: State, who: wire.Address) -> bool {
+pub fn State.is_ours(s: State, who: wire.Address) -> bool {
     s.account is .Some(account) && account.address == who.account()
 }

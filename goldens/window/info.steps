@@ -1,0 +1,17 @@
+light
+wait 1000
+click Sunday climbers
+wait 500
+click 1 Sunday climbers
+wait 300
+look
+picture info
+press escape
+wait 100
+click Chat menu
+wait 100
+click Group info
+wait 100
+click Priya
+wait 500
+look

@@ -212,7 +212,7 @@ priv fn hear(mut desk: app.view.Desk) -> bool needs { app.Sound, std.sys.Clock }
 /// Tells the state when the newest message comes into sight or leaves it.
 priv fn tell_end(mut desk: app.view.Desk) {
     let .Some(c) = desk.state.open else { return }
-    let is_seen = c.load is .Ready && desk.talk.is_near_end()
+    let is_seen = c.load is .Ready && desk.talk.is_near_end() && desk.info.is_none()
     if is_seen == c.sees_end { return }
     core.state.update(mut desk.state, .SeeEnd { is_seen })
 }
@@ -277,6 +277,7 @@ priv fn settle(
     let .Some(slot) = move leased else { return false }
     let has_moved = desk.list.measure(slot.session.scene, app.view.list_id())
     if desk.talk.measure(slot.session.scene, app.view.talk_id()) { has_moved = true }
+    if desk.measure_info(slot.session.scene) { has_moved = true }
     if desk.menu is .Some(menu) && menu.place.is_none() {
         let place = slot.session.scene.rect_of(menu.button)
         // A button that went away takes its menu along.

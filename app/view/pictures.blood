@@ -107,6 +107,7 @@ pub fn Desk.people_in_sight(desk: Desk) -> Vec<wire.Address> {
     if desk.shows_settings && s.account is .Some(ours) { out.push(ours.address.clone()) }
     let .Some(c) = s.open else { return out }
     out.push(c.chat.clone())
+    for person in desk.members_in_sight() { out.push(person.address.clone()) }
     if desk.naming() is .Some(naming) {
         for person in naming.people { out.push(person.address.clone()) }
     }

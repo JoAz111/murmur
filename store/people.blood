@@ -142,19 +142,26 @@ pub fn forget_devices(who: wire.Address) needs { sql.Db } fails { sql.Error } {
 }
 
 /// Who is in a group. `is_hidden` when its messages go by hidden addresses.
-pub struct Members { pub is_hidden: bool, pub accounts: Vec<wire.Address> }
+pub struct Members {
+    pub is_hidden: bool
+    pub accounts: Vec<wire.Address>
+    /// Those of them who lead it.
+    pub admins: Vec<wire.Address> = []
+}
 
 pub fn members_of(chat: wire.Address) -> Option<Members> needs { sql.Db } fails { sql.Error } {
     let group = chat.text()
     let found = sql"SELECT is_hidden FROM groups WHERE chat = $group".scalar_opt<bool>()?
     let .Some(is_hidden) = found else { return .None }
-    let rows = sql"SELECT account FROM members WHERE chat = $group ORDER BY account"
+    let rows = sql"SELECT account, is_admin FROM members WHERE chat = $group ORDER BY account"
         .query_as<MemberRow>()?
-    .Some(Members { is_hidden, accounts: [stored_address(r.account)? for r in rows] })
+    let accounts = [stored_address(r.account)? for r in rows]
+    let admins = [stored_address(r.account)? for r in rows if r.is_admin]
+    .Some(Members { is_hidden, accounts, admins })
 }
 
 @derive(sql.Row)
-priv struct MemberRow { account: str }
+priv struct MemberRow { account: str, is_admin: bool }
 
 /// The whole list, instead of what was there. Whoever left can read nothing from now on, because
 /// we make a new key for the others.
@@ -165,7 +172,9 @@ pub fn set_members(chat: wire.Address, members: Members) needs { sql.Db } fails 
         ON CONFLICT(chat) DO UPDATE SET is_hidden = excluded.is_hidden".exec()?
     for member in members.accounts {
         let account = key_address(member.account())?.text()
-        let _ = sql"INSERT OR IGNORE INTO members(chat, account) VALUES($group, $account)".exec()?
+        let is_admin = members.admins.contains(member)
+        let _ = sql"INSERT OR IGNORE INTO members(chat, account, is_admin)
+            VALUES($group, $account, $is_admin)".exec()?
     }
     let left = sql"SELECT count(*) FROM key_holders WHERE chat = $group
         AND account NOT IN (SELECT account FROM members WHERE chat = $group)".scalar<i64>()?

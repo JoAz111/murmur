@@ -34,7 +34,10 @@ pub fn draw(desk: Desk, mut v: ui.View<Msg>) needs { std.sys.Clock } {
                 v.rect("line", ui.Box { w: .Fixed(1.0), h: .Fill, style: line })
             } else if desk.state.open.is_none() { side(mut v, desk, desk.width) }
             if wide.is_some() || desk.state.open.is_some() {
-                talk(mut v, desk, talk_width(desk.width))
+                let width = talk_width(desk.width)
+                if desk.info.is_some() { info_page(mut v, desk, width) } else {
+                    talk(mut v, desk, width)
+                }
             }
         }
         menu_part(mut v, desk)

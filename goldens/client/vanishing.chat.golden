@@ -98,13 +98,13 @@
 > timer 3 700 604800
   - 2 lets Rowing vanish after '604800'
   3 chats: 700@g.us/Rowing/1/after 7 days
-  3 700@g.us has +4912340000002, ada, You
+  3 700@g.us has +4912340000002, ada (admin), You
   4 chats: 700@g.us/Rowing/0/after 7 days 4912340000002@s.whatsapp.net/bo/2/after 24 hours
-  4 700@g.us has +4912340000003, bo, You
+  4 700@g.us has +4912340000003, bo, You (admin)
   1 chats: 700@g.us/Rowing/0/after 7 days 4912340000002@s.whatsapp.net/bo/2/after 24 hours
-  1 700@g.us has +4912340000003, bo, You
+  1 700@g.us has +4912340000003, bo, You (admin)
   2 chats: 700@g.us/Rowing/1/after 7 days 4912340000001@s.whatsapp.net/ada/2/after 24 hours
-  2 700@g.us has +4912340000003, ada, You
+  2 700@g.us has +4912340000003, ada (admin), You
 > write 2 700 B3 Gone in a week
   - B3 to 700@g.us: msg pkmsg pkmsg pkmsg pkmsg pkmsg skmsg
   2 B3 to 700@g.us is sent

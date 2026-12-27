@@ -71,8 +71,8 @@
   - receipt inactive B5 to 94912340000002:1@lid
   2 B5 to 120363000000000001@g.us is delivered
 > members 3 120363000000000001
-  3 120363000000000001@g.us has ada, bo, You
-  3 120363000000000001@g.us has ada, bo, You
+  3 120363000000000001@g.us has ada (admin), bo, You
+  3 120363000000000001@g.us has ada (admin), bo, You
 > read 2 120363000000000001 A1
   - receipt read A1 to 94912340000001@lid
   - is asked whether it still hears

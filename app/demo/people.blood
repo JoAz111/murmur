@@ -145,12 +145,19 @@ priv const TALK: [str; 7] = [
     "Meeting at the usual place, seven sharp. The gate closes at eight",
 ]
 
-/// Everybody but us in the group of the climbers.
+priv const CLIMBERS_ABOUT: str = "Every Sunday at the *north wall*, if it is dry.\n\n- Seven sharp
+- Bring a helmet\n\nThe hut: example.com/hut"
+
+/// Everybody in the group of the climbers.
 priv fn climbers() -> Vec<core.state.Person> {
-    let out: Vec<core.state.Person> = []
+    let us = wire.Address { user: OUR_NUMBER, server: .Phone }
+    let out: Vec<core.state.Person> = [
+        core.state.Person { address: us, name: "You", is_admin: true },
+    ]
     for who in CLIMBERS {
         if author_of(CLIMBERS_AT, who, .Read) is .Other { address, name } {
-            out.push(core.state.Person { address: address.clone(), name: name.clone() })
+            let is_admin = who == CLIMBERS[1]
+            out.push(core.state.Person { address: address.clone(), name: name.clone(), is_admin })
         }
     }
     out

@@ -101,6 +101,17 @@ pub fn is_led(chat: wire.Address) -> bool needs { sql.Db } fails { sql.Error } {
     sql"SELECT is_led FROM chats WHERE address = $address".scalar_opt<bool>()? ?? false
 }
 
+/// Keeps what a group says about itself.
+pub fn set_about(chat: wire.Address, about: str) needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    let _ = sql"UPDATE chats SET about = $about WHERE address = $address".exec()?
+}
+
+pub fn about_of(chat: wire.Address) -> str needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    sql"SELECT about FROM chats WHERE address = $address".scalar_opt<str>()? ?? ""
+}
+
 /// What the chat is called in the list.
 pub fn chat_name(chat: wire.Address) -> str needs { sql.Db } fails { sql.Error } {
     let address = chat.text()

@@ -1,0 +1,175 @@
+/// The page about a group: its photo, what it says about itself, and who is in it.
+namespace app.view
+
+/// A row of the page.
+@derive(Copy)
+pub enum Fact {
+    /// The photo, the name and the words.
+    Top
+    /// By the place in the members of the conversation.
+    Member { index: u64 }
+    End
+}
+
+priv const INFO_PHOTO: f32 = 96.0
+priv const INFO_WIDTH_MAX: f32 = 520.0
+priv const MEMBER_HEIGHT: f32 = 52.0
+/// How tall the top probably is, before it was drawn.
+priv const TOP_HEIGHT: f32 = 260.0
+
+priv fn info_id() -> ui.Id {
+    ui.key("root").child("panes").child("info").child("list").child("rows")
+}
+
+/// To be called whenever the state changed.
+pub fn Desk.line_up_info(mut desk: Desk) {
+    let .Some(reel) = Option.take(mut desk.info) else { return }
+    let rows: Vec<Fact> = [.Top]
+    let keys: Vec<str> = ["top"]
+    if desk.state.open is .Some(c) && c.members is .Some(members) {
+        for index in desk.state.members_in_order() {
+            rows.push(.Member { index })
+            keys.push(members[index].address.text())
+        }
+    }
+    rows.push(.End)
+    keys.push("end")
+    reel.set(rows, keys, .Offset) { row => match row {
+        .Top => TOP_HEIGHT
+        .Member { .. } => MEMBER_HEIGHT
+        .End => PAGE_PAD
+    } }
+    desk.info = .Some(reel)
+}
+
+pub fn Desk.roll_info(mut desk: Desk, distance: f32) {
+    let .Some(reel) = Option.take(mut desk.info) else { return }
+    reel.roll(distance, .Offset)
+    desk.info = .Some(reel)
+}
+
+pub fn Desk.measure_info(mut desk: Desk, scene: ui.Scene<Msg>) -> bool {
+    let .Some(reel) = Option.take(mut desk.info) else { return false }
+    let has_moved = reel.measure(scene, info_id())
+    desk.info = .Some(reel)
+    has_moved
+}
+
+/// Those whose rows are in sight, or almost.
+pub fn Desk.members_in_sight(desk: Desk) -> Vec<core.state.Person> {
+    let .Some(reel) = desk.info else { return [] }
+    let .Some(c) = desk.state.open else { return [] }
+    let members = c.members ?? return []
+    let at = reel.list.shown()
+    let out: Vec<core.state.Person> = []
+    for row in at.first..std.num.min(at.end, reel.rows.len()) {
+        if reel.rows[row] is .Member { index } && index < members.len() {
+            out.push(members[index].clone())
+        }
+    }
+    out
+}
+
+priv fn info_page(mut v: ui.View<Msg>, desk: Desk, width: f32) {
+    let .Some(reel) = desk.info else { return }
+    let look = desk.look
+    let ground = v.style(ui.Style { bg: .Some(look.sidebar.color()), clip_children: true })
+    let is_alone = side_width(desk.width).is_none()
+    v.col("info", ui.Box { w: .Fixed(width), h: .Fill, style: ground }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .CloseInfo)
+        v.row("head", ui.Box {
+            h: .Fixed(app.look.HEAD_HEIGHT), align: .Center, gap: 4.0,
+            pad: spread(if is_alone { app.look.LIGHTS_WIDTH } else { app.look.PAD }, 0.0, 0.0, 0.0),
+        }) { mut v =>
+            let back = Face { symbol: "chevron.left", label: "Back", color: look.text_second }
+            icon_button(mut v, look, "back", back, .CloseInfo)
+            let style = ink(mut v, app.look.HEAD, look.text)
+            v.text("title", "Group info", style)
+            v.describe_heading()
+        }
+        reel.draw_rows(mut v, "list", look, .Fill) { mut v, fact =>
+            let inner = std.num.min(width - 2.0 * PAGE_PAD, INFO_WIDTH_MAX)
+            v.row("middle", ui.Box { justify: .Center }) { mut v =>
+                fact_row(mut v, desk, fact, inner)
+            }
+        }
+        v.on_input { move e => rolled(e, .Info) }
+    }
+}
+
+priv fn fact_row(mut v: ui.View<Msg>, desk: Desk, fact: Fact, width: f32) {
+    let .Some(c) = desk.state.open else { return }
+    let members = c.members ?? []
+    match fact {
+        .Top => info_top(mut v, desk, c, members.len(), width)
+        .Member { index } => if index < members.len() {
+            member_row(mut v, desk, members[index], width)
+        }
+        .End => v.spacer("end", .Fill, .Fixed(PAGE_PAD))
+    }
+}
+
+priv fn info_top(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    c: core.state.Conversation,
+    count: u64,
+    width: f32,
+) {
+    let look = desk.look
+    let .Some(at) = desk.state.find(c.chat) else { return }
+    let name = desk.state.chats[at].name
+    v.col("top", ui.Box {
+        w: .Fixed(width), align: .Center, gap: app.look.GAP, pad: spread(0.0, 8.0, 0.0, 12.0),
+    }) { mut v =>
+        avatar(mut v, desk, name, c.chat, INFO_PHOTO)
+        line(mut v, "name", name, width, app.look.TITLE, look.text)
+        // Nobody is in it as long as we do not know.
+        let label = match count {
+            0 => "Looking who is in it…"
+            1 => "Only you"
+            _ => "$count members"
+        }
+        line(mut v, "count", label, width, app.look.SMALL, look.text_muted)
+        if c.about.is_empty() { return }
+        let card = v.style(ui.Style {
+            bg: .Some(look.raised.color()), radius: app.look.CARD_RADIUS,
+        })
+        let pad = app.look.SETTING_PAD
+        v.col("about", ui.Box { pad: ui.Insets.xy(pad, app.look.PAD), style: card }) { mut v =>
+            let room = width - 2.0 * pad
+            let strips = strips_of(mut v, core.prose.read(c.about), room)
+            strips_part(mut v, look, strips, room, look.text)
+        }
+    }
+}
+
+/// Somebody in the group. A click opens the chat with them.
+priv fn member_row(mut v: ui.View<Msg>, desk: Desk, who: core.state.Person, width: f32) {
+    let look = desk.look
+    let is_us = desk.state.is_ours(who.address)
+    let over = if is_us { ui.Color.clear() } else { look.hover.color() }
+    let lit = v.style(ui.Style {
+        radius: app.look.ROW_RADIUS, bg: .Some(ui.Color.clear()), hover_bg: .Some(over),
+        inherit_hover: true,
+    })
+    v.stack("member", ui.Box { w: .Fixed(width), h: .Fixed(MEMBER_HEIGHT) }) { mut v =>
+        if !is_us {
+            v.on_click(.State(.Begin { who: who.clone() }))
+            v.describe(ui.SELECTABLE, "")
+        }
+        v.rect("lit", ui.Box { h: .Fill, style: lit })
+        v.row("content", ui.Box {
+            h: .Fill, align: .Center, gap: app.look.PAD, pad: ui.Insets.xy(8.0, 0.0),
+        }) { mut v =>
+            avatar(mut v, desk, who.name, who.address, app.look.AVATAR)
+            let role = if who.is_admin { "Admin" } else { "" }
+            let taken = app.look.AVATAR + 2.0 * app.look.PAD + 16.0
+            let room = width - taken - v.measure_text(role, app.look.SMALL)
+            line(mut v, "name", who.name, room, app.look.NAME, look.text)
+            v.space()
+            let style = ink(mut v, app.look.SMALL, look.text_muted)
+            v.text("role", role, style)
+        }
+    }
+}

@@ -212,7 +212,7 @@ priv fn ask_members(mut c: Client, chat: wire.Address) {
 /// Who is in a group goes to the window, if we know it already.
 priv fn tell_members(mut c: Client, chat: wire.Address) needs { sql.Db } fails { sql.Error } {
     let .Some(members) = store.people_in(chat)? else { return }
-    tell(mut c, .Members { chat: chat.clone(), members })
+    tell(mut c, .Members { chat: chat.clone(), members, about: store.about_of(chat)? })
 }
 
 priv fn take_groups(mut c: Client, answer: wire.Node) needs { sql.Db } fails { sql.Error } {
@@ -220,6 +220,17 @@ priv fn take_groups(mut c: Client, answer: wire.Node) needs { sql.Db } fails { s
     for group in groups { let _ = take_group(c, group)? }
     store.keep("has_groups", [1])?
     tell(mut c, .Chats { chats: store.load_chats(c.now)? })
+}
+
+/// WhatsApp lets people write 2,048 letters about a group.
+priv const ABOUT_BYTES_MAX: u64 = 8_192
+
+/// What a group says about itself.
+priv fn about_in(group: wire.Node) -> str {
+    let .Some(node) = group.child("description") else { return "" }
+    let text = std.text.from_utf8_lossy(wire.child_bytes(node, "body") ?? [])
+    let end = text.floor_char_boundary(std.num.min(text.len(), ABOUT_BYTES_MAX))
+    text[0..end].trim().clone()
 }
 
 /// Learns the name and the members of one group. Returns whether what we may do in it changed, or
@@ -232,7 +243,7 @@ priv fn take_group(c: Client, group: wire.Node) -> bool needs { sql.Db } fails {
     if chat.server != .Group { return false }
     if group.attribute("subject") is .Some(name) { store.set_group_name(chat, name)? }
     let is_led = false
-    let accounts: Vec<wire.Address> = []
+    let (accounts, admins): (Vec<wire.Address>, Vec<wire.Address>) = ([], [])
     for member in group.children() {
         if member.tag != "participant" { continue }
         let .Some(address) = member.address("jid") else { continue }
@@ -242,10 +253,12 @@ priv fn take_group(c: Client, group: wire.Node) -> bool needs { sql.Db } fails {
         // An admin, or whoever made the group.
         let has_role = !(member.attribute("type") ?? "").is_empty()
         if has_role && is_us(c, address) { is_led = true }
+        if has_role { admins.push(address.clone()) }
         accounts.push(address)
     }
     let is_hidden = (group.attribute("addressing_mode") ?? "") == "lid"
-    store.set_members(chat, store.Members { is_hidden, accounts })?
+    store.set_members(chat, store.Members { is_hidden, accounts, admins })?
+    store.set_about(chat, about_in(group))?
     let how: Option<str> = if group.child("ephemeral") is .Some(some) {
         some.attribute("expiration")
     } else { .None }

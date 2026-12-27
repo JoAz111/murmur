@@ -30,6 +30,7 @@ priv struct Circle {
     is_hidden: bool
     /// After how long its messages vanish.
     seconds: str = ""
+    about: str = ""
 }
 
 priv struct Server {
@@ -314,6 +315,10 @@ priv fn Server.find_circles(s: Server, node: wire.Node) -> Vec<wire.Node> {
         if !circle.seconds.is_empty() {
             let after = wire.text_attribute("expiration", circle.seconds)
             members.push(wire.parent_node("ephemeral", [after], []))
+        }
+        if !circle.about.is_empty() {
+            let body = wire.bytes_node("body", std.bytes.of_str(circle.about))
+            members.push(wire.parent_node("description", [], [body]))
         }
         groups.push(wire.parent_node("group", [
             wire.text_attribute("id", circle.address.user),

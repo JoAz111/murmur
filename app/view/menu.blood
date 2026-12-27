@@ -20,13 +20,17 @@ priv fn offers(desk: Desk, subject: Subject) -> Vec<Offer> {
         .Chat { chat } => {
             let .Some(at) = desk.state.find(chat) else { return [] }
             if desk.asks_more { return timers(desk.state.chats[at]) }
-            let out: Vec<Offer> = [
-                Offer {
+            let out: Vec<Offer> = []
+            if chat.server is .Group && desk.state.open is .Some(c) && c.chat == chat {
+                out.push(Offer { label: "Group info", msg: .OpenInfo })
+            }
+            for row in switches(desk.state.chats[at]) {
+                out.push(Offer {
                     label: row.1.clone(),
                     keys: "⇧⌘${std.text.from_scalar(row.2.to_u32()).upper()}",
                     msg: .State(.Toggle { chat: chat.clone(), switch: row.0 }),
-                } for row in switches(desk.state.chats[at])
-            ]
+                })
+            }
             // Only WhatsApp can set that for a group, and no agent forgets.
             let is_online = desk.state.connection is .Online
             if chat.server is .Phone | .Hidden || (chat.server is .Group && is_online) {

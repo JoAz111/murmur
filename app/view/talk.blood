@@ -131,6 +131,10 @@ priv fn talk_head(mut v: ui.View<Msg>, desk: Desk, chat: core.chat.Chat, width: 
         let taken = left + app.look.PAD + 4.0 * app.look.BUTTON_SIDE + 40.0 +
             if chat.timer_seconds == 0 { 0.0 } else { TIMER_WIDTH }
         v.col("names", ui.Box { w: .Hug }) { mut v =>
+            if chat.is_group() {
+                v.on_click(.OpenInfo)
+                v.describe(ui.SELECTABLE, "Group info")
+            }
             line(mut v, "name", chat.name, width - taken, app.look.HEAD, look.text)
             if typing_label(desk, chat) is .Some(text) {
                 line(mut v, "typing", text, width - taken, app.look.SMALL, look.accent)

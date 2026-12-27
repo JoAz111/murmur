@@ -12,6 +12,7 @@ pub fn migrations() -> Vec<sql.Migration> { [
     sql.Migration { version: 4, name: "secrets", up: SECRETS },
     sql.Migration { version: 5, name: "gone", up: GONE },
     sql.Migration { version: 6, name: "timers", up: TIMERS },
+    sql.Migration { version: 7, name: "about", up: ABOUT },
 ] }
 
 priv const TABLES: str = "
@@ -130,6 +131,12 @@ ALTER TABLE messages ADD COLUMN vanishes_at INTEGER;
 ALTER TABLE messages ADD COLUMN is_kept INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX messages_by_end ON messages(vanishes_at);
 CREATE INDEX messages_by_path ON messages(path);
+"
+
+/// What a group says about itself, and who leads it.
+priv const ABOUT: str = "
+ALTER TABLE chats ADD COLUMN about TEXT NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0;
 "
 
 priv const TABLE_NAMES: [str; 24] = [
