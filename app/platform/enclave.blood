@@ -1,0 +1,129 @@
+/// Locks a secret with a key that never leaves the Secure Enclave of this Mac. Whoever copies what
+/// comes out can do nothing with it on another computer.
+///
+/// The system only keeps such keys for programs with a paper from Apple, which nobody could have
+/// who builds Murmur alone. So we keep the key's own locked form, which the system hands out as
+/// `toid`. Apple describes that for Swift, but not under this name.
+namespace app.platform
+
+pub extern service Enclave {
+    @objc_class("NSMutableDictionary") fn lists() -> Thing
+    @objc_class("NSNumber") fn numbers() -> Thing
+    @objc_class("NSData") fn data() -> Thing
+    @objc_class("NSString") fn strings() -> Thing
+    @objc("new") fn new(of: Thing) -> Thing
+    @objc("stringWithUTF8String:") fn string(of: Thing, text: std.ffi.CStr) -> Option<Thing>
+    @objc("numberWithLongLong:") fn number(of: Thing, value: i64) -> Thing
+    @objc("setObject:forKey:") fn set(list: Thing, value: Thing, name: Thing)
+    @objc("objectForKey:") fn get(list: Thing, name: Thing) -> Option<Thing>
+    @objc("alloc") fn alloc(of: Thing) -> Thing
+    @objc("initWithBase64EncodedString:options:")
+    fn decode(new: Thing, text: Thing, options: u64) -> Option<Thing>
+    @objc("base64EncodedStringWithOptions:") fn encode(data: Thing, options: u64) -> Thing
+    @objc("UTF8String") fn text(string: Thing) -> Option<std.ffi.CStr>
+    @objc("release") fn release(thing: Thing)
+    fn access(
+        like: Option<Thing>, when: Thing, flags: u64, error: Option<std.ffi.Ptr<u8>>,
+    ) -> Option<Thing> = "SecAccessControlCreateWithFlags"
+    fn make(
+        wishes: Thing, error: Option<std.ffi.Ptr<u8>>,
+    ) -> Option<Thing> = "SecKeyCreateRandomKey"
+    fn load(
+        data: Thing, wishes: Thing, error: Option<std.ffi.Ptr<u8>>,
+    ) -> Option<Thing> = "SecKeyCreateWithData"
+    fn open_half(key: Thing) -> Option<Thing> = "SecKeyCopyPublicKey"
+    fn about(key: Thing) -> Option<Thing> = "SecKeyCopyAttributes"
+    fn lock(
+        key: Thing, way: Thing, data: Thing, error: Option<std.ffi.Ptr<u8>>,
+    ) -> Option<Thing> = "SecKeyCreateEncryptedData"
+    fn unlock(
+        key: Thing, way: Thing, data: Thing, error: Option<std.ffi.Ptr<u8>>,
+    ) -> Option<Thing> = "SecKeyCreateDecryptedData"
+    fn push_pool() -> Thing = "objc_autoreleasePoolPush"
+    fn pop_pool(pool: Thing) = "objc_autoreleasePoolPop"
+}
+
+/// A secret and the key that locks it, both only of use to this Mac. In Base64, as all bytes that
+/// the system takes from us here or gives to us.
+@derive(std.Json)
+priv struct Chest { key: str, secret: str }
+
+/// The key works once the person has logged in, and only here. This is also said in headers of the
+/// system, as `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` and so on.
+priv const AFTER_LOGIN: std.ffi.CStr = c"cku"
+priv const FOR_PRIVATE_KEYS: u64 = 1 << 30
+priv const ENCLAVE: std.ffi.CStr = c"com.apple.setoken"
+priv const CURVE: std.ffi.CStr = c"73"
+priv const CURVE_BITS: i64 = 256
+priv const WAY: std.ffi.CStr = c"algid:encrypt:ECIES:ECDHC:KDFX963:SHA256:AESGCM-KDFIV"
+
+priv fn text(of: std.ffi.CStr) -> Option<Thing> needs { Enclave } {
+    Enclave.string(Enclave.strings(), of)
+}
+
+priv fn bytes_in(base64: str) -> Option<Thing> needs { Enclave } {
+    provide { std.mem.Arena } {
+        let letters = (try std.ffi.CStr.from_str(base64)).ok()?
+        Enclave.decode(Enclave.alloc(Enclave.data()), text(letters)?, 0)
+    }
+}
+
+priv fn base64_of(data: Thing) -> Option<str> needs { Enclave } {
+    (try Enclave.text(Enclave.encode(data, 0))?.to_str()).ok()
+}
+
+/// What a key of the Enclave is, for the system.
+priv fn wishes() -> Option<Thing> needs { Enclave } {
+    let list = Enclave.new(Enclave.lists())
+    Enclave.set(list, text(CURVE)?, text(c"type")?)
+    Enclave.set(list, text(ENCLAVE)?, text(c"tkid")?)
+    .Some(list)
+}
+
+/// Makes a new key for `secret`, and locks it with that. Nothing if this Mac has no Enclave.
+pub fn lock_secret(secret: [u8]) -> Option<str> needs { Enclave } {
+    let pool = Enclave.push_pool()
+    defer Enclave.pop_pool(pool)
+    let own = Enclave.new(Enclave.lists())
+    defer Enclave.release(own)
+    Enclave.set(own, Enclave.number(Enclave.numbers(), 0), text(c"perm")?)
+    let access = Enclave.access(.None, text(AFTER_LOGIN)?, FOR_PRIVATE_KEYS, .None)?
+    defer Enclave.release(access)
+    Enclave.set(own, access, text(c"accc")?)
+    let list = wishes()?
+    defer Enclave.release(list)
+    Enclave.set(list, Enclave.number(Enclave.numbers(), CURVE_BITS), text(c"bsiz")?)
+    Enclave.set(list, own, text(c"private")?)
+    let key = Enclave.make(list, .None)?
+    defer Enclave.release(key)
+    let open_half = Enclave.open_half(key)?
+    defer Enclave.release(open_half)
+    let data = bytes_in(std.enc.base64_str(secret, .Standard))?
+    defer Enclave.release(data)
+    let locked = Enclave.lock(open_half, text(WAY)?, data, .None)?
+    defer Enclave.release(locked)
+    let about = Enclave.about(key)?
+    defer Enclave.release(about)
+    let chest = Chest {
+        key: base64_of(Enclave.get(about, text(c"toid")?)?)?, secret: base64_of(locked)?,
+    }
+    .Some(std.json.encode(chest))
+}
+
+/// The secret, if this is the Mac that locked it.
+pub fn unlock_secret(locked: [u8]) -> Option<Vec<u8>> needs { Enclave } {
+    let chest = (try std.json.decode_bytes<Chest>(locked)).ok()?
+    let pool = Enclave.push_pool()
+    defer Enclave.pop_pool(pool)
+    let list = wishes()?
+    defer Enclave.release(list)
+    Enclave.set(list, text(c"1")?, text(c"kcls")?)
+    let (own, nothing, data) = (bytes_in(chest.key)?, bytes_in("")?, bytes_in(chest.secret)?)
+    defer { for thing in [own, nothing, data] { Enclave.release(thing) } }
+    Enclave.set(list, own, text(c"toid")?)
+    let key = Enclave.load(nothing, list, .None)?
+    defer Enclave.release(key)
+    let secret = Enclave.unlock(key, text(WAY)?, data, .None)?
+    defer Enclave.release(secret)
+    (try std.enc.base64_decode_vec(std.bytes.of_str(base64_of(secret)?), .Standard)).ok()
+}

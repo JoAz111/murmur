@@ -86,10 +86,20 @@ docs/             this file
 - Connections have numbers. What came over an earlier one is dropped.
 - Photos and videos are made anew before they are sent, which leaves out where they were taken. The
   system's own programs do what Blood cannot: `sips`, `avconvert` and `qlmanage`. A video plays in
-  QuickTime Player, and a document is only shown in the Finder, never opened.
+  QuickTime Player, from a copy that goes after an hour or when Murmur quits. A document is copied
+  into the person's downloads and shown there, never opened.
 - Our account lives in the Keychain and nowhere else. The engine waits until it is kept before it
   tells the phone that we are linked. Messages and sessions are in a database that only the person
-  can read. It is not encrypted.
+  can read.
+- That database and all files are encrypted on the disk, with a secret that the Secure Enclave locks
+  and the Keychain keeps (`app/outside/secret.blood`). `Vault` encrypts the database from below, in
+  XTS as disks do: it hides everything, but does not notice changes. `Safe` encrypts each file with
+  GCM, which does, and hides its name. An older database is encrypted at the next start, and the old
+  one goes only after the new one was compared and opened. `goldens/storage.golden` shows it all.
+- On another Mac, or if macOS stops taking the key's `toid`, nobody can open the chats again. Murmur
+  then says so and deletes nothing. The phone has to be linked anew, with an empty folder.
+- Not encrypted: `choices.json`, how large files are, and what the system keeps of notifications.
+- Closing the window hides Murmur, as cmd+H does, so that messages still arrive. cmd+Q quits.
 
 What may use what. `package.blood` holds everyone to it.
 

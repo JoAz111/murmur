@@ -167,8 +167,8 @@ priv fn viewer_head(
             let out = Face { symbol: "trash", label: "Do not send", color: look.on_shade }
             icon_button(mut v, look, "out", out, .Detach { index })
         } else if file.state is .Here { path } {
-            let find = Face { symbol: "folder", label: "Show in Finder", color: look.on_shade }
-            icon_button(mut v, look, "find", find, .Reveal { path: path.clone() })
+            let find = Face { symbol: "folder", label: "Save to Downloads", color: look.on_shade }
+            icon_button(mut v, look, "find", find, .Save { path: path.clone() })
         }
         let close = Face { symbol: "xmark", label: "Close", color: look.on_shade }
         icon_button(mut v, look, "close", close, .CloseFile)

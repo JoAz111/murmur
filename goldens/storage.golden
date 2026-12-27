@@ -1,0 +1,12 @@
+before, readable: murmur.db
+encrypted, but nothing in Keychain: lost
+made at the first start, the same at the next: true
+after, readable: nothing
+with the key: 200 messages
+while it is open, readable: nothing
+with the key: 400 messages
+with another key: it does not open
+file before, readable: the name lighthouse plan.pdf, lighthouse plan.pdf
+file after, readable: nothing
+with the key: the same
+changed by somebody: does not open

@@ -12,8 +12,9 @@ pub extern service Audio {
     @objc("stringWithUTF8String:") fn string(of: Thing, text: std.ffi.CStr) -> Option<Thing>
     @objc("fileURLWithPath:") fn address(of: Thing, path: Thing) -> Thing
     @objc("alloc") fn alloc(of: Thing) -> Thing
-    @objc("initWithContentsOfURL:error:")
-    fn open(player: Thing, address: Thing, error: Option<std.ffi.Ptr<u8>>) -> Option<Thing>
+    @objc("initWithData:error:")
+    fn open(player: Thing, data: Thing, error: Option<std.ffi.Ptr<u8>>) -> Option<Thing>
+    fn data(like: Option<Thing>, bytes: [u8]) -> Option<Thing> = "CFDataCreate"
     @objc("setEnableRate:") fn allow_speed(player: Thing, is_on: bool)
     @objc("setRate:") fn set_speed(player: Thing, times: f32)
     @objc("play") fn play(player: Thing) -> bool
@@ -26,8 +27,10 @@ pub extern service Audio {
 /// The player, and the file it was made for.
 priv struct Loaded { player: Thing, path: str }
 
-priv fn load(path: str) -> Option<Thing> needs { Audio } {
-    Audio.open(Audio.alloc(Audio.players()), address_of(path)?, .None)
+priv fn load(bytes: [u8]) -> Option<Thing> needs { Audio } {
+    let data = Audio.data(.None, bytes)?
+    defer Audio.release(data)
+    Audio.open(Audio.alloc(Audio.players()), data, .None)
 }
 
 /// A file, as the system names it.
@@ -40,7 +43,7 @@ priv fn address_of(path: str) -> Option<Thing> needs { Audio } {
     }
 }
 
-pub layer app.Sound.Mac: app.Sound needs { Audio } {
+pub layer app.Sound.Mac(safe: app.outside.Safe): app.Sound needs { Audio, std.sys.Fs } {
     let loaded: Shared<Mutex<Option<Loaded>>> = Shared.new_mutex<Option<Loaded>>(.None)
 
     fn play(path: str, now_ns: u64) -> bool {
@@ -49,7 +52,8 @@ pub layer app.Sound.Mac: app.Sound needs { Audio } {
             if now is .Some(l) && l.path == path { return Audio.play(l.player) }
             if now is .Some(l) { Audio.release(l.player) }
             now = .None
-            let .Some(player) = load(path) else { return false }
+            let bytes = (try safe.get(path)).ok() ?? return false
+            let .Some(player) = load(bytes) else { return false }
             now = .Some(Loaded { player, path: path.clone() })
             // Only counts if it is said before the start.
             Audio.allow_speed(player, true)

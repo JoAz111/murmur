@@ -148,7 +148,7 @@ priv fn message_offers(desk: Desk, message: core.chat.Message) -> Vec<Offer> {
         out.push(Offer { label: "Edit", msg: .State(.Edit { id: id.clone() }) })
     }
     if message.content is .File { file } && file.state is .Here { path } {
-        out.push(Offer { label: "Show in Finder", msg: .Reveal { path: path.clone() } })
+        out.push(Offer { label: "Save to Downloads", msg: .Save { path: path.clone() } })
     }
     if message.author is .Me { delivery: .Failed } {
         out.push(Offer { label: "Try again", msg: .State(.Retry { id: id.clone() }) })

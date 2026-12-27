@@ -19,9 +19,9 @@ priv struct Stored { direct_path: str }
 pub fn move_files(
     orders: std.sync.Channel<client.Order>,
     events: std.sync.Channel<Event>,
-    folder: str,
+    safe: Safe,
 ) needs { app.Trace, std.sys.Fs, std.sys.Random, http.Client } {
-    let own = std.path.join(folder, "files")
+    safe.move_in()
     // Ends: the engine closes the channel when the window is gone.
     while (try orders.recv()).ok() is .Some(order) {
         let what: client.Event = match order {
@@ -33,14 +33,14 @@ pub fn move_files(
                 }
             }
             .Download { transfer, file, name, hosts } => {
-                let got: Option<str> = try fetch(file, hosts, own, name)
+                let got: Option<str> = try fetch(file, hosts, safe, name)
                 match got {
                     .Some(path) => .Downloaded { transfer: transfer.clone(), path }
                     .None => .TransferFailed { transfer: transfer.clone() }
                 }
             }
             .Upload { transfer, path, kind, hosts } => {
-                let given: Option<wire.Locked> = try give(path, kind, hosts)
+                let given: Option<wire.Locked> = try { give(safe.get(path)?, kind, hosts)? }
                 match given {
                     .Some(file) => .Uploaded { transfer: transfer.clone(), file }
                     .None => .TransferFailed { transfer: transfer.clone() }
@@ -49,13 +49,13 @@ pub fn move_files(
             .GetFace { who, id, url } => {
                 .FaceCame { who: who.clone(), id: id.clone(), photo: get_face(url) }
             }
-            .MeasureFiles => .FilesMeasured { bytes: measure(own) }
+            .MeasureFiles => .FilesMeasured { bytes: measure(safe.folder) }
             .ClearFiles { but } => {
-                clear(own, but, true)
+                clear(safe.folder, but, true)
                 continue
             }
             .RemoveFiles { paths } => {
-                clear(own, paths, false)
+                clear(safe.folder, paths, false)
                 continue
             }
             _ => continue
@@ -69,15 +69,12 @@ pub fn move_files(
 priv struct NoServer {}
 
 /// Each file gets a folder of its own, so that two of the same name can both be here.
-priv fn fetch(file: wire.Locked, hosts: wire.MediaHosts, folder: str, name: str) -> str needs {
-    app.Trace, std.sys.Fs, http.Client
-} fails { NoServer, wire.FileFault, std.sys.IoError } {
-    let own = std.path.join(folder, std.enc.hex_str(file.sealed_hash[0..16]))
+priv fn fetch(file: wire.Locked, hosts: wire.MediaHosts, safe: Safe, name: str) -> str needs {
+    app.Trace, std.sys.Fs, std.sys.Random, http.Client
+} fails { NoServer, wire.FileFault, std.sys.IoError, std.os.Errno } {
+    let own = std.path.join(safe.folder, std.enc.hex_str(file.sealed_hash[0..16]))
     let path = std.path.join(own, name)
-    if std.sys.Fs.exists(path)? { return path }
-    let plain = get(file, hosts)?
-    std.sys.Fs.make_dir_all(own)?
-    std.sys.Fs.write_atomic(path, plain)?
+    if !safe.has(path)? { safe.put(path, get(file, hosts)?)? }
     path
 }
 
@@ -142,14 +139,14 @@ priv fn get_face(url: str) -> Vec<u8> needs { http.Client } {
 }
 
 /// Encrypts a file, and gives it to the first server that takes it.
-priv fn give(path: str, kind: wire.FileKind, hosts: wire.MediaHosts) -> wire.Locked needs {
-    app.Trace, std.sys.Fs, std.sys.Random, http.Client
-} fails { NoServer, std.sys.IoError, std.os.Errno } {
-    if std.sys.Fs.stat(path)?.len > TRANSFER_BYTES_MAX { fail NoServer {} }
+priv fn give(plain: [u8], kind: wire.FileKind, hosts: wire.MediaHosts) -> wire.Locked needs {
+    app.Trace, std.sys.Random, http.Client
+} fails { NoServer, std.os.Errno } {
+    if plain.len > TRANSFER_BYTES_MAX { fail NoServer {} }
     let key: [u8; 32] = [0; 32]
     let count = std.slice.copy_bytes(mut key, std.sys.Random.bytes(32)?)
     assert count == key.len
-    let (file, sealed) = wire.lock_file(kind, key, std.sys.Fs.read(path)?)
+    let (file, sealed) = wire.lock_file(kind, key, plain)
     for host in hosts.names {
         let request = http.ClientRequest.post(file.upload_url(hosts, host))
             .with_bytes_body(sealed.clone()).with_timeout(PATIENCE)

@@ -25,7 +25,7 @@ pub struct Wires {
 }
 
 /// Who we are, as far as the Keychain told.
-pub struct Identity { pub account: Option<wire.Account>, pub is_locked: bool }
+pub struct Identity { pub account: Option<wire.Account>, pub is_locked: bool, pub secret: Secret }
 
 priv const EVENTS_COUNT_MAX: u64 = 4_096
 priv const SECOND_NS: u64 = 1_000_000_000
@@ -71,22 +71,34 @@ pub fn Wires.release(move w: Wires) {
     kept.release()
 }
 
+pub fn database_path(folder: str) -> str { std.path.join(folder, "murmur.db") }
+
 /// Works until the window is gone.
 pub fn run(w: Wires, folder: str, start: Identity) needs {
     app.Trace, std.sys.Fs, std.sys.Clock, std.sys.Random
 } {
-    let path = std.path.join(folder, "murmur.db")
+    let path = database_path(folder)
     let who = start.clone()
+    let bytes = match who.secret {
+        .Known { bytes } => bytes.clone()
+        .Refused => return stop(w, .NoKeychain)
+        .Lost => return stop(w, .NoKey)
+    }
+    let own: [u8; 64] = [0; 64]
+    let count = std.slice.copy_bytes(mut own, bytes[0..DATABASE_KEY_BYTES])
+    assert count == own.len
+    let key = cipher.SectorKey.new(own)
     for _ in 0..FAILURES_COUNT_MAX {
         let why = try {
             // Nobody else on this computer may read it.
             if !std.sys.Fs.exists(folder)? { std.sys.Fs.create_dir_mode(folder, 0o700)? }
-            provide { sql.sqlite.Open(path, .{}) } {
+            seal_database(path, key)?
+            provide { Vault(key) } { provide { sql.sqlite.Open(path, .{}) } {
                 // A key that was used must stay used, even when the power goes.
                 sql.sqlite.Sqlite.pragma_exec("synchronous = FULL")?
                 sql.migrate(store.migrations())?
                 serve(w, mut who)?
-            }
+            } }
             return
         } catch {
             std.sys.IoError { kind, .. } => "$kind"

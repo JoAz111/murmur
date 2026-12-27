@@ -10,7 +10,11 @@ Package {
             caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
             allow_ffi: true
         }
+        Dep { name: "cipher", caps: [] }
         Dep { name: "core", caps: [] }
+        Dep { name: "store", caps: [.Clock] }
+        Dep { name: "sql", source: .Blood, caps: [.Clock] }
+        Dep { name: "sql.sqlite", source: .Blood, caps: [.Clock, .Fs, .Stdio] }
         Dep { name: "image", source: .Blood, caps: [] }
         Dep {
             name: "ui"

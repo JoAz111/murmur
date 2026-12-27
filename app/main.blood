@@ -80,19 +80,28 @@ pub fn main() -> u8 {
             return 1
         }
         let choices = choices_for(o, read_choices(folder))
-        let who = app.outside.read_identity()
+        let who = provide { app.platform.Enclave } { app.outside.read_identity(folder) }
+        let places = app.studio.Places {
+            folder: folder.clone(), downloads: app.platform.downloads_folder() ?? folder.clone(),
+            safe: app.outside.Safe.new(folder, who.secret),
+        }
+        // What a crash or a power cut left behind.
+        let open = app.studio.open_folder(folder)
+        let _ = (try std.sys.Fs.remove_tree(open)).ok()
+        defer { let _ = (try std.sys.Fs.remove_tree(open)).ok() }
         let wires = app.outside.Wires.new()
         defer app.outside.Wires.release(move wires)
         let route = app.outside.whatsapp_route()
         provide { app.Trace.Terminal(o.trace, std.sys.Clock.now()) } { scope {
             let engine = fork { app.outside.run(wires, folder, who) }
             let line = fork { app.outside.hold_line(wires.line, wires.events, route) }
-            let files = fork { app.outside.move_files(wires.files, wires.events, folder) }
-            let studio = fork { app.studio.run(wires.jobs, wires.results, folder) }
-            let visitor = fork { app.studio.run(wires.visits, wires.results, folder) }
+            let files = fork { app.outside.move_files(wires.files, wires.events, places.safe) }
+            let studio = fork { app.studio.run(wires.jobs, wires.results, places) }
+            let visitor = fork { app.studio.run(wires.visits, wires.results, places) }
             provide {
-                app.Outside.Real(wires), app.Drops.Mac, app.platform.Audio, app.Sound.Mac,
-                app.platform.Recorder, app.Microphone.Mac(std.path.join(folder, "files")),
+                app.Outside.Real(wires), app.Drops.Mac, app.platform.Audio,
+                app.Sound.Mac(places.safe),
+                app.platform.Recorder, app.Microphone.Mac(open),
                 app.platform.NoteCenter, app.Notes.Mac(folder),
             } {
                 show(choices, app.outside.now())

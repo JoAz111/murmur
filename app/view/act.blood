@@ -38,9 +38,9 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
             desk.viewed = .None
             desk.focus = .Some(field_id())
         }
-        .Reveal { path } => {
+        .Save { path } => {
             desk.menu = .None
-            desk.errand = .Reveal { path }
+            desk.errand = .Save { path }
         }
         .Attach => {
             desk.errand = .Attach
@@ -304,7 +304,7 @@ pub fn Desk.open_file(mut desk: Desk, id: str) {
         .Photo => desk.viewed = .Some(id.clone())
         .Sticker | .History | .Settings => {}
         .Video | .Gif => desk.errand = .Watch { path: path.clone() }
-        .Document => desk.errand = .Reveal { path: path.clone() }
+        .Document => desk.errand = .Save { path: path.clone() }
         .Voice | .Audio => {
             let voice = desk.voice_of(id) ?? Voice { id: id.clone(), is_playing: false }
             voice.is_playing = !voice.is_playing

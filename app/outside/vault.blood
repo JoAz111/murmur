@@ -1,0 +1,163 @@
+/// Encrypts the database from below: it reads and writes files as always, and only this layer knows
+/// that they hold something else. It is for `bsqlite` alone, and knows how that uses its files.
+namespace app.outside
+
+/// How an open file is encrypted.
+@derive(Copy)
+priv enum Shelf {
+    /// The index beside the log. It only says which page is where, and is shared in memory.
+    Plain
+    Pages
+    /// What was written last. A crash must not harm what is in it already, so no block that is
+    /// encrypted ever reaches from one frame into the next.
+    Log
+    /// Bytes of any count. Either too much for the memory, without a name on the disk and gone
+    /// after the question. Or the journal, which is there only while a database is made.
+    Scratch { number: u64, end: u64 }
+}
+
+priv const LOG_HEAD: u64 = 32
+priv const PAGE_BYTES: u64 = 4_096
+/// A frame starts with the number of its page and the size of the database. These stay readable, as
+/// they are in the index. What follows are whole blocks.
+priv const FRAME_OPEN: u64 = 8
+priv const FRAME_BYTES: u64 = 24 + PAGE_BYTES
+/// The number that sets a scratch file apart from [[Shelf.Pages]] and [[Shelf.Log]].
+priv const SCRATCH: u64 = 1 << 63
+
+priv fn shelf_of(path: str) -> Shelf {
+    if path.ends_with("-shm") { return .Plain }
+    if path.ends_with("-wal") { return .Log }
+    if path.ends_with("-journal") { return .Scratch { number: SCRATCH, end: 0 } }
+    if !path.contains(".blood-tmp-") { return .Pages }
+    // Its name is made anew for each, so nothing is encrypted twice in the same way.
+    .Scratch { number: SCRATCH | std.hash.fnv1a(std.bytes.of_str(path)), end: 0 }
+}
+
+/// The start of the block that `at` is in. Between frames, each byte stands alone.
+priv fn block_start(shelf: Shelf, at: u64) -> u64 {
+    if !(shelf is .Log) || at < LOG_HEAD { return at - at % cipher.BLOCK_BYTES }
+    let within = (at - LOG_HEAD) % FRAME_BYTES
+    if within < FRAME_OPEN { at } else { at - (within - FRAME_OPEN) % cipher.BLOCK_BYTES }
+}
+
+priv fn block_end(shelf: Shelf, at: u64) -> u64 {
+    let start = block_start(shelf, at)
+    if start == at { at } else { start + cipher.BLOCK_BYTES }
+}
+
+/// Encrypts or decrypts whole blocks that stand at `at`.
+priv fn turn(key: cipher.SectorKey, shelf: Shelf, at: u64, mut bytes: [u8], is_sealing: bool) {
+    match shelf {
+        .Plain => {}
+        .Scratch { number, .. } => key.stream(number, at, mut bytes)
+        .Pages => key.turn(0, at, mut bytes, is_sealing)
+        .Log => {
+            let done: u64 = 0
+            // Ends: each round goes on to the next frame, or to the end.
+            while done < bytes.len {
+                let place = at + done
+                if place < LOG_HEAD {
+                    let end = std.num.min(LOG_HEAD - at, bytes.len)
+                    key.turn(1, place, mut bytes[done..end], is_sealing)
+                    done = end
+                    continue
+                }
+                let within = (place - LOG_HEAD) % FRAME_BYTES
+                let end = std.num.min(done + FRAME_BYTES - within, bytes.len)
+                let start = std.num.min(done + FRAME_OPEN.saturating_sub(within), end)
+                // Where it would stand if only the blocks counted.
+                let whole = place - within + within.saturating_sub(FRAME_OPEN)
+                let shift = (place - LOG_HEAD) / FRAME_BYTES * FRAME_OPEN
+                key.turn(1, whole - shift, mut bytes[start..end], is_sealing)
+                done = end
+            }
+        }
+    }
+}
+
+priv fn refusal(what: str) -> std.sys.IoError { std.sys.io(.Invalid, what) }
+
+/// All files that are opened here are encrypted, but for [[Shelf.Plain]] ones.
+pub layer Vault(key: cipher.SectorKey): std.sys.Fs needs { std.sys.Fs } {
+    let shelves: Shared<Mutex<Map<i32, Shelf>>> = Shared.new_mutex<Map<i32, Shelf>>(Map.new())
+
+    /// Blood would otherwise write around this layer, straight to the disk.
+    fn native_fd(_fd: std.os.Fd) -> Option<std.sys.NativeFileFd> { .None }
+    fn open(path: str, how: std.sys.OpenHow) -> std.os.Fd fails { std.sys.IoError } {
+        let fd = std.sys.Fs.open(path, how)?
+        let raw = fd.borrow().raw_fd()
+        Shared.with_mutex<Map<i32, Shelf>, ()>(shelves) { mut all =>
+            let _ = all.insert(raw, shelf_of(path))
+        }
+        move fd
+    }
+    fn open_mode_os(path: std.path.OsPath, how: std.sys.OpenHow, mode: u32) -> std.os.Fd fails {
+        std.sys.IoError
+    } {
+        let fd = std.sys.Fs.open_mode_os(path, how, mode)?
+        let (raw, name) = (fd.borrow().raw_fd(), path.to_str_lossy())
+        Shared.with_mutex<Map<i32, Shelf>, ()>(shelves) { mut all =>
+            let _ = all.insert(raw, shelf_of(name))
+        }
+        move fd
+    }
+    fn read_at(fd: std.os.Fd, at: u64, len: u64, mut into: std.bytes.Bytes) -> u64 fails {
+        std.sys.IoError
+    } {
+        let raw = fd.borrow().raw_fd()
+        let found = Shared.with_mutex<Map<i32, Shelf>, Option<Shelf>>(shelves) { mut all =>
+            (try all.get(raw)).ok()
+        }
+        let shelf = found ?? fail refusal("a file that the vault did not open")
+        if shelf is .Plain { return std.sys.Fs.read_at(fd, at, len, mut into)? }
+        let (start, end) = (block_start(shelf, at), block_end(shelf, at + len))
+        let bytes = std.bytes.Bytes.with_capacity(end - start)
+        // Ends: each round reads something, or there is no more.
+        while bytes.len() < end - start {
+            let next = start + bytes.len()
+            if std.sys.Fs.read_at(fd, next, end - next, mut bytes)? == 0 { break }
+        }
+        let plain = bytes.view_of().to_vec()
+        if block_start(shelf, start + plain.len()) != start + plain.len() &&
+            !(shelf is .Scratch { .. }) {
+            // A block without its end was never written whole.
+            plain.truncate(block_start(shelf, start + plain.len()) - start)
+        }
+        turn(key, shelf, start, mut plain, false)
+        let (from, to) = (at - start, std.num.min(at - start + len, plain.len()))
+        if from >= to { return 0 }
+        into.push_bytes(plain[from..to])
+        to - from
+    }
+    fn write_at(fd: std.os.Fd, at: u64, bytes: [u8]) -> u64 fails { std.sys.IoError } {
+        let raw = fd.borrow().raw_fd()
+        let found = Shared.with_mutex<Map<i32, Shelf>, Option<Shelf>>(shelves) { mut all =>
+            (try all.get(raw)).ok()
+        }
+        let shelf = found ?? fail refusal("a file that the vault did not open")
+        if shelf is .Plain { return std.sys.Fs.write_at(fd, at, bytes)? }
+        let end = at + bytes.len
+        let is_whole = block_start(shelf, at) == at && block_end(shelf, end) == end
+        if !is_whole && !(shelf is .Scratch { .. }) {
+            fail refusal("part of a block, from $at to $end")
+        }
+        let sealed = bytes.to_vec()
+        turn(key, shelf, at, mut sealed, true)
+        std.sys.Fs.write_at(fd, at, sealed)?
+    }
+    fn write_all(fd: std.os.Fd, bytes: [u8]) fails { std.sys.IoError } {
+        let raw = fd.borrow().raw_fd()
+        let found = Shared.with_mutex<Map<i32, Shelf>, Option<Shelf>>(shelves) { mut all =>
+            let .Some(.Scratch { number, end }) = (try all.get(raw)).ok() else { return .None }
+            let next: Shelf = .Scratch { number, end: end + bytes.len }
+            let _ = all.insert(raw, next)
+            .Some(Shelf.Scratch { number, end })
+        }
+        let .Some(.Scratch { number, end }) = found else { fail refusal("no scratch file") }
+        let sealed = bytes.to_vec()
+        key.stream(number, end, mut sealed)
+        std.sys.Fs.write_all(fd, sealed)?
+    }
+    ..
+}

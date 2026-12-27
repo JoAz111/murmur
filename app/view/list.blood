@@ -116,6 +116,7 @@ priv fn strip(mut v: ui.View<Msg>, desk: Desk) {
     let (name, text) = match desk.state.connection {
         .Offline => ("wifi.slash", "Offline. Trying again.")
         .Stopped { why: .NoKeychain } => ("lock", "Allow Keychain access, then reopen Murmur.")
+        .Stopped { why: .NoKey } => ("lock", "This Mac can’t unlock the chats any more.")
         .Stopped { why: .NoStorage } => ("externaldrive", "The chats on this computer won’t open.")
         .Connecting if desk.waits.has_passed(CONNECTING) => {
             ("arrow.triangle.2.circlepath", "Connecting…")

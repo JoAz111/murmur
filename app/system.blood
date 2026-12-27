@@ -48,12 +48,6 @@ pub fn paste_files(mut desk: app.view.Desk) needs { app.Outside, ui.desktop.Host
     if picture is .Some(.Some(bytes)) { pack(mut desk, .Bytes { bytes: bytes.clone() }) }
 }
 
-/// Shows a file in its folder. Returns whether it is still there.
-pub fn reveal(path: str) -> bool needs { ui.desktop.Host } {
-    let shown: Option<()> = try { ui.desktop.reveal_file(path)? }
-    shown.is_some()
-}
-
 /// How many chats have something new, on the icon in the Dock.
 pub fn badge(count: u64) needs { ui.desktop.Host } {
     let label: Option<str> = if count == 0 { .None } else { .Some("$count") }

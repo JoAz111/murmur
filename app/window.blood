@@ -190,6 +190,7 @@ priv fn hang_pictures(
             .PackedVoice { chat, file } => desk.send_voice(chat, file)
             .Visited { target, card } => desk.take_page(target, card)
             .Theme { is_dark } => if desk.choices.theme is .System { desk.wear(is_dark) }
+            .Failed { why } => desk.writing.notice = why.clone()
             .Nothing => {}
             .Refused { visit, why } => if desk.takes(visit) { desk.writing.notice = why.clone() }
         }
@@ -248,9 +249,7 @@ priv fn run_errand(
             if next.is_none() || next is .Some("") { app.system.paste_files(mut desk) }
         }
         .Attach => app.system.choose_files(mut desk)
-        .Reveal { path } => {
-            if !app.system.reveal(path) { desk.writing.notice = "The file is not there any more." }
-        }
+        .Save { path } => app.Outside.give(.Save { path })
         .Browse { link } => {
             let opened: Option<()> = try { ui.desktop.open_url(link)? }
             if opened.is_none() { desk.writing.notice = "The system did not open that link." }

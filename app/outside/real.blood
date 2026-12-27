@@ -8,12 +8,15 @@ priv const RESULTS_COUNT_MAX: u64 = 4
 priv const SERVICE: str = "Murmur"
 priv const ACCOUNT: str = "WhatsApp account"
 
-/// Our account, if a phone was linked before.
-pub fn read_identity() -> Identity needs { ui.desktop.CredentialHost } {
+/// Our account, if a phone was linked before, and what opens the chats in `folder`.
+pub fn read_identity(folder: str) -> Identity needs {
+    app.platform.Enclave, std.sys.Fs, std.sys.Random, ui.desktop.CredentialHost
+} {
+    let secret = read_secret(database_path(folder))
     match try ui.desktop.CredentialHost.get(SERVICE, ACCOUNT) {
-        .Ok(bytes) => Identity { account: wire.decode_account(bytes), is_locked: false }
-        .Err(.NotFound) => Identity { account: .None, is_locked: false }
-        .Err(_) => Identity { account: .None, is_locked: true }
+        .Ok(bytes) => Identity { account: wire.decode_account(bytes), is_locked: false, secret }
+        .Err(.NotFound) => Identity { account: .None, is_locked: false, secret }
+        .Err(_) => Identity { account: .None, is_locked: true, secret }
     }
 }
 

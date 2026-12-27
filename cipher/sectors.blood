@@ -1,0 +1,82 @@
+/// AES-256 in XTS mode, as IEEE 1619 describes it: how disks are encrypted. A piece in the middle
+/// can be read or changed without the rest, and nothing gets longer. It hides what is written, but
+/// does not notice when somebody changes it.
+namespace cipher
+
+pub const SECTOR_BYTES: u64 = 512
+
+/// Two keys: one for what is written, and one for where it stands.
+pub struct SectorKey { priv text: [u8; 240], priv place: [u8; 240] }
+
+pub fn SectorKey.new(key: [u8; 64]) -> SectorKey {
+    let (text, place): ([u8; 32], [u8; 32]) = ([0; 32], [0; 32])
+    for i in 0u64..32 {
+        text[i] = key[i]
+        place[i] = key[32 + i]
+    }
+    let made = SectorKey { text: expand(text), place: expand(place) }
+    std.mem.volatile_zero(mut text)
+    std.mem.volatile_zero(mut place)
+    made
+}
+
+/// Encrypts or decrypts whole blocks that stand at `at` in a file. The same text looks different in
+/// each `file`.
+pub fn SectorKey.turn(
+    key: SectorKey,
+    file: u64,
+    at: u64,
+    mut bytes: [u8],
+    is_sealing: bool,
+) requires at % BLOCK_BYTES == 0 && bytes.len % BLOCK_BYTES == 0 {
+    let mask: (u64, u64) = (0, 0)
+    for i in 0..bytes.len / BLOCK_BYTES {
+        let place = at + BLOCK_BYTES * i
+        if i == 0 || place % SECTOR_BYTES == 0 {
+            mask = key.start_of(file, place / SECTOR_BYTES)
+            for _ in 0..place % SECTOR_BYTES / BLOCK_BYTES { mask = next_place(mask) }
+        }
+        let hidden = std.simd.u8x16.from_array(mask_bytes(mask))
+        let block = std.simd.u8x16.load(bytes, BLOCK_BYTES * i) ^ hidden
+        let turned = if is_sealing { encrypt_block(key.text, block) } else {
+            decrypt_block(key.text, block)
+        }
+        std.simd.u8x16.store(turned ^ hidden, mut bytes, BLOCK_BYTES * i)
+        mask = next_place(mask)
+    }
+}
+
+/// Encrypts or decrypts bytes of any count, from any place on. Only for a `file` that is written
+/// once: two texts at the same place would give each other away.
+pub fn SectorKey.stream(key: SectorKey, file: u64, at: u64, mut bytes: [u8]) {
+    let mask: [u8; 16] = [0; 16]
+    for i in 0..bytes.len {
+        let place = at + i
+        if i == 0 || place % BLOCK_BYTES == 0 {
+            mask = mask_bytes(key.start_of(file, place / BLOCK_BYTES))
+        }
+        bytes[i] = bytes[i] ^ mask[place % BLOCK_BYTES]
+    }
+}
+
+priv fn SectorKey.start_of(key: SectorKey, file: u64, sector: u64) -> (u64, u64) {
+    let number = std.simd.u8x16.from_array(mask_bytes((sector, file)))
+    let start = std.simd.u8x16.to_array(encrypt_block(key.place, number))
+    (std.bytes.load_u64_le(start, 0), std.bytes.load_u64_le(start, 8))
+}
+
+/// Times 2, in the numbers with 128 bits that XTS counts in.
+@inline
+@overflow(wrap)
+priv fn next_place(mask: (u64, u64)) -> (u64, u64) {
+    let (low, high) = mask
+    ((low << 1) ^ ((high >> 63) * 0x87), (high << 1) | (low >> 63))
+}
+
+@inline
+priv fn mask_bytes(mask: (u64, u64)) -> [u8; 16] {
+    let bytes: [u8; 16] = [0; 16]
+    std.bytes.store_u64_le_slice(mut bytes, 0, mask.0)
+    std.bytes.store_u64_le_slice(mut bytes, 8, mask.1)
+    bytes
+}

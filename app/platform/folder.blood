@@ -1,6 +1,11 @@
 /// Where this computer keeps the data of a program.
 namespace app.platform
 
+/// Where the person looks for what they saved.
+pub fn downloads_folder() -> Option<str> needs { std.sys.Env } {
+    .Some(std.path.join(std.sys.home_dir()?, "Downloads"))
+}
+
 /// The folder for our database and files, or nothing if the system does not say where the person's
 /// own folder is.
 pub fn data_folder() -> Option<str> needs { std.sys.Env } {

@@ -32,6 +32,8 @@ pub enum Job {
     PackVoice { chat: wire.Address, path: str, seconds: u32, waveform: Vec<u8> }
     /// Shows a video in the player of the system.
     Watch { path: str }
+    /// Puts a copy of a file into the person's downloads, and shows it there.
+    Save { path: str }
     /// Asks whether the system wants dark windows.
     AskTheme
     Keep { choices: Choices }
@@ -45,6 +47,8 @@ pub enum Done {
     PackedVoice { chat: wire.Address, file: Option<core.chat.File> }
     Visited { target: str, card: Option<wire.LinkCard> }
     Theme { is_dark: bool }
+    /// Something that the person has to know.
+    Failed { why: str }
     /// For work that nobody waits for.
     Nothing
     Refused { visit: u64, why: str }

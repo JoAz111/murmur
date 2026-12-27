@@ -180,6 +180,8 @@ pub enum Connection {
 pub enum StopReason {
     /// The system does not let us read our account.
     NoKeychain
+    /// The key of our database is gone, or belongs to another computer.
+    NoKey
     /// The database does not open, or gives errors.
     NoStorage
 }

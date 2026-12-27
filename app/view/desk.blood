@@ -31,7 +31,8 @@ pub enum Msg {
     CloseFile
     /// To the next photo of the conversation, or the one before.
     StepFile { is_newer: bool }
-    Reveal { path: str }
+    /// Puts a copy into the downloads.
+    Save { path: str }
     /// Opens a link of a message in the browser.
     Browse { link: str }
     /// Lets the person choose files for the next message.
@@ -149,7 +150,8 @@ pub enum Errand {
     Copy { text: str, is_cut: bool }
     Paste
     Attach
-    Reveal { path: str }
+    /// Puts a copy into the downloads.
+    Save { path: str }
     Browse { link: str }
     Watch { path: str }
     Play { path: str }

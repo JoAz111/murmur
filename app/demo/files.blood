@@ -98,7 +98,7 @@ priv fn work(job: app.Job) -> app.Done {
                 mime: "audio/ogg; codecs=opus",
             }) }
         }
-        .Watch { .. } | .AskTheme | .Keep { .. } => .Nothing
+        .Watch { .. } | .Save { .. } | .AskTheme | .Keep { .. } => .Nothing
         .Pack { visit, source } => {
             let path = if source is .File { path } { path.clone() } else { HARBOUR }
             if drawing(path).is_some() {

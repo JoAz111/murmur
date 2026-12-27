@@ -4,25 +4,33 @@ namespace app.studio
 /// A picture is in memory as a whole before it is painted.
 priv const PICTURE_BYTES_MAX: u64 = 64 << 20
 
+/// So often it looks for copies that nobody needs any more.
+priv const SWEEP_NS: u64 = 600_000_000_000
+
 /// Works until there will be no more jobs.
 pub fn run(
     jobs: std.sync.Channel<app.Job>,
     results: std.sync.Channel<app.Done>,
-    folder: str,
-) needs { std.sys.Fs, std.sys.Process, std.sys.Random, http.Client } {
+    places: Places,
+) needs { std.sys.Clock, std.sys.Fs, std.sys.Process, std.sys.Random, http.Client } {
     // Ends: the channel closes when the window is gone.
-    while (try jobs.recv()).ok() is .Some(job) {
-        let _ = results.send(work(job, folder))
+    loop {
+        match jobs.recv_timeout(SWEEP_NS) {
+            .Ok(job) => { let _ = results.send(work(job, places)) }
+            .Err(.Timeout) => sweep(open_folder(places.folder))
+            .Err(.Closed) => return
+        }
     }
 }
 
-priv fn work(job: app.Job, folder: str) -> app.Done needs {
+priv fn work(job: app.Job, places: Places) -> app.Done needs {
     std.sys.Fs, std.sys.Process, std.sys.Random, http.Client
 } {
+    let open = open_folder(places.folder)
     match job {
         .Paint { key, source, side, is_square } => {
             let picture: Option<image.Image> = try {
-                let whole = paint(read(source)?, side)?
+                let whole = paint(read(source, places.safe, open)?, side)?
                 if is_square { middle(whole) } else { whole }
             }
             .Painted { key: key.clone(), picture }
@@ -32,42 +40,54 @@ priv fn work(job: app.Job, folder: str) -> app.Done needs {
             .Visited { target: target.clone(), card }
         }
         .Watch { path } => {
-            let _ = app.platform.watch(path)
-            .Nothing
+            let shown: Option<()> = try { watch(places.safe, path, open)? }
+            if shown.is_some() { .Nothing } else {
+                .Failed { why: "Murmur can’t show that video." }
+            }
+        }
+        .Save { path } => {
+            let saved: Option<()> = try { save(places, path)? }
+            if saved.is_some() { .Nothing } else {
+                .Failed { why: "Murmur can’t put that file into your Downloads." }
+            }
         }
         .AskTheme => .Theme { is_dark: app.platform.is_dark() }
         .Keep { choices } => {
             // Without the file, the usual ones come back the next time.
-            let _ = (try app.write_choices(folder, choices)).ok()
+            let _ = (try app.write_choices(places.folder, choices)).ok()
             .Nothing
         }
         .PackVoice { chat, path, seconds, waveform } => {
-            let file: Option<core.chat.File> = try { pack_voice(path, seconds, waveform)? }
+            let file: Option<core.chat.File> = try {
+                put_away(places.safe, pack_voice(path, seconds, waveform)?)?
+            }
             .PackedVoice { chat: chat.clone(), file }
         }
         .Pack { visit, source } => {
-            match try pack(source, std.path.join(folder, "files")) {
-                .Ok(file) => .Packed { visit, file }
-                .Err(why) => .Refused { visit, why: why.words() }
+            let made = match try pack(source, open) {
+                .Ok(file) => file
+                .Err(why) => return .Refused { visit, why: why.words() }
             }
+            let kept: Option<core.chat.File> = try { put_away(places.safe, made)? }
+            let .Some(file) = kept else {
+                return .Refused { visit, why: "Murmur can’t store that file." }
+            }
+            .Packed { visit, file: file.clone() }
         }
     }
 }
 
-priv fn read(source: app.Source) -> Vec<u8> needs { std.sys.Fs, std.sys.Process } fails {
-    Unfit, std.sys.IoError
-} {
+priv fn read(source: app.Source, safe: app.outside.Safe, open: str) -> Vec<u8> needs {
+    std.sys.Fs, std.sys.Process
+} fails { Unfit, std.sys.IoError } {
     match source {
         .Bytes { bytes } => bytes.clone()
         .File { path } => {
             // A video shows how it begins.
-            if path.ends_with(".mp4") {
-                let folder = (try std.path.parent(path)).ok() ?? fail Unfit.Unreadable
-                if !app.platform.video_to_picture(path, folder) { fail Unfit.Unreadable }
-                return std.sys.Fs.read("$path.png")?
-            }
-            if std.sys.Fs.stat(path)?.len > PICTURE_BYTES_MAX { fail Unfit.TooLarge }
-            std.sys.Fs.read(path)?
+            if path.ends_with(".mp4") { return first_picture(safe, path, open)? }
+            let bytes = safe.get(path)?
+            if bytes.len() > PICTURE_BYTES_MAX { fail Unfit.TooLarge }
+            bytes
         }
     }
 }

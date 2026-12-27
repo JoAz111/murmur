@@ -5,6 +5,7 @@ Package {
     entry: "app.main"
     caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
     deps: [
+        Dep { name: "cipher", caps: [] }
         Dep { name: "client", caps: [.Clock] }
         Dep { name: "core", caps: [] }
         Dep { name: "store", caps: [.Clock] }
@@ -28,10 +29,16 @@ Package {
         Dep { name: "ui.desktop", source: .Blood, allow_ffi: true }
         Dep { name: "ui.tokens", source: .Blood }
     ]
-    // What records and plays voice messages on a Mac, shows notifications, and takes files that
-    // are dropped.
+    // What records and plays voice messages on a Mac, shows notifications, takes files that are
+    // dropped, and locks the key of the database.
     ffi: Ffi {
         symbols: [
+            "NSData", "NSMutableDictionary", "NSNumber", "SecAccessControlCreateWithFlags",
+            "SecKeyCopyAttributes", "SecKeyCopyPublicKey", "SecKeyCreateDecryptedData",
+            "SecKeyCreateEncryptedData", "SecKeyCreateRandomKey", "SecKeyCreateWithData",
+            "CFDataCreate", "base64EncodedStringWithOptions:",
+            "initWithBase64EncodedString:options:", "initWithData:error:", "numberWithLongLong:",
+            "objectForKey:", "setObject:forKey:",
             "NSApplication", "NSView", "UTF8String", "addSubview:", "bounds", "class_addMethod",
             "componentsJoinedByString:", "contentView", "draggingPasteboard", "identifier",
             "initWithFrame:", "mainWindow", "murmur_drag_*", "objc_allocateClassPair",
@@ -49,10 +56,12 @@ Package {
             "UNUserNotificationCenter", "addNotificationRequest:withCompletionHandler:", "alloc",
             "arrayWithObject:", "attachmentWithIdentifier:URL:options:error:",
             "currentNotificationCenter", "currentTime", "defaultSound", "fileURLWithPath:",
-            "initWithContentsOfURL:error:", "isPlaying", "new", "pause", "play", "release",
+            "isPlaying", "new", "pause", "play", "release",
             "requestWithIdentifier:content:trigger:", "setAttachments:", "setBody:", "setSound:",
             "setTitle:", "stringWithUTF8String:",
         ]
-        macos: Link { frameworks: ["AVFAudio", "AppKit", "Foundation", "UserNotifications"] }
+        macos: Link {
+            frameworks: ["AVFAudio", "AppKit", "Foundation", "Security", "UserNotifications"]
+        }
     }
 }

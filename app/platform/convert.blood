@@ -42,6 +42,12 @@ pub fn watch(path: str) -> bool needs { std.sys.Process } {
     can_run("/usr/bin/open", ["-a", "QuickTime Player", path.clone()], PHOTO_NS_MAX)
 }
 
+/// Shows a file in the Finder.
+pub fn show(path: str) -> bool needs { std.sys.Process } {
+    if std.os.target() != .MacOs { return false }
+    can_run("/usr/bin/open", ["-R", path.clone()], PHOTO_NS_MAX)
+}
+
 priv fn can_run(program: str, arguments: Vec<str>, wait_ns: u64) -> bool needs { std.sys.Process } {
     let command = std.sys.command(program)
     for argument in arguments { std.sys.arg(mut command, argument) }

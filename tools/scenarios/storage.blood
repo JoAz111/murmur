@@ -1,0 +1,124 @@
+/// Encrypts a folder of chats from before Murmur encrypted anything, and looks for what is still
+/// readable afterwards.
+namespace scenarios
+
+priv const WORDS: str = "The lighthouse opens at nine"
+priv const FILE_NAME: str = "lighthouse plan.pdf"
+
+priv fn write_message(id: str) needs { sql.Db } fails { sql.Error } {
+    sql.migrate(store.migrations())?
+    for number in 0u64..200 {
+        let (own, words) = ("$id$number", "$WORDS, $number")
+        let _ = sql"INSERT INTO messages(chat, id, sent_at, kind, text, delivery)
+            VALUES ('lamp', $own, $number, 0, $words, 1)".exec()?
+    }
+}
+
+priv fn count_messages() -> str needs { sql.Db } fails { sql.Error } {
+    let count = sql"SELECT count(*) FROM messages WHERE text LIKE '%lighthouse%'".scalar<u64>()?
+    "$count messages"
+}
+
+/// Where in `folder` the words or the name can still be read.
+priv fn readable_in(folder: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out: Vec<str> = []
+    let names = [e.name.clone() for e in std.sys.Fs.list(folder)?]
+    names.sort()
+    for name in names {
+        let path = std.path.join(folder, name)
+        if name.contains("lighthouse") { out.push("the name $name") }
+        if std.sys.Fs.stat(path)?.kind is .Dir { continue }
+        let text = std.text.from_utf8_lossy(std.sys.Fs.read(path)?)
+        if text.contains("lighthouse") { out.push(name.clone()) }
+    }
+    if out.is_empty() { "nothing" } else { std.text.join(out, ", ") }
+}
+
+priv fn describe_storage(folder: str) -> str needs {
+    app.platform.Enclave, std.sys.Clock, std.sys.Fs, std.sys.Random
+} fails { std.sys.IoError, Wrong } {
+    let _old: Option<()> = try { std.sys.Fs.remove_tree(folder)? }
+    std.sys.Fs.make_dir_all(folder)?
+    defer { let _gone: Option<()> = try { std.sys.Fs.remove_tree(folder)? } }
+    try { seal_all(folder)? } catch {
+        std.sys.IoError { kind, .. } => fail Wrong { why: "the storage says $kind" }
+        fault => fail Wrong { why: "the storage says $fault" }
+    }
+}
+
+priv fn seal_all(folder: str) -> str needs {
+    app.platform.Enclave, std.sys.Clock, std.sys.Fs, std.sys.Random
+} fails { std.sys.IoError, sql.Error } {
+    let bytes: Vec<u8> = []
+    for i in 0u64..app.outside.SECRET_BYTES { bytes.push((i * 7 % 251).to_u8()) }
+    let own: [u8; 64] = [0; 64]
+    let _ = std.slice.copy_bytes(mut own, bytes[0..64])
+    let key = cipher.SectorKey.new(own)
+    let path = app.outside.database_path(folder)
+    provide { sql.sqlite.Open(path, .{}) } { write_message("old")? }
+    let out = "before, readable: ${readable_in(folder)?}\n"
+    out.push(start_again(path)?)
+    // A power cut in the middle of the last time.
+    std.sys.Fs.write_atomic("$path.next", std.bytes.of_str("half a database"))?
+    app.outside.seal_database(path, key)?
+    out.push("after, readable: ${readable_in(folder)?}\n")
+    app.outside.seal_database(path, key)?
+    provide { app.outside.Vault(key) } { provide { sql.sqlite.Open(path, .{}) } {
+        out.push("with the key: ${count_messages()?}\n")
+        write_message("new")?
+        out.push("while it is open, readable: ${readable_in(folder)?}\n")
+        out.push("with the key: ${count_messages()?}\n")
+    } }
+    own[0] = own[0] ^ 1
+    let wrong = cipher.SectorKey.new(own)
+    let stolen: Option<str> = try {
+        provide { app.outside.Vault(wrong) } { provide { sql.sqlite.Open(path, .{}) } {
+            count_messages()?
+        } }
+    }
+    out.push("with another key: ${stolen ?? "it does not open"}\n")
+    out.push(seal_file(folder, .Known { bytes })?)
+    out
+}
+
+/// What each start finds in an invented Keychain. The Enclave is that of this computer.
+priv fn start_again(path: str) -> str needs {
+    app.platform.Enclave, std.sys.Fs, std.sys.Random
+} fails { std.sys.IoError } {
+    let sealed = "$path.sealed"
+    std.sys.Fs.write_atomic(sealed, std.bytes.of_str("not the start of a database"))?
+    defer { let _gone: Option<()> = try { std.sys.Fs.remove(sealed)? } }
+    provide { ui.desktop.CredentialHost.Memory } {
+        let out = "encrypted, but nothing in Keychain: "
+        out.push(if app.outside.read_secret(sealed) is .Lost { "lost\n" } else { "a new one\n" })
+        let first = app.outside.read_secret(path)
+        let second = app.outside.read_secret(sealed)
+        let is_same = first is .Known { bytes: one } && second is .Known { bytes: two } &&
+            one == two
+        out.push("made at the first start, the same at the next: $is_same\n")
+        out
+    }
+}
+
+/// The same for a file.
+priv fn seal_file(folder: str, secret: app.outside.Secret) -> str needs {
+    std.sys.Fs, std.sys.Random
+} fails { std.sys.IoError } {
+    let safe = app.outside.Safe.new(folder, secret)
+    let own = std.path.join(safe.folder, "0123")
+    let path = std.path.join(own, FILE_NAME)
+    std.sys.Fs.make_dir_all(own)?
+    std.sys.Fs.write_atomic(path, std.bytes.of_str(WORDS))?
+    let out = "file before, readable: ${readable_in(own)?}\n"
+    safe.move_in()
+    out.push("file after, readable: ${readable_in(own)?}\n")
+    let is_same = safe.get(path)? == std.bytes.of_str(WORDS)
+    out.push("with the key: ${if is_same { "the same" } else { "something else" }}\n")
+    let place = std.path.join(own, std.sys.Fs.list(own)?[0].name)
+    let changed = std.sys.Fs.read(place)?
+    changed[20] = changed[20] ^ 1
+    std.sys.Fs.write_atomic(place, changed)?
+    let opened: Option<Vec<u8>> = try { safe.get(path)? }
+    out.push("changed by somebody: ${if opened.is_some() { "opens" } else { "does not open" }}\n")
+    out
+}

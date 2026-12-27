@@ -1,0 +1,89 @@
+/// Copies that other programs can read, since they know nothing of our [[app.outside.Safe]].
+namespace app.studio
+
+/// The folders that the studio works with, and the safe for what it makes.
+pub struct Places { pub folder: str, pub downloads: str, pub safe: app.outside.Safe }
+
+/// How long a copy stays that was only made to look at. Whatever plays it has it open by then.
+priv const COPY_NS_MAX: i64 = 3_600_000_000_000
+priv const SAME_NAMES_COUNT_MAX: u64 = 100
+
+/// Where these are, and everything that is still being made.
+pub fn open_folder(folder: str) -> str { std.path.join(folder, "open") }
+
+/// Deletes the copies that nobody needs any more.
+priv fn sweep(folder: str) needs { std.sys.Clock, std.sys.Fs } {
+    let found: Option<Vec<std.sys.DirEntry>> = try { std.sys.Fs.list(folder)? }
+    for entry in found ?? [] {
+        let path = std.path.join(folder, entry.name)
+        let .Some(about) = (try std.sys.Fs.stat(path)).ok() else { continue }
+        let is_old = std.sys.Clock.wall().ns - about.modified.ns > COPY_NS_MAX
+        // What stays now goes the next time.
+        if is_old { let _ = (try std.sys.Fs.remove_tree(path)).ok() }
+    }
+}
+
+/// Puts a copy into `folder`, and returns where. It never takes the place of another file.
+priv fn lay_out(safe: app.outside.Safe, path: str, folder: str) -> str needs {
+    std.sys.Fs
+} fails { Unfit, std.sys.IoError } {
+    let name = (try std.path.file_name(path)).ok() ?? fail Unfit.Unreadable
+    let bytes = safe.get(path)?
+    std.sys.Fs.make_dir_all(folder)?
+    for number in 1..SAME_NAMES_COUNT_MAX {
+        let start = if number == 1 { "" } else { "$number " }
+        let to = std.path.join(folder, "$start$name")
+        if !std.sys.Fs.exists(to)? {
+            std.sys.Fs.write_atomic(to, bytes)?
+            return to
+        }
+        if std.sys.Fs.stat(to)?.len == bytes.len() && std.sys.Fs.read(to)? == bytes { return to }
+    }
+    fail Unfit.Unreadable
+}
+
+/// The name of the folder that a file has for itself.
+priv fn own_name(path: str) -> Option<str> {
+    (try std.path.file_name((try std.path.parent(path)).ok()?)).ok()
+}
+
+/// Shows a video in the player of the system.
+priv fn watch(safe: app.outside.Safe, path: str, open: str) needs {
+    std.sys.Fs, std.sys.Process
+} fails { Unfit, std.sys.IoError } {
+    let folder = std.path.join(open, "watch ${own_name(path) ?? fail Unfit.Unreadable}")
+    if !app.platform.watch(lay_out(safe, path, folder)?) { fail Unfit.Unreadable }
+}
+
+/// How a video begins, as a picture.
+priv fn first_picture(safe: app.outside.Safe, path: str, open: str) -> Vec<u8> needs {
+    std.sys.Fs, std.sys.Process
+} fails { Unfit, std.sys.IoError } {
+    let folder = std.path.join(open, "still ${own_name(path) ?? fail Unfit.Unreadable}")
+    defer { let _ = (try std.sys.Fs.remove_tree(folder)).ok() }
+    let copy = lay_out(safe, path, folder)?
+    if !app.platform.video_to_picture(copy, folder) { fail Unfit.Unreadable }
+    std.sys.Fs.read("$copy.png")?
+}
+
+/// Puts a copy into the person's downloads, and shows it there.
+priv fn save(places: Places, path: str) needs {
+    std.sys.Fs, std.sys.Process
+} fails { Unfit, std.sys.IoError } {
+    let copy = lay_out(places.safe, path, places.downloads)?
+    if !app.platform.show(copy) { fail Unfit.Unreadable }
+}
+
+/// Takes a file that was made ready into the safe, and deletes what it was made of.
+priv fn put_away(safe: app.outside.Safe, move file: core.chat.File) -> core.chat.File needs {
+    std.sys.Fs, std.sys.Random
+} fails { Unfit, std.sys.IoError, std.os.Errno } {
+    let .Here { path } = file.state else { fail Unfit.Unreadable }
+    let own = (try std.path.parent(path)).ok() ?? fail Unfit.Unreadable
+    defer { let _ = (try std.sys.Fs.remove_tree(own)).ok() }
+    let name = (try std.path.file_name(path)).ok() ?? fail Unfit.Unreadable
+    let folder = std.path.join(safe.folder, own_name(path) ?? fail Unfit.Unreadable)
+    let to = std.path.join(folder, name)
+    safe.put(to, std.sys.Fs.read(path)?)?
+    core.chat.File { state: .Here { path: to }, ..file }
+}
