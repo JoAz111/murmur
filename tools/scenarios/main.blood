@@ -21,12 +21,14 @@ priv const FOLDER: str = "goldens/window"
 
 priv const FILES: str = "goldens/files"
 
+priv const STORAGE: str = "goldens/storage"
+
 @derive(Copy)
 priv struct Tally { count: u64 = 0, wrong_count: u64 = 0 }
 
 priv fn run_all(o: Options) -> u8 needs {
-    app.platform.Enclave, std.sys.Clock, std.sys.Fs, std.sys.Process, std.sys.Random,
-    std.sys.Stdio, ui.WindowHost
+    app.platform.Blocks, app.platform.Enclave, std.sys.Clock, std.sys.Fs, std.sys.Process,
+    std.sys.Random, std.sys.Stdio, ui.WindowHost
 } fails { std.sys.IoError, std.Malformed, Wrong } {
     let names = [e.name.clone() for e in std.sys.Fs.list(FOLDER)?]
     names.sort()
@@ -49,7 +51,11 @@ priv fn run_all(o: Options) -> u8 needs {
         compare(mut tally, "$FILES/all", got, o.update)?
     }
     if "storage".contains(o.only) {
-        compare(mut tally, "goldens/storage", describe_storage("out/storage")?, o.update)?
+        compare(mut tally, "$STORAGE/from-before", describe_storage("out/storage")?, o.update)?
+        let path = "$STORAGE/openssl.xts"
+        let got = describe_sectors(std.sys.Fs.read_text(path)?)?
+        // OpenSSL wrote those answers, and nothing of ours may.
+        compare(mut tally, path, got, false)?
     }
     std.sys.Stdio.write_out("${tally.count} scenarios, ${tally.wrong_count} wrong\n")?
     if tally.wrong_count == 0 && tally.count > 0 { 0 } else { 1 }
@@ -70,7 +76,10 @@ priv fn compare(mut tally: Tally, path: str, got: str, is_update: bool) needs {
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, ui.WindowHost, app.platform.Enclave } {
+    provide {
+        std.sys.Host, ui.WindowHost, app.platform.Cryptor, app.platform.Enclave,
+        app.platform.Blocks.Mac,
+    } {
         try { run_all(cli.parse<Options>(std.os.args())?)? } catch {
             std.sys.IoError { path, .. } => stop("cannot use $path")
             std.Malformed { .. } => stop("a file is not UTF-8 text")

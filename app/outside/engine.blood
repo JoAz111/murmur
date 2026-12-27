@@ -75,7 +75,7 @@ pub fn database_path(folder: str) -> str { std.path.join(folder, "murmur.db") }
 
 /// Works until the window is gone.
 pub fn run(w: Wires, folder: str, start: Identity) needs {
-    app.Trace, std.sys.Fs, std.sys.Clock, std.sys.Random
+    app.Trace, app.platform.Blocks, std.sys.Fs, std.sys.Clock, std.sys.Random
 } {
     let path = database_path(folder)
     let who = start.clone()
@@ -87,7 +87,7 @@ pub fn run(w: Wires, folder: str, start: Identity) needs {
     let own: [u8; 64] = [0; 64]
     let count = std.slice.copy_bytes(mut own, bytes[0..DATABASE_KEY_BYTES])
     assert count == own.len
-    let key = cipher.SectorKey.new(own)
+    let key = app.platform.SectorKey.new(own)
     for _ in 0..FAILURES_COUNT_MAX {
         let why = try {
             // Nobody else on this computer may read it.

@@ -16,6 +16,7 @@ priv enum Shelf {
     Scratch { number: u64, end: u64 }
 }
 
+priv const BLOCK_BYTES: u64 = 16
 priv const LOG_HEAD: u64 = 32
 priv const PAGE_BYTES: u64 = 4_096
 /// A frame starts with the number of its page and the size of the database. These stay readable, as
@@ -36,18 +37,24 @@ priv fn shelf_of(path: str) -> Shelf {
 
 /// The start of the block that `at` is in. Between frames, each byte stands alone.
 priv fn block_start(shelf: Shelf, at: u64) -> u64 {
-    if !(shelf is .Log) || at < LOG_HEAD { return at - at % cipher.BLOCK_BYTES }
+    if !(shelf is .Log) || at < LOG_HEAD { return at - at % BLOCK_BYTES }
     let within = (at - LOG_HEAD) % FRAME_BYTES
-    if within < FRAME_OPEN { at } else { at - (within - FRAME_OPEN) % cipher.BLOCK_BYTES }
+    if within < FRAME_OPEN { at } else { at - (within - FRAME_OPEN) % BLOCK_BYTES }
 }
 
 priv fn block_end(shelf: Shelf, at: u64) -> u64 {
     let start = block_start(shelf, at)
-    if start == at { at } else { start + cipher.BLOCK_BYTES }
+    if start == at { at } else { start + BLOCK_BYTES }
 }
 
 /// Encrypts or decrypts whole blocks that stand at `at`.
-priv fn turn(key: cipher.SectorKey, shelf: Shelf, at: u64, mut bytes: [u8], is_sealing: bool) {
+priv fn turn(
+    key: app.platform.SectorKey,
+    shelf: Shelf,
+    at: u64,
+    mut bytes: [u8],
+    is_sealing: bool,
+) needs { app.platform.Blocks } {
     match shelf {
         .Plain => {}
         .Scratch { number, .. } => key.stream(number, at, mut bytes)
@@ -79,7 +86,9 @@ priv fn turn(key: cipher.SectorKey, shelf: Shelf, at: u64, mut bytes: [u8], is_s
 priv fn refusal(what: str) -> std.sys.IoError { std.sys.io(.Invalid, what) }
 
 /// All files that are opened here are encrypted, but for [[Shelf.Plain]] ones.
-pub layer Vault(key: cipher.SectorKey): std.sys.Fs needs { std.sys.Fs } {
+pub layer Vault(key: app.platform.SectorKey): std.sys.Fs needs {
+    app.platform.Blocks, std.sys.Fs
+} {
     let shelves: Shared<Mutex<Map<i32, Shelf>>> = Shared.new_mutex<Map<i32, Shelf>>(Map.new())
 
     /// Blood would otherwise write around this layer, straight to the disk.

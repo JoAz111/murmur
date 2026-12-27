@@ -94,9 +94,10 @@ docs/             this file
   can read.
 - That database and all files are encrypted on the disk, with a secret that the Secure Enclave locks
   and the Keychain keeps (`app/outside/secret.blood`). `Vault` encrypts the database from below, in
-  XTS as disks do: it hides everything, but does not notice changes. `Safe` encrypts each file with
+  XTS as disks do: it hides everything, but does not notice changes. The system does the AES for
+  that (`app/platform/sectors.blood`), since Blood opens a database by reading all of it. `Safe` encrypts each file with
   GCM, which does, and hides its name. An older database is encrypted at the next start, and the old
-  one goes only after the new one was compared and opened. `goldens/storage.golden` shows it all.
+  one goes only after the new one was compared and opened. `goldens/storage/` shows it all.
 - On another Mac, or if macOS stops taking the key's `toid`, nobody can open the chats again. Murmur
   then says so and deletes nothing. The phone has to be linked anew, with an empty folder.
 - Not encrypted: `choices.json`, how large files are, and what the system keeps of notifications.
@@ -180,6 +181,7 @@ Read in its source at v0.0.23, on 26 December 2026.
 |---|---|
 | X25519, HKDF, HMAC, SHA, AES-GCM | `std.crypto` |
 | AES-CBC, Signal's signatures | Nothing. Written in `cipher` |
+| AES for the database | CommonCrypto of macOS, 20 times as fast as `cipher` |
 | Protobuf, WebSocket, TLS, SQLite | `proto`, `http`, `tls`, `bsqlite` |
 | Waiting before trying again, caches, search | `schedule`, `cache`, `fuzzy` |
 | Window, notifications, Keychain, file dialogs | `ui`, `ui.app`, `ui.desktop` |

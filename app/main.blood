@@ -61,7 +61,7 @@ pub fn main() -> u8 {
     provide {
         std.sys.Host, std.tasks.PoolTasks, ui.WindowHost, ui.desktop.Host.Live,
         ui.desktop.CredentialHost.Live, http.DnsLookup, http.ClientFetch(.{}),
-        app.platform.Drags,
+        app.platform.Drags, app.platform.Cryptor, app.platform.Blocks.Mac,
     } {
         let o = try { cli.parse<Options>(std.os.args())? } catch { u => return cli.report(u) }
         if o.demo {

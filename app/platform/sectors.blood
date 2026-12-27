@@ -1,0 +1,139 @@
+/// AES-256 in XTS mode, as IEEE 1619 describes it: how disks are encrypted. A piece in the middle
+/// can be read or changed without the rest, and nothing gets longer. It hides what is written, but
+/// does not notice when somebody changes it.
+///
+/// A database is decrypted all the time, so the system does the AES, with the part of the processor
+/// that is made for it. It takes many blocks at once, and what XTS does around that is here.
+namespace app.platform
+
+/// It keeps nothing between two calls, so any thread may use it.
+pub shareable extern service Cryptor {
+    fn turn(
+        way: u32, cipher: u32, options: u32, key: [u8], start: Option<std.ffi.Ptr<u8>>,
+        from: [u8], mut into: [u8], @ptr mut moved: [u64],
+    ) -> i32 = "CCCrypt"
+}
+
+priv const SEALING: u32 = 0
+priv const OPENING: u32 = 1
+priv const AES: u32 = 0
+/// Each block by itself, which is all that XTS asks for.
+priv const EACH_ALONE: u32 = 2
+priv const BLOCK_BYTES: u64 = 16
+priv const SECTOR_BYTES: u64 = 512
+/// Whole files go in pieces, so that they are not in the memory once more.
+priv const PIECE_BYTES: u64 = 65_536
+
+/// Two keys: one for what is written, and one for where it stands.
+@derive(Copy)
+pub struct SectorKey { priv text: [u8; 32], priv place: [u8; 32] }
+
+pub fn SectorKey.new(key: [u8; 64]) -> SectorKey {
+    let (text, place): ([u8; 32], [u8; 32]) = ([0; 32], [0; 32])
+    let _ = std.slice.copy_bytes(mut text, key[0..32])
+    let _ = std.slice.copy_bytes(mut place, key[32..64])
+    SectorKey { text, place }
+}
+
+/// Encrypts or decrypts whole blocks that stand at `at` in a file. The same text looks different in
+/// each `file`.
+pub fn SectorKey.turn(
+    key: SectorKey,
+    file: u64,
+    at: u64,
+    mut bytes: [u8],
+    is_sealing: bool,
+) needs { Blocks } requires at % BLOCK_BYTES == 0 && bytes.len % BLOCK_BYTES == 0 {
+    let done: u64 = 0
+    // Ends: each round does another piece.
+    while done < bytes.len {
+        let end = std.num.min(done + PIECE_BYTES, bytes.len)
+        let masks = key.masks(file, at + done, end - done)
+        cover(mut bytes[done..end], masks)
+        let turned = Blocks.turn(key.text, bytes[done..end], is_sealing)
+        let _ = std.slice.copy_bytes(mut bytes[done..end], turned)
+        cover(mut bytes[done..end], masks)
+        done = end
+    }
+}
+
+/// Encrypts or decrypts bytes of any count, from any place on. Only for a `file` that is written
+/// once: two texts at the same place would give each other away.
+pub fn SectorKey.stream(key: SectorKey, file: u64, at: u64, mut bytes: [u8]) needs { Blocks } {
+    let done: u64 = 0
+    // Ends: each round does another piece.
+    while done < bytes.len {
+        let end = std.num.min(done + PIECE_BYTES, bytes.len)
+        let before = (at + done) % BLOCK_BYTES
+        let count = (before + end - done + BLOCK_BYTES - 1) / BLOCK_BYTES
+        let masks = key.starts(file, (at + done) / BLOCK_BYTES, count)
+        cover(mut bytes[done..end], masks[before..before + end - done])
+        done = end
+    }
+}
+
+/// The first mask of each sector from `first` on.
+priv fn SectorKey.starts(key: SectorKey, file: u64, first: u64, count: u64) -> Vec<u8> needs {
+    Blocks
+} {
+    let places = Vec.with_capacity<u8>(count * BLOCK_BYTES)
+    for sector in first..first + count {
+        places.push_u64_le(sector)
+        places.push_u64_le(file)
+    }
+    Blocks.turn(key.place, places, true)
+}
+
+/// What hides the blocks from `at` on. Each mask in a sector is the one before it times 2.
+priv fn SectorKey.masks(key: SectorKey, file: u64, at: u64, size: u64) -> Vec<u8> needs {
+    Blocks
+} ensures { r => r.len() == size } {
+    let (first, end) = (at / SECTOR_BYTES, (at + size + SECTOR_BYTES - 1) / SECTOR_BYTES)
+    let starts = key.starts(file, first, end - first)
+    let out = Vec.with_capacity<u8>(size)
+    for sector in first..end {
+        let start = BLOCK_BYTES * (sector - first)
+        let mask = (
+            std.bytes.load_u64_le(starts, start), std.bytes.load_u64_le(starts, start + 8),
+        )
+        for i in 0..SECTOR_BYTES / BLOCK_BYTES {
+            let place = sector * SECTOR_BYTES + i * BLOCK_BYTES
+            if place >= at && place < at + size {
+                out.push_u64_le(mask.0)
+                out.push_u64_le(mask.1)
+            }
+            mask = doubled(mask)
+        }
+    }
+    out
+}
+
+/// Times 2, in the numbers with 128 bits that XTS counts in.
+@inline
+@overflow(wrap)
+priv fn doubled(mask: (u64, u64)) -> (u64, u64) {
+    let (low, high) = mask
+    ((low << 1) ^ ((high >> 63) * 0x87), (high << 1) | (low >> 63))
+}
+
+priv fn cover(mut bytes: [u8], masks: [u8]) requires bytes.len == masks.len {
+    for i in 0..bytes.len { bytes[i] = bytes[i] ^ masks[i] }
+}
+
+/// AES on its own, for each block by itself.
+pub shareable service Blocks {
+    fn turn(key: [u8; 32], bytes: [u8], is_sealing: bool) -> Vec<u8>
+}
+
+pub layer Blocks.Mac: Blocks needs { Cryptor } {
+    fn turn(key: [u8; 32], bytes: [u8], is_sealing: bool) -> Vec<u8> {
+        let way = if is_sealing { SEALING } else { OPENING }
+        let out = Vec.filled(bytes.len, 0u8)
+        let moved: [u64; 1] = [0]
+        let fault = Cryptor.turn(way, AES, EACH_ALONE, key, .None, bytes, mut out, mut moved)
+        // Anything else would leave the chats readable on the disk.
+        assert fault == 0
+        assert moved[0] == bytes.len
+        out
+    }
+}

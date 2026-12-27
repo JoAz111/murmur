@@ -5,7 +5,6 @@ Package {
     entry: "app.main"
     caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
     deps: [
-        Dep { name: "cipher", caps: [] }
         Dep { name: "client", caps: [.Clock] }
         Dep { name: "core", caps: [] }
         Dep { name: "store", caps: [.Clock] }
@@ -30,9 +29,10 @@ Package {
         Dep { name: "ui.tokens", source: .Blood }
     ]
     // What records and plays voice messages on a Mac, shows notifications, takes files that are
-    // dropped, and locks the key of the database.
+    // dropped, encrypts the database, and locks the key of that.
     ffi: Ffi {
         symbols: [
+            "CCCrypt",
             "NSData", "NSMutableDictionary", "NSNumber", "SecAccessControlCreateWithFlags",
             "SecKeyCopyAttributes", "SecKeyCopyPublicKey", "SecKeyCreateDecryptedData",
             "SecKeyCreateEncryptedData", "SecKeyCreateRandomKey", "SecKeyCreateWithData",

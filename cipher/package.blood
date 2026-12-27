@@ -1,6 +1,5 @@
-/// The pieces of cryptography that `std.crypto` lacks: AES in CBC mode, AES in XTS mode, and
-/// Signal's signatures. Pure arithmetic: whoever calls brings the randomness. It can go once Blood
-/// has them.
+/// The pieces of cryptography that `std.crypto` lacks: AES in CBC mode and Signal's
+/// signatures. Pure arithmetic: whoever calls brings the randomness. It can go once Blood has them.
 Package {
     name: "cipher"
     version: "0.0.1"

@@ -19,6 +19,26 @@ priv fn count_messages() -> str needs { sql.Db } fails { sql.Error } {
     "$count messages"
 }
 
+/// `key file place text`: the text encrypted as in the database. It is also decrypted again.
+priv fn describe_sectors(text: str) -> str needs { app.platform.Blocks } fails { std.Malformed } {
+    let out = ""
+    for line in text.lines() {
+        let parts = line.split(" ")
+        let own: [u8; 64] = [0; 64]
+        let count = std.enc.hex_decode(parts[0], mut own)?
+        assert count == own.len
+        let key = app.platform.SectorKey.new(own)
+        let (file, at) = (std.num.parse_u64(parts[1]) ?? 0, std.num.parse_u64(parts[2]) ?? 0)
+        let plain = std.enc.hex_decode_vec(parts[3])?
+        let bytes = plain.clone()
+        key.turn(file, at, mut bytes, true)
+        out.push("${std.enc.hex_str(bytes)}\n")
+        key.turn(file, at, mut bytes, false)
+        if bytes != plain { out.push("decrypts to something else\n") }
+    }
+    out
+}
+
 /// Where in `folder` the words or the name can still be read.
 priv fn readable_in(folder: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
     let out: Vec<str> = []
@@ -35,7 +55,7 @@ priv fn readable_in(folder: str) -> str needs { std.sys.Fs } fails { std.sys.IoE
 }
 
 priv fn describe_storage(folder: str) -> str needs {
-    app.platform.Enclave, std.sys.Clock, std.sys.Fs, std.sys.Random
+    app.platform.Blocks, app.platform.Enclave, std.sys.Clock, std.sys.Fs, std.sys.Random
 } fails { std.sys.IoError, Wrong } {
     let _old: Option<()> = try { std.sys.Fs.remove_tree(folder)? }
     std.sys.Fs.make_dir_all(folder)?
@@ -47,13 +67,13 @@ priv fn describe_storage(folder: str) -> str needs {
 }
 
 priv fn seal_all(folder: str) -> str needs {
-    app.platform.Enclave, std.sys.Clock, std.sys.Fs, std.sys.Random
+    app.platform.Blocks, app.platform.Enclave, std.sys.Clock, std.sys.Fs, std.sys.Random
 } fails { std.sys.IoError, sql.Error } {
     let bytes: Vec<u8> = []
     for i in 0u64..app.outside.SECRET_BYTES { bytes.push((i * 7 % 251).to_u8()) }
     let own: [u8; 64] = [0; 64]
     let _ = std.slice.copy_bytes(mut own, bytes[0..64])
-    let key = cipher.SectorKey.new(own)
+    let key = app.platform.SectorKey.new(own)
     let path = app.outside.database_path(folder)
     provide { sql.sqlite.Open(path, .{}) } { write_message("old")? }
     let out = "before, readable: ${readable_in(folder)?}\n"
@@ -70,7 +90,7 @@ priv fn seal_all(folder: str) -> str needs {
         out.push("with the key: ${count_messages()?}\n")
     } }
     own[0] = own[0] ^ 1
-    let wrong = cipher.SectorKey.new(own)
+    let wrong = app.platform.SectorKey.new(own)
     let stolen: Option<str> = try {
         provide { app.outside.Vault(wrong) } { provide { sql.sqlite.Open(path, .{}) } {
             count_messages()?
