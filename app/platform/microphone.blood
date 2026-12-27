@@ -1,0 +1,131 @@
+/// Records voice messages through the system.
+namespace app.platform
+
+pub extern service Recorder {
+    @objc_class("AVAudioApplication") fn programs() -> Thing
+    @objc("sharedInstance") fn program(of: Thing) -> Thing
+    @objc("recordPermission") fn permission(program: Thing) -> i64
+    @objc_class("AVAudioRecorder") fn recorders() -> Thing
+    @objc_class("AVAudioFormat") fn formats() -> Thing
+    @objc("alloc") fn alloc(of: Thing) -> Thing
+    @objc("initWithCommonFormat:sampleRate:channels:interleaved:")
+    fn format(new: Thing, kind: u64, rate: f64, channels: u32, is_mixed: bool) -> Option<Thing>
+    @objc("initWithURL:format:error:")
+    fn open(
+        new: Thing,
+        address: Thing,
+        format: Thing,
+        error: Option<std.ffi.Ptr<u8>>,
+    ) -> Option<Thing>
+    @objc("setMeteringEnabled:") fn set_measured(recorder: Thing, is_on: bool)
+    @objc("record") fn record(recorder: Thing) -> bool
+    @objc("pause") fn pause(recorder: Thing)
+    @objc("stop") fn stop(recorder: Thing)
+    @objc("currentTime") fn seconds(recorder: Thing) -> f64
+    @objc("updateMeters") fn measure(recorder: Thing)
+    @objc("averagePowerForChannel:") fn decibels(recorder: Thing, channel: u64) -> f32
+    @objc("release") fn release(thing: Thing)
+}
+
+/// How the system writes what the person allowed: four letters as a number.
+priv const ALLOWED: i64 = 0x67726e74
+priv const FORBIDDEN: i64 = 0x64656e79
+/// Whole numbers of 16 bits.
+priv const SAMPLES_16: u64 = 3
+priv const RECORD_RATE: f64 = 48_000.0
+/// Below this it is quiet, and nothing is louder than 0.
+priv const DECIBELS_MIN: f32 = -50.0
+
+/// What is being recorded. Without permission, the system lets it run but gives us silence.
+priv struct Tape { recorder: Thing, path: str, was_allowed: bool }
+
+priv fn is_allowed() -> bool needs { Recorder } {
+    Recorder.permission(Recorder.program(Recorder.programs())) == ALLOWED
+}
+
+priv fn new_tape(folder: str, name: str) -> Option<Tape> needs {
+    Audio, Recorder, std.sys.Fs
+} {
+    let own = std.path.join(folder, name)
+    let path = std.path.join(own, "voice.caf")
+    let made: Option<()> = try { std.sys.Fs.make_dir_all(own)? }
+    if made.is_none() { return .None }
+    let address = address_of(path)?
+    let new = Recorder.alloc(Recorder.formats())
+    let format = Recorder.format(new, SAMPLES_16, RECORD_RATE, 1, true)?
+    let recorder = Recorder.open(Recorder.alloc(Recorder.recorders()), address, format, .None)
+    Recorder.release(format)
+    let tape = Tape { recorder: recorder?, path, was_allowed: is_allowed() }
+    Recorder.set_measured(tape.recorder, true)
+    // The first time, this is what makes the system ask the person.
+    if Recorder.record(tape.recorder) { return .Some(tape) }
+    drop_tape(tape)
+    .None
+}
+
+/// Forgets a recording, with its file.
+priv fn drop_tape(tape: Tape) needs { Recorder, std.sys.Fs } {
+    Recorder.stop(tape.recorder)
+    Recorder.release(tape.recorder)
+    let folder = (try std.path.parent(tape.path)).ok() ?? return
+    let _ = (try std.sys.Fs.remove_tree(folder)).ok()
+}
+
+/// Each recording lies in a folder of its own in `folder`, until it is sent.
+pub layer app.Microphone.Mac(folder: str): app.Microphone needs {
+    Audio, Recorder, std.sys.Fs
+} {
+    let running: Shared<Mutex<Option<Tape>>> = Shared.new_mutex<Option<Tape>>(.None)
+
+    fn start(now_ns: u64) -> bool {
+        Shared.with_mutex<Option<Tape>, bool>(running) { mut now =>
+            if now is .Some(tape) { drop_tape(tape) }
+            now = new_tape(folder, "voice $now_ns")
+            now.is_some()
+        }
+    }
+    fn listen(now_ns: u64) -> app.Heard {
+        Shared.with_mutex<Option<Tape>, app.Heard>(running) { mut now =>
+            let .Some(tape) = now else { return .Refused }
+            let answer = Recorder.permission(Recorder.program(Recorder.programs()))
+            if answer == FORBIDDEN {
+                drop_tape(tape)
+                now = .None
+                return .Refused
+            }
+            if answer != ALLOWED { return .Waiting }
+            if !tape.was_allowed {
+                // Until now there was only silence.
+                drop_tape(tape)
+                now = new_tape(folder, "voice $now_ns")
+                return if now.is_some() { .Waiting } else { .Refused }
+            }
+            let ms = (Recorder.seconds(tape.recorder) * 1_000.0).to_u64()
+            Recorder.measure(tape.recorder)
+            let share = 1.0 - Recorder.decibels(tape.recorder, 0) / DECIBELS_MIN
+            let loudness = (std.num.min(std.num.max(share, 0.0), 1.0) * 100.0).to_u8()
+            .Sound { ms, loudness }
+        }
+    }
+    fn pause() {
+        Shared.with_mutex<Option<Tape>, ()>(running) { mut now =>
+            if now is .Some(tape) { Recorder.pause(tape.recorder) }
+        }
+    }
+    fn stop() -> Option<str> {
+        Shared.with_mutex<Option<Tape>, Option<str>>(running) { mut now =>
+            let .Some(tape) = now else { return .None }
+            let path = tape.path.clone()
+            Recorder.stop(tape.recorder)
+            Recorder.release(tape.recorder)
+            now = .None
+            .Some(path)
+        }
+    }
+    fn drop() {
+        Shared.with_mutex<Option<Tape>, ()>(running) { mut now =>
+            if now is .Some(tape) { drop_tape(tape) }
+            now = .None
+        }
+    }
+}

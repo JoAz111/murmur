@@ -91,6 +91,13 @@ priv fn work(job: app.Job) -> app.Done {
             } else { .None }
             .Visited { target: target.clone(), card }
         }
+        .PackVoice { chat, seconds, waveform, .. } => {
+            let state: core.chat.FileState = .Here { path: "${DRAWN}voice" }
+            .PackedVoice { chat: chat.clone(), file: .Some(core.chat.File {
+                kind: .Voice, state, seconds, waveform: waveform.clone(), size: 9_000,
+                mime: "audio/ogg; codecs=opus",
+            }) }
+        }
         .Watch { .. } | .AskTheme | .Keep { .. } => .Nothing
         .Pack { visit, source } => {
             let path = if source is .File { path } { path.clone() } else { HARBOUR }
@@ -123,6 +130,32 @@ pub layer app.Sound.Silent(seconds: u64): app.Sound {
         if ms < seconds * 1_000 { .Some(ms) } else { .None }
     }
 }
+
+/// Hears an invented voice. The system asks for a second first, as it does the first time.
+pub layer app.Microphone.Silent: app.Microphone {
+    let started: Shared<Mutex<Option<u64>>> = Shared.new_mutex<Option<u64>>(.None)
+
+    fn start(now_ns: u64) -> bool {
+        Shared.with_mutex<Option<u64>, ()>(started) { mut at => at = .Some(now_ns) }
+        true
+    }
+    fn listen(now_ns: u64) -> app.Heard {
+        let from = Shared.with_mutex<Option<u64>, Option<u64>>(started) { mut at => at }
+        let .Some(since) = from else { return .Refused }
+        let ms = (now_ns - since) / 1_000_000
+        if ms < ASKING_MS { return .Waiting }
+        let loudness = LOUDNESS[(ms / 50 % 16)]
+        .Sound { ms: ms - ASKING_MS, loudness }
+    }
+    fn pause() {}
+    fn stop() -> Option<str> {
+        Shared.with_mutex<Option<u64>, ()>(started) { mut at => at = .None }
+        .Some("${DRAWN}recording")
+    }
+    fn drop() { Shared.with_mutex<Option<u64>, ()>(started) { mut at => at = .None } }
+}
+
+priv const ASKING_MS: u64 = 1_000
 
 /// How long the invented voice message is.
 pub const VOICE_SECONDS: u32 = 7

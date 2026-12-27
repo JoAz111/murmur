@@ -21,5 +21,29 @@ look
         Forty pictures of boats, lamps and one very patient…
         example.com
         More of them are on | example.com/harbour | if you like | 11:10
-        plus | Message | paperplane.fill
+        plus | Message | mic
 picture link-card
+hover More of them are on
+click Message menu
+look
+    Chats | star | gearshape | square.and.pencil
+    Ruth | magnifyingglass
+    Chats
+    Ruth Amsel | 9 November
+    R
+    More of them are on example.com/har…
+        Ruth Amsel
+        R | ellipsis
+        last seen today at 11:41
+        👍 | ❤️ | 😂 | 9 November | 😮 | 😢 | 🙏
+        Reply
+        Such a lovely picture of the harbour | 11:00
+        Forward…
+        Star | Thank you ❤️ | checkmark | checkmark
+        11:05
+        Copy
+        The harbour at night | Copy link
+        Forty pictures of boats, lamps and one very patient…
+        example.com | Delete…
+        More of them are on | example.com/harbour | if you like | 11:10 | ellipsis
+        plus | Message | mic

@@ -51,7 +51,7 @@ priv fn play(path: str, script: str, pictures: str) -> str needs { ui.WindowHost
     defer Shared.release_mutex(move drops)
     provide {
         std.sys.Clock.Test, goldens.Seeded(1), ui.desktop.Host.Memory, app.Outside.Demo(store),
-        Noted,
+        Noted, app.Microphone.Silent,
         app.Sound.Silent(app.demo.VOICE_SECONDS.to_u64()), app.Drops.Played(drops),
     } {
         settle(mut stage)
@@ -95,8 +95,8 @@ priv fn hold(drops: Shared<Mutex<app.Dropped>>, dropped: app.Dropped) {
 }
 
 priv fn settle(mut stage: Stage) needs {
-    app.Drops, app.Notes, app.Outside, app.Sound, std.sys.Clock, std.sys.Random, ui.WindowHost,
-    ui.desktop.Host,
+    app.Drops, app.Microphone, app.Notes, app.Outside, app.Sound, std.sys.Clock, std.sys.Random,
+    ui.WindowHost, ui.desktop.Host,
 } {
     for _ in 0..TURNS_COUNT {
         stage.runner.wake_now()
@@ -136,6 +136,7 @@ priv fn notes() -> str needs { ui.desktop.MemoryDesktopCtrl } {
 /// Does one step the way a person or the system does.
 priv fn act(mut stage: Stage, path: str, step: str) needs {
     app.Drops,
+    app.Microphone,
     app.Notes,
     app.Outside,
     app.Sound,

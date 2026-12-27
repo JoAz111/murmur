@@ -35,7 +35,7 @@ look
         All of the | weekend | 11:40 | checkmark | checkmark
         Where do I have to go? | 11:40
         Sent you the address | 11:48 | checkmark | checkmark
-        plus | Message | paperplane.fill
+        plus | Message | mic
 picture troves
 click Files
 wait 500
@@ -56,7 +56,7 @@ look
         All of the | weekend | 11:40 | checkmark | checkmark
         Where do I have to go? | 11:40
         Sent you the address | 11:48 | checkmark | checkmark
-        plus | Message | paperplane.fill
+        plus | Message | mic
 type plan
 wait 500
 look
@@ -76,7 +76,7 @@ look
         All of the | weekend | 11:40 | checkmark | checkmark
         Where do I have to go? | 11:40
         Sent you the address | 11:48 | checkmark | checkmark
-        plus | Message | paperplane.fill
+        plus | Message | mic
 click Links
 wait 500
 look
@@ -94,7 +94,7 @@ look
         All of the | weekend | 11:40 | checkmark | checkmark
         Where do I have to go? | 11:40
         Sent you the address | 11:48 | checkmark | checkmark
-        plus | Message | paperplane.fill
+        plus | Message | mic
 click All
 wait 500
 look
@@ -114,7 +114,7 @@ look
         All of the | weekend | 11:40 | checkmark | checkmark
         Where do I have to go? | 11:40
         Sent you the address | 11:48 | checkmark | checkmark
-        plus | Message | paperplane.fill
+        plus | Message | mic
 press escape
 wait 300
 look
@@ -154,4 +154,4 @@ look
         All of the | weekend | 11:40 | checkmark | checkmark
         Where do I have to go? | 11:40
         Sent you the address | 11:48 | checkmark | checkmark
-        plus | Message | paperplane.fill
+        plus | Message | mic

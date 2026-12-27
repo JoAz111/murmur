@@ -1,0 +1,18 @@
+/// Voice messages that we record. The system takes a moment to make one, so another chat may be
+/// open by then.
+namespace core.state
+
+/// Sends a voice message to the chat that it was recorded in.
+priv fn send_voice(mut s: State, chat: wire.Address, id: str, move file: core.chat.File) {
+    assert !id.is_empty()
+    assert file.kind is .Voice
+    if chat_of_open(s) == .Some(chat.clone()) { return send_file(mut s, id, file) }
+    if s.find(chat).is_none() || !(file.state is .Here { .. }) { return }
+    let author: core.chat.Author = .Me { delivery: .Waiting }
+    let content: core.chat.Content = .File { file }
+    let message = core.chat.Message { id: id.clone(), author, sent_at: s.now, content }
+    assert message.is_sound()
+    assert message.quote.is_none()
+    take_message(mut s, chat, message.clone())
+    send(mut s, .Send { chat: chat.clone(), message })
+}

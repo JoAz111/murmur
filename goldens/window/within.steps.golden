@@ -31,7 +31,7 @@ look
         292. The hut was full last time, so we should call them before Friday | 0:32 | checkmark | checkmark
         ↓
         Idris
-        plus | I | Message | 293. 👍 | 2:02 | paperplane.fill
+        plus | I | Message | 293. 👍 | 2:02 | mic
 type rope
 wait 500
 look
@@ -87,7 +87,7 @@ look
         292. The hut was full last time, so we should call them before Friday | 0:32 | checkmark | checkmark
         ↓
         Idris
-        plus | I | Message | 293. 👍 | 2:02 | paperplane.fill
+        plus | I | Message | 293. 👍 | 2:02 | mic
 picture within
 press enter
 wait 500
@@ -136,4 +136,4 @@ look
         12 new messages
         Idris
         I | Who has the long rope? | 14:20
-        plus | Message | paperplane.fill
+        plus | Message | mic

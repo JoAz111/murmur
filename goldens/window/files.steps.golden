@@ -38,7 +38,7 @@ look
         All of the | weekend | 11:40 | checkmark | checkmark
         Where do I have to go? | 11:40
         Sent you the address | 11:48 | checkmark | checkmark
-        plus | Message | paperplane.fill
+        plus | Message | mic
 picture files-end
 scroll -900
 wait 1500
@@ -82,7 +82,7 @@ look
         PDF · 284 KB
         11:21 | checkmark | checkmark
         ↓
-        plus | Message | paperplane.fill
+        plus | Message | mic
 picture files-start
 click Voice message
 wait 3000
@@ -133,7 +133,7 @@ look
         play.fill | 0:07
         11:12
         ↓
-        plus | Message | The harbour last night | paperplane.fill
+        plus | Message | The harbour last night | mic
 picture files-photo
 press right
 wait 1500
@@ -180,7 +180,7 @@ look
         play.fill | 0:07
         11:12
         ↓
-        plus | Message | paperplane.fill
+        plus | Message | mic
 picture files-newer
 click Older photo
 wait 300
@@ -228,7 +228,7 @@ look
         play.fill | 0:07
         11:12
         ↓
-        plus | Message | The harbour last night | paperplane.fill
+        plus | Message | The harbour last night | mic
 press escape
 wait 100
 look
@@ -270,7 +270,7 @@ look
         play.fill | 0:07
         11:12
         ↓
-        plus | Message | paperplane.fill
+        plus | Message | mic
 scroll 300
 wait 300
 click Video
@@ -316,4 +316,4 @@ look
         ellipsis | 11:21 | checkmark | checkmark
         11:24
         ↓
-        plus | Message | paperplane.fill
+        plus | Message | mic

@@ -31,6 +31,7 @@ priv fn answer(name: str, text: str) -> str needs { std.sys.Clock, std.tasks.Tas
     if name.ends_with(".play") { return play(text) }
     if name.ends_with(".prose") { return show_prose(text) }
     if name.ends_with(".page") { return describe_pages(text) }
+    if name.ends_with(".caf") { return line_by_line(text) { line => repack(line)? }? }
     if name.ends_with(".card") { return line_by_line(text) { line => write_card(line) } }
     if name.ends_with(".qr") { return line_by_line(text) { line => draw_qr(line) } }
     if name.ends_with(".address") { return line_by_line(text) { line => describe_address(line) } }

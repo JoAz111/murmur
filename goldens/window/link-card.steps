@@ -7,3 +7,6 @@ press enter
 wait 800
 look
 picture link-card
+hover More of them are on
+click Message menu
+look

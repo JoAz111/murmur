@@ -1,0 +1,158 @@
+/// The file of a voice message, as WhatsApp wants it: Opus in Ogg. The Mac makes the Opus, but only
+/// puts it into Apple's own kind of file, CAF. Here it moves from one to the other, as it is.
+/// After RFC 3533, RFC 7845 and Apple's description of CAF.
+namespace wire
+
+/// Opus counts all times like this, whatever it was recorded with.
+priv const OPUS_RATE: u32 = 48_000
+/// Each of them lasts 20 milliseconds, so a page holds one second.
+priv const PAGE_PACKETS_COUNT: u64 = 50
+priv const PACKETS_COUNT_MAX: u64 = 1 << 20
+priv const OGG_FIRST: u8 = 2
+priv const OGG_LAST: u8 = 4
+
+/// What a CAF with one channel of Opus holds.
+priv struct Opus {
+    packets: Vec<Vec<u8>>
+    /// How many samples each packet has.
+    packet_size: u64
+    /// Those at the start are only there for the decoder to warm up.
+    skipped_count: u16
+    /// How many are to be heard.
+    count: u64
+}
+
+/// The Ogg with the same sound as `caf`. `number` tells one Ogg from another. Nothing if this is
+/// not what the system makes for us.
+pub fn to_ogg(caf: [u8], number: u32) -> Option<Vec<u8>> {
+    let sound = read_opus(caf)?
+    assert !sound.packets.is_empty()
+    let out: Vec<u8> = []
+    let head = std.bytes.of_str("OpusHead")
+    // Version 1, with one channel.
+    head.append_move([1, 1])
+    head.push_u16_le(sound.skipped_count)
+    head.push_u32_le(OPUS_RATE)
+    // Neither louder nor softer, and no list of channels.
+    head.append_move([0, 0, 0])
+    push_page(mut out, number, 0, OGG_FIRST, 0, [head])
+    let notes = std.bytes.of_str("OpusTags")
+    // Nobody needs to know which program this was.
+    notes.append_move([0, 0, 0, 0, 0, 0, 0, 0])
+    push_page(mut out, number, 1, 0, 0, [notes])
+    let whole = (sound.packets.len() + PAGE_PACKETS_COUNT - 1) / PAGE_PACKETS_COUNT
+    for page in 0..whole {
+        let from = page * PAGE_PACKETS_COUNT
+        let to = std.num.min(from + PAGE_PACKETS_COUNT, sound.packets.len())
+        let is_last = page + 1 == whole
+        // The last page says where the sound ends, which may be within its last packet.
+        let end = to * sound.packet_size
+        if is_last { end = std.num.min(end, sound.count + sound.skipped_count.to_u64()) }
+        let mark = if is_last { OGG_LAST } else { 0 }
+        push_page(mut out, number, page.to_u32() + 2, mark, end, sound.packets[from..to])
+    }
+    assert out.len() > sound.packets.len()
+    .Some(out)
+}
+
+priv fn push_page(
+    mut out: Vec<u8>,
+    number: u32,
+    index: u32,
+    mark: u8,
+    end: u64,
+    packets: [Vec<u8>],
+) {
+    let start = out.len()
+    let sizes: Vec<u8> = []
+    for packet in packets {
+        // A size of 255 says that it goes on.
+        for _ in 0..packet.len() / 255 { sizes.push(255) }
+        sizes.push((packet.len() % 255).to_u8())
+    }
+    assert sizes.len() <= 255
+    out.append_move(std.bytes.of_str("OggS"))
+    out.append_move([0, mark])
+    out.push_u64_le(end)
+    out.push_u32_le(number)
+    out.push_u32_le(index)
+    let sum_at = out.len()
+    out.push_u32_le(0)
+    out.push(sizes.len().to_u8())
+    out.append_move(sizes)
+    for packet in packets { out.append_copy(packet) }
+    let sum = ogg_sum(out[start..out.len()])
+    for i in 0u64..4 { out[sum_at + i] = (sum >> (8 * i.to_u32()) & 0xff).to_u8() }
+    assert out.len() > start
+}
+
+/// The same polynomial as everywhere, but from the other end.
+priv fn ogg_sum(bytes: [u8]) -> u32 {
+    assert bytes.len > 0
+    let sum: u32 = 0
+    for b in bytes {
+        sum ^= b.to_u32() << 24
+        for _ in 0..8 {
+            let is_set = sum >> 31 == 1
+            sum = (sum & 0x7fff_ffff) << 1
+            if is_set { sum ^= 0x04c1_1db7 }
+        }
+    }
+    assert sum != 0 || bytes[0] == 0
+    sum
+}
+
+/// The first part of a CAF that is called `name`.
+priv fn caf_part(caf: [u8], name: str) -> Option<[u8]> {
+    assert name.len() == 4
+    let at: u64 = 8
+    // Ends: every part takes at least twelve bytes.
+    while at + 12 <= caf.len {
+        let rest = caf.len - at - 12
+        // The last part may say that it goes on until the end, with a size below zero.
+        let size = std.num.min(std.bytes.load_u64_be(caf, at + 4), rest)
+        assert size <= rest
+        let start = at + 12
+        if caf[at..at + 4] == std.bytes.of_str(name).view_of() {
+            return .Some(caf[start..start + size])
+        }
+        at = start + size
+    }
+    .None
+}
+
+/// Nothing if it is some other sound.
+priv fn read_opus(caf: [u8]) -> Option<Opus> {
+    let .Some(about) = caf_part(caf, "desc") else { return .None }
+    let .Some(table) = caf_part(caf, "pakt") else { return .None }
+    let .Some(data) = caf_part(caf, "data") else { return .None }
+    let r = std.bytes.Reader.new(about)
+    let rate = std.f64.from_bits(r.u64_be()?)
+    let kind = r.take(4)?
+    if kind != std.bytes.of_str("opus").view_of() || rate != OPUS_RATE.to_f64() { return .None }
+    let _ = r.take(8)?
+    let (packet_size, channels_count) = (r.u32_be()?.to_u64(), r.u32_be()?)
+    if channels_count != 1 || packet_size == 0 { return .None }
+    let t = std.bytes.Reader.new(table)
+    let (packets_count, count) = (t.u64_be()?, t.u64_be()?)
+    let (skipped_count, _) = (t.u32_be()?, t.u32_be()?)
+    if packets_count == 0 || packets_count > PACKETS_COUNT_MAX { return .None }
+    if skipped_count > std.u16.MAX.to_u32() || count > packets_count * packet_size { return .None }
+    let d = std.bytes.Reader.new(data)
+    let _ = d.take(4)?
+    let packets: Vec<Vec<u8>> = []
+    for _ in 0..packets_count {
+        let size: u64 = 0
+        // Seven bits at a time, the high ones first.
+        for _ in 0..4 {
+            let b = t.u8()?
+            size = size << 7 | (b & 0x7f).to_u64()
+            if b < 0x80 { break }
+        }
+        // No packet of a voice is longer, and a page has room for fifty of them.
+        if size == 0 || size > 5 * 255 - 1 { return .None }
+        packets.push(d.take(size)?.to_vec())
+    }
+    assert packets.len() == packets_count
+    .Some(Opus { packets, packet_size, skipped_count: skipped_count.to_u16(), count })
+}

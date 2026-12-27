@@ -88,19 +88,28 @@ pub fn target_of(text: str, link: str) -> Option<str> {
     .None
 }
 
-/// The first link to a page that keeps to itself who reads it, as it stands in the text, and where
-/// it leads.
-pub fn first_page(text: str) -> Option<(str, str)> {
-    if !has_link(text) { return .None }
+/// Every link, as it stands in the text, and where it leads.
+pub fn links_in(text: str) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    if !has_link(text) { return out }
     for line in read(text) {
         for span in line.spans {
-            if !span.link.lower().starts_with("https://") { continue }
+            if span.link.is_empty() { continue }
             assert text.contains(span.text)
             assert !span.text.is_empty()
-            return .Some((span.text.clone(), span.link.clone()))
+            out.push((span.text.clone(), span.link.clone()))
         }
     }
-    .None
+    out
+}
+
+/// The first link to a page that keeps to itself who reads it.
+pub fn first_page(text: str) -> Option<(str, str)> {
+    let links = links_in(text)
+    let found = links.find({ link => link.1.lower().starts_with("https://") })
+    assert found.is_none() || !links.is_empty()
+    assert found.is_none() || has_link(text)
+    found
 }
 
 pub fn has_link(text: str) -> bool {

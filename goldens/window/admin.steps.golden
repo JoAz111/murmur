@@ -59,7 +59,7 @@ look
         Delete…
         Idris
         I | Who has the long rope? | 14:20 | ellipsis
-        plus | Message | paperplane.fill
+        plus | Message | mic
 picture admin-menu
 click Delete…
 wait 100
@@ -114,4 +114,4 @@ look
         P | Weather looks good for the north wall | 14:02
         Idris
         I | Message deleted | 14:20
-        plus | Message | paperplane.fill
+        plus | Message | mic

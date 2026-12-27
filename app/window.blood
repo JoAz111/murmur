@@ -24,8 +24,8 @@ pub fn turn(
     mut desk: app.view.Desk,
     mut r: ui.app.Runner<ui.app.Main, app.view.Msg>,
 ) -> bool needs {
-    app.Drops, app.Notes, app.Outside, app.Sound, std.sys.Clock, std.sys.Random, ui.WindowHost,
-    ui.desktop.Host,
+    app.Drops, app.Microphone, app.Notes, app.Outside, app.Sound, std.sys.Clock, std.sys.Random,
+    ui.WindowHost, ui.desktop.Host,
 } {
     let unread_count = desk.state.unread_count()
     let has_news = false
@@ -43,6 +43,7 @@ pub fn turn(
     // First, or a voice message that was just started would count as over.
     run_errand(mut desk, mut r)
     if hear(mut desk) { has_news = true }
+    if desk.record() { has_news = true }
     if app.system.take_drops(mut desk) { has_news = true }
     if hang_pictures(mut desk, mut r) { has_news = true }
     if has_news {
@@ -170,7 +171,7 @@ priv fn hang_scan(
 priv fn hang_pictures(
     mut desk: app.view.Desk,
     mut r: ui.app.Runner<ui.app.Main, app.view.Msg>,
-) -> bool needs { app.Outside, ui.WindowHost } {
+) -> bool needs { app.Outside, std.sys.Random, ui.WindowHost } {
     if r.window(ui.app.MAIN).is_none() { return false }
     let has_news = false
     for done in move app.Outside.finished() {
@@ -186,6 +187,7 @@ priv fn hang_pictures(
                 desk.pictures.keep(key, if id.is_none() { .None } else { .Some(id) })
             }
             .Packed { visit, file } => if desk.takes(visit) { desk.tray.push(file.clone()) }
+            .PackedVoice { chat, file } => desk.send_voice(chat, file)
             .Visited { target, card } => desk.take_page(target, card)
             .Theme { is_dark } => if desk.choices.theme is .System { desk.wear(is_dark) }
             .Nothing => {}
@@ -226,7 +228,8 @@ priv fn run_errand(
     mut desk: app.view.Desk,
     mut r: ui.app.Runner<ui.app.Main, app.view.Msg>,
 ) needs {
-    app.Outside, app.Sound, std.sys.Clock, std.sys.Random, ui.WindowHost, ui.desktop.Host
+    app.Microphone, app.Outside, app.Sound, std.sys.Clock, std.sys.Random, ui.WindowHost,
+    ui.desktop.Host,
 } {
     let next: Option<str> = .None
     match move std.mem.replace(mut desk.errand, .None) {
@@ -255,6 +258,16 @@ priv fn run_errand(
             desk.writing.notice = "This Mac can’t play that. It takes macOS 15.4 or newer."
         }
         .Pause => app.Sound.pause()
+        .Record => {
+            app.Sound.pause()
+            desk.voice = .None
+            desk.start_recording()
+            r.invalidate(ui.app.MAIN)
+        }
+        .StopRecording { is_sent } => {
+            desk.stop_recording(is_sent)
+            r.invalidate(ui.app.MAIN)
+        }
         .Settle => {
             match desk.choices.theme {
                 .Light => desk.wear(false)

@@ -1,0 +1,35 @@
+light
+wait 1000
+click Vera Lindgren
+wait 500
+click Record a voice message
+wait 500
+look
+picture voice-asks
+wait 4000
+look
+picture voice-records
+press enter
+wait 500
+look
+picture voice-sent
+click Record a voice message
+wait 3000
+press escape
+wait 300
+look
+click Record a voice message
+wait 1300
+press enter
+wait 300
+look
+click Record a voice message
+wait 2000
+click Noa Lindqvist
+wait 500
+click Vera Lindgren
+wait 500
+look
+click Voice message
+wait 1000
+picture voice-played

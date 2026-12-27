@@ -109,6 +109,8 @@ priv fn Desk.turn_page(mut desk: Desk, move msg: Msg) {
             desk.shows_settings = false
             desk.focus = .Some(field_id())
         }
+        .Record => desk.errand = .Record
+        .StopRecording { is_sent } => desk.errand = .StopRecording { is_sent }
         .DropCard => desk.drop_card()
         .Choose(choices) => desk.choose(choices)
         .Doubt(what) => desk.doubt = what

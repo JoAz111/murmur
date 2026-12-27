@@ -175,7 +175,7 @@ look
         Forty pictures of boats, lamps and one…
         example.com
         Look at | example.com/harbour | 14:41 | checkmark
-        plus | Message | paperplane.fill
+        plus | Message | mic
 picture card-sent
 type And example.com/harbour/two
 press enter
@@ -224,7 +224,7 @@ look
         Forty pictures of boats, lamps and one…
         example.com
         And | example.com/harbour/two | 14:41 | checkmark
-        plus | Message | paperplane.fill
+        plus | Message | mic
 type One example.com/harbour/three
 wait 1000
 click Send no card
@@ -283,7 +283,7 @@ look
         It is slow: | example.com/slow | 14:41 | clock
         Ha, I knew it | 14:41
         But this stays behind it | 14:41 | clock
-        plus | Message | paperplane.fill
+        plus | Message | mic
 wait 5000
 look
     Chats | star | gearshape | square.and.pencil
@@ -332,5 +332,5 @@ look
         Let me check and tell you tonight | 14:41
         But this stays behind it | 14:41 | checkmark | checkmark
         Sounds good! | 14:41
-        plus | Message | paperplane.fill
+        plus | Message | mic
 picture card-late

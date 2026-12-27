@@ -84,6 +84,10 @@ priv fn keys(mut v: ui.View<Msg>, desk: Desk) {
         v.key(.Char { ch: 'f' }, SHIFT_COMMAND, seeks)
     }
     // An open menu takes Escape before this.
+    if desk.recording.is_some() {
+        v.key(.Enter, ui.Mods {}, .StopRecording { is_sent: true })
+        return v.key(.Escape, ui.Mods {}, .StopRecording { is_sent: false })
+    }
     let is_answering = s.open is .Some(c) && (c.reply.is_some() || c.editing.is_some())
     let is_covering = s.open.is_some() && side_width(desk.width).is_none()
     let back: core.state.Msg = if is_answering { .Reply { id: .None } } else if s.search.is_some() {

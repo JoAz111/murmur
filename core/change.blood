@@ -23,6 +23,7 @@ pub fn update(mut s: State, move msg: Msg) {
         .Send { id, link } => send_draft(mut s, id, link)
         .Describe { id, link } => describe(mut s, id, link)
         .SendFile { id, file } => send_file(mut s, id, file)
+        .SendVoice { chat, id, file } => send_voice(mut s, chat, id, file)
         .Reply { id } => reply(mut s, id)
         .React { id, emoji } => if chat_of_open(s) is .Some(chat) {
             send(mut s, .React { chat, id, emoji })

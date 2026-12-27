@@ -45,7 +45,7 @@ look
         2 new messages
         Did the parcel arrive? | 13:03
         Tell me when you’re back | 13:05
-        plus | Message | paperplane.fill
+        plus | Message | mic
 click 1 7 days
 wait 500
 look
@@ -82,7 +82,7 @@ look
         2 new messages
         Did the parcel arrive? | 13:03
         Tell me when you’re back | 13:05
-        plus | Message | paperplane.fill
+        plus | Message | mic
 picture timer-set
 click Chat menu
 click Disappearing messages…
@@ -123,4 +123,4 @@ look
         2 new messages
         Did the parcel arrive? | 13:03
         Tell me when you’re back | 13:05
-        plus | Message | paperplane.fill
+        plus | Message | mic

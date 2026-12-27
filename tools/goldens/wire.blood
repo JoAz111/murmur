@@ -104,6 +104,16 @@ priv fn write_card(line: str) -> str {
     std.enc.hex_str(wire.text_letter(parts[4], wire.Around { link: .Some(link) }))
 }
 
+/// `NUMBER BYTES`: a CAF from the system, and the Ogg that we make of it.
+priv fn repack(line: str) -> str fails { std.Malformed } {
+    let parts = line.split(" ")
+    let number = (std.num.parse_u64(parts[0]) ?? 0).to_u32()
+    let .Some(ogg) = wire.to_ogg(std.enc.hex_decode_vec(parts[1])?, number) else {
+        return "nothing"
+    }
+    std.enc.hex_str(ogg)
+}
+
 /// Pages, with `---` between them, and what their cards say.
 priv fn describe_pages(text: str) -> str {
     let out = ""

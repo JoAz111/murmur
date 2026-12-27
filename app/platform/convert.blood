@@ -11,6 +11,15 @@ pub fn photo_to_jpeg(path: str, to: str) -> bool needs { std.sys.Process } {
     can_run("/usr/bin/sips", arguments, PHOTO_NS_MAX)
 }
 
+/// Makes Opus of a recording, as loud and as long as it was.
+pub fn sound_to_opus(path: str, to: str) -> bool needs { std.sys.Process } {
+    if std.os.target() != .MacOs { return false }
+    let arguments: Vec<str> = [
+        "-f", "caff", "-d", "opus@48000", "-b", "24000", "-c", "1", path.clone(), to.clone(),
+    ]
+    can_run("/usr/bin/afconvert", arguments, PHOTO_NS_MAX)
+}
+
 /// Makes an MP4 that every phone can play. The system leaves out where it was filmed.
 pub fn video_to_mp4(path: str, to: str) -> bool needs { std.sys.Process } {
     if std.os.target() != .MacOs { return false }

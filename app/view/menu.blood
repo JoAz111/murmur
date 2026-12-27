@@ -140,6 +140,10 @@ priv fn message_offers(desk: Desk, message: core.chat.Message) -> Vec<Offer> {
     if message.content is .Text { text } {
         out.push(Offer { label: "Copy", msg: .Copy { text: text.clone() } })
     }
+    let links = core.prose.links_in(message.words() ?? "")
+    if !links.is_empty() {
+        out.push(Offer { label: "Copy link", msg: .Copy { text: links[0].0.clone() } })
+    }
     if message.can_change() && age < EDIT_SECONDS_MAX {
         out.push(Offer { label: "Edit", msg: .State(.Edit { id: id.clone() }) })
     }

@@ -47,7 +47,7 @@ look
         Delete…
         Where do I have to go? | 11:40 | ellipsis
         Sent you the address | 11:48 | checkmark | checkmark
-        plus | Message | paperplane.fill
+        plus | Message | mic
 picture answer-menu
 click Reply
 wait 100
@@ -109,7 +109,7 @@ look
         Where do I have to go?
         The old harbour, pier four! | Edited | 14:41 | checkmark | checkmark
         ❤️
-        plus | Message | paperplane.fill
+        plus | Message | mic
 picture answer-edited
 hover 2 The old harbour, pier four!
 click Message menu
@@ -159,7 +159,7 @@ look
         ellipsis
         Keep | ❤️
         Ha, I knew it | 14:41
-        plus | Message | paperplane.fill
+        plus | Message | mic
 click Delete for everyone
 wait 500
 look
@@ -201,7 +201,7 @@ look
         Sent you the address | 11:48 | checkmark | checkmark
         Message deleted | 14:41 | checkmark | checkmark
         Ha, I knew it | 14:41
-        plus | Message | paperplane.fill
+        plus | Message | mic
 hover Where do I have to go?
 click Message menu
 wait 100
@@ -248,4 +248,4 @@ look
         Sent you the address | 11:48 | checkmark | checkmark
         Message deleted | 14:41 | checkmark | checkmark
         Ha, I knew it | 14:41
-        plus | Message | paperplane.fill
+        plus | Message | mic

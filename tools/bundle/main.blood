@@ -18,6 +18,9 @@ priv const APP: str = "out/Murmur.app"
 priv const DRAFT: str = "out/draft/Murmur.app"
 priv const ICON: str = "assets/icon/Murmur.icon"
 priv const ICON_LOCAL: str = "assets/local/Murmur.icon"
+priv const RIGHTS: str = "out/draft/rights.plist"
+/// What the person reads when macOS asks them.
+priv const MICROPHONE: str = "Murmur records the voice messages that you send."
 priv const STEP_NS_MAX: u64 = 1_200_000_000_000
 
 priv struct Unfit { found: str, advice: str }
@@ -66,11 +69,22 @@ priv fn about(version: str) -> str {
         "<dict>",
         std.text.join(rows, "\n"),
         "    <key>LSApplicationCategoryType</key>$kind",
+        "    <key>NSMicrophoneUsageDescription</key><string>$MICROPHONE</string>",
         "    <key>NSHighResolutionCapable</key><true/>",
         "</dict>",
         "</plist>\n",
     ]
     std.text.join(lines, "\n")
+}
+
+/// What the system would otherwise forbid: the microphone, on top of asking the person.
+priv fn rights() -> str {
+    std.text.join([
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
+        "<plist version=\"1.0\">",
+        "<dict><key>com.apple.security.device.audio-input</key><true/></dict>",
+        "</plist>\n",
+    ], "\n")
 }
 
 /// The hash of an identity to sign with. One that stays the same lets macOS remember that this app
@@ -118,9 +132,11 @@ priv fn build(o: Options) -> str needs { std.sys.Fs, std.sys.Process } fails {
         "MACOSX_DEPLOYMENT_TARGET=$SYSTEM_MIN", "blood", "build", "app.main", "--release", "-o",
         "$DRAFT/Contents/MacOS/murmur",
     ])?
+    std.sys.write_text(RIGHTS, rights())?
     let signer = identity()?
     let _ = run("/usr/bin/codesign", [
         "--force", "--options", "runtime", "--timestamp=none", "--identifier", IDENTIFIER,
+        "--entitlements", RIGHTS,
         "--sign", signer.clone() ?? "-", DRAFT,
     ])?
     let _ = run("/usr/bin/codesign", ["--verify", "--strict", DRAFT])?

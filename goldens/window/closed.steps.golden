@@ -53,7 +53,7 @@ look
         9:01
         1 new message
         Murmur can’t show this message. It is on your phone. | 9:02
-        plus | Message | paperplane.fill
+        plus | Message | mic
 picture closed
 hover Murmur can’t show 2 messages. They are on your phone.
 click Message menu
@@ -111,4 +111,4 @@ look
         Yesterday
         1 new message
         Murmur can’t show this message. It is on your phone. | 9:02
-        plus | Message | paperplane.fill
+        plus | Message | mic

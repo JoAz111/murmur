@@ -128,3 +128,22 @@ priv fn pack_video(path: str, own: str) -> Option<core.chat.File> needs {
         height: movie.height, seconds: movie.seconds, preview: preview ?? [],
     })
 }
+
+/// Makes a voice message of a recording, in the folder that it has for itself.
+priv fn pack_voice(path: str, seconds: u32, waveform: Vec<u8>) -> core.chat.File needs {
+    std.sys.Fs, std.sys.Process, std.sys.Random
+} fails { Unfit, std.sys.IoError, std.os.Errno } {
+    let own = (try std.path.parent(path)).ok() ?? fail Unfit.Unreadable
+    errdefer { let _ = try std.sys.Fs.remove_tree(own) }
+    let made = std.path.join(own, "opus.caf")
+    if !app.platform.sound_to_opus(path, made) { fail Unfit.Unreadable }
+    let number = std.bytes.load_u32_le(std.sys.Random.bytes(4)?, 0)
+    let ogg = wire.to_ogg(std.sys.Fs.read(made)?, number) ?? fail Unfit.Unreadable
+    let to = std.path.join(own, "voice.ogg")
+    std.sys.Fs.write_atomic(to, ogg)?
+    for spare in [path.clone(), made] { std.sys.Fs.remove(spare)? }
+    core.chat.File {
+        kind: .Voice, state: .Here { path: to }, size: ogg.len(), seconds,
+        mime: "audio/ogg; codecs=opus", waveform: waveform.clone(),
+    }
+}

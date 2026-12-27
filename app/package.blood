@@ -28,7 +28,8 @@ Package {
         Dep { name: "ui.desktop", source: .Blood, allow_ffi: true }
         Dep { name: "ui.tokens", source: .Blood }
     ]
-    // What plays voice messages on a Mac, shows notifications, and takes files that are dropped.
+    // What records and plays voice messages on a Mac, shows notifications, and takes files that
+    // are dropped.
     ffi: Ffi {
         symbols: [
             "NSApplication", "NSView", "UTF8String", "addSubview:", "bounds", "class_addMethod",
@@ -38,6 +39,10 @@ Package {
             "readObjectsForClasses:options:", "sel_registerName",
             "registerForDraggedTypes:", "setAutoresizingMask:", "setIdentifier:",
             "sharedApplication", "stringByAppendingString:", "valueForKey:",
+            "AVAudioApplication", "AVAudioFormat", "AVAudioRecorder", "averagePowerForChannel:",
+            "initWithCommonFormat:sampleRate:channels:interleaved:", "initWithURL:format:error:",
+            "record", "recordPermission", "setMeteringEnabled:", "sharedInstance", "stop",
+            "updateMeters",
             "AVAudioPlayer", "NSArray", "NSString", "NSURL", "UNMutableNotificationContent",
             "UNNotificationAttachment", "UNNotificationRequest", "UNNotificationSound",
             "UNUserNotificationCenter", "addNotificationRequest:withCompletionHandler:", "alloc",

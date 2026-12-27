@@ -44,6 +44,8 @@ pub enum Msg {
     Describe { id: str, link: wire.LinkCard }
     /// Sends a file that is here already, with the draft as its caption.
     SendFile { id: str, file: core.chat.File }
+    /// Sends what was recorded in a chat.
+    SendVoice { chat: wire.Address, id: str, file: core.chat.File }
     /// The next message answers this one, or none any more.
     Reply { id: Option<str> }
     React { id: str, emoji: str }

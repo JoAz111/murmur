@@ -43,7 +43,7 @@ look
         Delete…
         Did the parcel arrive? | 13:03 | ellipsis
         Tell me when you’re back | 13:05
-        plus | Message | paperplane.fill
+        plus | Message | mic
 click Star
 wait 300
 look
@@ -80,7 +80,7 @@ look
         2 new messages
         Did the parcel arrive? | star.fill | 13:03
         Tell me when you’re back | 13:05
-        plus | Message | paperplane.fill
+        plus | Message | mic
 picture star-bubble
 click Starred
 wait 400
@@ -96,7 +96,7 @@ look
         2 new messages
         Did the parcel arrive? | star.fill | 13:03
         Tell me when you’re back | 13:05
-        plus | Message | paperplane.fill
+        plus | Message | mic
 picture star-list
 click Did the parcel arrive?
 wait 300
@@ -116,4 +116,4 @@ look
         2 new messages
         Did the parcel arrive? | 13:03
         Tell me when you’re back | 13:05
-        plus | Message | paperplane.fill
+        plus | Message | mic

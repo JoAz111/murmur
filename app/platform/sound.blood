@@ -25,13 +25,16 @@ pub extern service Audio {
 priv struct Loaded { player: Thing, path: str }
 
 priv fn load(path: str) -> Option<Thing> needs { Audio } {
+    Audio.open(Audio.alloc(Audio.players()), address_of(path)?, .None)
+}
+
+/// A file, as the system names it.
+priv fn address_of(path: str) -> Option<Thing> needs { Audio } {
     provide { std.mem.Arena } {
         let text = try { std.ffi.CStr.from_str(path)? } catch {
             std.Malformed { .. } => return .None
         }
-        let string = Audio.string(Audio.strings(), text)?
-        let address = Audio.address(Audio.addresses(), string)
-        Audio.open(Audio.alloc(Audio.players()), address, .None)
+        .Some(Audio.address(Audio.addresses(), Audio.string(Audio.strings(), text)?))
     }
 }
 

@@ -28,6 +28,8 @@ pub enum Job {
     Visit { link: str, target: str }
     /// Makes a file ready to be sent. `visit` tells which chat it was chosen for.
     Pack { visit: u64, source: Source }
+    /// Makes a recording ready to be sent, and deletes it.
+    PackVoice { chat: wire.Address, path: str, seconds: u32, waveform: Vec<u8> }
     /// Shows a video in the player of the system.
     Watch { path: str }
     /// Asks whether the system wants dark windows.
@@ -39,6 +41,8 @@ pub enum Done {
     /// Nothing if it is no picture, or a broken one.
     Painted { key: str, picture: Option<image.Image> }
     Packed { visit: u64, file: core.chat.File }
+    /// Nothing if the system could not make a voice message of it.
+    PackedVoice { chat: wire.Address, file: Option<core.chat.File> }
     Visited { target: str, card: Option<wire.LinkCard> }
     Theme { is_dark: bool }
     /// For work that nobody waits for.
@@ -75,4 +79,27 @@ pub service Sound {
     fn pause()
     /// How far it is, or nothing if no sound comes any more.
     fn place_ms(now_ns: u64) -> Option<u64>
+}
+
+/// What the microphone gives us at the moment.
+@derive(Copy, Eq, Show)
+pub enum Heard {
+    /// The system asks the person whether we may listen.
+    Waiting
+    /// How long it has run, and how loud it is now, from 0 to 100.
+    Sound { ms: u64, loudness: u8 }
+    Refused
+}
+
+/// Records one voice message at a time.
+pub service Microphone {
+    /// Starts anew. Returns whether there is something to record with.
+    fn start(now_ns: u64) -> bool
+    fn listen(now_ns: u64) -> Heard
+    /// Records no more, but keeps what there is.
+    fn pause()
+    /// Ends it, and returns where it is.
+    fn stop() -> Option<str>
+    /// Ends it, and deletes it.
+    fn drop()
 }

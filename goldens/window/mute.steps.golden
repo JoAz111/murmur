@@ -43,7 +43,7 @@ look
         2 new messages
         Did the parcel arrive? | 13:03
         Tell me when you’re back | 13:05
-        plus | Message | paperplane.fill
+        plus | Message | mic
 click Mute for 8 hours
 wait 500
 picture mute-set
@@ -92,7 +92,7 @@ look
         2 new messages
         Did the parcel arrive? | 13:03
         Tell me when you’re back | 13:05
-        plus | Message | paperplane.fill
+        plus | Message | mic
 click Unmute
 wait 300
 click Chat menu
@@ -140,4 +140,4 @@ look
         2 new messages
         Did the parcel arrive? | 13:03
         Tell me when you’re back | 13:05
-        plus | Message | paperplane.fill
+        plus | Message | mic

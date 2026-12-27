@@ -37,6 +37,10 @@ pub enum Msg {
     /// Lets the person choose files for the next message.
     Attach
     Detach { index: u64 }
+    /// Records a voice message.
+    Record
+    /// Ends that, to send it or to forget it.
+    StopRecording { is_sent: bool }
     /// The next message goes without the card of its link.
     DropCard
     /// Shows the second page of the open menu.
@@ -104,6 +108,7 @@ pub struct Desk {
     pub tray: Vec<core.chat.File> = []
     pub packing_count: u64 = 0
     pub card: Option<DraftCard> = .None
+    pub recording: Option<Recording> = .None
     /// Whether files are held over the window, and could be let go here.
     pub is_dropping: bool = false
     /// The second page of the open menu, if it shows that.
@@ -145,6 +150,8 @@ pub enum Errand {
     Watch { path: str }
     Play { path: str }
     Pause
+    Record
+    StopRecording { is_sent: bool }
     /// Does what the choices say now, and keeps them.
     Settle
 }
@@ -238,6 +245,8 @@ priv fn Desk.turn_to(mut desk: Desk, visit: u64, chat: wire.Address) {
     desk.info = .None
     desk.tray = []
     desk.packing_count = 0
+    // Nobody wants to say something to the wrong person.
+    if desk.recording.is_some() { desk.errand = .StopRecording { is_sent: false } }
     desk.writing = Writing { is_focused: desk.writing.is_focused }
     for row in 0..desk.list.rows.len() {
         let .Chat { index } = desk.list.rows[row] else { continue }

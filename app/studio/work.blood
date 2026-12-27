@@ -41,6 +41,10 @@ priv fn work(job: app.Job, folder: str) -> app.Done needs {
             let _ = (try app.write_choices(folder, choices)).ok()
             .Nothing
         }
+        .PackVoice { chat, path, seconds, waveform } => {
+            let file: Option<core.chat.File> = try { pack_voice(path, seconds, waveform)? }
+            .PackedVoice { chat: chat.clone(), file }
+        }
         .Pack { visit, source } => {
             match try pack(source, std.path.join(folder, "files")) {
                 .Ok(file) => .Packed { visit, file }

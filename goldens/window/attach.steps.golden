@@ -138,7 +138,7 @@ look
         Ha, I knew it | 14:41
         Let me check and tell you tonight | 14:41
         Sounds good! | 14:41
-        plus | Message | paperplane.fill
+        plus | Message | mic
 notes
     Vera Lindgren | Sounds good! | with a photo
 hover Tomorrow then
@@ -192,7 +192,7 @@ look
         Ha, I knew it | 14:41
         Let me check and tell you tonight | 14:41
         Sounds good! | 14:41
-        plus | Message | paperplane.fill
+        plus | Message | mic
 click Noa Lindqvist
 wait 200
 answer
@@ -239,7 +239,7 @@ look
         ↓ | doc.fill
         PDF · 48 KB
         14:41 | checkmark | checkmark
-        plus | Message | paperplane.fill
+        plus | Message | mic
         lake
         doc.fill
         File · 48 KB

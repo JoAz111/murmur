@@ -33,7 +33,7 @@ priv fn field_part_height(desk: Desk) -> f32 {
 priv fn field_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
     let look = desk.look
     let w = desk.writing
-    let height = field_height(w)
+    let height = if desk.recording.is_some() { app.look.FIELD_HEIGHT_MIN } else { field_height(w) }
     v.col("write", ui.Box {
         h: .Fill, align: .Center, justify: .End, pad: spread(0.0, 0.0, 0.0, app.look.FIELD_BELOW),
     }) { mut v =>
@@ -62,6 +62,10 @@ priv fn field_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
         v.row("box", ui.Box {
             w: .Fixed(column_width(width)), h: .Fixed(height), align: .End, style: shape,
         }) { mut v =>
+            if desk.recording is .Some(now) {
+                recording_part(mut v, look, now, column_width(width))
+                return send_button(mut v, look, false, .StopRecording { is_sent: true })
+            }
             v.col("attach", ui.Box { w: .Hug, pad: ui.Insets.all(app.look.SEND_INSET) }) { mut v =>
                 let face = Face { symbol: "plus", label: "Attach files", color: look.text_second }
                 icon_button(mut v, look, "button", face, .Attach)
@@ -74,9 +78,15 @@ priv fn field_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
                     text_part(mut v, desk)
                 }
             }
-            let is_empty = w.doc.text().trim().is_empty() && desk.tray.is_empty() &&
-                desk.state.passing.is_none()
-            send_button(mut v, look, is_empty)
+            if may_record(desk) {
+                let around = ui.Box { w: .Hug, pad: ui.Insets.all(app.look.SEND_INSET) }
+                v.col("around", around) { mut v =>
+                    let face = Face {
+                        symbol: "mic", label: "Record a voice message", color: look.text_second,
+                    }
+                    icon_button(mut v, look, "record", face, .Record)
+                }
+            } else { send_button(mut v, look, desk.has_nothing_to_send(), .Send) }
         }
     }
 }
@@ -162,7 +172,12 @@ priv fn mark(mut v: ui.View<Msg>, key: str, x: f32, line: u64, width: f32, style
     }
 }
 
-priv fn send_button(mut v: ui.View<Msg>, look: app.look.Palette, is_empty: bool) {
+priv fn send_button(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    is_empty: bool,
+    move msg: Msg,
+) {
     let clear = ui.Color.clear()
     let (rest, down) = if is_empty { (clear, clear) } else {
         (look.green.color(), look.green_pressed.color())
@@ -177,7 +192,7 @@ priv fn send_button(mut v: ui.View<Msg>, look: app.look.Palette, is_empty: bool)
     let side = app.look.BUTTON_SIDE
     v.col("around", ui.Box { w: .Hug, pad: ui.Insets.all(app.look.SEND_INSET) }) { mut v =>
         v.stack("send", ui.Box { w: .Fixed(side), h: .Fixed(side) }) { mut v =>
-            v.button_box("hit", "Send", .Fill, .Fill, hit, .Send)
+            v.button_box("hit", "Send", .Fill, .Fill, hit, msg.clone())
             v.row("mark", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
                 v.decorative()
                 let color = if is_empty { look.text_muted } else { look.on_green }

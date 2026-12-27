@@ -62,7 +62,7 @@ look
         I | Who has the long rope? | 14:20
         Delete…
         ellipsis | On my way | 14:41 | checkmark | checkmark
-        plus | Message | paperplane.fill
+        plus | Message | mic
 click Message info
 wait 300
 look
@@ -152,4 +152,4 @@ look
         Idris
         I | Who has the long rope? | 14:20
         On my way | 14:41 | checkmark | checkmark
-        plus | Message | paperplane.fill
+        plus | Message | mic

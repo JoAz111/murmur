@@ -1,0 +1,248 @@
+wait 1000
+click Vera Lindgren
+wait 500
+click Record a voice message
+wait 500
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Vera Lindgren
+        ellipsis
+        last seen today at 11:41
+        Today
+        2 new messages
+        Did the parcel arrive? | 13:03
+        Tell me when you’re back | 13:05
+        trash | Waiting for the microphone… | paperplane.fill
+picture voice-asks
+wait 4000
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 6 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Vera Lindgren
+        ellipsis
+        last seen today at 11:41
+        Today
+        2 new messages
+        Did the parcel arrive? | 13:03
+        Tell me when you’re back | 13:05
+        trash | 0:03 | paperplane.fill
+picture voice-records
+press enter
+wait 500
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 6 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Vera Lindgren | 14:41
+    checkmark | Voice message
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Vera Lindgren
+        ellipsis
+        last seen today at 11:41
+        Today
+        2 new messages
+        Did the parcel arrive? | 13:03
+        Tell me when you’re back | 13:05
+        play.fill | 0:04
+        14:41 | checkmark
+        plus | Message | mic
+picture voice-sent
+click Record a voice message
+wait 3000
+press escape
+wait 300
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 6 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Vera Lindgren | 14:41
+    Ha, I knew it
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Vera Lindgren
+        ellipsis
+        last seen today at 11:41
+        Today
+        2 new messages
+        Did the parcel arrive? | 13:03
+        Tell me when you’re back | 13:05
+        play.fill | 0:04
+        14:41 | checkmark | checkmark
+        Ha, I knew it | 14:41
+        plus | Message | mic
+click Record a voice message
+wait 1300
+press enter
+wait 300
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 6 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Vera Lindgren | 14:41
+    Ha, I knew it
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Vera Lindgren
+        ellipsis
+        last seen today at 11:41
+        Today
+        2 new messages
+        Did the parcel arrive? | 13:03
+        Tell me when you’re back | 13:05
+        play.fill | 0:04
+        14:41 | checkmark | checkmark
+        Ha, I knew it | 14:41
+        plus | Message | mic
+click Record a voice message
+wait 2000
+click Noa Lindqvist
+wait 500
+click Vera Lindgren
+wait 500
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 6 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Vera Lindgren | ellipsis
+    Ha, I knew it
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Vera Lindgren
+        ellipsis
+        last seen today at 11:41
+        Today
+        Did the parcel arrive? | 13:03
+        Tell me when you’re back | 13:05
+        play.fill | 0:04
+        14:41 | checkmark | checkmark
+        Ha, I knew it | 14:41
+        plus | Message | mic
+click Voice message
+wait 1000
+picture voice-played

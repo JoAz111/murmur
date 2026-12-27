@@ -1,0 +1,145 @@
+/// Recording a voice message. While that goes on, it takes the place of the field.
+namespace app.view
+
+/// Long enough for everything that somebody wants to listen to.
+priv const RECORDING_MS_MAX: u64 = 30 * 60_000
+/// Whoever clicks twice did not want to say anything.
+priv const RECORDING_MS_MIN: u64 = 700
+priv const LEVEL_MS: u64 = 50
+/// As many numbers as WhatsApp sends along to draw a voice message.
+priv const WAVEFORM_COUNT: u64 = 64
+priv const RECORDING_BARS_COUNT: u64 = 60
+priv const NO_MICROPHONE: str = "Allow Murmur to use the microphone in System Settings, Privacy."
+
+pub struct Recording {
+    /// The chat that it is for.
+    chat: wire.Address
+    ms: u64 = 0
+    /// How loud it was, once every [[LEVEL_MS]].
+    levels: Vec<u8> = []
+    /// Whether the system still asks if we may listen.
+    is_waiting: bool = true
+}
+
+pub fn Desk.start_recording(mut desk: Desk) needs { app.Microphone, std.sys.Clock } {
+    let .Some(c) = desk.state.open else { return }
+    desk.writing.notice = ""
+    if app.Microphone.start(std.sys.Clock.now()) {
+        desk.recording = .Some(Recording { chat: c.chat.clone() })
+    } else { desk.writing.notice = NO_MICROPHONE }
+}
+
+/// Listens on. Returns whether there is something new to see.
+pub fn Desk.record(mut desk: Desk) -> bool needs { app.Microphone, std.sys.Clock } {
+    let .Some(now) = Option.take(mut desk.recording) else { return false }
+    let is_new = false
+    match app.Microphone.listen(std.sys.Clock.now()) {
+        .Waiting => {}
+        .Refused => {
+            desk.writing.notice = NO_MICROPHONE
+            desk.focus = .Some(field_id())
+            return true
+        }
+        .Sound { ms, loudness } => {
+            is_new = now.is_waiting || ms >= now.levels.len() * LEVEL_MS
+            now.is_waiting = false
+            // A recorder that has stopped may say zero again.
+            now.ms = std.num.max(now.ms, ms)
+            if is_new { now.levels.push(loudness) }
+            // It stays as it is until somebody sends or deletes it.
+            if ms >= RECORDING_MS_MAX { app.Microphone.pause() }
+        }
+    }
+    desk.recording = .Some(now)
+    is_new
+}
+
+/// Ends the recording. If it is to be sent, another thread makes a voice message of it first.
+pub fn Desk.stop_recording(mut desk: Desk, is_sent: bool) needs { app.Microphone, app.Outside } {
+    let .Some(now) = Option.take(mut desk.recording) else { return }
+    desk.focus = .Some(field_id())
+    if !is_sent || now.ms < RECORDING_MS_MIN { return app.Microphone.drop() }
+    let .Some(path) = app.Microphone.stop() else { return }
+    let waveform = [level_at(now.levels, i, WAVEFORM_COUNT) for i in 0..WAVEFORM_COUNT]
+    let seconds = std.num.max((now.ms + 500) / 1_000, 1).to_u32()
+    app.Outside.give(.PackVoice { chat: now.chat.clone(), path, seconds, waveform })
+}
+
+/// The loudest moment in the part `index` of `count` equal ones.
+priv fn level_at(levels: Vec<u8>, index: u64, count: u64) -> u8 {
+    if levels.is_empty() { return 0 }
+    let from = index * levels.len() / count
+    let to = std.num.max((index + 1) * levels.len() / count, from + 1)
+    let loudest: u8 = 0
+    for i in from..to { loudest = std.num.max(loudest, levels[i]) }
+    loudest
+}
+
+/// Sends what was said to the chat that it was said in.
+pub fn Desk.send_voice(mut desk: Desk, chat: wire.Address, file: Option<core.chat.File>) needs {
+    std.sys.Random
+} {
+    let .Some(voice) = file else {
+        desk.writing.notice = "Murmur could not make a voice message of that."
+        return
+    }
+    let .Some(id) = new_id() else {
+        desk.writing.notice = NO_RANDOMNESS
+        return
+    }
+    core.state.update(mut desk.state, .SendVoice { chat: chat.clone(), id, file: voice.clone() })
+    desk.talk.show_end()
+}
+
+/// Whether the button beside the field records, and does not send.
+priv fn may_record(desk: Desk) -> bool {
+    let is_with_agent = desk.state.open is .Some(c) && c.chat.server is .Bot
+    desk.has_nothing_to_send() && !is_with_agent
+}
+
+pub fn Desk.has_nothing_to_send(desk: Desk) -> bool {
+    desk.writing.doc.text().trim().is_empty() && !desk.has_tray() && desk.state.passing.is_none()
+}
+
+/// What stands in the field while somebody speaks.
+priv fn recording_part(mut v: ui.View<Msg>, look: app.look.Palette, now: Recording, width: f32) {
+    let side = app.look.BUTTON_SIDE + 2.0 * app.look.SEND_INSET
+    v.col("drop", ui.Box { w: .Hug, pad: ui.Insets.all(app.look.SEND_INSET) }) { mut v =>
+        let face = Face { symbol: "trash", label: "Delete the recording", color: look.error }
+        icon_button(mut v, look, "button", face, .StopRecording { is_sent: false })
+    }
+    v.row("told", ui.Box {
+        w: .Fixed(width - 2.0 * side), h: .Fill, align: .Center, gap: 10.0,
+        pad: ui.Insets.xy(app.look.GAP, 0.0),
+    }) { mut v =>
+        if now.is_waiting {
+            let style = ink(mut v, app.look.BODY, look.text_muted)
+            return v.text("wait", "Waiting for the microphone…", style)
+        }
+        let dot = v.style(ui.Style { corners: .Circle, bg: .Some(look.error.color()) })
+        v.rect("dot", ui.Box { w: .Fixed(8.0), h: .Fixed(8.0), style: dot })
+        let time = length_label((now.ms / 1_000).to_u32())
+        let style = ink(mut v, app.look.BODY, look.text)
+        v.text("time", time, style)
+        levels_part(mut v, look, now.levels, width - 2.0 * side - 2.0 * app.look.GAP - 80.0)
+    }
+}
+
+/// The last few moments, the newest at the right.
+priv fn levels_part(mut v: ui.View<Msg>, look: app.look.Palette, levels: Vec<u8>, width: f32) {
+    let step = width / RECORDING_BARS_COUNT.to_f32()
+    let hidden_count = levels.len().saturating_sub(RECORDING_BARS_COUNT)
+    let shown = [levels[i] for i in hidden_count..levels.len()]
+    let color = look.text_muted.color()
+    v.canvas_static("levels", ui.Size { w: width, h: WAVES_HEIGHT }) { mut c =>
+        for i in 0..shown.len() {
+            let half = std.num.max(shown[i].to_f32() / 100.0 * (WAVES_HEIGHT - 4.0) / 2.0, 0.6)
+            let x = width - (shown.len() - i).to_f32() * step + step / 2.0
+            c.line(
+                ui.canvas.Pt { x, y: WAVES_HEIGHT / 2.0 - half },
+                ui.canvas.Pt { x, y: WAVES_HEIGHT / 2.0 + half },
+                ui.canvas.StrokeStyle { width: BAR_WIDTH, ink: color, caps: ui.CAP_ROUND },
+            )
+        }
+    }
+}
