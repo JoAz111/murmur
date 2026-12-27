@@ -89,7 +89,7 @@ pub struct Desk {
     pub menu: Option<Menu> = .None
     pub unfolded: Option<str> = .None
     pub pictures: Pictures = Pictures {}
-    /// The message whose photo covers the window.
+    /// The message whose photo covers the window, or where a photo is that waits to be sent.
     pub viewed: Option<str> = .None
     pub voice: Option<Voice> = .None
     /// The files for the next message, and how many more are being made ready.

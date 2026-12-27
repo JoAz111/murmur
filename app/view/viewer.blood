@@ -1,4 +1,5 @@
-/// One photo over the whole window, and the way to the others of the conversation.
+/// One photo over the whole window, and the way to the others of the conversation, or of those that
+/// wait to be sent.
 namespace app.view
 
 /// What stands above and below the photo, and beside it.
@@ -6,14 +7,17 @@ priv const VIEWER_EDGE_Y: f32 = 60.0
 priv const VIEWER_EDGE_X: f32 = 64.0
 priv const CAPTION_WIDTH_MAX: f32 = 640.0
 
-/// The photos of the open conversation, from old to new.
+/// The photos to go through, from old to new.
 priv fn Desk.photos(desk: Desk) -> Vec<str> {
+    if desk.viewed is .Some(id) && desk.tray_place(id).is_some() {
+        return [tray_id(file) for file in desk.tray if file.kind is .Photo]
+    }
     let .Some(c) = desk.state.open else { return [] }
     [m.id.clone() for m in c.messages if m.content is .File { file } && file.kind is .Photo]
 }
 
 /// The next photo after the one that is shown, or the one before.
-priv fn Desk.photo_beside(desk: Desk, is_newer: bool) -> Option<str> {
+pub fn Desk.photo_beside(desk: Desk, is_newer: bool) -> Option<str> {
     let id = desk.viewed?
     let photos = desk.photos()
     let at = photos.find_index({ p => p == id })?
@@ -41,7 +45,8 @@ pub fn Desk.step_file(mut desk: Desk, is_newer: bool) {
 
 /// Gets older messages while the oldest photo that we have is shown, as there may be one before it.
 pub fn Desk.look_further_back(mut desk: Desk) {
-    if desk.viewed.is_none() || desk.photo_beside(false).is_some() { return }
+    let .Some(id) = desk.viewed else { return }
+    if desk.tray_place(id).is_some() || desk.photo_beside(false).is_some() { return }
     let has_more = desk.state.open is .Some(c) && c.older is .More
     if has_more { core.state.update(mut desk.state, .ShowOlder) }
 }
@@ -49,9 +54,7 @@ pub fn Desk.look_further_back(mut desk: Desk) {
 /// A click beside the buttons or Escape closes it. It is dark in a light window too.
 priv fn viewer_part(mut v: ui.View<Msg>, desk: Desk) needs { std.sys.Clock } {
     let .Some(id) = desk.viewed else { return }
-    let .Some(c) = desk.state.open else { return }
-    let .Some(message) = c.messages.find({ m => m.id == id }) else { return }
-    let .File { file } = message.content else { return }
+    let .Some(file) = desk.file_of(id) else { return }
     let over = v.style(ui.Style {
         bg: .Some(app.look.DARK.ground.color()), overlay: true, blocks_input: true,
     })
@@ -63,7 +66,7 @@ priv fn viewer_part(mut v: ui.View<Msg>, desk: Desk) needs { std.sys.Clock } {
         v.on_click(.CloseFile)
         large_photo(mut v, desk, id, file)
         viewer_sides(mut v, desk)
-        viewer_head(mut v, desk, message, file)
+        viewer_head(mut v, desk, id, file)
         if file.caption.is_empty() { return }
         v.col("below", ui.Box {
             h: .Fill, align: .Center, justify: .End, pad: spread(0.0, 0.0, 0.0, 20.0),
@@ -117,21 +120,38 @@ priv fn viewer_sides(mut v: ui.View<Msg>, desk: Desk) {
     }
 }
 
-/// Who sent it and when, and what can be done with it.
-priv fn viewer_head(
-    mut v: ui.View<Msg>,
-    desk: Desk,
-    message: core.chat.Message,
-    file: core.chat.File,
-) needs { std.sys.Clock } {
-    let look = app.look.DARK
+/// Who sent it and when, or to whom it will go.
+priv fn viewer_words(desk: Desk, id: str) -> (str, str) needs { std.sys.Clock } {
+    let .Some(c) = desk.state.open else { return ("", "") }
+    if desk.tray_place(id).is_some() {
+        let to = if desk.state.find(c.chat) is .Some(i) { desk.state.chats[i].name.clone() } else {
+            ""
+        }
+        let photos = desk.photos()
+        let place = (photos.find_index({ photo => photo == id }) ?? 0) + 1
+        return ("To $to", if photos.len() == 1 { "Not sent yet" } else {
+            "Not sent yet, $place of ${photos.len()}"
+        })
+    }
+    let .Some(message) = c.messages.find({ m => m.id == id }) else { return ("", "") }
     let name = "You"
     if message.author is .Other { name: known, address } {
         let at = desk.state.find(address)
         name = if at is .Some(i) { desk.state.chats[i].name.clone() } else { known.clone() }
     }
     let (day, today) = (day_of(message.sent_at), day_of(desk.state.now))
-    let moment = "${day_label(day, today)}, ${time_label(message.sent_at)}"
+    (name, "${day_label(day, today)}, ${time_label(message.sent_at)}")
+}
+
+/// Those words, and what can be done with the photo.
+priv fn viewer_head(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    id: str,
+    file: core.chat.File,
+) needs { std.sys.Clock } {
+    let look = app.look.DARK
+    let (name, moment) = viewer_words(desk, id)
     v.row("head", ui.Box {
         h: .Fixed(app.look.HEAD_HEIGHT), align: .Center, gap: 6.0,
         pad: spread(app.look.LIGHTS_WIDTH, 0.0, app.look.PAD, 0.0),
@@ -143,7 +163,10 @@ priv fn viewer_head(
             line(mut v, "when", moment, room, app.look.SMALL, look.text_muted)
         }
         v.spacer("between", .Fill, .Fixed(1.0))
-        if file.state is .Here { path } {
+        if desk.tray_place(id) is .Some(index) {
+            let out = Face { symbol: "trash", label: "Do not send", color: look.on_shade }
+            icon_button(mut v, look, "out", out, .Detach { index })
+        } else if file.state is .Here { path } {
             let find = Face { symbol: "folder", label: "Show in Finder", color: look.on_shade }
             icon_button(mut v, look, "find", find, .Reveal { path: path.clone() })
         }

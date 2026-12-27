@@ -182,7 +182,10 @@ priv fn tray_box(
     v.spacer("$key below", .Fill, .Fixed(app.look.GAP))
 }
 
-/// A file that waits to be sent. A click takes it out again.
+/// Larger than the mark in it, so that nobody misses it.
+priv const CROSS_SIDE: f32 = 22.0
+
+/// A file that waits to be sent. A click shows it, and one on the cross takes it out again.
 priv fn tray_file(mut v: ui.View<Msg>, desk: Desk, index: u64) {
     let look = desk.look
     let (file, side) = (desk.tray[index].clone(), app.look.TRAY_SIDE)
@@ -205,11 +208,21 @@ priv fn tray_file(mut v: ui.View<Msg>, desk: Desk, index: u64) {
             font: ui.Font.sized(0.0, 0), bg: .Some(clear), hover_bg: .Some(look.veil.color()),
             pressed_bg: .Some(look.veil.color()),
         })
-        let label = "Remove ${file.label()}"
-        v.button_box("remove", label, .Fill, .Fill, hit, .Detach { index })
-        v.row("cross", ui.Box { justify: .End, pad: ui.Insets.all(2.0) }) { mut v =>
-            v.decorative()
-            symbol(mut v, "symbol", "xmark.circle.fill", 16.0, 14.0, look.text_second)
+        let open: Msg = .OpenFile { id: tray_id(file) }
+        v.button_box("open", "Look at ${file.label()}", .Fill, .Fill, hit, open)
+        v.row("corner", ui.Box { justify: .End }) { mut v =>
+            v.stack("cross", ui.Box { w: .Fixed(CROSS_SIDE), h: .Fixed(CROSS_SIDE) }) { mut v =>
+                let label = "Remove ${file.label()}"
+                let bare = v.style(ui.Style {
+                    font: ui.Font.sized(0.0, 0), bg: .Some(clear), hover_bg: .Some(clear),
+                    pressed_bg: .Some(clear),
+                })
+                v.button_box("remove", label, .Fill, .Fill, bare, .Detach { index })
+                v.row("mark", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                    v.decorative()
+                    symbol(mut v, "symbol", "xmark.circle.fill", 16.0, 14.0, look.text_second)
+                }
+            }
         }
     }
 }

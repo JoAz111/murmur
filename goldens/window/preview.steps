@@ -1,0 +1,26 @@
+light
+wait 1000
+click Vera Lindgren
+wait 500
+choose demo/hills
+click Attach files
+wait 200
+drop demo/harbour
+wait 200
+drop demo/Route.pdf
+wait 500
+picture preview-tray
+click Look at Photo
+wait 300
+look
+picture preview-photo
+press right
+wait 300
+look
+click Do not send
+wait 300
+look
+click Do not send
+wait 300
+look
+press enter

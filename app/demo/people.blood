@@ -71,7 +71,7 @@ priv const LONG_WORD: str = "Donaudampfschifffahrtsgesellschaftskapitänsmützen
 
 /// The place of the chat in `SEEDS`, who wrote, how many days ago, at what time, and what. Nobody
 /// means the person that the chat is with.
-priv const LINES: [(u64, str, u64, u64, str); 57] = [
+priv const LINES: [(u64, str, u64, u64, str); 59] = [
     (0, "", 0, 1_357, "Are we still on for Sunday?"),
     (0, "", 0, 1_358, "I found a place by the river that opens at eight"),
     (0, ME, 0, 1_403, "Yes! Eight is early but I’ll survive"),
@@ -102,6 +102,8 @@ priv const LINES: [(u64, str, u64, u64, str); 57] = [
     (9, ME, 1, 1_625, "Thanks, that worked"),
     (10, "", 1, 1_102, LONG_WORD),
     (11, "", 1, 901, UNKNOWN),
+    (11, "", 1, 901, UNKNOWN),
+    (11, "", 1, 902, UNKNOWN),
     (12, "Ines Duarte", 2, 2_015, "Chapter nine is where it falls apart"),
     (12, "Theo Marchetti", 2, 2_030, DELETED),
     (13, "", 3, 1_845, "Let’s say half past seven"),

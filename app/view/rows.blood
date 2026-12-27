@@ -23,7 +23,7 @@ pub enum Piece {
     Day(u64)
     /// Above the first new message.
     Divider { count: u64 }
-    /// One message, or `count` that stand in one bubble as an album.
+    /// One message, or `count` that stand in one bubble: an album, or what cannot be shown.
     Message { index: u64, count: u64, run: Run }
     /// The room that the field covers.
     End
@@ -137,7 +137,9 @@ priv fn pieces_of(c: core.state.Conversation) -> (Vec<Piece>, Vec<str>) needs { 
     for index in 0..count {
         let message = c.messages[index]
         let words = tile_of(message) is .Some(file) && !file.caption.is_empty()
-        if !starts[index] && joins_album(c.messages[index - 1], message, has_words) &&
+        let joins = !starts[index] && (joins_album(c.messages[index - 1], message, has_words) ||
+            (is_closed(c.messages[index - 1]) && is_closed(message)))
+        if joins &&
             pieces[pieces.len() - 1] is .Message { index: first, count: before, run } {
             has_words = has_words || words
             let whole = Run { is_last: starts[index + 1], ..run }
@@ -161,6 +163,26 @@ priv fn pieces_of(c: core.state.Conversation) -> (Vec<Piece>, Vec<str>) needs { 
     pieces.push(.End)
     keys.push("end")
     (pieces, keys)
+}
+
+/// Whether nothing is known of a message but that it came. Many of those say no more than one.
+priv fn is_closed(message: core.chat.Message) -> bool {
+    message.content is .Unknown && message.reactions.is_empty() && message.quote.is_none()
+}
+
+/// The messages that go when this one is deleted for us: all in its bubble if none can be shown.
+pub fn Desk.bubble_of(desk: Desk, id: str) -> Vec<str> {
+    let .Some(c) = desk.state.open else { return [] }
+    let .Some(at) = c.messages.find_index({ m => m.id == id }) else { return [] }
+    if is_closed(c.messages[at]) {
+        for piece in desk.talk.rows {
+            let .Message { index, count, .. } = piece else { continue }
+            let end = index + count
+            if at < index || at >= end || end > c.messages.len() { continue }
+            return [m.id.clone() for m in c.messages[index..end]]
+        }
+    }
+    [id.clone()]
 }
 
 /// The messages of the open chat that are in sight, or almost.
@@ -215,8 +237,9 @@ priv fn likely_height(c: core.state.Conversation, piece: Piece) -> f32 {
     }
     let height = 2.0 * app.look.BUBBLE_PAD_Y
     height += if run.is_first { app.look.RUN_GAP } else { app.look.BUBBLE_GAP }
-    if count > 1 { return height + album_size(count, app.look.PHOTO_SIDE_MAX).h }
     let message = c.messages[index]
+    if message.content is .Unknown { return height + app.look.LINE_HEIGHT }
+    if count > 1 { return height + album_size(count, app.look.PHOTO_SIDE_MAX).h }
     if message.quote.is_some() { height += app.look.QUOTE_HEIGHT + 5.0 }
     if !message.reactions.is_empty() { height += app.look.REACTION_BELOW }
     if message.content is .File { file } {

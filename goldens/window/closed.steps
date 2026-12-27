@@ -1,0 +1,15 @@
+light
+size 1000 1100
+wait 1000
+click 1 +44 7700 900111
+wait 500
+look
+picture closed
+hover Murmur can’t show 2 messages. They are on your phone.
+click Message menu
+wait 100
+click Delete…
+wait 100
+click Delete for me
+wait 500
+look

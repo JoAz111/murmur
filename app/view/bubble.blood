@@ -1,4 +1,4 @@
-/// One message, or several photos that came together.
+/// One message, or several photos that came together, or several that cannot be shown.
 namespace app.view
 
 priv fn bubble_row(
@@ -12,7 +12,7 @@ priv fn bubble_row(
     let look = desk.look
     // The last one stands for all. Its time is when the album was complete.
     let message = messages[messages.len() - 1]
-    let is_album = messages.len() > 1
+    let is_album = messages.len() > 1 && !(message.content is .Unknown)
     let is_mine = message.author is .Me { .. }
     let most = std.num.min(width * app.look.BUBBLE_SHARE_MAX, app.look.BUBBLE_WIDTH_MAX)
     let above = if run.is_first { app.look.RUN_GAP } else { app.look.BUBBLE_GAP }
@@ -34,7 +34,7 @@ priv fn bubble_row(
         }
         v.col("stack", ui.Box { w: .Hug, align: if is_mine { .End } else { .Start } }) { mut v =>
             if is_album { album(mut v, desk, messages, is_group, run, most) } else {
-                content(mut v, desk, message, is_group, run, most)
+                content(mut v, desk, messages, is_group, run, most)
             }
             if message.author is .Me { delivery: .Failed } {
                 let again: Msg = .State(.Retry { id: message.id.clone() })
@@ -126,12 +126,13 @@ priv fn album(
 priv fn content(
     mut v: ui.View<Msg>,
     desk: Desk,
-    message: core.chat.Message,
+    messages: [core.chat.Message],
     is_group: bool,
     run: Run,
     most: f32,
 ) needs { std.sys.Clock } {
     let look = desk.look
+    let message = messages[messages.len() - 1]
     let is_mine = message.author is .Me { .. }
     let shape = shape_of(desk, message, is_group, run)
     match message.content {
@@ -157,9 +158,10 @@ priv fn content(
             shape.text = file.caption.clone()
         }
         .Deleted | .Unknown => {
-            shape.text = if message.content is .Deleted { "Message deleted" } else {
-                "Murmur can’t show this message yet. It is on your phone."
-            }
+            let count = messages.len()
+            shape.text = if message.content is .Deleted { "Message deleted" } else if count > 1 {
+                "Murmur can’t show $count messages. They are on your phone."
+            } else { "Murmur can’t show this message. It is on your phone." }
             shape.font = app.look.PREVIEW
             shape.color = if is_mine { look.meta_mine } else { look.text_muted }
         }

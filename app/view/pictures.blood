@@ -144,7 +144,12 @@ pub fn Desk.jobs(mut desk: Desk) -> Vec<app.Job> {
         jobs.push(.Paint { key: face_key(face), source, side: FACE_SIDE })
     }
     for i in 0..desk.tray.len() {
-        ask_preview(mut desk.pictures, mut jobs, tray_id(desk.tray[i]), desk.tray[i])
+        let file = desk.tray[i].clone()
+        ask_preview(mut desk.pictures, mut jobs, tray_id(file), file)
+        if file.kind is .Photo && file.state is .Here { path } && desk.pictures.need(path) {
+            let source: app.Source = .File { path: path.clone() }
+            jobs.push(.Paint { key: path.clone(), source, side: BUBBLE_SIDE })
+        }
     }
     jobs
 }
@@ -156,6 +161,11 @@ priv fn large_key(path: str) -> str { "$LARGE$path" }
 /// Files that are not sent yet have no message, so they go by where they are.
 priv fn tray_id(file: core.chat.File) -> str {
     if file.state is .Here { path } { path.clone() } else { "" }
+}
+
+/// Where a file stands among those that wait to be sent.
+pub fn Desk.tray_place(desk: Desk, id: str) -> Option<u64> {
+    desk.tray.find_index({ file => tray_id(file) == id })
 }
 
 priv fn ask_preview(

@@ -46,10 +46,7 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
             desk.errand = .Attach
             desk.focus = .Some(field_id())
         }
-        .Detach { index } => {
-            if index < desk.tray.len() { let _ = desk.tray.try_remove(index) }
-            desk.focus = .Some(field_id())
-        }
+        .Detach { index } => desk.detach(index)
         .AskMore => desk.asks_more = true
         .Copy { text } => {
             desk.menu = .None
@@ -168,6 +165,12 @@ priv fn Desk.tell(mut desk: Desk, move msg: core.state.Msg) {
         }
         _ => {}
     }
+    if msg is .Forget { id } {
+        for each in desk.bubble_of(id) {
+            core.state.update(mut desk.state, .Forget { id: each.clone() })
+        }
+        return
+    }
     core.state.update(mut desk.state, msg)
 }
 
@@ -236,8 +239,20 @@ pub fn Desk.takes(mut desk: Desk, visit: u64) -> bool {
     true
 }
 
-/// The file of a message in the open chat.
+/// Takes a file out of the next message. In the viewer, the one beside it comes in its place.
+priv fn Desk.detach(mut desk: Desk, index: u64) {
+    if index >= desk.tray.len() { return }
+    if desk.viewed == .Some(tray_id(desk.tray[index])) {
+        let next = desk.photo_beside(true)
+        desk.viewed = if next.is_some() { next } else { desk.photo_beside(false) }
+    }
+    let _ = desk.tray.try_remove(index)
+    if desk.viewed.is_none() { desk.focus = .Some(field_id()) }
+}
+
+/// The file of a message in the open chat, or one that waits to be sent.
 pub fn Desk.file_of(desk: Desk, id: str) -> Option<core.chat.File> {
+    if desk.tray_place(id) is .Some(at) { return .Some(desk.tray[at].clone()) }
     let .Some(c) = desk.state.open else { return .None }
     let at = c.messages.find_index({ m => m.id == id })?
     if c.messages[at].content is .File { file } { .Some(file.clone()) } else { .None }

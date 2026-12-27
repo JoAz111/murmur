@@ -187,7 +187,7 @@ pub fn Message.summary(message: Message) -> str {
             core.prose.plain(file.caption)
         }
         .Deleted => "Message deleted"
-        .Unknown => "Can’t be shown yet"
+        .Unknown => "Can’t be shown here"
     }
 }
 
