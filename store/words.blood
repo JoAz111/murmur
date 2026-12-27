@@ -1,0 +1,61 @@
+/// Finding what somebody wrote. The database keeps an index of all words, which takes "uber" for
+/// "Über" and "jose" for "José", and is far faster than reading every message.
+namespace store
+
+/// These put no blanks between their words, so the index takes a whole sentence for one: Thai and
+/// Lao, Burmese, Khmer, and Chinese and Japanese.
+priv const UNSPACED: [(u32, u32); 5] = [
+    (0xe00, 0xeff), (0x1000, 0x109f), (0x1780, 0x17ff), (0x2e80, 0x9fff), (0x20000, 0x3ffff),
+]
+
+/// The index of a table, and how the database keeps it right by itself. What was there before is
+/// taken in at once.
+priv fn index_of(table: str, column: str, index: str) -> str { "
+CREATE VIRTUAL TABLE $index USING fts5($column, content='$table', content_rowid='rowid',
+    tokenize='unicode61 remove_diacritics 2');
+CREATE TRIGGER ${index}_come AFTER INSERT ON $table BEGIN
+    INSERT INTO $index(rowid, $column) VALUES(new.rowid, new.$column);
+END;
+CREATE TRIGGER ${index}_go AFTER DELETE ON $table BEGIN
+    INSERT INTO $index($index, rowid, $column) VALUES('delete', old.rowid, old.$column);
+END;
+CREATE TRIGGER ${index}_change AFTER UPDATE OF $column ON $table BEGIN
+    INSERT INTO $index($index, rowid, $column) VALUES('delete', old.rowid, old.$column);
+    INSERT INTO $index(rowid, $column) VALUES(new.rowid, new.$column);
+END;
+INSERT INTO $index(rowid, $column) SELECT rowid, $column FROM $table;
+" }
+
+/// How to look for `query` in the text of messages `m`, best first. The next one is for when the
+/// one before found nothing.
+priv fn ways_to(query: str) -> Vec<sql.Query> ensures { r => !r.is_empty() } {
+    let pattern = containing(query)
+    let within = sql"m.text LIKE $pattern ESCAPE ${"\\"}"
+    let .Some(words) = words_of(query) else { return [within] }
+    [sql"m.rowid IN (SELECT rowid FROM words WHERE words MATCH $words)", within]
+}
+
+/// `query` as the index wants it: every word has to be there, or one that starts like it. Nothing
+/// if the index does not know such words.
+priv fn words_of(query: str) -> Option<str> {
+    let parts = query.split_whitespace()
+    if parts.is_empty() { return .None }
+    for part in parts {
+        let has_letter = false
+        for letter in part.chars() {
+            for (first, last) in UNSPACED {
+                if letter >= first && letter <= last { return .None }
+            }
+            if std.text.is_alphanumeric(letter) { has_letter = true }
+        }
+        // Such as an emoji.
+        if !has_letter { return .None }
+    }
+    .Some(std.text.join(["\"${part.replace("\"", "\"\"")}\"*" for part in parts], " "))
+}
+
+/// What `LIKE` finds everything with, that has `query` in it. It wants a backslash as `ESCAPE`.
+priv fn containing(query: str) -> str {
+    let escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    "%$escaped%"
+}

@@ -196,15 +196,18 @@ pub fn digits_of(text: str) -> str {
 @derive(sql.Row)
 priv struct PersonRow { account: str, name: str }
 
-/// Everybody in our address book whose name or number has `query` in it, and the agents. Muse comes
+/// Everybody in our address book whose name or number fits `query`, and the agents. Muse comes
 /// first and the other agents last.
 pub fn find_people(query: str) -> Vec<core.state.Person> needs { sql.Db } fails { sql.Error } {
     let (pattern, digits) = (containing(query.trim()), digits_of(query))
     let number = if digits.len() < NUMBER_DIGITS_COUNT_MIN { "" } else { "%$digits%@%" }
+    let words = if words_of(query) is .Some(words) {
+        sql"OR rowid IN (SELECT rowid FROM name_words WHERE name_words MATCH $words)"
+    } else { sql"" }
     let count = core.state.PEOPLE_COUNT_MAX
     let rows = sql"SELECT account, name FROM names
         WHERE (is_ours OR account LIKE '%@bot') AND account NOT LIKE '%@g.us'
-        AND (name LIKE $pattern ESCAPE ${"\\"} OR account LIKE $number)
+        AND (name LIKE $pattern ESCAPE ${"\\"} OR account LIKE $number $words)
         ORDER BY account LIKE '%@bot', name COLLATE NOCASE, account LIMIT $count"
         .query_as<PersonRow>()?
     let muse = wire.Address { user: wire.MUSE, server: .Bot }

@@ -27,12 +27,16 @@ priv fn has_star() -> sql.Query {
 @derive(sql.Row)
 priv struct StarRow { chat: str, id: str }
 
-/// The newest messages with a star that say `query` somewhere, or all of them without a query.
+/// The newest messages with a star that say all words of `query`, or all of them without a query.
 pub fn starred(query: str) -> Vec<core.state.Hit> needs { sql.Db } fails { sql.Error } {
-    let (pattern, count) = (containing(query), core.state.HITS_COUNT_MAX)
-    let rows = sql"SELECT s.chat, s.id FROM stars s
-        JOIN messages m ON m.chat = s.chat AND m.id = s.id WHERE m.text LIKE $pattern
-        ESCAPE ${"\\"} ORDER BY m.sent_at DESC, m.id DESC LIMIT $count".query_as<StarRow>()?
+    let count = core.state.HITS_COUNT_MAX
+    let rows: Vec<StarRow> = []
+    for way in ways_to(query) {
+        rows = sql"SELECT s.chat, s.id FROM stars s
+            JOIN messages m ON m.chat = s.chat AND m.id = s.id WHERE $way
+            ORDER BY m.sent_at DESC, m.id DESC LIMIT $count".query_as<StarRow>()?
+        if !rows.is_empty() { break }
+    }
     let hits: Vec<core.state.Hit> = []
     for row in rows {
         let chat = stored_address(row.chat)?

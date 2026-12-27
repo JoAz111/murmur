@@ -1,0 +1,54 @@
+say A1 Über den Wolken
+say A2 We meet at the café, tomorrow
+say A3 Sailboats are for sale
+say A4 東京都で会いましょう
+say A5 Nice 👍 100%
+call 4912340000002 José Alvarado
+call 4912340000003 Zoë
+update
+find uber
+find ÜBER
+find cafe
+find tomorrow meet
+find tomorrow never
+find sail
+find boat
+find 会い
+find 👍
+find 100%
+find 0%
+find "
+find ca"fe
+find NOT meet
+find words:meet
+find *
+find _
+who jose
+who alv
+who José al
+who zoe
+who 0000003
+say A6 Naïve questions
+edit A2 We meet at the harbour
+find cafe
+find harb
+find naive
+gone A1
+find uber
+hide A3
+find sail
+call 4912340000003 Zara
+who zoe
+who zara
+pair 4912340000002 777
+who jose
+say A7 It’s 3.14 o'clock at foo_bar-baz.example
+find o'clock
+find it’s
+find 3.1
+find foo_b
+find baz.exa
+find ПРИВЕТ
+say A8 Привет, Ёлка
+find привет
+find елка

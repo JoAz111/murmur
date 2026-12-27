@@ -49,9 +49,13 @@ priv fn speaker(s: core.state.State, hit: core.state.Hit) -> (wire.Address, str)
 /// How much of a message stands before what was found in it.
 priv const BEFORE_BYTES: u64 = 24
 
-/// `text` from shortly before `query`, so that what was found can be seen in one line.
+/// `text` from shortly before `query`, or its first word that is there, so that what was found can
+/// be seen in one line.
 priv fn around(text: str, query: str) -> str {
-    let at = text.lower().find(query.lower()) ?? 0
+    let (lower, wanted) = (text.lower(), query.trim().lower())
+    let words = wanted.split_whitespace()
+    let first = words.find({ w => lower.contains(w) }) ?? wanted
+    let at = lower.find(if lower.contains(wanted) { wanted } else { first }) ?? 0
     // Lower case can move things a little, so the place is only about right.
     if at <= BEFORE_BYTES || at > text.len() { return text.clone() }
     let near = text[text.floor_char_boundary(at - BEFORE_BYTES)..text.len()]

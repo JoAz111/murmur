@@ -19,6 +19,7 @@ priv fn answer(name: str, text: str) -> str needs { std.sys.Clock, std.tasks.Tas
     if name.ends_with(".chat") { return converse(text).0 }
     if name.ends_with(".cuts") { return describe_breaks(text) }
     if name.ends_with(".upgrade") { return upgrade(text) }
+    if name.ends_with(".words") { return find_words(text) }
     if name.ends_with(".chunks") { return describe_received(text)? }
     if name.ends_with(".payloads") { return describe_sent(text)? }
     if name.starts_with("handshake-") { return describe_handshakes(name, text)? }

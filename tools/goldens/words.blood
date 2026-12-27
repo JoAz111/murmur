@@ -1,0 +1,61 @@
+/// What a search finds. The database starts as one that knew nothing of words, until `update`.
+///
+/// `say ID TEXT` and `edit ID TEXT` with one of ours, `gone ID` for everybody and `hide ID` for us,
+/// `call NUMBER NAME` for somebody in the address book, `pair NUMBER HIDDEN`, `find WORDS`, and
+/// `who WORDS`.
+namespace goldens
+
+/// The last version without an index.
+priv const WORDLESS_VERSION: u64 = 11
+
+priv fn find_words(text: str) -> str needs { std.sys.Clock } {
+    let out = ""
+    let done = try { provide { sql.sqlite.Memory } {
+        let steps = store.migrations()
+        steps.truncate(WORDLESS_VERSION)
+        let _ = sql.migrate(steps)?
+        for line in text.lines() { out.push(find_step(line)?) }
+    } }
+    match done {
+        .Ok(_) => out
+        .Err(why) => "$out$why\n"
+    }
+}
+
+priv fn find_step(line: str) -> str needs { sql.Db } fails { sql.Error } {
+    let words = line.split(" ")
+    let rest = line[std.num.min(words[0].len() + 1, line.len())..].clone()
+    let first = (words.get_view(1) ?? "").to_owned()
+    let last = rest[std.num.min(first.len() + 1, rest.len())..].clone()
+    let chat = phone("4912340000001")
+    match words[0] {
+        "update" => { let _ = sql.migrate(store.migrations())? }
+        "say" => {
+            let count = sql"SELECT count(*) FROM messages".scalar<u64>()?
+            let message = core.chat.Message {
+                id: first.clone(), author: .Me { delivery: .Sent },
+                sent_at: core.chat.Second(1_000 + count), content: .Text { text: last },
+            }
+            assert store.add_message(chat, message, [])?
+        }
+        "edit" => assert store.edit_message(chat, first, .None, last)?
+        "gone" => assert store.delete_message(chat, first, .None)?
+        "hide" => { let _ = store.remove_messages(chat, .One { id: first.clone() })? }
+        "call" => store.learn_name(phone(first), last, true)?
+        "pair" => store.learn_pair(phone(first), wire.Address { user: last, server: .Hidden })?
+        "find" => {
+            let ids = [h.message.id.clone() for h in store.search(rest, .None)?]
+            return "$line: ${std.text.join(ids, " ")}\n"
+        }
+        "who" => {
+            let names = [p.name.clone() for p in store.find_people(rest)?]
+            return "$line: ${std.text.join(names, ", ")}\n"
+        }
+        _ => return "what is $line?\n"
+    }
+    ""
+}
+
+priv fn phone(number: str) -> wire.Address {
+    wire.Address { user: number.clone(), server: .Phone }
+}

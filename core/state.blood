@@ -348,7 +348,11 @@ pub fn State.visible(s: State) -> Vec<u64> {
 priv fn shows(s: State, chat: core.chat.Chat, query: str) -> bool {
     // One that was only begun has its place in the list with its first message.
     if chat.last.is_none() && s.begun == .Some(chat.address.clone()) { return false }
-    if !query.is_empty() { return chat.name.lower().contains(query) }
+    if !query.is_empty() {
+        // Storage knows more ways to write a name.
+        let is_found = s.search is .Some(x) && x.people.any { p => p.address == chat.address }
+        return is_found || chat.name.lower().contains(query)
+    }
     if chat.is_archived != s.shows_archived { return false }
     // The open one stays, or it would vanish from under the pointer once it was read.
     let is_open = s.open is .Some(c) && c.chat == chat.address

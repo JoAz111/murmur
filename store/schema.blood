@@ -17,6 +17,8 @@ pub fn migrations() -> Vec<sql.Migration> { [
     sql.Migration { version: 9, name: "ours", up: OURS },
     sql.Migration { version: 10, name: "blocked", up: BLOCKED },
     sql.Migration { version: 11, name: "played", up: PLAYED },
+    sql.Migration { version: 12, name: "words", up: "${index_of("messages", "text", "words")}
+        ${index_of("names", "name", "name_words")}" },
 ] }
 
 priv const TABLES: str = "
