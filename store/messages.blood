@@ -307,12 +307,15 @@ priv fn containing(query: str) -> str {
     "%$escaped%"
 }
 
-/// The newest messages that say `query` somewhere.
-pub fn search(query: str) -> Vec<core.state.Hit> needs { sql.Db } fails { sql.Error } {
+/// The newest messages that say `query` somewhere, or somewhere in one chat.
+pub fn search(query: str, within: Option<wire.Address>) -> Vec<core.state.Hit> needs {
+    sql.Db
+} fails { sql.Error } {
     if query.is_empty() { return [] }
+    let place = if within is .Some(chat) { sql"AND m.chat = ${chat.text()}" } else { sql"" }
     let (pattern, count) = (containing(query), core.state.HITS_COUNT_MAX)
     let rows = sql"SELECT ${message_columns()} WHERE m.text LIKE $pattern ESCAPE ${"\\"}
-        ORDER BY m.sent_at DESC, m.id DESC LIMIT $count"
+        $place ORDER BY m.sent_at DESC, m.id DESC LIMIT $count"
         .query_as<MessageRow>()?
     let hits: Vec<core.state.Hit> = []
     for row in move rows {

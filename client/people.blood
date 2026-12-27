@@ -23,9 +23,12 @@ priv fn find(mut c: Client, visit: u64, query: str, sought: core.state.Sought) n
 } fails { sql.Error } {
     if !(sought is .People) {
         c.finding = .None
-        let is_starred = sought is .Stars
-        let hits = if is_starred { store.starred(query)? } else { store.search(query)? }
-        let people = if is_starred { [] } else { store.find_people(query)? }
+        let hits = match sought {
+            .Stars => store.starred(query)?
+            .Within { chat } => store.search(query, .Some(chat.clone()))?
+            _ => store.search(query, .None)?
+        }
+        let people = if sought is .Words { store.find_people(query)? } else { [] }
         return tell(mut c, .Found { visit, hits, people })
     }
     let ask_at = c.now + NUMBER_WAIT_SECONDS

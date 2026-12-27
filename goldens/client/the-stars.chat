@@ -19,6 +19,9 @@ stars 1
 open 3 bo
 open 3 700
 stars 3
+within 1 bo this
+within 1 700 this
+within 1 700 star
 star 3 bo A1 off
 change ada star bo B2 off
 stars 1

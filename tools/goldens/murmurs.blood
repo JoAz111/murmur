@@ -282,17 +282,12 @@ priv fn act(mut w: World, wires: Wires, words: Vec<str>, line: str) -> bool {
         }
         "find" => {
             let query = std.text.join([words[i].clone() for i in 2..words.len()], " ")
-            let effect: core.state.Effect = .Search { visit: 1, query, sought: .People }
-            hand(mut w, wires, at, .Asked { effect })
+            look_for(mut w, wires, at, query, .People)
         }
         "star" => {
             let (chat, id) = (chat_named(w.server, words[2]), words[3].clone())
             let is_on = words[4] == "on"
             hand(mut w, wires, at, .Asked { effect: .Star { chat, id, is_on } })
-        }
-        "stars" => {
-            let effect: core.state.Effect = .Search { visit: 1, query: "", sought: .Stars }
-            hand(mut w, wires, at, .Asked { effect })
         }
         "privacy" => {
             let (what, reach) = trait_named(words[2], words[3])

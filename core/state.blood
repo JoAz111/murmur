@@ -262,10 +262,10 @@ pub struct Conversation {
     pub watched_since: Option<u64> = .None
 }
 
-/// What a search is for: what was written, somebody to write to, or our own marks. Only the first
-/// needs words.
-@derive(Copy, Eq, Show)
-pub enum Sought { Words, People, Stars }
+/// What a search is for: what was written, somebody to write to, our own marks, or what was written
+/// in one chat. Only the first needs words.
+@derive(Eq, Show)
+pub enum Sought { Words, People, Stars, Within { chat: wire.Address } }
 
 @derive(Eq, Show)
 pub struct Search {

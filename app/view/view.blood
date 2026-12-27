@@ -79,6 +79,9 @@ priv fn keys(mut v: ui.View<Msg>, desk: Desk) {
         }
     }
     v.key(.Char { ch: 'o' }, COMMAND, .Attach)
+    if s.open is .Some(c) {
+        v.key(.Char { ch: 'f' }, SHIFT_COMMAND, .Seek(.Within { chat: c.chat.clone() }))
+    }
     // An open menu takes Escape before this.
     let is_answering = s.open is .Some(c) && (c.reply.is_some() || c.editing.is_some())
     let is_covering = s.open.is_some() && side_width(desk.width).is_none()

@@ -38,7 +38,9 @@ pub fn update(mut s: State, move msg: Msg) {
         .SetTimer { chat, seconds } => send(mut s, .SetTimer { chat, seconds })
         .ShowOlder => show_older(mut s)
         .Search { query } => {
-            let sought: Sought = if s.search is .Some(before) { before.sought } else { .Words }
+            let sought: Sought = if s.search is .Some(before) {
+                before.sought.clone()
+            } else { .Words }
             search(mut s, query, sought)
         }
         .Seek { what } => search(mut s, "", what ?? .Words)

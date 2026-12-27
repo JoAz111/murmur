@@ -11,7 +11,9 @@ priv fn side_head(mut v: ui.View<Msg>, desk: Desk) {
         gap: 4.0,
         pad: spread(app.look.LIGHTS_WIDTH, 0.0, app.look.PAD, 0.0),
     }) { mut v =>
-        let sought: core.state.Sought = if s.search is .Some(x) { x.sought } else { .Words }
+        let sought: core.state.Sought = if s.search is .Some(x) {
+            x.sought.clone()
+        } else { .Words }
         let shows_all = !(sought is .Words)
         if shows_all || s.shows_archived {
             let back = Face { symbol: "chevron.left", label: "Back", color: look.text_second }
@@ -23,6 +25,7 @@ priv fn side_head(mut v: ui.View<Msg>, desk: Desk) {
         let title = match sought {
             .People => "New chat"
             .Stars => "Starred"
+            .Within { .. } => "Search chat"
             .Words => if s.shows_archived { "Archived" } else { "Chats" }
         }
         v.text("title", title, style)
@@ -92,10 +95,16 @@ priv fn search_part(mut v: ui.View<Msg>, desk: Desk) {
             corners: .Capsule,
             pad: spread(32.0, 7.0, 12.0, 7.0),
         })
-        let sought: core.state.Sought = if s.search is .Some(x) { x.sought } else { .Words }
+        let sought: core.state.Sought = if s.search is .Some(x) {
+            x.sought.clone()
+        } else { .Words }
         let hint = match sought {
             .People => "Name or +number"
             .Stars => "Search what has a star"
+            .Within { chat } => match s.find(chat) {
+                .Some(at) => "Search in ${s.chats[at].name}"
+                .None => "Search"
+            }
             .Words => if s.shows_archived { "Search the archive too" } else { "Search" }
         }
         v.field("field", hint, query, ui.FieldSpec { h: .Fill, style }) { move text =>

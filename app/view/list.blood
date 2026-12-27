@@ -38,6 +38,9 @@ priv fn nothing_there(s: core.state.State) -> str {
         if search.sought is .Stars && search.query.is_empty() {
             return "Nothing has a star yet. The menu of a message can give it one."
         }
+        if search.sought is .Within { .. } && search.query.is_empty() {
+            return "What you look for in this chat appears here."
+        }
         if !(search.sought is .People) { return "Nothing found for “${search.query}”." }
         if !(search.load is .Ready) { return "" }
         return "Nobody found. For somebody new, type the whole number, with + and the country."
@@ -337,20 +340,37 @@ priv fn hit_row(
     width: f32,
 ) needs { std.sys.Clock } {
     let s = desk.state
-    let at = s.find(hit.chat)
+    // Within one chat, the question is who said it.
+    let is_within = s.search is .Some(search) && search.sought is .Within { .. }
+    let (who, name) = if is_within { speaker(s, hit) } else if s.find(hit.chat) is .Some(at) {
+        (hit.chat.clone(), s.chats[at].name.clone())
+    } else { (hit.chat.clone(), hit.chat.user.clone()) }
     let card = Card {
-        chat: hit.chat.clone(),
-        name: if at is .Some(i) { s.chats[i].name.clone() } else { hit.chat.user.clone() },
+        chat: who,
+        name,
         when: moment_label(hit.message.sent_at, s.now),
         opens: .OpenAt { chat: hit.chat.clone(), message: hit.message.id.clone() },
     }
     card_row(mut v, desk, card, width) { mut v, room =>
         let text = around(hit.message.summary(), query)
         let whole = match hit.message.author {
-            .Other { name, .. } if hit.chat.server is .Group => "$name: $text"
+            .Other { name, .. } if hit.chat.server is .Group && !is_within => "$name: $text"
             _ => text
         }
         line(mut v, "text", whole, room, app.look.PREVIEW, desk.look.text_muted)
+    }
+}
+
+/// Who said what was found, and how they are called.
+priv fn speaker(s: core.state.State, hit: core.state.Hit) -> (wire.Address, str) {
+    match hit.message.author {
+        .Other { address, name } => (address.clone(), name.clone())
+        .Me { .. } => {
+            let us = if s.account is .Some(account) { account.address.clone() } else {
+                hit.chat.clone()
+            }
+            (us, "You")
+        }
     }
 }
 

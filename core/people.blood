@@ -12,13 +12,13 @@ pub struct Person {
 }
 
 /// Without words a search for words ends. The others then show all that there is.
-priv fn search(mut s: State, query: str, sought: Sought) {
+priv fn search(mut s: State, query: str, move sought: Sought) {
     if query.len() > QUERY_BYTES_MAX { return }
     let before = Option.take(mut s.search)
     if query.is_empty() && sought is .Words { return }
     let visit = next_visit(mut s)
     // What was found stays until the answer comes, or the list would flicker at every letter.
-    let next = Search { query: query.clone(), visit, sought }
+    let next = Search { query: query.clone(), visit, sought: sought.clone() }
     if before is .Some(old) && old.sought == sought {
         next.hits = old.hits.clone()
         next.people = old.people.clone()

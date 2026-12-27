@@ -1,0 +1,139 @@
+wait 1000
+click Sunday climbers
+wait 500
+press cmd+shift+f
+wait 300
+look
+    chevron.left | Search chat | gearshape
+    Search in Sunday climbers | magnifyingglass
+    What you look for in this chat appears here.
+        Priya
+        Sunday climbers | ellipsis
+        P | 284. Count me in | 12:32
+        Noa Lindqvist
+        285. The hut was full last time, so we should call them before Friday | 14:02
+        Idris
+        I | 286. 👍 | 15:32
+        287. Meeting at the usual place, seven sharp. The gate closes at eight
+        17:02 | checkmark | checkmark
+        12 new messages
+        Idris
+        I | 288. Who is in on Sunday? | 18:32
+        Priya
+        P | 289. Me! | 20:02
+        Noa Lindqvist
+        290. I can take three people and the ropes, if someone brings a second set of quickdraws
+        21:32
+        Priya
+        P | 291. Count me in | 23:02
+        Today
+        292. The hut was full last time, so we should call them before Friday | 0:32 | checkmark | checkmark
+        ↓
+        Idris
+        plus | I | Message | 293. 👍 | 2:02 | paperplane.fill
+type rope
+wait 500
+look
+    chevron.left | Search chat | gearshape
+    rope | magnifyingglass
+    Idris | 14:20
+    I
+    Who has the long rope?
+    Noa Lindqvist | 8:02
+    …three people and the ropes, if someo…
+    Noa Lindqvist | Yesterday
+    …three people and the ropes, if someo…
+    Noa Lindqvist | Yesterday
+    …three people and the ropes, if someo…
+    Idris | Yesterday
+    I
+    …three people and the ropes, if someo…
+    Idris | Thursday
+    I
+    …three people and the ropes, if someo…
+    Idris | Thursday
+    I
+    …three people and the ropes, if someo…
+    Priya | Wednesday
+    P
+    …three people and the ropes, if someo…
+    Priya | Wednesday
+    P
+    …three people and the ropes, if someo…
+    Priya | Tuesday
+    P
+    …three people and the ropes, if someo…
+        Priya
+        Sunday climbers | ellipsis
+        P | 284. Count me in | 12:32
+        Noa Lindqvist
+        285. The hut was full last time, so we should call them before Friday | 14:02
+        Idris
+        I | 286. 👍 | 15:32
+        287. Meeting at the usual place, seven sharp. The gate closes at eight
+        17:02 | checkmark | checkmark
+        12 new messages
+        Idris
+        I | 288. Who is in on Sunday? | 18:32
+        Priya
+        P | 289. Me! | 20:02
+        Noa Lindqvist
+        290. I can take three people and the ropes, if someone brings a second set of quickdraws
+        21:32
+        Priya
+        P | 291. Count me in | 23:02
+        Today
+        292. The hut was full last time, so we should call them before Friday
+        0:32 | checkmark | checkmark
+        ↓
+        Idris
+        293. 👍
+        plus | I | Message | 2:02 | paperplane.fill
+picture within
+press enter
+wait 500
+click Back
+wait 200
+click Chat menu
+wait 100
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | ellipsis
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Sunday climbers | ellipsis
+        Group info
+        Search in chat | ⇧⌘F
+        Mark as read | ⇧⌘U
+        Pin | ⇧⌘P
+        Mute | ⇧⌘M
+        Archive | ⇧⌘E
+        Disappearing messages…
+        Loading older messages…
+        Today
+        12 new messages
+        Idris
+        I | Who has the long rope? | 14:20
+        plus | Message | paperplane.fill

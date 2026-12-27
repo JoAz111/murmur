@@ -1,0 +1,18 @@
+light
+wait 1000
+click Sunday climbers
+wait 500
+press cmd+shift+f
+wait 300
+look
+type rope
+wait 500
+look
+picture within
+press enter
+wait 500
+click Back
+wait 200
+click Chat menu
+wait 100
+look

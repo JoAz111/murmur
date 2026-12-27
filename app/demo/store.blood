@@ -180,9 +180,14 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
         }
         .Store { chat } => if s.find(chat.address) is .Some(at) { s.shelves[at].chat = chat }
         .Search { visit, query, sought } => {
-            let hits: Vec<core.state.Hit> = if sought is .People { [] } else { s.search(query) }
-            if sought is .Stars { hits.retain { h => h.message.is_starred } }
-            let people = if sought is .Stars { [] } else { people(query) }
+            let hits = s.search(query)
+            hits.retain { h => match sought {
+                .Words => true
+                .People => false
+                .Stars => h.message.is_starred
+                .Within { chat } => h.chat == chat && !query.is_empty()
+            } }
+            let people = if sought is .Words | .People { people(query) } else { [] }
             s.later(now_ms + 200, .Found { visit, hits, people })
         }
         .Forget { chat, id } => if s.find(chat) is .Some(at) {

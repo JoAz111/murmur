@@ -21,7 +21,7 @@ priv fn upgrade(text: str) -> str needs { std.sys.Clock } {
 
 priv fn describe_stored() -> str needs { sql.Db } fails { sql.Error } {
     let out = ""
-    for h in store.search("e")? {
+    for h in store.search("e", .None)? {
         if h.message.content is .Text { text } { out.push("${h.chat.text()} says $text\n") }
     }
     for w in store.load_wishes(100)? {
