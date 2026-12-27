@@ -57,6 +57,7 @@ pub fn update(mut s: State, move msg: Msg) {
         .ShowArchived { is_shown } => s.shows_archived = is_shown
         .ShowOnly { filter } => s.filter = filter
         .SetPrivacy { what, reach } => set_privacy(mut s, what, reach)
+        .Size { id, width, height } => learn_size(mut s, id, width, height)
         .Decide { id, choice } => decide(mut s, id, choice)
         .Measure => send(mut s, .Measure)
         .ClearFiles => send(mut s, .ClearFiles)
@@ -371,6 +372,20 @@ priv fn show_older(mut s: State) {
         c.older = .Loading
         let page: Page = .Before { message: c.messages[0].id.clone() }
         send(mut s, .LoadMessages { chat: c.chat.clone(), visit: c.visit, page })
+    }
+    s.open = .Some(c)
+    assert s.open.is_some()
+}
+
+/// What the message itself says counts more.
+priv fn learn_size(mut s: State, id: str, width: u32, height: u32) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    if c.messages.find_index({ m => m.id == id }) is .Some(at) {
+        if c.messages[at].content is .File { file } && (file.width == 0 || file.height == 0) {
+            let known = core.chat.File { width, height, ..file.clone() }
+            c.messages[at].content = .File { file: known }
+        }
+        assert at < c.messages.len()
     }
     s.open = .Some(c)
     assert s.open.is_some()

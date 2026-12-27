@@ -97,6 +97,8 @@ pub enum Msg {
     ClearFiles
     /// Leaves the account, and deletes everything here.
     Unlink
+    /// How large a photo is, if its message did not say.
+    Size { id: str, width: u32, height: u32 }
     /// Answers something that Muse asked.
     Decide { id: str, choice: wire.Choice }
     /// Asks for a picture that the phone can scan.

@@ -177,14 +177,14 @@ priv fn hang_pictures(
     for done in move app.Outside.finished() {
         has_news = true
         match done {
-            .Painted { key, picture } => {
+            .Painted { key, picture, size } => {
                 let id = ui.ImageId.none()
                 if picture is .Some(p) {
                     let _ = r.with_window(ui.app.MAIN) { mut w =>
                         id = w.upload_image(p.pixels, p.w.to_u64(), p.h.to_u64())
                     }
                 }
-                desk.pictures.keep(key, if id.is_none() { .None } else { .Some(id) })
+                desk.pictures.keep(key, if id.is_none() { .None } else { .Some(id) }, size)
             }
             .Packed { visit, file } => if desk.takes(visit) { desk.tray.push(file.clone()) }
             .PackedVoice { chat, file } => desk.send_voice(chat, file)

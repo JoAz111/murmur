@@ -28,6 +28,18 @@ pub fn Store.answer_as_muse(mut s: Store, now_ms: u64, chat: wire.Address, words
         })
         return
     }
+    if words.contains("draw") {
+        // The real one does not say how large its photos are either.
+        let file = core.chat.File { width: 0, height: 0, ..drawn_file(.Photo, HILLS) }
+        file.preview = []
+        file.state = .Here { path: HILLS }
+        let message = core.chat.Message {
+            id: "reply${s.replies_count}", author: .Other { address: chat.clone(), name: "Muse" },
+            sent_at: core.chat.Second(START + now_ms / 1_000), content: .File { file },
+        }
+        s.later(now_ms + 500, .Arrived { chat: chat.clone(), name: "Muse", message, is_new: true })
+        return
+    }
     for i in 0..MUSE_PIECES.len() {
         let at_ms = now_ms + 600 + i * 300
         let message = core.chat.Message {

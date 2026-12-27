@@ -81,12 +81,18 @@ priv fn viewer_part(mut v: ui.View<Msg>, desk: Desk) needs { std.sys.Clock } {
     }
 }
 
+/// Until we know, it is as large as most.
+priv fn natural_size(file: core.chat.File) -> ui.Size {
+    if file.width == 0 || file.height == 0 { return ui.Size { w: 640.0, h: 480.0 } }
+    ui.Size { w: file.width.to_f32(), h: file.height.to_f32() }
+}
+
 /// As large as there is room, but never larger than it is.
 priv fn large_photo(mut v: ui.View<Msg>, desk: Desk, id: str, file: core.chat.File) {
     v.col("middle", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
         v.decorative()
-        let w = std.num.max(file.width.to_f32(), 1.0)
-        let h = std.num.max(file.height.to_f32(), 1.0)
+        let whole = natural_size(file)
+        let (w, h) = (whole.w, whole.h)
         let room = ui.Size {
             w: v.width() - 2.0 * VIEWER_EDGE_X, h: v.height() - 2.0 * VIEWER_EDGE_Y,
         }

@@ -83,7 +83,11 @@ priv fn work(job: app.Job) -> app.Done {
                     if is_square { app.studio.middle(whole) } else { whole }
                 }
             }
-            .Painted { key: key.clone(), picture }
+            let size: Option<(u32, u32)> = .None
+            if source is .File { path } && drawing(path) is .Some((_, w, h)) {
+                size = .Some((w, h))
+            }
+            .Painted { key: key.clone(), picture, size }
         }
         .Visit { link, target } => {
             let card: Option<wire.LinkCard> = if target.contains("harbour") {

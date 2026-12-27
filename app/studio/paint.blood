@@ -19,6 +19,12 @@ pub fn paint(bytes: [u8], side: u32) -> image.Image fails { image.Error } {
     turn(shrink(whole, side)?, orientation(bytes))
 }
 
+/// How wide and high a picture is when it stands upright.
+pub fn size_of(bytes: [u8]) -> (u32, u32) fails { image.Error } {
+    let header = image.inspect(bytes, CAPS)?
+    if orientation(bytes) >= 5 { (header.h, header.w) } else { (header.w, header.h) }
+}
+
 pub fn shrink(move whole: image.Image, side: u32) -> image.Image fails { image.Error } {
     let longest = std.num.max(whole.w, whole.h)
     if longest <= side { return whole }

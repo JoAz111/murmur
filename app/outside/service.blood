@@ -42,8 +42,8 @@ pub enum Job {
 }
 
 pub enum Done {
-    /// Nothing if it is no picture, or a broken one.
-    Painted { key: str, picture: Option<image.Image> }
+    /// Nothing if it is no picture, or a broken one. `size` is how wide and high it really is.
+    Painted { key: str, picture: Option<image.Image>, size: Option<(u32, u32)> }
     Packed { visit: u64, file: core.chat.File }
     /// Nothing if the system could not make a voice message of it.
     PackedVoice { chat: wire.Address, file: Option<core.chat.File> }

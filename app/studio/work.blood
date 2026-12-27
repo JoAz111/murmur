@@ -32,11 +32,14 @@ priv fn work(job: app.Job, places: Places) -> app.Done needs {
     let open = open_folder(places.folder)
     match job {
         .Paint { key, source, side, is_square } => {
+            let size: Option<(u32, u32)> = .None
             let picture: Option<image.Image> = try {
-                let whole = paint(read(source, places.safe, open)?, side)?
+                let bytes = read(source, places.safe, open)?
+                size = .Some(size_of(bytes)?)
+                let whole = paint(bytes, side)?
                 if is_square { middle(whole) } else { whole }
             }
-            .Painted { key: key.clone(), picture }
+            .Painted { key: key.clone(), picture, size }
         }
         .Visit { link, target } => {
             let card: Option<wire.LinkCard> = try { visit(link, target)? }

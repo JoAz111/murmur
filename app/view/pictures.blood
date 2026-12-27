@@ -11,7 +11,13 @@ priv const FACE_SIDE: u32 = 96
 priv const CARD_SIDE: u32 = 200
 
 /// A picture that was asked for. Without an image, it is on its way, or there is none.
-pub struct Picture { pub key: str, pub image: Option<ui.ImageId> = .None, used_at: u64 }
+pub struct Picture {
+    pub key: str
+    pub image: Option<ui.ImageId> = .None
+    /// How wide and high the whole picture is, whatever its sender said.
+    size: Option<(u32, u32)> = .None
+    used_at: u64
+}
 
 pub struct Pictures { rows: Vec<Picture> = [], turn: u64 = 0 }
 
@@ -31,9 +37,36 @@ pub fn Pictures.find(pictures: Pictures, key: str) -> Option<ui.ImageId> {
 }
 
 /// Takes in what was painted. The window has it as `image` now.
-pub fn Pictures.keep(mut pictures: Pictures, key: str, image: Option<ui.ImageId>) {
+pub fn Pictures.keep(
+    mut pictures: Pictures,
+    key: str,
+    image: Option<ui.ImageId>,
+    size: Option<(u32, u32)>,
+) {
     let .Some(at) = pictures.rows.find_index({ row => row.key == key }) else { return }
     pictures.rows[at].image = image
+    pictures.rows[at].size = size
+}
+
+/// Muse does not say how large its photos are. We know once they are painted.
+pub fn Desk.learn_sizes(mut desk: Desk) {
+    let found: Vec<(str, (u32, u32))> = []
+    if desk.state.open is .Some(c) {
+        for message in c.messages {
+            let .File { file } = message.content else { continue }
+            let .Here { path } = file.state else { continue }
+            if file.width > 0 && file.height > 0 { continue }
+            let .Some(at) = desk.pictures.rows.find_index({ row => row.key == path }) else {
+                continue
+            }
+            if desk.pictures.rows[at].size is .Some(size) {
+                found.push((message.id.clone(), size))
+            }
+        }
+    }
+    for (id, size) in found {
+        core.state.update(mut desk.state, .Size { id: id.clone(), width: size.0, height: size.1 })
+    }
 }
 
 /// Notes that a picture is needed now. Returns whether it has to be painted first.

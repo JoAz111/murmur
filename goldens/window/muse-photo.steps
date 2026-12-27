@@ -1,0 +1,18 @@
+light
+wait 1000
+press cmd+n
+wait 400
+click Muse
+wait 400
+type Please draw some hills
+press enter
+wait 1500
+look
+measure 2 Photo
+picture muse-photo
+click 2 Photo
+wait 600
+picture muse-photo-open
+press escape
+wait 300
+look

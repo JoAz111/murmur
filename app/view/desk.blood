@@ -191,6 +191,7 @@ pub fn Desk.refresh(mut desk: Desk) needs { std.sys.Clock } {
     if desk.state.connection is .Unlinked {
         core.state.update(mut desk.state, .Link)
     }
+    desk.learn_sizes()
     desk.waits.follow(desk.waiting())
     if desk.archived.is_some() && desk.waits.has_passed(ARCHIVED) { desk.archived = .None }
     let (entries, names) = entries_of(desk.state)

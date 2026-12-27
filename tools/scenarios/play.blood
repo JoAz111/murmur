@@ -15,6 +15,7 @@
 ///     notes           writes down the notifications
 ///     desktop         writes down what was copied, and what the person was asked to save
 ///     look            writes down what can be read
+///     measure 2 Photo writes down how wide and high the second thing is that says so
 ///     picture NAME    saves the window as `NAME.png`, if pictures are asked for
 namespace scenarios
 
@@ -65,6 +66,9 @@ priv fn play(path: str, script: str, pictures: str) -> str needs { ui.WindowHost
                 out.push(desktop())
             } else if step == "look" {
                 out.push(look(mut stage))
+            } else if step.starts_with("measure ") {
+                let place = named(mut stage, path, step[8..step.len()])?
+                out.push("    ${place.w.round().to_u64()} by ${place.h.round().to_u64()}\n")
             } else if step.starts_with("picture ") {
                 if !pictures.is_empty() {
                     picture(mut stage, "$pictures/${step[8..step.len()]}.png")?
@@ -201,13 +205,7 @@ priv fn act(mut stage: Stage, path: str, step: str) needs {
             post(mut stage, ui.engine.EV_SCROLL, 0, 0, (-distance * 16).to_i32())
         }
         "click" | "hover" => {
-            let space = rest.find(" ") ?? 0
-            // Without a number, the first one is meant.
-            let number = std.num.parse_u64(rest[0..space]) ?? 0
-            let name = rest[if number == 0 { 0 } else { space }..rest.len()].trim()
-            let .Some(place) = find(seen(mut stage), name, std.num.max(number, 1)) else {
-                fail Wrong { why: "$path: nothing on the window says: $name" }
-            }
+            let place = named(mut stage, path, rest)?
             let (x, y) = (place.x + place.w / 2.0, place.y + place.h / 2.0)
             point(mut stage, x, y)
             if step.starts_with("hover") { return }
@@ -216,6 +214,16 @@ priv fn act(mut stage: Stage, path: str, step: str) needs {
             post(mut stage, ui.engine.EV_UP, 0, a, b)
         }
         _ => fail Wrong { why: "$path: no such step: $step" }
+    }
+}
+
+/// Where the thing is that says `what`. Without a number in front, the first one is meant.
+priv fn named(mut stage: Stage, path: str, what: str) -> ui.Rect fails { Wrong } {
+    let space = what.find(" ") ?? 0
+    let number = std.num.parse_u64(what[0..space]) ?? 0
+    let name = what[if number == 0 { 0 } else { space }..what.len()].trim()
+    find(seen(mut stage), name, std.num.max(number, 1)) ?? fail Wrong {
+        why: "$path: nothing on the window says: $name",
     }
 }
 
