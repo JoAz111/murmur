@@ -27,3 +27,8 @@ forget 1 muse P2/1
 wait 5
 open 1 muse
 open 2 muse
+replies 1 P3 first {"stream_event_row":{"event_name":"message","message_id":"m","display_text":"Tap"}}
+wait 2
+replies 1 P3 edit {"stream_event_row":{"event_name":"message","message_id":"m","display_text":"Tap one:\n![a](sandbox:///files/a.png)"},"file_metadata":{"sandbox:///files/a.png":{"url":"jarvis-media://1","filename":"a.png","encrypted_media":{"media_transport":"mmg","direct_path":"/v/a.png","media_key_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_enc_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","media_type":"image","mime_type":"image/png","file_length":12}}},"inline_widgets":[{"kind":"option","id":"p","data":{"options":["Yes","No"]}}]}
+wait 2
+open 1 muse

@@ -1,0 +1,113 @@
+/// What an answer of a bot is built of: the names in its JSON and the numbers of its fields, but
+/// nothing of what it says. So it can stand in a trace, and shows what we do not know yet.
+namespace wire
+
+/// Names whose values are words of WhatsApp's own too.
+priv const TOLD_KEYS: [str; 8] = [
+    "__typename", "kind", "event_name", "type", "media_transport", "media_type",
+    "envelope_schema_version", "button_style",
+]
+priv const OUTLINE_COUNT_MAX: u64 = 400
+priv const WORD_BYTES_MAX: u64 = 64
+/// More digits may be a phone number.
+priv const WORD_DIGITS_MAX: u64 = 4
+
+/// Something in the JSON that was not looked at yet, and the names that lead to it.
+priv struct Branch { path: str, bytes: Vec<u8>, is_told: bool }
+
+/// Nothing if there is no answer of a bot in `bytes`.
+pub fn answer_outline(bytes: [u8]) -> Option<str> {
+    let inner = bytes.to_vec()
+    for _ in 0..WRAPS_COUNT_MAX {
+        let letter = (try read_letter(inner)).ok()?
+        let rich = letter.rich.clone()
+        if letter.note is .Some(note) && rich.is_none() { inner = note.letter.clone()? } else {
+            let .Some(answer) = rich else {
+                inner = unwrap(letter)?
+                continue
+            }
+            let parts = (try { fields_of(fields_of([inner], 97)?, 2)? }).ok() ?? []
+            let numbers = [(try numbers_of(part)).ok() ?? "?" for part in parts]
+            let data = if answer.unified is .Some(u) { u.data.clone() ?? [] } else { [] }
+            let names = std.text.join(names_in(data), "; ")
+            assert data.len() <= bytes.len
+            assert numbers.len() == parts.len()
+            return .Some("${shape_of(bytes)}, parts [${std.text.join(numbers, " | ")}], $names")
+        }
+    }
+    .None
+}
+
+/// The way to everything in some JSON, and in JSON that is text in there. Each way counts once.
+priv fn names_in(data: [u8]) -> Vec<str> ensures { r => r.len() <= OUTLINE_COUNT_MAX } {
+    let (out, left): (Vec<str>, Vec<Branch>) = ([], [])
+    if data.len > 0 { left.push(Branch { path: "", bytes: data.to_vec(), is_told: false }) }
+    let at: u64 = 0
+    // Ends: each round looks at one more branch, and there is a limit.
+    while at < left.len() && at < OUTLINE_COUNT_MAX && out.len() < OUTLINE_COUNT_MAX {
+        let (path, bytes) = (left[at].path.clone(), left[at].bytes.clone())
+        let is_told = left[at].is_told
+        at += 1
+        let c = std.json.Cursor.new(bytes)
+        let kind = (try c.kind()).ok() ?? {
+            out.push("$path is no JSON")
+            continue
+        }
+        match kind {
+            .Object => add_fields(mut left, path, c)
+            .Array => add_items(mut left, path, c)
+            .Str => {
+                let text = (try c.as_str()).ok() ?? ""
+                if text.starts_with("{") {
+                    let more = std.bytes.of_str(text)
+                    left.push(Branch { path: "$path()", bytes: more, is_told: false })
+                    continue
+                }
+                let shown = if is_told { "$path=${word_of(text)}" } else { "$path text" }
+                if !out.contains(shown) { out.push(shown) }
+            }
+            _ => if !out.contains(path) { out.push(path) }
+        }
+    }
+    // Every branch gives one line at most.
+    assert at <= left.len()
+    assert out.len() <= at
+    out
+}
+
+priv fn add_fields(mut left: Vec<Branch>, path: str, object: std.json.Cursor) {
+    let (c, count_before) = (object, left.len())
+    // Ends: each round takes a field out of the bytes that are left, and there is a limit.
+    while left.len() < OUTLINE_COUNT_MAX && (try c.next_field()).ok() is .Some(.Some(f)) {
+        let key = (try f.key_str()).ok() ?? ""
+        let bytes = ((try f.value.raw()).ok() ?? b"").to_vec()
+        let next = if path.is_empty() { word_of(key) } else { "$path.${word_of(key)}" }
+        left.push(Branch { path: next, bytes, is_told: TOLD_KEYS[0..].any { k => k == key } })
+    }
+    assert left.len() >= count_before
+    assert left.len() <= std.num.max(count_before, OUTLINE_COUNT_MAX)
+}
+
+priv fn add_items(mut left: Vec<Branch>, path: str, list: std.json.Cursor) {
+    let (c, count_before) = (list, left.len())
+    // Ends: each round takes one out of the bytes that are left, and there is a limit.
+    while left.len() < OUTLINE_COUNT_MAX && (try c.next_elem()).ok() is .Some(.Some(item)) {
+        let bytes = ((try item.raw()).ok() ?? b"").to_vec()
+        left.push(Branch { path: "$path[]", bytes, is_told: false })
+    }
+    assert left.len() >= count_before
+    assert left.len() <= std.num.max(count_before, OUTLINE_COUNT_MAX)
+}
+
+/// The text if it can only be a name that a programmer gave, and a mark otherwise.
+priv fn word_of(text: str) -> str ensures { r => r.len() <= WORD_BYTES_MAX } {
+    if text.is_empty() || text.len() > WORD_BYTES_MAX { return "?" }
+    let digits_count: u64 = 0
+    for byte in std.bytes.of_str(text) {
+        if std.text.is_ascii_digit(byte) { digits_count += 1 }
+        let is_plain = std.text.is_ascii_alnum(byte) || byte == '_' || byte == '.' || byte == '-'
+        if !is_plain { return "?" }
+    }
+    assert digits_count <= text.len()
+    if digits_count > WORD_DIGITS_MAX { "?" } else { text.clone() }
+}

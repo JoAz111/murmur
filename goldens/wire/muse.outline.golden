@@ -1,0 +1,40 @@
+97, parts [], passthrough_payload.__typename=XMSGGenAIJarvisPayload
+  passthrough_payload.envelope_schema_version=1
+  J.stream_event_row.event_name=message
+  J.stream_event_row.message_id text
+  J.stream_event_row.display_text text
+  J.stream_event_row.display_text_ready
+  J.file_metadata.?.url text
+  J.file_metadata.?.filename text
+  J.file_metadata.?.size_bytes
+  J.file_metadata.?.thumbnail_jpeg_b64 text
+  J.file_metadata.?.encrypted_media.media_transport=mmg
+  J.file_metadata.?.encrypted_media.direct_path text
+  J.file_metadata.?.encrypted_media.media_key_b64 text
+  J.file_metadata.?.encrypted_media.? text
+  J.file_metadata.?.encrypted_media.media_type=image
+  J.file_metadata.?.encrypted_media.mime_type text
+  J.file_metadata.?.encrypted_media.file_length
+  J.file_metadata.?.encrypted_media.media_key_timestamp_ms
+  J.file_metadata.?.encrypted_media.width
+  J.file_metadata.?.encrypted_media.height
+97, parts [], passthrough_payload.__typename=XMSGGenAIJarvisPayload
+  passthrough_payload.envelope_schema_version=1
+  J.stream_event_row.event_name=message
+  J.stream_event_row.message_id text
+  J.stream_event_row.display_text text
+  J.stream_event_row.display_text_ready
+  J.inline_widgets[].kind=option
+  J.inline_widgets[].id text
+  J.inline_widgets[].kind=html
+  J.inline_widgets[].data.options[] text
+97, parts [], sections[].view_model.primitive.__typename=GenAIMarkdownTextUXPrimitive
+  sections[].view_model.primitive.text text
+  sections[].view_model.primitive.__typename=GenAISearchResultPrimitive
+  sections[].view_model.primitive.sources[].source_display_name text
+  sections[].view_model.primitive.sources[].source_subtitle text
+  sections[].view_model.primitive.sources[].source_url text
+97, parts [], sections[].? text
+  sections[].type=?
+  sections[].kind=?
+97, parts [], 

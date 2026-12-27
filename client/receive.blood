@@ -204,7 +204,9 @@ priv fn take_plain(mut c: Client, envelope: Envelope, plain: [u8]) needs {
     if envelope.is_peer { return }
     let said = (try wire.read_said(plain)).ok() ?? wire.Said.Unknown
     if said is .Unknown { trace(mut c, "a message made of ${wire.shape_of(plain)}") }
-    arrive(mut c, envelope, said)?
+    trace_answer(mut c, envelope, plain)
+    let (whole, what) = as_piece(envelope, said)
+    arrive(mut c, whole, what)?
 }
 
 priv fn Envelope.to(e: Envelope, move chat: wire.Address) -> Envelope {

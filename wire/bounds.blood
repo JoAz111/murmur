@@ -31,7 +31,9 @@ priv fn bounded(said: Said) -> Said {
             }
             around: bounded_around(around)
         }
-        .Edited { id, text } => .Edited { id: id.clone(), text: clipped(text, TEXT_BYTES_MAX) }
+        .Edited { id, text, around } => .Edited {
+            id: id.clone(), text: clipped(text, TEXT_BYTES_MAX), around: bounded_around(around),
+        }
         _ => said.clone()
     }
 }

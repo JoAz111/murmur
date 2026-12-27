@@ -3,7 +3,8 @@ namespace goldens
 
 /// `muse M ID JSON`, which Muse says in a message with this ID, `liar M ID JSON`, where
 /// our own phone claims it, `replies M ID WAY JSON` with an answer that has more than words,
-/// `named M ID NAME PHOTO`, and `decide M ID KIND`.
+/// where the way `edit` wraps it as an edit of the message, `named M ID NAME PHOTO`, and
+/// `decide M ID KIND`.
 priv fn act_on_muse(
     mut w: World,
     wires: Wires,
@@ -20,7 +21,10 @@ priv fn act_on_muse(
             let start = words[0].len() + words[1].len() + words[2].len() + words[3].len() + 4
             let letter = try wire.read_letter(wire.answer_letter(answer_of(line[start..])))
             let .Ok(answer) = letter else { return false }
-            say_as_muse(mut w.server, at, words[2], answer, words[3])
+            let is_edit = words[3] == "edit"
+            let sent = if is_edit { edit_of(words[2], answer) } else { answer }
+            let way = if is_edit { "last" } else { words[3].clone() }
+            say_as_muse(mut w.server, at, words[2], sent, way)
         }
         "liar" => {
             let start = words[0].len() + words[1].len() + words[2].len() + 3
@@ -41,6 +45,13 @@ priv fn act_on_muse(
         _ => return false
     }
     true
+}
+
+priv fn edit_of(id: str, letter: wire.Letter) -> wire.Letter {
+    wire.Letter { note: .Some(wire.Note {
+        kind: .Some(.Edit), about: .Some(wire.Which { id: .Some(id.clone()) }),
+        letter: .Some(wire.proto.encode(letter)),
+    }) }
 }
 
 /// A new name and picture, as JSON.

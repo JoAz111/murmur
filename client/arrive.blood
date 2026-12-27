@@ -20,6 +20,15 @@ priv fn arrive(mut c: Client, envelope: Envelope, move said: wire.Said) needs {
     }
 }
 
+/// What a bot edits is no change of mind, but the next piece of what it writes.
+priv fn as_piece(envelope: Envelope, move said: wire.Said) -> (Envelope, wire.Said) {
+    if said is .Edited { id, text, around } && is_by_bot(envelope) {
+        let next = Envelope { rewrites: .Some(id.clone()), ..envelope.clone() }
+        return (next, .Text { text: text.clone(), around: around.clone() })
+    }
+    (envelope.clone(), said)
+}
+
 /// Only what a bot says may have buttons. Anybody could send them.
 priv fn is_by_bot(e: Envelope) -> bool { !e.is_ours && e.sender.server is .Bot }
 
@@ -65,7 +74,7 @@ priv fn place(mut c: Client, envelope: Envelope, move said: wire.Said) -> Option
             store.keep_message(chat, id, is_kept)?
             return .None
         }
-        .Edited { id, text } => {
+        .Edited { id, text, .. } => {
             if !store.edit_message(chat, id, author, text)? { return .None }
             (id, false)
         }
@@ -119,7 +128,8 @@ priv fn place_text(
     if text.is_empty() { return .None }
     let has_more = around.quote.is_some() || around.forwards_count.is_some() ||
         around.link.is_some()
-    let letter = if !around.extras.is_empty() && is_by_bot(envelope) {
+    // Whatever we do not know in it today, we may know tomorrow.
+    let letter = if !around.answer.is_empty() && is_by_bot(envelope) {
         wire.answer_letter(around.answer)
     } else if has_more { wire.text_letter(text, around) } else { [] }
     if envelope.rewrites is .Some(first) && store.edit_message(chat, first, author, text)? {

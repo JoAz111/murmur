@@ -26,8 +26,9 @@ pub enum Said {
     File { file: Attachment, around: Around }
     /// Somebody's reaction to the message `id`. Without an emoji, they took it back.
     Reacted { id: str, emoji: str }
-    /// The message `id` now says `text`, or its file does.
-    Edited { id: str, text: str }
+    /// The message `id` now says `text`, or its file does. Bots also finish their answers so, and
+    /// then there is more around it.
+    Edited { id: str, text: str, around: Around }
     /// `author` is missing when it is a message of whoever deleted it. Anybody can claim another
     /// one, so it only counts if WhatsApp says that an admin did this.
     Deleted { id: str, author: Option<Address> }
@@ -168,12 +169,9 @@ priv fn said_in(bytes: [u8]) -> Said fails { BadLetter } {
     for _ in 0..WRAPS_COUNT_MAX {
         let letter = read_letter(inner)?
         if letter.note is .Some(note) { return read_note(note)? }
-        if letter.rich is .Some(rich) && reply_of(rich) is .Some(reply) {
-            let is_empty = reply.text.is_empty() && reply.files.is_empty()
-            if is_empty { return .Nothing }
-            let answer = if rich.unified is .Some(u) { u.data.clone() ?? [] } else { [] }
-            let (extras, files) = (reply.extras.clone(), reply.files.clone())
-            return .Text { text: reply.text.clone(), around: Around { extras, files, answer } }
+        if letter.rich is .Some(rich) && rich_said(rich) is .Some((text, around)) {
+            let is_empty = text.is_empty() && around.files.is_empty()
+            return if is_empty { .Nothing } else { .Text { text, around } }
         }
         if text_of(letter) is .Some(text) {
             let around = if letter.long_text is .Some(long) {
@@ -208,6 +206,19 @@ priv fn said_in(bytes: [u8]) -> Said fails { BadLetter } {
         inner = next
     }
     .Unknown
+}
+
+/// Everything in an answer of a bot, or nothing if we find neither words nor anything else in it.
+priv fn rich_said(rich: RichLetter) -> Option<(str, Around)> {
+    let answer = if rich.unified is .Some(u) { u.data.clone() ?? [] } else { [] }
+    assert answer.len() <= LETTER_BYTES_MAX
+    if reply_of(rich) is .Some(reply) {
+        let (extras, files) = (reply.extras.clone(), reply.files.clone())
+        return .Some((reply.text.clone(), Around { extras, files, answer }))
+    }
+    let text = rich_text(rich)
+    assert text.len() <= LETTER_BYTES_MAX
+    if text.is_empty() { .None } else { .Some((text, Around { answer })) }
 }
 
 priv fn text_of(letter: Letter) -> Option<str> {
@@ -268,11 +279,14 @@ priv fn read_note(note: Note) -> Said fails { BadLetter } {
     let letter = read_letter(bytes)?
     // Of a file, only the words below it can change.
     if attachment_of(letter) is .Some((file, _)) {
-        return .Edited { id, text: file.caption.clone() }
+        return .Edited { id, text: file.caption.clone(), around: Around {} }
+    }
+    if letter.rich is .Some(rich) && rich_said(rich) is .Some((text, around)) {
+        return .Edited { id, text, around }
     }
     let .Some(text) = text_of(letter) else { return .Nothing }
     assert !text.is_empty()
-    .Edited { id, text }
+    .Edited { id, text, around: Around {} }
 }
 
 /// The numbers of the fields in a message, and of what it wraps. It says nothing of what they hold,

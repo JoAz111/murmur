@@ -16,6 +16,16 @@ priv fn trace(mut c: Client, text: str) {
     if c.is_traced && c.traces.len() < TRACES_COUNT_MAX { c.traces.push(text.clone()) }
 }
 
+/// What an answer of a bot is built of, without what it says.
+priv fn trace_answer(mut c: Client, e: Envelope, plain: [u8]) {
+    if !c.is_traced { return }
+    let whose = if is_by_bot(e) { "a bot" } else { "somebody else" }
+    let way = if e.rewrites.is_some() { "the next piece" } else { "the start" }
+    if wire.answer_outline(plain) is .Some(outline) {
+        trace(mut c, "$way of an answer of $whose, made of $outline")
+    }
+}
+
 priv fn trace_node(mut c: Client, way: str, node: wire.Node) {
     if c.is_traced { trace(mut c, "$way ${outline(node)}") }
 }

@@ -110,3 +110,19 @@ Done. starred ours 👍
   1 messages: P1/1797638400/-/Which one? [Pears] [Plums]
 > open 2 muse
   2 messages: P1/1797638400/-/Which one? [Pears] [Plums]
+> replies 1 P3 first {"stream_event_row":{"event_name":"message","message_id":"m","display_text":"Tap"}}
+  1 gets in 1807055946647697@bot (Muse): P3/1797638400/-/Tap
+  2 gets in 1807055946647697@bot (Muse): P3/1797638400/-/Tap
+  - receipt inactive P3 to 1807055946647697@bot
+  - receipt inactive P3 to 1807055946647697@bot
+> wait 2
+> replies 1 P3 edit {"stream_event_row":{"event_name":"message","message_id":"m","display_text":"Tap one:\n![a](sandbox:///files/a.png)"},"file_metadata":{"sandbox:///files/a.png":{"url":"jarvis-media://1","filename":"a.png","encrypted_media":{"media_transport":"mmg","direct_path":"/v/a.png","media_key_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_enc_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","media_type":"image","mime_type":"image/png","file_length":12}}},"inline_widgets":[{"kind":"option","id":"p","data":{"options":["Yes","No"]}}]}
+  1 sees changed in 1807055946647697@bot (Muse): P3/1797638400/-/Tap one: [Yes] [No]
+  1 gets in 1807055946647697@bot (Muse): P3/1/1797638400/-/[Photo FileState.Away ]
+  2 sees changed in 1807055946647697@bot (Muse): P3/1797638400/-/Tap one: [Yes] [No]
+  2 gets in 1807055946647697@bot (Muse): P3/1/1797638400/-/[Photo FileState.Away ]
+  - receipt inactive P3-last to 1807055946647697@bot
+  - receipt inactive P3-last to 1807055946647697@bot
+> wait 2
+> open 1 muse
+  1 messages: P1/1797638400/-/Which one? [Pears] [Plums] P3/1797638400/-/Tap one: [Yes] [No] P3/1/1797638400/-/[Photo FileState.Away ]

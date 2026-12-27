@@ -71,6 +71,12 @@ priv fn answer_of(line: str) -> Vec<u8> {
     std.bytes.of_str("{\"passthrough_payload\":{$kind,$envelope}}")
 }
 
+/// What a trace says of it, with one way on each line.
+priv fn outline_reply(line: str) -> str {
+    let outline = wire.answer_outline(wire.answer_letter(answer_of(line))) ?? "nothing"
+    outline.replace("passthrough_payload.jarvis_envelope()", "J").replace("; ", "\n  ")
+}
+
 /// An answer of Muse with more than words.
 priv fn describe_reply(line: str) -> str {
     let said = try wire.read_said(wire.answer_letter(answer_of(line)))
