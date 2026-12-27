@@ -171,7 +171,7 @@ priv fn hang_scan(
 priv fn hang_pictures(
     mut desk: app.view.Desk,
     mut r: ui.app.Runner<ui.app.Main, app.view.Msg>,
-) -> bool needs { app.Outside, std.sys.Random, ui.WindowHost } {
+) -> bool needs { app.Outside, std.sys.Random, ui.WindowHost, ui.desktop.Host } {
     if r.window(ui.app.MAIN).is_none() { return false }
     let has_news = false
     for done in move app.Outside.finished() {
@@ -190,6 +190,7 @@ priv fn hang_pictures(
             .PackedVoice { chat, file } => desk.send_voice(chat, file)
             .Visited { target, card } => desk.take_page(target, card)
             .Theme { is_dark } => if desk.choices.theme is .System { desk.wear(is_dark) }
+            .Copied { photo } => app.system.copy_photo(mut desk, photo)
             .Failed { why } => desk.writing.notice = why.clone()
             .Nothing => {}
             .Refused { visit, why } => if desk.takes(visit) { desk.writing.notice = why.clone() }
@@ -249,7 +250,8 @@ priv fn run_errand(
             if next.is_none() || next is .Some("") { app.system.paste_files(mut desk) }
         }
         .Attach => app.system.choose_files(mut desk)
-        .Save { path } => app.Outside.give(.Save { path })
+        .Save { path, asks_where } => app.system.save(mut desk, path, asks_where)
+        .CopyPhoto { path } => app.Outside.give(.CopyPhoto { path })
         .Browse { link } => {
             let opened: Option<()> = try { ui.desktop.open_url(link)? }
             if opened.is_none() { desk.writing.notice = "The system did not open that link." }

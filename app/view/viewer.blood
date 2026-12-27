@@ -62,6 +62,9 @@ priv fn viewer_part(mut v: ui.View<Msg>, desk: Desk) needs { std.sys.Clock } {
         v.key(.Escape, ui.Mods {}, .CloseFile)
         v.key(.Left, ui.Mods {}, .StepFile { is_newer: false })
         v.key(.Right, ui.Mods {}, .StepFile { is_newer: true })
+        if file.state is .Here { path } {
+            v.key(.Char { ch: 'c' }, COMMAND, .CopyPhoto { path: path.clone() })
+        }
         v.rect("away", ui.Box { h: .Fill })
         v.on_click(.CloseFile)
         large_photo(mut v, desk, id, file)
@@ -168,7 +171,7 @@ priv fn viewer_head(
             icon_button(mut v, look, "out", out, .Detach { index })
         } else if file.state is .Here { path } {
             let find = Face { symbol: "folder", label: "Save to Downloads", color: look.on_shade }
-            icon_button(mut v, look, "find", find, .Save { path: path.clone() })
+            icon_button(mut v, look, "find", find, .Save { path: path.clone(), asks_where: false })
         }
         let close = Face { symbol: "xmark", label: "Close", color: look.on_shade }
         icon_button(mut v, look, "close", close, .CloseFile)

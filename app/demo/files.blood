@@ -98,6 +98,10 @@ priv fn work(job: app.Job) -> app.Done {
                 mime: "audio/ogg; codecs=opus",
             }) }
         }
+        .CopyPhoto { path } => {
+            let .Some(drawn) = drawn_at(path, 400) else { return .Nothing }
+            .Copied { photo: (try image.png_encode(drawn)).ok() ?? [] }
+        }
         .Watch { .. } | .Save { .. } | .AskTheme | .Keep { .. } => .Nothing
         .Pack { visit, source } => {
             let path = if source is .File { path } { path.clone() } else { HARBOUR }

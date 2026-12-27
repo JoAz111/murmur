@@ -134,6 +134,10 @@ priv fn seal_file(folder: str, secret: app.outside.Secret) -> str needs {
     out.push("file after, readable: ${readable_in(own)?}\n")
     let is_same = safe.get(path)? == std.bytes.of_str(WORDS)
     out.push("with the key: ${if is_same { "the same" } else { "something else" }}\n")
+    let copy = std.path.join(folder, "copy")
+    app.studio.save_as(safe, path, copy)?
+    let is_like = std.sys.Fs.read(copy)? == std.bytes.of_str(WORDS)
+    out.push("saved elsewhere: ${if is_like { "the same" } else { "something else" }}\n")
     let place = std.path.join(own, std.sys.Fs.list(own)?[0].name)
     let changed = std.sys.Fs.read(place)?
     changed[20] = changed[20] ^ 1

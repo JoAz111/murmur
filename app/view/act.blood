@@ -38,9 +38,9 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
             desk.viewed = .None
             desk.focus = .Some(field_id())
         }
-        .Save { path } => {
+        .Save { path, asks_where } => {
             desk.menu = .None
-            desk.errand = .Save { path }
+            desk.errand = .Save { path, asks_where }
         }
         .Attach => {
             desk.errand = .Attach
@@ -116,6 +116,10 @@ priv fn Desk.turn_page(mut desk: Desk, move msg: Msg) {
             desk.errand = .SetSpeed
         }
         .Record => desk.errand = .Record
+        .CopyPhoto { path } => {
+            desk.menu = .None
+            desk.errand = .CopyPhoto { path }
+        }
         .StopRecording { is_sent } => desk.errand = .StopRecording { is_sent }
         .DropCard => desk.drop_card()
         .Choose(choices) => desk.choose(choices)
@@ -304,7 +308,7 @@ pub fn Desk.open_file(mut desk: Desk, id: str) {
         .Photo => desk.viewed = .Some(id.clone())
         .Sticker | .History | .Settings => {}
         .Video | .Gif => desk.errand = .Watch { path: path.clone() }
-        .Document => desk.errand = .Save { path: path.clone() }
+        .Document => desk.errand = .Save { path: path.clone(), asks_where: false }
         .Voice | .Audio => {
             let voice = desk.voice_of(id) ?? Voice { id: id.clone(), is_playing: false }
             voice.is_playing = !voice.is_playing

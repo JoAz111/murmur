@@ -4,6 +4,9 @@ namespace app.studio
 /// A picture is in memory as a whole before it is painted.
 priv const PICTURE_BYTES_MAX: u64 = 64 << 20
 
+/// As large as photos in HD are.
+priv const COPY_SIDE_MAX: u32 = 4_096
+
 /// So often it looks for copies that nobody needs any more.
 priv const SWEEP_NS: u64 = 600_000_000_000
 
@@ -45,10 +48,23 @@ priv fn work(job: app.Job, places: Places) -> app.Done needs {
                 .Failed { why: "Murmur can’t show that video." }
             }
         }
-        .Save { path } => {
-            let saved: Option<()> = try { save(places, path)? }
+        .Save { path, to } => {
+            let saved: Option<()> = try {
+                if to is .Some(place) { save_as(places.safe, path, place)? } else {
+                    save(places, path)?
+                }
+            }
             if saved.is_some() { .Nothing } else {
-                .Failed { why: "Murmur can’t put that file into your Downloads." }
+                .Failed { why: "Murmur can’t save that file there." }
+            }
+        }
+        .CopyPhoto { path } => {
+            let photo: Option<Vec<u8>> = try {
+                let bytes = read(.File { path: path.clone() }, places.safe, open)?
+                image.png_encode(paint(bytes, COPY_SIDE_MAX)?)?
+            }
+            if photo is .Some(png) { .Copied { photo: png.clone() } } else {
+                .Failed { why: "Murmur can’t copy that photo." }
             }
         }
         .AskTheme => .Theme { is_dark: app.platform.is_dark() }

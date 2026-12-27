@@ -48,6 +48,28 @@ pub fn paste_files(mut desk: app.view.Desk) needs { app.Outside, ui.desktop.Host
     if picture is .Some(.Some(bytes)) { pack(mut desk, .Bytes { bytes: bytes.clone() }) }
 }
 
+/// Puts a copy of a file into the downloads, or where the person says.
+pub fn save(mut desk: app.view.Desk, path: str, asks_where: bool) needs {
+    app.Outside, ui.desktop.Host
+} {
+    if !asks_where { return app.Outside.give(.Save { path: path.clone(), to: .None }) }
+    let chosen: Option<Option<str>> = try {
+        let name = (try std.path.file_name(path)).ok()
+        ui.desktop.save_file(ui.desktop.SaveFileOptions { default_name: name })?
+    }
+    let .Some(place) = chosen else {
+        desk.writing.notice = "The system did not let you choose a place."
+        return
+    }
+    if place is .Some(to) { app.Outside.give(.Save { path: path.clone(), to: .Some(to.clone()) }) }
+}
+
+/// Puts a photo on the clipboard, for other programs or for another chat.
+pub fn copy_photo(mut desk: app.view.Desk, photo: [u8]) needs { ui.desktop.Host } {
+    let copied: Option<()> = try { ui.desktop.clipboard_write_png(photo)? }
+    if copied.is_none() { desk.writing.notice = "The system did not take the copy." }
+}
+
 /// How many chats have something new, on the icon in the Dock.
 pub fn badge(count: u64) needs { ui.desktop.Host } {
     let label: Option<str> = if count == 0 { .None } else { .Some("$count") }

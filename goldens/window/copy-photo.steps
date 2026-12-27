@@ -1,0 +1,26 @@
+light
+wait 1000
+click Theo Marchetti
+wait 2500
+scroll -900
+wait 1500
+scroll -900
+wait 500
+hover The harbour last night
+click Message menu
+wait 100
+look
+picture copy-menu
+click Copy photo
+wait 200
+hover The harbour last night
+click Message menu
+wait 100
+click Save as…
+wait 200
+desktop
+click Photo
+wait 500
+press cmd+c
+wait 200
+desktop

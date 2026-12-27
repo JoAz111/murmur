@@ -164,7 +164,13 @@ priv fn message_offers(desk: Desk, message: core.chat.Message) -> Vec<Offer> {
         out.push(Offer { label: "Edit", msg: .State(.Edit { id: id.clone() }) })
     }
     if message.content is .File { file } && file.state is .Here { path } {
-        out.push(Offer { label: "Save to Downloads", msg: .Save { path: path.clone() } })
+        if file.kind is .Photo {
+            out.push(Offer { label: "Copy photo", msg: .CopyPhoto { path: path.clone() } })
+        }
+        for (label, asks_where) in [("Save to Downloads", false), ("Save as…", true)] {
+            let msg: Msg = .Save { path: path.clone(), asks_where }
+            out.push(Offer { label: label.clone(), msg })
+        }
     }
     if message.author is .Me { delivery: .Failed } {
         out.push(Offer { label: "Try again", msg: .State(.Retry { id: id.clone() }) })

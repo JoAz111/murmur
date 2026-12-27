@@ -13,6 +13,7 @@
 ///     answer          a click on the newest notification
 ///     wait 1500       so many milliseconds go by
 ///     notes           writes down the notifications
+///     desktop         writes down what was copied, and what the person was asked to save
 ///     look            writes down what can be read
 ///     picture NAME    saves the window as `NAME.png`, if pictures are asked for
 namespace scenarios
@@ -60,7 +61,9 @@ priv fn play(path: str, script: str, pictures: str) -> str needs { ui.WindowHost
         let steps = script.lines()
         for step in steps[1..steps.len()] {
             out.push("$step\n")
-            if step == "notes" { out.push(notes()) } else if step == "look" {
+            if step == "notes" { out.push(notes()) } else if step == "desktop" {
+                out.push(desktop())
+            } else if step == "look" {
                 out.push(look(mut stage))
             } else if step.starts_with("picture ") {
                 if !pictures.is_empty() {
@@ -129,6 +132,21 @@ priv fn notes() -> str needs { ui.desktop.MemoryDesktopCtrl } {
     for note in ui.desktop.MemoryDesktopCtrl.notifications() {
         let photo = if note.subtitle.is_some() { " | with a photo" } else { "" }
         out.push("    ${note.title} | ${note.body}$photo\n")
+    }
+    out
+}
+
+/// What was put on the clipboard so far, and for what the person was asked a place.
+priv fn desktop() -> str needs { ui.desktop.MemoryDesktopCtrl } {
+    let out = ""
+    for png in ui.desktop.MemoryDesktopCtrl.clipboard_png_history() {
+        let photo: Option<image.Image> = try { image.decode(png, image.Caps {})? }
+        out.push(if photo is .Some(p) { "    copied a photo, ${p.w} by ${p.h}\n" } else {
+            "    copied something else\n"
+        })
+    }
+    for asked in ui.desktop.MemoryDesktopCtrl.save_calls() {
+        out.push("    asked where to save ${asked.default_name ?? "something"}\n")
     }
     out
 }
