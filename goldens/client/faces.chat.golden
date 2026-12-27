@@ -24,6 +24,10 @@
   1 sees no photo of 4912340000003@s.whatsapp.net
 > meet 1 bo
   1 sees 4912340000002@s.whatsapp.net as 11: photo at https://pps.whatsapp.net/v/11.jpg?a=b
+> wait 10
+  2 is Connection.Unlinked
+  3 is Connection.Unlinked
+  4 is Connection.Unlinked
 > face bo 12
   - asks for 4912340000002@s.whatsapp.net, knows 11
   1 sees 4912340000002@s.whatsapp.net as 12: photo at https://pps.whatsapp.net/v/12.jpg?a=b
@@ -38,9 +42,6 @@
 > face cy busy
   - asks for 4912340000003@s.whatsapp.net, knows nothing
 > wait 2
-  2 is Connection.Unlinked
-  3 is Connection.Unlinked
-  4 is Connection.Unlinked
 > face cy 33
 > wait 4
   - asks for 4912340000003@s.whatsapp.net, knows nothing

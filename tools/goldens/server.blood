@@ -21,6 +21,7 @@ priv struct Line {
     unconfirmed: Vec<wire.Node> = []
     /// Bytes for it.
     sent: Vec<Vec<u8>> = []
+    tally: Heard = Heard {}
 }
 
 priv struct Circle {
@@ -51,6 +52,7 @@ priv struct Server {
     is_spoiling: bool = false
     /// Whether the next message arrives without the word that an admin sent it.
     is_doubting: bool = false
+    mood: Mood = Mood {}
     /// What Muse shares with the device on each line.
     bot_sessions: Vec<crypt.Session> = []
 }
@@ -130,6 +132,7 @@ priv fn Server.welcome(mut s: Server, line: u64, said: [u8]) {
     }
     let hidden = wire.address_attribute("lid", device_at(s.phones[at], s.lines[line].device, true))
     send_to(mut s, line, wire.parent_node("success", [hidden], []))
+    if s.mood.is_flapping { return end_line(mut s, line, "503") }
     for node in move std.mem.take(mut s.lines[line].waiting) { send_to(mut s, line, node) }
 }
 
@@ -143,7 +146,10 @@ priv fn query_from_server(id: str, kind: str, move nodes: Vec<wire.Node>) -> wir
 priv fn Server.take(mut s: Server, line: u64, node: wire.Node) {
     match node.tag {
         "iq" => s.take_query(line, node)
-        "message" => pass_message(mut s, line, node)
+        "message" => {
+            s.lines[line].tally.letters_count += 1
+            pass_message(mut s, line, node)
+        }
         "receipt" => {
             hear_confirmation(mut s, line, node)
             pass_receipt(mut s, line, node)
@@ -170,6 +176,8 @@ priv fn Server.take_query(mut s: Server, line: u64, node: wire.Node) {
         return
     }
     let space = node.attribute("xmlns") ?? ""
+    s.lines[line].tally.questions_count += 1
+    if refuse(s, id, space) is .Some(refusal) { return send_to(mut s, line, refusal) }
     let answer: Vec<wire.Node> = match space {
         "md" => s.take_link(line, node)
         "encrypt" => s.take_keys(line, node)

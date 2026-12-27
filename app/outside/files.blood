@@ -15,6 +15,26 @@ priv const PATIENCE: http.ClientTimeout = http.ClientTimeout {
 @derive(std.Json)
 priv struct Stored { direct_path: str }
 
+/// A clock whose sleep ends when the thread is told to stop, so that the app can quit while a
+/// server lets us wait.
+pub layer Wakeful: std.sys.Clock needs { std.sys.Clock, std.tasks.Tasks } {
+    fn sleep(d: std.time.Duration) {
+        try { std.tasks.sleep(d)? } catch {
+            // Awake early. The next attempt finds out by itself that the app quits.
+            std.tasks.Cancelled {} => return
+        }
+    }
+    ..
+}
+
+/// A busy server gets asked once or twice more, after as long as it says or a few seconds, and
+/// nothing else is loaded until then. What we upload is not sent again by itself.
+pub fn retries(seed: u64) -> http.RetryConfig {
+    http.RetryConfig.backoff(http.BackoffOptions {
+        attempts: 3, base_ms: 2_000, max_retry_after_ms: 60_000, seed,
+    })
+}
+
 /// Works until there will be no more orders.
 pub fn move_files(
     orders: std.sync.Channel<client.Order>,

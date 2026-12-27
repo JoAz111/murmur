@@ -50,7 +50,8 @@ app/              opens the window, joins everything together
   studio/         paints pictures, and makes files ready to be sent
   demo/           the invented WhatsApp behind --demo and the scenarios
   platform/       each system's own parts
-client/           login, sending, receiving, asking, files, history, settings, presence, photos of people
+client/           login, sending, receiving, asking, files, history, settings, presence, photos of people,
+                  and how much of it WhatsApp gets at once
 store/            the tables, and what is read from and written to them
 core/             chats and messages, the state, its Effects and its News
 call/             signals, relay, sound, video. Not there yet
@@ -99,6 +100,11 @@ docs/             this file
 - On another Mac, or if macOS stops taking the key's `toid`, nobody can open the chats again. Murmur
   then says so and deletes nothing. The phone has to be linked anew, with an empty folder.
 - Not encrypted: `choices.json`, how large files are, and what the system keeps of notifications.
+- WhatsApp locks out who asks too much. So all limits are in one place, `client/pace.blood`, made of
+  Blood's `ratelimit` and `schedule`: questions wait in line, a part of WhatsApp that refuses or
+  stays silent is left alone for longer each time, and so is WhatsApp as a whole after a lost
+  connection. Media servers get as long as their `Retry-After` says. An invented WhatsApp that has
+  had enough counts what it hears in `goldens/client/too-much.chat`.
 - Closing the window hides Murmur, as cmd+H does, so that messages still arrive. cmd+Q quits.
 
 What may use what. `package.blood` holds everyone to it.

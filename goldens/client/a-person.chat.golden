@@ -30,14 +30,16 @@
 > members 1 bo
   1 4912340000002@s.whatsapp.net has Archery, Rowing, about “Mostly on the water”
 > online 1
-> wait 2
-  1 is Connection.Connecting
+> wait 60
   2 is Connection.Unlinked
   3 is Connection.Unlinked
   4 is Connection.Unlinked
+  1 is Connection.Connecting
   1 is 4912340000001@s.whatsapp.net ()
   1 is Connection.Online
   1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+  - is asked whether it still hears
+  - is asked whether it still hears
 > members 1 bo
   1 4912340000002@s.whatsapp.net has Archery, Rowing, about “Mostly on the water”
   1 4912340000002@s.whatsapp.net has Archery, Rowing, about “Back on land”

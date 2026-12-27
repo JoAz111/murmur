@@ -20,9 +20,9 @@ priv fn tick(mut c: Client, now: u64) needs { sql.Db, std.sys.Random } fails { s
     if silence >= PING_SECONDS && !is_pinging {
         question(mut c, "w:p", "get", whatsapp(), [], .Ping)
     }
-    let oldest = c.now - std.num.min(c.now, ANSWER_SECONDS_MAX)
-    c.questions.retain { q => q.asked_at >= oldest }
-    c.flying.retain { f => f.sent_at >= oldest }
+    drop_unanswered(mut c)
+    ask_waiting(mut c)
+    ask_changed(mut c)
     fetch_piece(mut c)?
     ask_settings(mut c)?
     send_reads(mut c)?

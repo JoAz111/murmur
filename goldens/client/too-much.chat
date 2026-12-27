@@ -1,0 +1,81 @@
+account ada 4912340000001
+account bo 4912340000002
+link 1 ada
+link 2 bo
+wait 40
+asked 1
+busy usync 500 -
+write 1 bo A1 Nobody answers
+wait 30
+asked 1
+wait 600
+asked 1
+calm
+wait 1200
+asked 1
+busy usync 429 100
+find 1 +49 1234 0000 003
+wait 5
+asked 1
+calm
+file 1 bo A2 plan.pdf
+wait 90
+asked 1
+wait 20
+asked 1
+busy w:p 500 -
+write 2 ada B1 Read this
+read 1 bo B1
+wait 30
+asked 1
+calm
+wait 1200
+asked 1
+stir 1 60
+asked 1
+wait 60
+asked 1
+flap on
+offline 1
+online 1
+wait 600
+asked 1
+flap off
+wait 400
+asked 1
+kick 1 429
+wait 890
+asked 1
+wait 60
+asked 1
+write 1 bo C1 Once more
+wait 30
+asked 1
+nag 1 bo C1 60
+asked 1
+wait 60
+asked 1
+nag 1 bo C1 60
+asked 1
+rush 1 bo 45
+asked 1
+wait 30
+asked 1
+flap on
+offline 1
+online 1
+wait 500
+asked 1
+look 1 on
+wait 1
+asked 1
+look 1 on
+wait 1
+asked 1
+flap off
+wait 900
+kick 1 429
+asked 1
+look 1 on
+wait 200
+asked 1

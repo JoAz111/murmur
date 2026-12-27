@@ -20,6 +20,12 @@
   1 701@g.us has +4912340000002, You (admin)
   1 701@g.us has +4912340000002, You (admin)
 > about 700 Not in winter
+> wait 60
+  2 is Connection.Unlinked
+  3 is Connection.Unlinked
+  4 is Connection.Unlinked
+  - is asked whether it still hears
+  - is asked whether it still hears
 > members 1 700
   1 700@g.us has +4912340000002 (admin), +4912340000003, You, about “Every Sunday, if the lake allows. See example.com/lake”
   1 700@g.us has +4912340000002 (admin), +4912340000003, You, about “Not in winter”

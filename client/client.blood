@@ -47,7 +47,14 @@ pub enum Order {
     RemoveFiles { paths: Vec<str> }
 }
 
-priv struct Question { id: str, topic: Topic, asked_at: u64 }
+/// `node` is there until it leaves, since there may be too many at once.
+priv struct Question {
+    id: str
+    space: str
+    topic: Topic
+    node: Option<wire.Node>
+    asked_at: u64
+}
 
 /// A message of ours that left, and that WhatsApp has not confirmed yet.
 priv struct Flying { chat: wire.Address, id: str, sent_at: u64 }
@@ -82,7 +89,11 @@ pub struct Client {
     priv leave_at: Option<u64> = .None
     /// When to try again to connect.
     priv connect_at: Option<u64> = .None
-    priv failures_count: u64 = 0
+    priv pace: Pace
+    /// Since when WhatsApp talks with us.
+    priv online_at: Option<u64> = .None
+    /// So long at least WhatsApp wants us to stay away, if it refused us.
+    priv refused_seconds: u64 = 0
     /// When we last heard anything.
     priv heard_at: u64 = 0
     priv questions: Vec<Question> = []
@@ -103,9 +114,10 @@ pub struct Client {
     /// Those that we started over with.
     priv restarted: Vec<str> = []
     priv refusals_count: u64 = 0
-    /// Those whose photos we should ask for, and when we may.
+    /// Groups that have other members now, or other rules.
+    priv changed: Vec<wire.Address> = []
+    /// Those whose photos we should ask for.
     priv strangers: Vec<wire.Address> = []
-    priv faces_at: u64 = 0
     priv finding: Option<Finding> = .None
     priv has_bots: bool = false
     /// Whether somebody looks at the window.
@@ -127,7 +139,6 @@ priv const ANSWER_SECONDS_MAX: u64 = 60
 priv const PING_SECONDS: u64 = 25
 /// Without a word for so long, the connection is dead.
 priv const SILENCE_SECONDS_MAX: u64 = 70
-priv const WAIT_SECONDS_MAX: u64 = 300
 priv const LOGINS_COUNT: str = "logins_count"
 
 /// A client with what storage knows. `now` is in seconds since 1970, `account` is what
@@ -138,7 +149,8 @@ pub fn open(
     account: Option<wire.Account>,
     root: [u8; 32] = wire.WHATSAPP_ROOT,
 ) -> Client needs { sql.Db } fails { sql.Error } {
-    let c = Client { now, root, inbox: wire.Inbox.new() }
+    let .Ok(pace) = try new_pace() else { assert false }
+    let c = Client { now, root, inbox: wire.Inbox.new(), pace }
     if account is .Some(ours) {
         let count = std.text.from_utf8_lossy(store.kept(LOGINS_COUNT)? ?? [])
         let logins_count = std.num.min(std.num.parse_u64(count) ?? 0, wire.LOGINS_MAX.to_u64())
@@ -158,6 +170,7 @@ priv fn tell(mut c: Client, move news: core.state.News) { c.news.push(news) }
 priv fn connect(mut c: Client) {
     assert c.channel.is_none()
     c.connect_at = .None
+    c.refused_seconds = 0
     c.inbox = wire.Inbox.new()
     c.heard_at = c.now
     c.orders.push(.Connect)
@@ -269,9 +282,7 @@ priv fn lose(mut c: Client) {
     }
     if c.account.is_none() { return }
     tell(mut c, .Connection { connection: .Offline })
-    let wait = std.num.min(1 << std.num.min(c.failures_count, 10), WAIT_SECONDS_MAX)
-    c.failures_count += 1
-    c.connect_at = .Some(c.now + wait)
+    c.connect_at = .Some(c.now + away_seconds(mut c))
     assert !c.is_online
 }
 
@@ -337,7 +348,7 @@ priv fn next_id(mut c: Client) -> str {
     "${c.heard_at % 100_000}.${c.questions_count}"
 }
 
-/// Asks WhatsApp something. `space` is the part of WhatsApp that answers.
+/// Asks WhatsApp something, as soon as we may. `space` is the part of WhatsApp that answers.
 priv fn question(
     mut c: Client,
     space: str,
@@ -355,8 +366,9 @@ priv fn question(
         wire.text_attribute("type", kind), wire.address_attribute("to", to),
     ]
     if target is .Some(who) { attributes.push(wire.address_attribute("target", who)) }
-    send(mut c, wire.parent_node("iq", attributes, nodes))
-    c.questions.push(Question { id, topic, asked_at: c.now })
+    let node: Option<wire.Node> = .Some(wire.parent_node("iq", attributes, nodes))
+    c.questions.push(Question { id, space: space.clone(), topic, node, asked_at: c.now })
+    ask_waiting(mut c)
 }
 
 priv fn whatsapp() -> wire.Address { wire.Address { user: "", server: .Phone } }

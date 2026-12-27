@@ -12,7 +12,7 @@
 /// `find M WORDS`, who can be written to, `trace M`, what happened since the last time,
 /// `wait SECONDS`, `sleep DAYS`, `doubt`, after which the next message says nothing about an admin,
 /// and `spoil`, which breaks the next message on its way. The account with the number
-/// of Muse is Muse. More are in `shelf.blood`, for the settings.
+/// of Muse is Muse. More are in `shelf.blood`, for the settings, and in `pace.blood`.
 namespace goldens
 
 priv const MURMURS_COUNT: u64 = 4
@@ -181,6 +181,7 @@ priv fn obey(mut w: World, wires: Wires, at: u64, move order: client.Order) {
         .ForgetAccount => {}
         .Connect => if w.has_network[at] {
             open_line(mut w.server, at)
+            w.server.lines[at].tally.connections_count += 1
             hand(mut w, wires, at, .Connected)
         } else { hand(mut w, wires, at, .Closed) }
         .Disconnect => open_line(mut w.server, at)
@@ -310,7 +311,8 @@ priv fn act(mut w: World, wires: Wires, words: Vec<str>, line: str) -> bool {
         "past" => send_past(mut w, at, words[2], words[3])
         "chats" => hand(mut w, wires, at, .Asked { effect: .LoadChats })
         _ => return begin(mut w.server, words) || act_on_shelf(mut w, wires, at, words) ||
-            act_on_line(mut w, wires, at, words) || act_on_voice(mut w, wires, at, words)
+            act_on_line(mut w, wires, at, words) || act_on_voice(mut w, wires, at, words) ||
+            act_on_mood(mut w, wires, at, words)
     }
     true
 }

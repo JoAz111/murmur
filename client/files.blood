@@ -131,7 +131,7 @@ priv fn fail_transfer(mut c: Client, transfer: Transfer) needs {
     trace(mut c, "a file did not move: ${transfer.what}")
     forget_transfer(mut c, transfer)
     // The word that lets us in may be old.
-    c.hosts = .None
+    if may_repeat(mut c, "hosts") { c.hosts = .None }
     let (chat, id) = (transfer.chat.clone(), transfer.id.clone())
     match transfer.what {
         .Download => tell(mut c, .FileFailed { chat, id })

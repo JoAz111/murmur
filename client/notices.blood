@@ -61,6 +61,7 @@ priv fn take_query(mut c: Client, node: wire.Node) needs {
     let at = c.questions.find_index { q => q.id == id } ?? return
     let question = c.questions.try_remove(at) ?? return
     let is_answer = kind == "result"
+    let is_busy = heed(mut c, question, node)
     match move question.topic {
         .Ping | .Activate | .UploadKeys => {}
         .CountKeys => take_key_count(mut c, node)?
@@ -72,7 +73,7 @@ priv fn take_query(mut c: Client, node: wire.Node) needs {
                     tell(mut c, .Chats { chats: store.load_chats(c.now)? })
                 }
                 tell_members(mut c, chat)?
-            } else {
+            } else if !is_busy {
                 // We are not in it any more, so nothing can be sent there.
                 fail_waiting(mut c, chat)?
             }
@@ -93,7 +94,8 @@ priv fn take_query(mut c: Client, node: wire.Node) needs {
         .Leave => forget_account(mut c)?
         .Face { who } => take_face(mut c, node, who)?
         .Reads { reads } => {
-            if is_answer { store.remove_reads(reads)? }
+            // Even a refusal means that it heard what came before.
+            store.remove_reads(reads)?
             send_reads(mut c)?
         }
         .Settings { names } => take_settings(mut c, node, names)?
@@ -201,7 +203,9 @@ priv fn take_notice(mut c: Client, node: wire.Node) needs {
                 }
             }
             store.forget_members(from)?
-            ask_members(mut c, from)
+            let is_new = !c.changed.contains(from) && c.changed.len() < CHANGED_COUNT_MAX
+            if is_new { c.changed.push(from) }
+            ask_changed(mut c)
         }
         _ => {}
     }

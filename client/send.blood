@@ -37,11 +37,14 @@ priv fn send_waiting(mut c: Client) needs { sql.Db, std.sys.Random } fails { sql
     if !c.is_online { return }
     for parcel in store.waiting(FLYING_COUNT_MAX)? {
         if is_flying(c, parcel.id) || needs_upload(mut c, parcel)? { continue }
+        if c.pace.letters.available_tokens(schedule.secs(c.now)) == 0 { return }
         let node = if parcel.chat.server is .Group { group_message(mut c, parcel)? } else {
             direct_message(mut c, parcel)?
         }
         // Something is missing, and was asked for. Those after it wait too, to stay in order.
         let .Some(ready) = node else { return }
+        let is_allowed = c.pace.letters.allow(schedule.secs(c.now))
+        assert is_allowed
         c.flying.push(Flying { chat: parcel.chat.clone(), id: parcel.id.clone(), sent_at: c.now })
         send(mut c, ready)
     }
@@ -276,7 +279,7 @@ priv fn send_again(mut c: Client, receipt: wire.Node, chat: wire.Address, device
     let .Some(retry) = receipt.child("retry") else { return }
     let id = retry.attribute("id") ?? return
     let count = std.num.parse_u64(retry.attribute("count") ?? "") ?? 1
-    if count >= TRIES_COUNT_MAX { return }
+    if count >= TRIES_COUNT_MAX || !may_resend(mut c, chat) { return }
     if receipt.child("keys") is .Some(keys) {
         if !start_session(mut c, device, keys)? { return }
     } else if count > 1 {

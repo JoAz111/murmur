@@ -50,6 +50,7 @@ chats 1
 write 2 700 G1 Who rows?
 write 1 700 G2 I do
 write 1 bo A9 Soon
+wait 15
 forget 1 700 G1
 forget 1 700 G2
 forget 1 bo A9

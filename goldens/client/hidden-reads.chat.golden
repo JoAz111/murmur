@@ -86,8 +86,8 @@
   2 B3 to 4912340000001@s.whatsapp.net is delivered
 > online 1
 > wait 2
-  1 is Connection.Connecting
   4 is Connection.Unlinked
+  1 is Connection.Connecting
   1 is 4912340000001@s.whatsapp.net ()
   1 is Connection.Online
   1 gets in 4912340000002@s.whatsapp.net (bo): B2/1797638400/-/And this?

@@ -215,25 +215,25 @@
   1 messages: A3/1797638400/delivered/This stays forwarded A5/1798329601/waiting/Waiting
 > online 1
 > wait 2
-  2 is Connection.Connecting
   3 is Connection.Connecting
   4 is Connection.Connecting
-  2 is 4912340000002@s.whatsapp.net ()
-  2 is Connection.Online
   3 is 4912340000003@s.whatsapp.net ()
   3 is Connection.Online
   4 is 4912340000001@s.whatsapp.net ()
   4 is Connection.Online
-  2 is 4912340000002@s.whatsapp.net (), known: everyone everyone everyone
   3 is 4912340000003@s.whatsapp.net (), known: everyone everyone everyone
   4 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
   1 is Connection.Connecting
+  2 is Connection.Connecting
   1 is 4912340000001@s.whatsapp.net ()
   1 is Connection.Online
+  2 is 4912340000002@s.whatsapp.net ()
+  2 is Connection.Online
   - A5 to 700@g.us: skmsg
   1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
   1 A5 to 700@g.us is sent
   2 gets in 700@g.us (Rowing): A5/1797638400/-/Waiting
+  2 is 4912340000002@s.whatsapp.net (), known: everyone everyone everyone
   3 gets in 700@g.us (Rowing): A5/1797638400/-/Waiting
   4 gets in 700@g.us (Rowing): A5/1797638400/sent/Waiting
   - receipt inactive A5 to 4912340000001:1@s.whatsapp.net

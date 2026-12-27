@@ -202,6 +202,8 @@ priv fn groups_server() -> wire.Address { wire.Address { user: "", server: .Grou
 
 /// Every group that we are in, with its name and its members.
 priv fn ask_all_groups(mut c: Client) {
+    let is_waiting = waits_for(c) { topic => topic is .AllGroups }
+    if is_waiting { return }
     let wanted = wire.parent_node("participating", [], [
         wire.parent_node("participants", [], []), wire.parent_node("description", [], []),
     ])

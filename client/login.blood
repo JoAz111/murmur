@@ -64,7 +64,7 @@ priv fn take_pairing(mut c: Client, request: wire.Node) needs {
             if account.hidden is .Some(hidden) { store.learn_pair(account.address, hidden)? }
             c.account = .Some(account)
             // WhatsApp closes the connection now, and we come back with who we are.
-            c.failures_count = 0
+            c.pace.connections.reset()
             send(mut c, answer)
             tell(mut c, .Connection { connection: .Connecting })
         }
@@ -89,7 +89,7 @@ priv fn take_success(mut c: Client, node: wire.Node) needs { sql.Db, std.sys.Ran
     store.keep(LOGINS_COUNT, std.bytes.of_str("${account.logins_count}"))?
     c.account = .Some(account)
     c.is_online = true
-    c.failures_count = 0
+    c.online_at = .Some(c.now)
     tell_account(mut c)?
     c.piece_at = .Some(c.now)
     question(mut c, "encrypt", "get", whatsapp(), [wire.parent_node("count", [], [])], .CountKeys)
@@ -108,8 +108,11 @@ priv fn take_success(mut c: Client, node: wire.Node) needs { sql.Db, std.sys.Ran
 priv fn take_failure(mut c: Client, node: wire.Node) needs { sql.Db } fails { sql.Error } {
     let reason = node.attribute("reason") ?? ""
     if reason == "401" || reason == "403" || reason == "406" { return forget_account(mut c)? }
-    // Too old, or not allowed for now. Trying often makes either worse.
-    if reason == "402" || reason == "405" { c.failures_count = 10 }
+    // Too old, not allowed for now, or something new. Trying often makes any of them worse.
+    if reason != "500" && reason != "503" {
+        let seconds = std.num.parse_u64(node.attribute("expire") ?? "") ?? 0
+        c.refused_seconds = std.num.clamp(seconds, REFUSED_SECONDS, BAN_SECONDS_MAX)
+    }
     hang_up(mut c)
 }
 
@@ -121,12 +124,14 @@ priv fn take_end(mut c: Client, node: wire.Node) needs { sql.Db } fails { sql.Er
         return forget_account(mut c)?
     }
     // After linking, this is how it should be: come back with who we are now.
-    if code == "515" && c.linking.is_none() {
+    if code == "515" && c.linking.is_none() && may_repeat(mut c, "restart") {
         drop_line(mut c)
         return connect(mut c)
     }
     // Somewhere else, Murmur runs with the same account. Taking turns helps nobody.
-    if conflict == "replaced" || code == "409" || code == "429" { c.failures_count = 10 }
+    if conflict == "replaced" || code == "409" || code == "429" {
+        c.refused_seconds = REFUSED_SECONDS
+    }
     hang_up(mut c)
 }
 

@@ -7,8 +7,9 @@ namespace client
 priv const FACE_QUESTIONS_COUNT_MAX: u64 = 4
 priv const STRANGERS_COUNT_MAX: u64 = 512
 priv const FACE_SECONDS_MAX: u64 = 86_400
-priv const FACE_WAIT_SECONDS: u64 = 60
-priv const FACE_WAIT_SECONDS_MAX: u64 = 3_600
+/// When something went wrong, we try sooner than that.
+priv const FACE_WAIT_SECONDS: u64 = 3_600
+priv const FACE_SPACE: str = "w:profile:picture"
 
 /// The window shows somebody. What we have is told at once, and then we look for a new one.
 priv fn meet(mut c: Client, who: wire.Address) needs { sql.Db } fails { sql.Error } {
@@ -33,9 +34,11 @@ priv fn tell_face(mut c: Client, who: wire.Address, face: store.Face) {
 
 /// Asks for the next ones, as long as we may.
 priv fn ask_faces(mut c: Client) needs { sql.Db } fails { sql.Error } {
-    if !c.is_online || c.now < c.faces_at { return }
+    if !c.is_online || is_resting(c, FACE_SPACE) { return }
     let asked_count = [q.asked_at for q in c.questions if q.topic is .Face { .. }].len()
     for _ in asked_count..std.num.max(FACE_QUESTIONS_COUNT_MAX, asked_count) {
+        let spare_count = c.pace.questions.available_tokens(schedule.secs(c.now))
+        if spare_count <= QUESTIONS_COUNT_SPARE { return }
         let .Some(who) = c.strangers.try_remove(0) else { return }
         let attributes: Vec<wire.Attribute> = [
             wire.text_attribute("type", "preview"), wire.text_attribute("query", "url"),
@@ -47,7 +50,7 @@ priv fn ask_faces(mut c: Client) needs { sql.Db } fails { sql.Error } {
         if trust_node(c, who)? is .Some(token) { nodes.push(token) }
         let picture = wire.parent_node("picture", attributes, nodes)
         let target: Option<wire.Address> = .Some(who.clone())
-        question(mut c, "w:profile:picture", "get", whatsapp(), [picture], .Face { who }, target)
+        question(mut c, FACE_SPACE, "get", whatsapp(), [picture], .Face { who }, target)
     }
 }
 
@@ -58,8 +61,7 @@ priv fn take_face(mut c: Client, answer: wire.Node, who: wire.Address) needs { s
     let now: u64 = c.now
     match wire.read_face(answer) {
         .Later { seconds } => {
-            let wait = std.num.min(seconds ?? FACE_WAIT_SECONDS, FACE_WAIT_SECONDS_MAX)
-            c.faces_at = c.now + wait
+            rest(mut c, FACE_SPACE, seconds ?? REST_SECONDS)
             c.strangers.push(who.clone())
         }
         .Same => store.set_face(who, store.Face { asked_at: now, ..known })?
@@ -69,16 +71,23 @@ priv fn take_face(mut c: Client, answer: wire.Node, who: wire.Address) needs { s
             tell_face(mut c, who, face)
         }
         .Found { id, url } => c.orders.push(.GetFace { who: who.clone(), id, url })
-        .Unclear => {}
+        .Unclear => miss_face(mut c, who)?
     }
     ask_faces(mut c)?
 }
 
-/// Without a photo, there will be another try when the window asks again.
+/// Something went wrong. There will be another try when the window asks again, but not at once.
+priv fn miss_face(mut c: Client, who: wire.Address) needs { sql.Db } fails { sql.Error } {
+    let known = store.face_of(who)? ?? store.Face { id: "", photo: [], asked_at: 0 }
+    let asked_at = (c.now + FACE_WAIT_SECONDS).saturating_sub(FACE_SECONDS_MAX)
+    store.set_face(who, store.Face { asked_at, ..known })?
+}
+
+/// Empty when it could not be had.
 priv fn keep_face(mut c: Client, who: wire.Address, id: str, photo: [u8]) needs { sql.Db } fails {
     sql.Error
 } {
-    if photo.is_empty() || photo.len > core.state.FACE_BYTES_MAX { return }
+    if photo.is_empty() || photo.len > core.state.FACE_BYTES_MAX { return miss_face(mut c, who)? }
     let face = store.Face { id: id.clone(), photo: photo.to_vec(), asked_at: c.now }
     store.set_face(who, face)?
     tell_face(mut c, store.chat_address(who)?, face)

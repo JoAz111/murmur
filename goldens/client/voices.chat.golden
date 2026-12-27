@@ -113,8 +113,8 @@
   1 sees changed in 4912340000002@s.whatsapp.net (bo): B3/1797638400/-/[Voice message FileState.Away ] played
 > online 1
 > wait 2
-  1 is Connection.Connecting
   4 is Connection.Unlinked
+  1 is Connection.Connecting
   1 is 4912340000001@s.whatsapp.net ()
   1 is Connection.Online
   1 is 4912340000001@s.whatsapp.net (), known: nobody everyone everyone

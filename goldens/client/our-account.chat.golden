@@ -65,9 +65,9 @@
   1 messages: B1/1797638400/-/Do you see this? F1/1797638400/delivered/[plan.pdf FileState.Away ] F2/1797638400/-/[map.pdf FileState.Away ] F3/1797638400/waiting/[later.pdf FileState.Here { path: later.pdf } ]
 > online 1
 > wait 2
-  1 is Connection.Connecting
   3 is Connection.Unlinked
   4 is Connection.Unlinked
+  1 is Connection.Connecting
   1 is 4912340000001@s.whatsapp.net ()
   1 is Connection.Online
   1 is 4912340000001@s.whatsapp.net (), known: nobody contacts everyone

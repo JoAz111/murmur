@@ -115,8 +115,8 @@
   3 chats: 700@g.us/Rowing/0
 > online 1
 > wait 2
-  1 is Connection.Connecting
   4 is Connection.Unlinked
+  1 is Connection.Connecting
   1 is 4912340000001@s.whatsapp.net ()
   1 is Connection.Online
   - 2 new in regular_high

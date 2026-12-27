@@ -228,6 +228,7 @@
   - receipt sender A9 to 94912340000001:1@lid
   3 A9 to 4912340000002@s.whatsapp.net is delivered
   1 A9 to 4912340000002@s.whatsapp.net is delivered
+> wait 15
 > forget 1 700 G1
   1 loses in 700@g.us: G1
   1 chats: 700@g.us/Rowing/0/pinned/muted until 1797638460/archived 4912340000002@s.whatsapp.net/bo of the book/0/pinned/archived 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived
@@ -274,15 +275,15 @@
   - 0 shares mute 700@g.us: true, true
   - 0 shares pin_v1 700@g.us: true, true
   - 1 new in regular_high
-  3 chats: 700@g.us/Rowing/0/pinned/muted until 1797642065/archived
+  3 chats: 700@g.us/Rowing/0/pinned/muted until 1797642080/archived
   - 1 new in regular_low
-  3 chats: 700@g.us/Rowing/0/muted until 1797642065/archived
+  3 chats: 700@g.us/Rowing/0/muted until 1797642080/archived
 > mark 1 700 archived muted 28800
   - 0 shares mute 700@g.us: true, true
   - 1 new in regular_high
-  3 chats: 700@g.us/Rowing/0/muted until 1797667265/archived
+  3 chats: 700@g.us/Rowing/0/muted until 1797667280/archived
 > chats 3
-  3 chats: 700@g.us/Rowing/0/muted until 1797667265/archived
+  3 chats: 700@g.us/Rowing/0/muted until 1797667280/archived
 > mark 1 700 archived muted
   - 0 shares mute 700@g.us: true, true
   - 1 new in regular_high
@@ -292,8 +293,8 @@
 > mark 1 700 archived muted 5
   - 0 shares mute 700@g.us: true, true
   - 1 new in regular_high
-  3 chats: 700@g.us/Rowing/0/muted until 1797638470/archived
+  3 chats: 700@g.us/Rowing/0/muted until 1797638485/archived
 > wait 6
 > mark 1 700 archived
 > chats 3
-  3 chats: 700@g.us/Rowing/0/muted until 1797638470/archived
+  3 chats: 700@g.us/Rowing/0/muted until 1797638485/archived

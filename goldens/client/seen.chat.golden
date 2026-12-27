@@ -46,12 +46,14 @@
   1 is Connection.Offline
 > seen cy here
 > look 1 on
+  1 is Connection.Connecting
+  1 is Connection.Offline
 > online 1
 > wait 2
-  1 is Connection.Connecting
   2 is Connection.Unlinked
   3 is Connection.Unlinked
   4 is Connection.Unlinked
+  1 is Connection.Connecting
   1 is 4912340000001@s.whatsapp.net (ada the rower)
   1 is Connection.Online
   1 4912340000003@s.whatsapp.net is here

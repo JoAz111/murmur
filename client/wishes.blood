@@ -36,7 +36,9 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
         .Meet { who } => meet(mut c, who)?
         .Type { chat, doing } => show_doing(mut c, chat, doing)?
         .FindMembers { chat } => {
-            if is_person(chat) { ask_person(mut c, chat) } else { ask_members(mut c, chat) }
+            if c.is_online && may_repeat(mut c, chat.text()) {
+                if is_person(chat) { ask_person(mut c, chat) } else { ask_members(mut c, chat) }
+            }
             tell_members(mut c, chat)?
         }
         .FindReaders { chat, id } => {
@@ -45,6 +47,7 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
         }
         .Appear { is_here } => {
             c.is_here = is_here
+            if is_here { hurry(mut c) }
             show_presence(mut c)?
         }
         .SetPrivacy { what, reach } => change_privacy(mut c, what, reach)?

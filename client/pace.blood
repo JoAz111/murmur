@@ -1,0 +1,188 @@
+/// How much we ask of WhatsApp, and how long we wait once it has had enough. It locks out accounts
+/// that go on asking, so everything here errs on the slow side. The waits before we connect again
+/// and the limit for sending again are after `wacore/src/protocol/reconnect.rs` and
+/// `src/resend_rate_limiter.rs` in whatsapp-rust v0.9.0, and the others are our own.
+namespace client
+
+/// So many questions at once, and then so many a second. A login needs about ten.
+priv const QUESTIONS_COUNT_BURST: u64 = 20
+priv const QUESTIONS_COUNT_SECOND: u64 = 2
+/// Photos leave so many of them to what matters more.
+priv const QUESTIONS_COUNT_SPARE: u64 = 10
+/// So many messages at once, enough for an album, and then one a second.
+priv const LETTERS_COUNT_BURST: u64 = 30
+/// So many messages again in each chat for those who could not read them, and so many a minute.
+priv const RESENDS_COUNT_BURST: u64 = 20
+priv const RESENDS_COUNT_MINUTE: u64 = 10
+priv const KEYS_COUNT_MAX: u64 = 1_024
+priv const CHANGED_COUNT_MAX: u64 = 512
+
+/// The longest wait that we choose ourselves, and the longest that WhatsApp can ask of us.
+priv const WAIT_SECONDS_MAX: u64 = 900
+priv const REST_SECONDS_MAX: u64 = 3_600
+priv const BAN_SECONDS_MAX: u64 = 86_400
+/// After "too many", when WhatsApp does not say how long.
+priv const REST_SECONDS: u64 = 60
+/// After WhatsApp refused us as a whole.
+priv const REFUSED_SECONDS: u64 = 300
+/// A connection that lasted so long was a good one.
+priv const STEADY_SECONDS: u64 = 30
+
+/// A part of WhatsApp that we leave alone for a while.
+priv struct Rest { space: str, until: u64, patience: schedule.Driver }
+
+priv struct Pace {
+    questions: ratelimit.Limiter
+    letters: ratelimit.Limiter
+    resends: ratelimit.KeyedLimiter<str>
+    /// What makes no sense more than once a minute.
+    repeats: ratelimit.KeyedLimiter<str>
+    connections: schedule.Driver
+    rests: Vec<Rest> = []
+}
+
+priv fn new_pace() -> Pace fails { ratelimit.Error } {
+    Pace {
+        questions: ratelimit.Limiter.new(ratelimit.Config.per_second(
+            QUESTIONS_COUNT_SECOND, QUESTIONS_COUNT_BURST,
+        ))
+        letters: ratelimit.Limiter.new(ratelimit.Config.per_second(1, LETTERS_COUNT_BURST))
+        resends: ratelimit.KeyedLimiter.new<str>(ratelimit.KeyedConfig {
+            rate: ratelimit.Rate.per_minute(RESENDS_COUNT_MINUTE), burst: RESENDS_COUNT_BURST,
+            max_keys: KEYS_COUNT_MAX,
+        })?
+        repeats: ratelimit.KeyedLimiter.new<str>(ratelimit.KeyedConfig {
+            rate: ratelimit.Rate.per_minute(1), burst: 1, max_keys: KEYS_COUNT_MAX,
+        })?
+        connections: patience()
+    }
+}
+
+/// 1, 1, 2, 3, 5 seconds and so on, as WhatsApp Web waits, and up to a tenth more or less, so that
+/// not everybody comes back at once.
+priv fn patience() -> schedule.Driver {
+    let waits = try {
+        schedule.fibonacci(schedule.SEC).capped(schedule.secs(WAIT_SECONDS_MAX))?
+            .jittered(.Range { min_bps: 9_000, max_bps: 11_000 })?
+    } catch {
+        schedule.Error { .. } => schedule.spaced(schedule.secs(WAIT_SECONDS_MAX))
+    }
+    waits.start()
+}
+
+priv fn next_wait(mut patience: schedule.Driver, now: u64, salt: u64) -> u64 ensures {
+    r => r > 0
+} {
+    let entropy = std.rand.splitmix_mix(now ^ salt)
+    match patience.step(schedule.secs(now), entropy, .None) {
+        .Continue { delay_ns, .. } => delay_ns / schedule.SEC + 1
+        .Done => WAIT_SECONDS_MAX
+    }
+}
+
+/// Differs from one device to the next.
+priv fn salt_of(c: Client) -> u64 {
+    if c.account is .Some(account) { account.device.registration.to_u64() } else { 0 }
+}
+
+/// Whether it is time for something that makes no sense more than once a minute.
+priv fn may_repeat(mut c: Client, what: str) -> bool {
+    (try c.pace.repeats.allow(what, schedule.secs(c.now))).ok() ?? false
+}
+
+/// Whether a device of that chat may get a message once more. In a big group, hundreds may ask.
+priv fn may_resend(mut c: Client, chat: wire.Address) -> bool {
+    (try c.pace.resends.allow(chat.text(), schedule.secs(c.now))).ok() ?? false
+}
+
+priv fn is_resting(c: Client, space: str) -> bool {
+    c.pace.rests.view_of().any { r => r.space == space && r.until > c.now }
+}
+
+/// Leaves a part of WhatsApp alone, longer each time, and at least for `seconds`.
+priv fn rest(mut c: Client, space: str, seconds: u64) {
+    let is_known = c.pace.rests.view_of().any { r => r.space == space }
+    if !is_known {
+        c.pace.rests.push(Rest { space: space.clone(), until: 0, patience: patience() })
+    }
+    let salt = salt_of(c)
+    for at in 0..c.pace.rests.len() {
+        if c.pace.rests[at].space != space { continue }
+        // Several questions may have run into the same wall.
+        let is_new = c.pace.rests[at].until <= c.now
+        let wait = if is_new { next_wait(mut c.pace.rests[at].patience, c.now, salt) } else { 0 }
+        let until = c.now + std.num.max(wait, std.num.min(seconds, REST_SECONDS_MAX))
+        c.pace.rests[at].until = std.num.max(c.pace.rests[at].until, until)
+        assert c.pace.rests[at].until > c.now
+    }
+    trace(mut c, "leaves $space alone")
+}
+
+/// Learns from an answer whether that part of WhatsApp has had enough. Returns whether it has.
+priv fn heed(mut c: Client, question: Question, answer: wire.Node) -> bool {
+    if answer.attribute("type") == .Some("result") {
+        c.pace.rests.retain { r => r.space != question.space || r.until > c.now }
+        return false
+    }
+    let error = answer.child("error") ?? answer.clone()
+    let code = std.num.parse_u64(error.attribute("code") ?? "") ?? 0
+    let seconds = (try std.num.parse_u64(error.attribute("backoff") ?? "")).ok()
+    let is_busy = seconds.is_some() || code == 429 || code >= 500
+    // A message needs these, so we ask until there is an answer.
+    let is_needed = question.topic is .Devices { .. } | .Bundles { .. }
+    let wait = seconds ?? if code == 429 { REST_SECONDS } else { 0 }
+    if is_busy || is_needed { rest(mut c, question.space, wait) }
+    is_busy
+}
+
+/// Sends the questions that wait for their turn.
+priv fn ask_waiting(mut c: Client) {
+    let count = c.questions.len()
+    for at in 0..count {
+        // Sending can end the connection, and all questions with it.
+        if at >= c.questions.len() { return }
+        let is_ping = c.questions[at].topic is .Ping
+        let is_held = is_resting(c, c.questions[at].space) && !is_ping
+        if c.questions[at].node.is_none() || is_held { continue }
+        if !c.pace.questions.allow(schedule.secs(c.now)) { return }
+        let .Some(node) = Option.take(mut c.questions[at].node) else { continue }
+        c.questions[at].asked_at = c.now
+        send(mut c, node)
+    }
+}
+
+/// Forgets what nobody answered, and does not ask there again for a while.
+priv fn drop_unanswered(mut c: Client) {
+    let oldest = c.now - std.num.min(c.now, ANSWER_SECONDS_MAX)
+    let silent: Vec<str> = [
+        q.space.clone() for q in c.questions
+        if q.node.is_none() && q.asked_at < oldest && !(q.topic is .Ping)
+    ]
+    c.questions.retain { q => q.node.is_some() || q.asked_at >= oldest }
+    c.flying.retain { f => f.sent_at >= oldest }
+    for space in silent { rest(mut c, space, 0) }
+}
+
+/// Asks who is in the groups that changed. A busy one does so many times in a minute.
+priv fn ask_changed(mut c: Client) {
+    if !c.is_online { return }
+    for chat in move std.mem.take(mut c.changed) {
+        if may_repeat(mut c, chat.text()) { ask_members(mut c, chat) } else {
+            c.changed.push(chat.clone())
+        }
+    }
+}
+
+/// How long to stay away after a connection ended.
+priv fn away_seconds(mut c: Client) -> u64 ensures { r => r > 0 } {
+    if c.online_at is .Some(at) && c.now >= at + STEADY_SECONDS { c.pace.connections.reset() }
+    c.online_at = .None
+    let salt = salt_of(c)
+    std.num.max(next_wait(mut c.pace.connections, c.now, salt), c.refused_seconds)
+}
+
+/// Somebody looks at the window, and may have found a network. That is worth a try.
+priv fn hurry(mut c: Client) {
+    if c.connect_at.is_none() || c.refused_seconds > 0 { return }
+    if may_repeat(mut c, "connect") { connect(mut c) }
+}

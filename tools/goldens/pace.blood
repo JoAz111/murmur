@@ -1,0 +1,84 @@
+/// A WhatsApp that has enough of us, and counts what it hears. Real ones log out who asks too much.
+///
+/// `busy SPACE CODE SECONDS|-` refuses every question about that, `calm` answers them again,
+/// `flap on|off` ends each connection as soon as somebody is in, `kick M CODE` ends one,
+/// `stir M COUNT` tells of changes in as many groups, and `asked M` says what came from M since
+/// the last time. `nag M CHAT ID COUNT` has as many devices in there ask for a message again, and
+/// `rush M CHAT COUNT` writes as many messages at once.
+namespace goldens
+
+priv struct Mood {
+    space: str = ""
+    code: str = ""
+    seconds: str = ""
+    is_flapping: bool = false
+}
+
+/// What came over one line.
+@derive(Copy)
+priv struct Heard {
+    questions_count: u64 = 0
+    connections_count: u64 = 0
+    letters_count: u64 = 0
+}
+
+/// The refusal, if it does not want to answer that.
+priv fn refuse(s: Server, id: str, space: str) -> Option<wire.Node> {
+    if s.mood.space != space { return .None }
+    let error: Vec<wire.Attribute> = [wire.text_attribute("code", s.mood.code)]
+    if s.mood.seconds != "-" { error.push(wire.text_attribute("backoff", s.mood.seconds)) }
+    .Some(query_from_server(id, "error", [wire.parent_node("error", error, [])]))
+}
+
+priv fn end_line(mut s: Server, line: u64, code: str) {
+    let why = wire.text_attribute("code", code)
+    send_to(mut s, line, wire.parent_node("stream:error", [why], []))
+}
+
+/// Devices that all have one session with us, for the sake of the sample.
+priv fn nag(mut s: Server, line: u64, chat: wire.Address, id: str, count: u64) {
+    for number in 0..count {
+        send_to(mut s, line, wire.parent_node("receipt", [
+            wire.text_attribute("id", "nag$number"), wire.text_attribute("type", "retry"),
+            wire.address_attribute("from", chat),
+        ], [wire.parent_node("retry", [
+            wire.text_attribute("id", id), wire.text_attribute("count", "1"),
+        ], [])]))
+    }
+}
+
+priv fn act_on_mood(mut w: World, wires: Wires, at: u64, words: Vec<str>) -> bool {
+    match words[0] {
+        "busy" => w.server.mood = Mood {
+            space: words[1].clone(), code: words[2].clone(), seconds: words[3].clone(),
+        }
+        "calm" => w.server.mood = Mood {}
+        "flap" => w.server.mood.is_flapping = words[1] == "on"
+        "kick" => end_line(mut w.server, at, words[2])
+        "stir" => for number in 0..std.num.parse_u64(words[2]) ?? 0 {
+            let group = wire.Address { user: "${900_000 + number}", server: .Group }
+            send_to(mut w.server, at, wire.parent_node("notification", [
+                wire.text_attribute("id", "stir$number"), wire.text_attribute("type", "w:gp2"),
+                wire.address_attribute("from", group),
+            ], []))
+        }
+        "nag" => {
+            let chat = device_at(w.server.phones[owner(w.server, words[2])], 1, true)
+            nag(mut w.server, at, chat, words[3], std.num.parse_u64(words[4]) ?? 0)
+        }
+        "rush" => for number in 0..std.num.parse_u64(words[3]) ?? 0 {
+            let chat = chat_named(w.server, words[2])
+            let line = "write ${words[1]} ${words[2]} R$number Again"
+            let message = message_from(line.split(" "), line, w.now)
+            hand(mut w, wires, at, .Asked { effect: .Send { chat, message } })
+        }
+        "asked" => {
+            let heard = std.mem.replace(mut w.server.lines[at].tally, Heard {})
+            let (questions, connections) = (heard.questions_count, heard.connections_count)
+            w.out.push("  - heard $questions questions on $connections new connections")
+            w.out.push(", and ${heard.letters_count} messages\n")
+        }
+        _ => return false
+    }
+    true
+}

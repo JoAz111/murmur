@@ -9,6 +9,7 @@ meet 1 bo
 meet 1 700
 meet 1 cy
 meet 1 bo
+wait 10
 face bo 12
 face bo none
 face cy secret
