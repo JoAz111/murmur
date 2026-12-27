@@ -15,11 +15,12 @@ priv fn forward(
 ) needs { sql.Db, std.sys.Random } fails { sql.Error } {
     let (source, to) = (store.chat_address(from)?, store.chat_address(chat)?)
     let .Some(old) = store.message_of(source, id)? else { return }
+    let timer = store.timer_of(to)?
     let plain = core.chat.Message { quote: .None, ..message.clone() }
     let letter = match store.said_of(source, id)? {
         .Text { text, around } => {
             plain.content = .Text { text: text.clone() }
-            wire.text_letter(text, around.passed_on())
+            wire.text_letter(text, wire.Around { timer, ..around.passed_on() })
         }
         .File { file, around } => {
             plain.content = old.content.clone()
@@ -27,7 +28,7 @@ priv fn forward(
             let is_here = old.content is .File { file: shown } && shown.state is .Here { .. }
             let new = file.clone()
             if is_old && is_here { new.locked = new_lock(file.locked.kind, file.locked.size) }
-            wire.attachment_letter(new, around.passed_on())
+            wire.attachment_letter(new, wire.Around { timer, ..around.passed_on() })
         }
         _ => return
     }

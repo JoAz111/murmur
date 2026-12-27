@@ -1,0 +1,7 @@
+timer: vanish after 86400, since 1797638400
+timer-off: vanish after 0, since 1797638400
+timer-before-1970: vanish after 60, since 0
+timer-without-time: nothing to show
+keep: keep A1: true
+keep-no-more: keep A1: false
+keep-nothing: nothing to show

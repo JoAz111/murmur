@@ -171,6 +171,10 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
                 s.waiting.push((chat, message))
             }
         }
+        .SetTimer { chat, seconds } => if s.find(chat) is .Some(at) {
+            s.shelves[at].chat.timer_seconds = seconds
+            s.later(now_ms, .Chats { chats: [shelf.chat.clone() for shelf in s.shelves] })
+        }
         .MarkRead { chat, .. } => {
             if s.find(chat) is .Some(at) { s.shelves[at].chat.unread_count = 0 }
         }

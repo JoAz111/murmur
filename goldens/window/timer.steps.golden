@@ -1,0 +1,120 @@
+wait 1000
+click Vera Lindgren
+wait 500
+click Chat menu
+wait 200
+picture timer-menu
+click Disappearing messages…
+wait 100
+picture timer-choice
+look
+    Chats | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | ellipsis
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Vera Lindgren | ellipsis
+        24 hours
+        7 days
+        90 days
+        Never disappear | ✓
+        Today
+        2 new messages
+        Did the parcel arrive? | 13:03
+        Tell me when you’re back | 13:05
+        plus | Message | paperplane.fill
+click 1 7 days
+wait 500
+look
+    Chats | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Vera Lindgren | timer | 7 days | ellipsis
+        Today
+        2 new messages
+        Did the parcel arrive? | 13:03
+        Tell me when you’re back | 13:05
+        plus | Message | paperplane.fill
+picture timer-set
+click Chat menu
+click Disappearing messages…
+wait 100
+click Never disappear
+wait 500
+look
+    Chats | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown yet
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Vera Lindgren | ellipsis
+        Today
+        2 new messages
+        Did the parcel arrive? | 13:03
+        Tell me when you’re back | 13:05
+        plus | Message | paperplane.fill

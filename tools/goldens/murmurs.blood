@@ -188,6 +188,9 @@ priv fn obey(mut w: World, wires: Wires, at: u64, move order: client.Order) {
         .ClearFiles { but } => {
             w.out.push("  - deletes all files but [${std.text.join(but, " ")}]\n")
         }
+        .RemoveFiles { paths } => {
+            w.out.push("  - deletes the files [${std.text.join(paths, " ")}]\n")
+        }
         .Send { bytes } => hear(mut w.server, at, bytes)
         .GetFace { who, id, url } => {
             hand(mut w, wires, at, .FaceCame { who, id, photo: std.bytes.of_str("photo at $url") })
@@ -330,6 +333,7 @@ priv fn show_news(news: core.state.News) -> str {
                 if c.is_pinned { out.push("/pinned") }
                 if c.is_muted { out.push("/muted") }
                 if c.is_archived { out.push("/archived") }
+                if c.timer_label() is .Some(after) { out.push("/after $after") }
             }
             out
         }

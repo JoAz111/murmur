@@ -23,7 +23,14 @@ priv struct Line {
     sent: Vec<Vec<u8>> = []
 }
 
-priv struct Circle { address: wire.Address, name: str, members: Vec<u64>, is_hidden: bool }
+priv struct Circle {
+    address: wire.Address
+    name: str
+    members: Vec<u64>
+    is_hidden: bool
+    /// After how long its messages vanish.
+    seconds: str = ""
+}
 
 priv struct Server {
     phones: Vec<Phone> = []
@@ -169,7 +176,9 @@ priv fn Server.take_query(mut s: Server, line: u64, node: wire.Node) {
         "bot" => [wire.parent_node("bot", [], [wire.parent_node("section", [], [
             wire.parent_node("bot", [wire.address_attribute("jid", AGENT)], []),
         ])])]
-        "w:g2" => s.find_circles(node)
+        "w:g2" => if kind == "set" { time_circle(mut s, line, node) } else {
+            s.find_circles(node)
+        }
         "w:m" => [wire.parent_node("media_conn", [
             wire.text_attribute("auth", "word"), wire.text_attribute("ttl", "300"),
         ], [wire.parent_node("host", [wire.text_attribute("hostname", "media.invalid")], [])])]
@@ -302,6 +311,10 @@ priv fn Server.find_circles(s: Server, node: wire.Node) -> Vec<wire.Node> {
         ], []) for m in circle.members]
         // Whoever is named first made the group.
         members[0].attributes.push(wire.text_attribute("type", "superadmin"))
+        if !circle.seconds.is_empty() {
+            let after = wire.text_attribute("expiration", circle.seconds)
+            members.push(wire.parent_node("ephemeral", [after], []))
+        }
         groups.push(wire.parent_node("group", [
             wire.text_attribute("id", circle.address.user),
             wire.text_attribute("subject", circle.name),

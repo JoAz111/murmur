@@ -5,6 +5,10 @@ link 2 ada
 write 1 muse A1 Too early
 keys 1
 keys 2
+write 1 muse A5 Nobody told me the secret
+trace 1
+wait 1
+write 2 muse B2 Wait for it
 change ada wasa_root_secret muse root-1
 write 1 muse A2 How are you?
 write 2 muse B1 Good night
@@ -16,3 +20,5 @@ open 1 muse
 open 2 muse
 link 3 ada
 write 1 muse A4 Whoever comes later has the secret as well
+root 3 live
+write 3 muse C1 With what the phone said

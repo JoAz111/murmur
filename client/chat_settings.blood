@@ -31,7 +31,7 @@ priv fn apply_setting(mut c: Client, s: wire.Setting) needs { sql.Db } fails { s
     if kind == "contact" || kind == "lid_contact" { return apply_contact(named, s)? }
     if s.is_removed { return }
     if kind == "wasa_root_secret" && named.server is .Bot && s.value.roots is .Some(roots) {
-        return take_roots(named, roots)?
+        return take_roots(mut c, named, roots)?
     }
     let chat = store.chat_address(named)?
     for row in CHAT_SETTINGS {
@@ -42,7 +42,7 @@ priv fn apply_setting(mut c: Client, s: wire.Setting) needs { sql.Db } fails { s
         if has_changed && row.0 is .Read && is_on { tell(mut c, .ReadElsewhere { chat }) }
         return
     }
-    let gone: Vec<str> = match kind {
+    let gone = match kind {
         "deleteMessageForMe" => {
             let id = (s.index.get_view(2) ?? return).to_owned()
             store.remove_messages(chat, .Some(id), 0)?
@@ -51,7 +51,7 @@ priv fn apply_setting(mut c: Client, s: wire.Setting) needs { sql.Db } fails { s
         "deleteChat" => remove_until(chat, s.value.delete)?
         _ => return
     }
-    if !gone.is_empty() { tell(mut c, .Removed { chat, ids: gone }) }
+    let_go(mut c, chat, gone)
 }
 
 /// Deletes a message on our own devices, and nowhere else.
@@ -71,16 +71,15 @@ priv fn forget(mut c: Client, chat: wire.Address, id: str) needs {
             author: which.author ?? "", sent_at: message.sent_at,
         })?
     }
-    let gone = store.remove_messages(to, .Some(id.clone()), 0)?
-    tell(mut c, .Removed { chat: to, ids: gone })
+    let_go(mut c, to, store.remove_messages(to, .Some(id.clone()), 0)?)
     tell(mut c, .Chats { chats: store.load_chats(c.now)? })
     ask_settings(mut c)?
 }
 
-priv fn remove_until(chat: wire.Address, setting: Option<wire.RangeSetting>) -> Vec<str> needs {
+priv fn remove_until(chat: wire.Address, setting: Option<wire.RangeSetting>) -> store.Gone needs {
     sql.Db
 } fails { sql.Error } {
-    let .Some(s) = setting else { return [] }
+    let .Some(s) = setting else { return store.Gone { ids: [], paths: [] } }
     store.remove_messages(chat, .None, last_at(s.range))?
 }
 

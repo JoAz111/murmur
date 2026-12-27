@@ -178,17 +178,21 @@ priv fn take_plain(mut c: Client, envelope: Envelope, plain: [u8]) needs {
             }
         }
     }
-    note_secret(envelope, envelope.chat, letter)?
+    note_secret(mut c, envelope, envelope.chat, letter)?
     if envelope.is_ours && letter.note is .Some(note) && envelope.is_peer {
         take_peer_note(mut c, envelope, note)?
     }
     if letter.copy is .Some(copy) {
         // Only our own devices can say what we wrote.
         if !envelope.is_ours { return }
-        let to = wire.parse_address(copy.to.clone() ?? "") ?? return
+        let to = wire.parse_address(copy.to.clone() ?? "") ?? envelope.chat.clone()
         let bytes = copy.letter.clone() ?? []
         if (try wire.read_letter(bytes)) is .Ok(inner) {
-            note_secret(envelope, to.account(), inner)?
+            if to.server is .Bot {
+                let how = if wire.secret_of(inner).is_some() { "with" } else { "without" }
+                trace(mut c, "ours to a bot, $how a secret, made of ${wire.shape_of(bytes)}")
+            }
+            note_secret(mut c, envelope, to.account(), inner)?
         }
         let said = (try wire.read_said(bytes)).ok() ?? wire.Said.Unknown
         return arrive(mut c, envelope.to(to.account()), said)?

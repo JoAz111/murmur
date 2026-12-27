@@ -63,6 +63,8 @@ pub enum Msg {
     /// Tries again to send a message that failed.
     Retry { id: str }
     Toggle { chat: wire.Address, switch: Switch }
+    /// Lets the messages of a chat vanish after a while, or stay.
+    SetTimer { chat: wire.Address, seconds: u32 }
     ShowOlder
     /// The whole text in the search field. Empty ends the search, unless it is for people.
     Search { query: str }
@@ -123,6 +125,8 @@ pub enum Effect {
     Appear { is_here: bool }
     /// Tells our other devices and the sender that everything up to this message was read.
     MarkRead { chat: wire.Address, until: str }
+    /// Sets after how long the messages of a chat vanish, for everybody in it.
+    SetTimer { chat: wire.Address, seconds: u32 }
     /// Stores the chat as it is now, and tells our other devices.
     Store { chat: core.chat.Chat }
     /// Finds messages and people, or only people.

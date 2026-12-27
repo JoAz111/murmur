@@ -6,6 +6,7 @@ priv fn tick(mut c: Client, now: u64) needs { sql.Db, std.sys.Random } fails { s
     c.now = std.num.max(now, c.now)
     if c.leave_at is .Some(at) && c.now >= at { return forget_account(mut c)? }
     if c.connect_at is .Some(at) && c.now >= at { connect(mut c) }
+    sweep(mut c)?
     let is_expected = c.connect_at.is_none() && (c.account.is_some() || c.linking.is_some())
     // While somebody looks for their phone, there is nothing to hear.
     let is_scanning = c.linking is .Some(linking) && linking.turn_at.is_some()

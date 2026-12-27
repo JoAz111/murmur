@@ -51,7 +51,11 @@ pub fn move_files(
             }
             .MeasureFiles => .FilesMeasured { bytes: measure(own) }
             .ClearFiles { but } => {
-                clear(own, but)
+                clear(own, but, true)
+                continue
+            }
+            .RemoveFiles { paths } => {
+                clear(own, paths, false)
                 continue
             }
             _ => continue
@@ -119,12 +123,13 @@ priv fn entries_in(folder: str) -> Vec<str> needs { std.sys.Fs } {
     [entry.name.clone() for entry in found ?? []]
 }
 
-priv fn clear(folder: str, but: Vec<str>) needs { std.sys.Fs } {
+/// Deletes the files at `paths`, or if they are to stay, all others. Nothing outside the folder.
+priv fn clear(folder: str, paths: Vec<str>, is_kept: bool) needs { std.sys.Fs } {
     for entry in entries_in(folder) {
         let own = std.path.join(folder, entry)
-        let is_needed = but.any({ path => path == own || path.starts_with("$own/") })
+        let is_named = paths.any({ path => path == own || path.starts_with("$own/") })
         // What stays now goes the next time.
-        if !is_needed { let _ = (try std.sys.Fs.remove_tree(own)).ok() }
+        if is_named != is_kept { let _ = (try std.sys.Fs.remove_tree(own)).ok() }
     }
 }
 

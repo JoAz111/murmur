@@ -24,11 +24,51 @@
   - receipt peer_msg keys to 94912340000001@lid
 > keys 2
   - receipt peer_msg keys to 94912340000001@lid
+> write 1 muse A5 Nobody told me the secret
+> trace 1
+  < iq type=set: pair-device
+  > iq type=result
+  a picture to scan
+  < iq type=set: pair-success
+  > iq type=result: pair-device-sign
+  < stream:error code=515
+  < success
+  > iq xmlns=encrypt type=get: count
+  > iq xmlns=passive type=set: active
+  > iq xmlns=w:g2 type=get: participating
+  > iq xmlns=privacy type=get: privacy
+  < iq type=result: count
+  > iq xmlns=encrypt type=set: registration, type, identity, list, skey
+  < iq type=result
+  < iq type=result: groups
+  < iq type=result: privacy
+  < iq type=result
+  < notification type=devices
+  > ack type=devices
+  > iq xmlns=usync type=get: usync
+  < iq type=result: usync
+  > iq xmlns=encrypt type=get: key
+  < iq type=result: list
+  no key yet for the settings that have the secrets of a bot
+  < message type=protocol: enc type=pkmsg
+  > iq xmlns=w:sync:app:state type=set: sync
+  > receipt type=peer_msg
+  < iq type=result: sync
+  < receipt type=peer_msg
+  > ack type=peer_msg
+  asks again for the secrets of a bot
+  > iq xmlns=w:sync:app:state type=set: sync
+  < iq type=result: sync
+> wait 1
+  1 A5 to 1807055946647697@bot is failed
+  3 is Connection.Unlinked
+  4 is Connection.Unlinked
+> write 2 muse B2 Wait for it
 > change ada wasa_root_secret muse root-1
   - all of regular_high
   - all of regular_high
   1 chats: 1807055946647697@bot/Muse/0
-  2 chats:
+  2 chats: 1807055946647697@bot/Muse/0
 > write 1 muse A2 How are you?
   - A2 to 1807055946647697@bot: msg pkmsg pkmsg
   - Muse reads "How are you?", with root-1
@@ -56,8 +96,18 @@
   - receipt inactive MA2-inner to 1807055946647697@bot
   - receipt inactive MA2-last to 1807055946647697@bot
 > write 2 muse B1 Good night
+  - B2 to 1807055946647697@bot: msg msg pkmsg
+  - Muse reads "Wait for it", with root-1
   - B1 to 1807055946647697@bot: msg msg pkmsg
   - Muse reads "Good night", with root-1
+  2 gets in 1807055946647697@bot (Muse): MB2/1797638400/-/?
+  2 sees changed in 1807055946647697@bot (Muse): MB2/1797638400/-/You said Wait for it.
+
+```let a = 1```
+  2 sees changed in 1807055946647697@bot (Muse): MB2/1797638400/-/See Pears https://example.com.
+
+```let a = 1```
+  2 B2 to 1807055946647697@bot is sent
   2 gets in 1807055946647697@bot (Muse): MB1/1797638400/-/?
   2 sees changed in 1807055946647697@bot (Muse): MB1/1797638400/-/You said Good night.
 
@@ -66,6 +116,14 @@
 
 ```let a = 1```
   2 B1 to 1807055946647697@bot is sent
+  1 gets in 1807055946647697@bot (Muse): B2/1797638400/sent/Wait for it
+  1 gets in 1807055946647697@bot (Muse): MB2/1797638400/-/?
+  1 sees changed in 1807055946647697@bot (Muse): MB2/1797638400/-/You said Wait for it.
+
+```let a = 1```
+  1 sees changed in 1807055946647697@bot (Muse): MB2/1797638400/-/See Pears https://example.com.
+
+```let a = 1```
   1 gets in 1807055946647697@bot (Muse): B1/1797638400/sent/Good night
   1 gets in 1807055946647697@bot (Muse): MB1/1797638400/-/?
   1 sees changed in 1807055946647697@bot (Muse): MB1/1797638400/-/You said Good night.
@@ -74,18 +132,25 @@
   1 sees changed in 1807055946647697@bot (Muse): MB1/1797638400/-/See Pears https://example.com.
 
 ```let a = 1```
+  - receipt inactive MB2 to 1807055946647697@bot
+  - receipt inactive MB2-inner to 1807055946647697@bot
+  - receipt inactive MB2-last to 1807055946647697@bot
   - receipt inactive MB1 to 1807055946647697@bot
   - receipt inactive MB1-inner to 1807055946647697@bot
   - receipt inactive MB1-last to 1807055946647697@bot
+  - receipt sender B2 to 94912340000001:2@lid
+  - receipt inactive MB2 to 1807055946647697@bot
+  - receipt inactive MB2-inner to 1807055946647697@bot
+  - receipt inactive MB2-last to 1807055946647697@bot
   - receipt sender B1 to 94912340000001:2@lid
   - receipt inactive MB1 to 1807055946647697@bot
   - receipt inactive MB1-inner to 1807055946647697@bot
   - receipt inactive MB1-last to 1807055946647697@bot
 > change ada wasa_root_secret muse root-2
   - 1 new in regular_high
-  1 chats: 1807055946647697@bot/Muse/2
+  1 chats: 1807055946647697@bot/Muse/3
   - 1 new in regular_high
-  2 chats: 1807055946647697@bot/Muse/2
+  2 chats: 1807055946647697@bot/Muse/3
 > write 1 muse A3 With a new secret
   - A3 to 1807055946647697@bot: msg msg pkmsg
   - Muse reads "With a new secret", with root-2
@@ -113,27 +178,30 @@
   - receipt inactive MA3-inner to 1807055946647697@bot
   - receipt inactive MA3-last to 1807055946647697@bot
 > chats 1
-  1 chats: 1807055946647697@bot/Muse/3
+  1 chats: 1807055946647697@bot/Muse/4
 > chats 2
-  2 chats: 1807055946647697@bot/Muse/3
+  2 chats: 1807055946647697@bot/Muse/4
 > open 1 muse
-  1 messages: A1/1797638400/failed/Too early A2/1797638400/sent/How are you? A3/1797638400/sent/With a new secret B1/1797638400/sent/Good night MA2/1797638400/-/See Pears https://example.com.
+  1 messages: A1/1797638400/failed/Too early A5/1797638400/failed/Nobody told me the secret B1/1797638400/sent/Good night B2/1797638400/sent/Wait for it MA2/1797638400/-/See Pears https://example.com.
 
 ```let a = 1``` MA3/1797638400/-/See Pears https://example.com.
 
 ```let a = 1``` MB1/1797638400/-/See Pears https://example.com.
 
-```let a = 1```
+```let a = 1``` MB2/1797638400/-/See Pears https://example.com.
+
+```let a = 1``` A2/1797638401/sent/How are you? A3/1797638401/sent/With a new secret
 > open 2 muse
-  2 messages: A2/1797638400/sent/How are you? A3/1797638400/sent/With a new secret B1/1797638400/sent/Good night MA2/1797638400/-/See Pears https://example.com.
+  2 messages: A2/1797638400/sent/How are you? A3/1797638400/sent/With a new secret MA2/1797638400/-/See Pears https://example.com.
 
 ```let a = 1``` MA3/1797638400/-/See Pears https://example.com.
 
 ```let a = 1``` MB1/1797638400/-/See Pears https://example.com.
 
-```let a = 1```
+```let a = 1``` MB2/1797638400/-/See Pears https://example.com.
+
+```let a = 1``` B1/1797638401/sent/Good night B2/1797638401/sent/Wait for it
 > link 3 ada
-  3 is Connection.Unlinked
   3 is Connection.Scanning { text: 2@abc,VpQlyAVliT6H5CEEednkHRGD3BU/cTUH5B8eF0D3Jnw=,LP5+4yrOk19AmNGIdjYzXSMAX1BUXjrzhRHo7veZ2j0=,Zq+1YlSGz1x+TfxIBUhr+GBgBM0BP8o1zFBED30hjYg=,7 }
   3 is Connection.Connecting
   3 is Connection.Connecting
@@ -179,3 +247,43 @@
   - receipt inactive MA4 to 1807055946647697@bot
   - receipt inactive MA4-inner to 1807055946647697@bot
   - receipt inactive MA4-last to 1807055946647697@bot
+> root 3 live
+  - receipt peer_msg live to 94912340000001@lid
+> write 3 muse C1 With what the phone said
+  - C1 to 1807055946647697@bot: msg msg pkmsg pkmsg
+  - Muse reads "With what the phone said", with live
+  3 gets in 1807055946647697@bot (Muse): MC1/1797638400/-/?
+  3 sees changed in 1807055946647697@bot (Muse): MC1/1797638400/-/You said With what the phone said.
+
+```let a = 1```
+  3 sees changed in 1807055946647697@bot (Muse): MC1/1797638400/-/See Pears https://example.com.
+
+```let a = 1```
+  3 C1 to 1807055946647697@bot is sent
+  1 gets in 1807055946647697@bot (Muse): C1/1797638400/sent/With what the phone said
+  1 gets in 1807055946647697@bot (Muse): MC1/1797638400/-/?
+  1 sees changed in 1807055946647697@bot (Muse): MC1/1797638400/-/You said With what the phone said.
+
+```let a = 1```
+  1 sees changed in 1807055946647697@bot (Muse): MC1/1797638400/-/See Pears https://example.com.
+
+```let a = 1```
+  2 gets in 1807055946647697@bot (Muse): C1/1797638400/sent/With what the phone said
+  2 gets in 1807055946647697@bot (Muse): MC1/1797638400/-/?
+  2 sees changed in 1807055946647697@bot (Muse): MC1/1797638400/-/You said With what the phone said.
+
+```let a = 1```
+  2 sees changed in 1807055946647697@bot (Muse): MC1/1797638400/-/See Pears https://example.com.
+
+```let a = 1```
+  - receipt inactive MC1 to 1807055946647697@bot
+  - receipt inactive MC1-inner to 1807055946647697@bot
+  - receipt inactive MC1-last to 1807055946647697@bot
+  - receipt sender C1 to 94912340000001:3@lid
+  - receipt inactive MC1 to 1807055946647697@bot
+  - receipt inactive MC1-inner to 1807055946647697@bot
+  - receipt inactive MC1-last to 1807055946647697@bot
+  - receipt sender C1 to 94912340000001:3@lid
+  - receipt inactive MC1 to 1807055946647697@bot
+  - receipt inactive MC1-inner to 1807055946647697@bot
+  - receipt inactive MC1-last to 1807055946647697@bot

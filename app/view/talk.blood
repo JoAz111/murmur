@@ -104,6 +104,9 @@ priv fn words_on_pattern(mut v: ui.View<Msg>, look: app.look.Palette, text: str)
     }
 }
 
+/// As much as the longest time after the name takes, with its symbol and the gap.
+priv const TIMER_WIDTH: f32 = 80.0
+
 priv fn talk_head(mut v: ui.View<Msg>, desk: Desk, chat: core.chat.Chat, width: f32) {
     let look = desk.look
     let is_alone = side_width(desk.width).is_none()
@@ -125,11 +128,20 @@ priv fn talk_head(mut v: ui.View<Msg>, desk: Desk, chat: core.chat.Chat, width: 
         }
         avatar(mut v, desk, chat.name, chat.address, app.look.AVATAR_SMALL)
         // The buttons, the picture and the gaps between all of them.
-        let taken = left + app.look.PAD + 4.0 * app.look.BUTTON_SIDE + 40.0
+        let taken = left + app.look.PAD + 4.0 * app.look.BUTTON_SIDE + 40.0 +
+            if chat.timer_seconds == 0 { 0.0 } else { TIMER_WIDTH }
         v.col("names", ui.Box { w: .Hug }) { mut v =>
             line(mut v, "name", chat.name, width - taken, app.look.HEAD, look.text)
             if typing_label(desk, chat) is .Some(text) {
                 line(mut v, "typing", text, width - taken, app.look.SMALL, look.accent)
+            }
+        }
+        if chat.timer_label() is .Some(after) {
+            v.row("timer", ui.Box { w: .Hug, align: .Center, gap: 3.0 }) { mut v =>
+                let size = app.look.PREVIEW_SIZE
+                symbol(mut v, "symbol", "timer", 16.0, size, look.text_muted)
+                let style = ink(mut v, app.look.SMALL, look.text_muted)
+                v.text("after", after, style)
             }
         }
         if chat.is_muted {

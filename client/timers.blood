@@ -1,0 +1,55 @@
+/// Messages that vanish after a while. After `set_chat_disappearing_timer` in
+/// `src/client/iq_ops.rs` and `SetGroupEphemeralIq` in `wacore/src/iq/groups.rs` in
+/// whatsapp-rust v0.9.0.
+namespace client
+
+/// The person at the window sets how long the messages of a chat stay.
+priv fn time_chat(mut c: Client, chat: wire.Address, seconds: u32) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    let to = store.chat_address(chat)?
+    if to.server is .Group {
+        // WhatsApp decides whether we may do that, so what it says afterwards counts.
+        let how = if seconds == 0 { wire.parent_node("not_ephemeral", [], []) } else {
+            wire.parent_node("ephemeral", [wire.text_attribute("expiration", "$seconds")], [])
+        }
+        return question(mut c, "w:g2", "set", to, [how], .Timed { chat: to.clone() })
+    }
+    let timer = wire.Timer { seconds, set_at: c.now }
+    learn_timer(mut c, to, timer)?
+    let letter = wire.timer_letter(timer)
+    store.enqueue(store.Parcel { id: new_id(), chat: to, letter })?
+    send_waiting(mut c)?
+}
+
+priv fn learn_timer(mut c: Client, chat: wire.Address, timer: wire.Timer) needs { sql.Db } fails {
+    sql.Error
+} {
+    if !store.set_timer(chat, timer, c.now)? { return }
+    tell(mut c, .Chats { chats: store.load_chats(c.now)? })
+}
+
+/// Starts the clock of a message that was just stored. With a person, it also tells how the chat is
+/// set, in case we missed that. For a group, only WhatsApp itself can say it.
+priv fn start_timer(mut c: Client, chat: wire.Address, id: str, timer: wire.Timer) needs {
+    sql.Db
+} fails { sql.Error } {
+    store.let_vanish(chat, id, timer.seconds)?
+    if chat.server != .Group { learn_timer(mut c, chat, timer)? }
+}
+
+/// Removes the messages whose time is over.
+priv fn sweep(mut c: Client) needs { sql.Db } fails { sql.Error } {
+    let over = store.overdue(c.now)?
+    if over.is_empty() { return }
+    for (chat, id) in over {
+        let_go(mut c, chat, store.remove_messages(chat, .Some(id.clone()), 0)?)
+    }
+    tell(mut c, .Chats { chats: store.load_chats(c.now)? })
+}
+
+/// Messages are gone from storage, so they go from the window and from the disk as well.
+priv fn let_go(mut c: Client, chat: wire.Address, move gone: store.Gone) {
+    if !gone.paths.is_empty() { c.orders.push(.RemoveFiles { paths: gone.paths }) }
+    if !gone.ids.is_empty() { tell(mut c, .Removed { chat: chat.clone(), ids: gone.ids }) }
+}

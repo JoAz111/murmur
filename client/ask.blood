@@ -5,6 +5,9 @@ namespace client
 /// WhatsApp answers no longer questions.
 priv const ACCOUNTS_COUNT_MAX: u64 = 256
 
+/// Ten years. WhatsApp offers up to 90 days.
+priv const TIMER_SECONDS_MAX: u64 = 315_360_000
+
 /// Something that we asked WhatsApp, and wait for an answer to.
 priv enum Topic {
     Ping
@@ -15,6 +18,8 @@ priv enum Topic {
     Hosts
     AllGroups
     Members { chat: wire.Address }
+    /// To let the messages of a group vanish after a while.
+    Timed { chat: wire.Address }
     Devices { accounts: Vec<wire.Address> }
     /// Whose phone number that is, for a search of the window.
     Number { visit: u64 }
@@ -217,7 +222,8 @@ priv fn take_groups(mut c: Client, answer: wire.Node) needs { sql.Db } fails { s
     tell(mut c, .Chats { chats: store.load_chats(c.now)? })
 }
 
-/// Learns the name and the members of one group. Returns whether what we may do in it changed.
+/// Learns the name and the members of one group. Returns whether what we may do in it changed, or
+/// how long its messages stay.
 priv fn take_group(c: Client, group: wire.Node) -> bool needs { sql.Db } fails { sql.Error } {
     if group.tag != "group" { return false }
     let id = group.attribute("id") ?? return false
@@ -240,5 +246,11 @@ priv fn take_group(c: Client, group: wire.Node) -> bool needs { sql.Db } fails {
     }
     let is_hidden = (group.attribute("addressing_mode") ?? "") == "lid"
     store.set_members(chat, store.Members { is_hidden, accounts })?
-    store.set_led(chat, is_led)?
+    let how: Option<str> = if group.child("ephemeral") is .Some(some) {
+        some.attribute("expiration")
+    } else { .None }
+    let seconds = std.num.min(std.num.parse_u64(how ?? "") ?? 0, TIMER_SECONDS_MAX).to_u32()
+    let timer = wire.Timer { seconds, set_at: c.now }
+    let is_new_timer = store.set_timer(chat, timer, c.now)?
+    store.set_led(chat, is_led)? || is_new_timer
 }

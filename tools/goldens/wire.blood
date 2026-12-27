@@ -54,6 +54,8 @@ priv fn describe_said(line: str) -> str fails { std.Malformed } {
         .Ok(.File { file, .. }) => "a file ${file.caption}"
         .Ok(.Nothing) => "nothing to show"
         .Ok(.Unknown) => "unknown"
+        .Ok(.Timed { timer }) => "vanish after ${timer.seconds}, since ${timer.set_at}"
+        .Ok(.Kept { id, is_kept }) => "keep $id: $is_kept"
         .Ok(_) => "something else"
         .Err(_) => "refused"
     }

@@ -26,6 +26,18 @@ pub struct Attachment {
 @derive(Eq)
 pub struct Quote { pub id: str, pub author: Option<Address>, pub text: str }
 
+/// After how many seconds the messages of a chat vanish, and when somebody set it to that. With 0
+/// they stay.
+@derive(Copy, Eq)
+pub struct Timer { pub seconds: u32, pub set_at: u64 }
+
+/// Nothing if nobody said how long. A time before 1970 is as good as none.
+pub fn to_timer(seconds: Option<u32>, set_at: Option<i64>) -> Option<Timer> {
+    let since = std.num.max(set_at ?? 0, 0)
+    assert since >= 0
+    .Some(Timer { seconds: seconds?, set_at: since.to_u64() })
+}
+
 /// What comes along with a text or a file.
 @derive(Eq)
 pub struct Around {
@@ -34,6 +46,8 @@ pub struct Around {
     pub mentioned: Vec<Address> = []
     /// How often it was passed on before that, if somebody passed it on and did not write it.
     pub forwards_count: Option<u32> = .None
+    /// When it is to vanish.
+    pub timer: Option<Timer> = .None
 }
 
 /// From here on, WhatsApp counts no further and only says that it was often.
@@ -202,18 +216,19 @@ priv fn to_context(around: Around) -> Option<Context> {
     for who in mentioned { assert !who.contains(":") }
     let forwards_count = around.forwards_count
     let is_forwarded: Option<bool> = if forwards_count.is_some() { .Some(true) } else { .None }
+    let context = Context { mentioned, forwards_count, is_forwarded }
+    if around.timer is .Some(timer) {
+        context.timer_seconds = .Some(timer.seconds)
+        context.timer_set_at = .Some(timer.set_at.to_i64())
+    }
     let .Some(q) = around.quote else {
-        if mentioned.is_empty() && is_forwarded.is_none() { return .None }
-        return .Some(Context { mentioned, forwards_count, is_forwarded })
+        return if context == (Context {}) { .None } else { .Some(context) }
     }
     assert !q.id.is_empty()
     let author: Option<str> = if q.author is .Some(who) { .Some(who.text()) } else { .None }
     let letter = wire.proto.encode(Letter { text: .Some(q.text.clone()) })
     assert letter.len() > q.text.len()
-    .Some(Context {
-        id: .Some(q.id.clone()), author, letter: .Some(letter), mentioned, forwards_count,
-        is_forwarded,
-    })
+    .Some(Context { id: .Some(q.id.clone()), author, letter: .Some(letter), ..context })
 }
 
 priv fn to_around(context: Option<Context>) -> Around {
@@ -225,7 +240,11 @@ priv fn to_around(context: Option<Context>) -> Around {
         .None
     }
     assert forwards_count.is_some() == is_forwarded
-    Around { quote: to_quote(context), mentioned, forwards_count }
+    // A message that says 0 does not vanish.
+    let timer: Option<Timer> = if (c.timer_seconds ?? 0) == 0 { .None } else {
+        to_timer(c.timer_seconds, c.timer_set_at)
+    }
+    Around { quote: to_quote(context), mentioned, forwards_count, timer }
 }
 
 /// What a message answers, if it answers one.

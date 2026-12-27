@@ -8,10 +8,36 @@ priv fn us_for_bots(c: Client) -> Option<wire.Address> {
     .Some(c.account.clone()?.hidden?.account())
 }
 
+/// WhatsApp tells the shared secrets of a bot only once, and an older Murmur may have passed over
+/// them. So we start over with the settings that have them, once for each connection. Returns
+/// whether they may still come.
+priv fn seek_root(mut c: Client, bot: wire.Address) -> bool needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    if !(bot.server is .Bot) || store.root_of(bot)?.is_some() { return false }
+    if store.newest_settings_key()?.is_none() {
+        trace(mut c, "no key yet for the settings that have the secrets of a bot")
+        return false
+    }
+    if !c.restarted.contains(ROOTS_PLACE) {
+        trace(mut c, "asks again for the secrets of a bot")
+        restart_collection(mut c, ROOTS_PLACE)?
+        ask_settings(mut c)?
+    }
+    let is_asked = waits_for(c) { topic => topic is .Settings { names } && has_roots(names) }
+    let is_coming = c.steps.view_of().any { s => s.name == ROOTS_PLACE }
+    is_asked || is_coming || c.stale.contains(ROOTS_PLACE)
+}
+
+/// The collection that the secrets of bots are in.
+priv const ROOTS_PLACE: str = "regular_high"
+
+priv fn has_roots(names: Vec<str>) -> bool { names.contains(ROOTS_PLACE) }
+
 /// Decrypts an answer. It says which message it is about, and that one had the secret.
 priv fn open_answer(mut c: Client, envelope: Envelope, node: wire.Node, part: wire.Node) -> Option<
     Vec<u8>,
-> needs { sql.Db } fails { sql.Error } {
+> needs { sql.Db, std.sys.Random } fails { sql.Error } {
     let .Bytes { bytes } = part.content else { return .None }
     let .Ok(answer) = try wire.read_answer(bytes) else { return .None }
     let bot = envelope.sender.account()
@@ -23,7 +49,15 @@ priv fn open_answer(mut c: Client, envelope: Envelope, node: wire.Node, part: wi
     if store.root_of(bot)? is .Some(root) && wire.to_32(.Some(root.secret)) is .Some(secret) {
         secrets.push(secret)
     }
-    if secrets.is_empty() { trace(mut c, "an answer of a bot, but not the secret for it") }
+    if secrets.is_empty() {
+        let about = meta.attribute("target_id") ?? ""
+        let what = if about.is_empty() { "nothing" } else if
+            store.message_of(store.chat_address(envelope.chat)?, about)?.is_some() {
+            "a message that is here"
+        } else { "a message that is not here" }
+        trace(mut c, "an answer of a bot, but not the secret for it: it names $what")
+        let _ = seek_root(mut c, bot)?
+    }
     // While it still writes, the first piece gives the key to all of them. Some bots know us by our
     // number, and some by our hidden address.
     let ids = [envelope.id.clone(), envelope.rewrites.clone() ?? envelope.id.clone()]
@@ -77,18 +111,30 @@ priv fn letter_to(c: Client, chat: wire.Address, id: str, letter: Vec<u8>) -> Op
 
 /// Keeps the secret of a message that a bot may answer, whoever of us wrote it. The oldest bot of
 /// WhatsApp has a phone number like everybody else, so all that we write to one other counts.
-priv fn note_secret(envelope: Envelope, chat: wire.Address, letter: wire.Letter) needs {
-    sql.Db
-} fails { sql.Error } {
+priv fn note_secret(
+    mut c: Client,
+    envelope: Envelope,
+    chat: wire.Address,
+    letter: wire.Letter,
+) needs { sql.Db } fails { sql.Error } {
+    let secret = wire.secret_of(letter)
+    if envelope.is_ours && letter.root is .Some(root) && secret is .Some(new) {
+        let .Some(bot) = wire.parse_address(root.bot.clone() ?? "") else { return }
+        if !(bot.server is .Bot) { return }
+        trace(mut c, "the phone has a new secret for a bot")
+        return store.add_root(bot.account(), store.BotRoot {
+            id: envelope.id.clone(), secret: new.to_vec(),
+        })?
+    }
     let is_asked = envelope.is_ours && !(chat.server is .Group)
     if !is_asked && !(chat.server is .Bot) && letter.to_bot.is_none() { return }
-    if wire.secret_of(letter) is .Some(secret) { store.keep_secret(chat, envelope.id, secret)? }
+    if secret is .Some(some) { store.keep_secret(chat, envelope.id, some)? }
 }
 
 /// Our devices share new secrets for a bot.
-priv fn take_roots(bot: wire.Address, setting: wire.RootsSetting) needs { sql.Db } fails {
-    sql.Error
-} {
+priv fn take_roots(mut c: Client, bot: wire.Address, setting: wire.RootsSetting) needs {
+    sql.Db
+} fails { sql.Error } {
     let roots: Vec<(store.BotRoot, Option<u64>)> = []
     for root in setting.roots {
         let (id, secret) = (root.id.clone() ?? "", root.secret.clone() ?? [])
@@ -98,6 +144,7 @@ priv fn take_roots(bot: wire.Address, setting: wire.RootsSetting) needs { sql.Db
         } else { .None }
         roots.push((store.BotRoot { id, secret }, epoch))
     }
+    trace(mut c, "${roots.len()} shared secrets of a bot")
     store.set_roots(bot, roots)?
 }
 

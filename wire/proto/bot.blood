@@ -27,6 +27,10 @@ pub struct SealedLetter {
     @wire.proto.Protobuf(number: 3) pub start: Option<Vec<u8>> = .None
 }
 
+/// `RootSecretDistributeMessage`: the secret that comes along is for this bot from now on.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct RootLetter { @wire.proto.Protobuf(number: 1) pub bot: Option<str> = .None }
+
 /// `MessageSecretMessage`: an answer, sealed.
 @derive(Default, Eq, wire.proto.Protobuf)
 pub struct SealedAnswer {

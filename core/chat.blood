@@ -6,6 +6,10 @@ pub const CHATS_COUNT_MAX: u64 = 10_000
 pub const MESSAGES_COUNT_MAX: u64 = 2_000
 /// WhatsApp takes no longer text.
 pub const TEXT_BYTES_MAX: u64 = 65_536
+/// After how long WhatsApp lets messages vanish.
+pub const TIMERS: [(u32, str); 3] = [
+    (86_400, "24 hours"), (604_800, "7 days"), (7_776_000, "90 days"),
+]
 pub const ID_BYTES_MAX: u64 = 128
 /// The end of the year 9999. Whatever claims to be later is wrong.
 pub const SECOND_MAX: u64 = 253_402_300_799
@@ -93,6 +97,8 @@ pub struct Chat {
     pub is_archived: bool = false
     /// Whether we are an admin of the group, and may delete what others write in it.
     pub is_led: bool = false
+    /// After how long a message vanishes. With 0 it stays.
+    pub timer_seconds: u32 = 0
     pub draft: str = ""
 }
 
@@ -109,6 +115,18 @@ pub fn Delivery.rank(delivery: Delivery) -> u64 ensures { r => r <= 4 } {
 pub fn Chat.is_unread(chat: Chat) -> bool { chat.unread_count > 0 || chat.is_marked_unread }
 
 pub fn Chat.is_group(chat: Chat) -> bool { chat.address.server is .Group }
+
+/// After how long messages vanish, in words. Nothing if they stay.
+pub fn Chat.timer_label(chat: Chat) -> Option<str> {
+    if chat.timer_seconds == 0 { return .None }
+    for (seconds, label) in TIMERS {
+        if seconds == chat.timer_seconds { return .Some(label.clone()) }
+    }
+    // Businesses may choose others.
+    let days = std.num.max(chat.timer_seconds / 86_400, 1)
+    assert days > 0
+    .Some(if days == 1 { "1 day" } else { "$days days" })
+}
 
 /// When something last happened, to sort by.
 pub fn Chat.active_at(chat: Chat) -> u64 {

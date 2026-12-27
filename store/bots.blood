@@ -32,6 +32,15 @@ pub fn set_roots(bot: wire.Address, roots: Vec<(BotRoot, Option<u64>)>) needs { 
     }
 }
 
+/// Our phone made a new one, and uses it from now on. One that we know already stays as it is.
+pub fn add_root(bot: wire.Address, root: BotRoot) needs { sql.Db } fails { sql.Error } {
+    let address = bot.text()
+    let newest = sql"SELECT max(epoch) FROM secrets WHERE chat = $address".scalar_opt<u64>()?
+    let epoch = (newest ?? 0).saturating_add(1)
+    let _ = sql"INSERT OR IGNORE INTO secrets(chat, id, secret, epoch)
+        VALUES($address, ${root.id}, ${root.secret}, $epoch)".exec()?
+}
+
 /// The newest one in use.
 pub fn root_of(bot: wire.Address) -> Option<BotRoot> needs { sql.Db } fails { sql.Error } {
     let address = bot.text()

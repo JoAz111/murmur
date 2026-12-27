@@ -1,0 +1,21 @@
+dark
+wait 1000
+click Vera Lindgren
+wait 500
+click Chat menu
+wait 200
+picture timer-menu
+click Disappearing messages…
+wait 100
+picture timer-choice
+look
+click 1 7 days
+wait 500
+look
+picture timer-set
+click Chat menu
+click Disappearing messages…
+wait 100
+click Never disappear
+wait 500
+look

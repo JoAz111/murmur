@@ -31,6 +31,10 @@ pub enum Said {
     /// `author` is missing when it is a message of whoever deleted it. Anybody can claim another
     /// one, so it only counts if WhatsApp says that an admin did this.
     Deleted { id: str, author: Option<Address> }
+    /// From now on, what is written to one person vanishes after a while, or stays.
+    Timed { timer: Timer }
+    /// The message `id` stays though it was to vanish, or not any more.
+    Kept { id: str, is_kept: bool }
     /// To be shown, but we do not know how.
     Unknown
     Nothing
@@ -115,6 +119,14 @@ pub fn note_letter(which: Which, new: Option<Vec<u8>>, milliseconds: u64) -> Vec
     wire.proto.encode(Letter { note: .Some(note) })
 }
 
+/// Sets after how long the messages with somebody vanish. Groups have a setting for it instead.
+pub fn timer_letter(timer: Timer) -> Vec<u8> ensures { r => !r.is_empty() } {
+    let (timer_seconds, set_at) = (Option.Some(timer.seconds), timer.set_at.to_i64())
+    assert set_at >= 0
+    let note = Note { kind: .Some(.Timer), timer_seconds, timer_set_at: .Some(set_at) }
+    wire.proto.encode(Letter { note: .Some(note) })
+}
+
 /// The same message for our own other devices, who have to know where it went.
 pub fn copy_letter(letter: [u8], to: Address) -> Vec<u8> ensures { r => r.len() > letter.len } {
     assert letter.len > 0
@@ -146,6 +158,10 @@ pub fn read_said(bytes: [u8]) -> Said fails { BadLetter } {
         }
         if letter.reaction is .Some(r) && r.about is .Some(about) && about.id is .Some(id) {
             return .Reacted { id: id.clone(), emoji: r.text.clone() ?? "" }
+        }
+        if letter.keep is .Some(k) && k.about is .Some(about) && about.id is .Some(id) {
+            assert letter.note.is_none()
+            return .Kept { id: id.clone(), is_kept: k.kind == .Some(KEPT) }
         }
         if letter.place is .Some(p) {
             return .Text { text: p.text(), around: to_around(p.context) }
@@ -204,6 +220,10 @@ priv fn unwrap(letter: Letter) -> Option<Vec<u8>> {
 priv fn read_note(note: Note) -> Said fails { BadLetter } {
     let .Some(kind) = note.kind else { return .Nothing }
     if kind is .History | .SettingsKeys { return .Nothing }
+    if kind is .Timer {
+        let .Some(timer) = to_timer(note.timer_seconds, note.timer_set_at) else { return .Nothing }
+        return .Timed { timer }
+    }
     let .Some(about) = note.about else { return .Nothing }
     let id = about.id.clone() ?? ""
     if id.is_empty() { return .Nothing }

@@ -28,7 +28,7 @@ priv fn shape_of(letter: [u8]) -> Shape {
         .Edited { .. } => Shape { change: "1", is_quiet: true }
         // An admin deletes what somebody else wrote.
         .Deleted { author, .. } => Shape { change: if author.is_some() { "8" } else { "7" } }
-        .Text { .. } | .Unknown | .Nothing => Shape {}
+        .Text { .. } | .Timed { .. } | .Kept { .. } | .Unknown | .Nothing => Shape {}
     }
 }
 
@@ -153,6 +153,7 @@ priv fn direct_message(mut c: Client, parcel: store.Parcel) -> Option<wire.Node>
     let to = store.key_address(chat)?
     let copy = wire.copy_letter(letter, to)
     let .Some(theirs) = letter_to(c, chat, parcel.id, letter)? else {
+        if seek_root(mut c, chat)? { return .None }
         // It would not understand us.
         store.mark_sent(parcel.id)?
         deliver(mut c, chat, parcel.id, .Failed)?

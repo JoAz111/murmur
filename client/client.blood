@@ -43,6 +43,8 @@ pub enum Order {
     MeasureFiles
     /// Delete the files here, but not these.
     ClearFiles { but: Vec<str> }
+    /// Deletes these, if they are files that we got. What the person sent from elsewhere stays.
+    RemoveFiles { paths: Vec<str> }
 }
 
 priv struct Question { id: str, topic: Topic, asked_at: u64 }

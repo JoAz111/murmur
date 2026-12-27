@@ -33,6 +33,7 @@ pub fn update(mut s: State, move msg: Msg) {
         .Meet { who } => meet(mut s, who)
         .Retry { id } => retry(mut s, id)
         .Toggle { chat, switch } => toggle(mut s, chat, switch)
+        .SetTimer { chat, seconds } => send(mut s, .SetTimer { chat, seconds })
         .ShowOlder => show_older(mut s)
         .Search { query } => {
             let is_for_people = s.search is .Some(before) && before.is_for_people

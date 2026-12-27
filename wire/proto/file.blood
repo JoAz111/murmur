@@ -97,6 +97,9 @@ pub struct Context {
     @wire.proto.Protobuf(number: 15) pub mentioned: Vec<str> = []
     @wire.proto.Protobuf(number: 21) pub forwards_count: Option<u32> = .None
     @wire.proto.Protobuf(number: 22) pub is_forwarded: Option<bool> = .None
+    /// After how many seconds it vanishes, and when the chat was set to that.
+    @wire.proto.Protobuf(number: 25) pub timer_seconds: Option<u32> = .None
+    @wire.proto.Protobuf(number: 26) pub timer_set_at: Option<i64> = .None
 }
 
 /// `ReactionMessage`. An empty text takes the reaction back.

@@ -173,7 +173,7 @@ priv fn carry(mut c: client.Client, w: Wires, mut who: Identity, mut number: u64
             }
             .Send { bytes } => { let _ = w.line.send(.Send { bytes: bytes.clone() }) }
             .Download { .. } | .Upload { .. } | .GetFace { .. } | .MeasureFiles |
-                .ClearFiles { .. } => {
+                .ClearFiles { .. } | .RemoveFiles { .. } => {
                 let _ = w.files.send(order.clone())
             }
         }

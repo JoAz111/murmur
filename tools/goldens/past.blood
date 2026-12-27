@@ -11,12 +11,15 @@ priv fn past_item(
     move letter: Option<Vec<u8>>,
     stub: Option<u32> = .None,
     move reactions: Vec<wire.PastReaction> = [],
+    is_kept: bool = false,
 ) -> wire.PastItem {
+    let kind: Option<u32> = if is_kept { .Some(wire.KEPT) } else { .None }
     wire.PastItem { letter: .Some(wire.PastLetter {
         which: .Some(wire.Which { id: .Some(id.clone()), is_ours: .Some(by.is_empty()) }),
         author: if by.is_empty() { .None } else { .Some(by.clone()) }, letter,
         sent_at: .Some(POST_START - days * DAY), delivery: .Some(.Read),
         author_name: .Some("Cy C."), stub, reactions,
+        keep: .Some(wire.PastKeep { kind }),
     }) }
 }
 
@@ -85,6 +88,22 @@ priv fn second_past(s: Server) -> wire.History {
     wire.History { chats: [wire.proto.encode(older)] }
 }
 
+/// With Bo, after 7 days: one that is over, one that is over but was kept, and one that is not.
+priv fn vanishing_past(s: Server) -> wire.History {
+    let bo = device_at(s.phones[owner(s, "bo")], 0, false).text()
+    let timer: Option<wire.Timer> = .Some(wire.Timer { seconds: 604_800, set_at: POST_START })
+    let letters: Vec<wire.PastItem> = []
+    for (id, days, is_kept) in [("V1", 8u64, false), ("V2", 8, true), ("V3", 1, false)] {
+        let letter = wire.text_letter("I am $id", wire.Around { timer })
+        letters.push(past_item(id, bo, days, .Some(letter), .None, [], is_kept))
+    }
+    let chat = wire.PastChat {
+        chat: .Some(bo), letters, timer_seconds: .Some(604_800),
+        timer_set_at: .Some((POST_START - DAY).to_i64()),
+    }
+    wire.History { chats: [wire.proto.encode(chat)] }
+}
+
 /// What everybody calls themselves, our own account too.
 priv fn past_names(s: Server) -> wire.History {
     let names = [wire.PersonName {
@@ -94,11 +113,12 @@ priv fn past_names(s: Server) -> wire.History {
     wire.History { names }
 }
 
-/// `past M first|second|names|broken inside|away|lost`
+/// `past M first|second|vanishing|names|broken inside|away|lost`
 priv fn send_past(mut w: World, at: u64, what: str, way: str) {
     let history = match what {
         "first" => first_past(w.server)
         "second" => second_past(w.server)
+        "vanishing" => vanishing_past(w.server)
         _ => past_names(w.server)
     }
     let piece = std.compress.deflate.deflate_zlib(wire.proto.encode(history))

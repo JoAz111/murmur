@@ -13,19 +13,19 @@ priv fn write(mut c: Client, chat: wire.Address, message: core.chat.Message) nee
         store.enqueue(store.Parcel { id: message.id.clone(), chat: to, letter })?
         return send_waiting(mut c)?
     }
-    let quote = find_quote(c, to, message.quote)?
+    let (quote, timer) = (find_quote(c, to, message.quote)?, store.timer_of(to)?)
     let plain = message.clone()
     let letter = match message.content {
         .Text { text } => {
             let (words, mentioned) = store.without_names(to, text)?
             plain.content = .Text { text: words.clone() }
-            wire.text_letter(words, wire.Around { quote, mentioned })
+            wire.text_letter(words, wire.Around { quote, mentioned, timer })
         }
         .File { file } => {
             let (caption, mentioned) = store.without_names(to, file.caption)?
             let new = core.chat.File { caption, ..file.clone() }
             plain.content = .File { file: new.clone() }
-            wire.attachment_letter(new_attachment(new), wire.Around { quote, mentioned })
+            wire.attachment_letter(new_attachment(new), wire.Around { quote, mentioned, timer })
         }
         .Deleted | .Unknown => return
     }
@@ -51,6 +51,7 @@ priv fn post(
     if !store.add_message(to, plain, more)? {
         let _ = store.set_delivery(to, plain.id, .Waiting)?
     }
+    if store.timer_of(to)? is .Some(timer) { store.let_vanish(to, plain.id, timer.seconds)? }
     store.enqueue(store.Parcel { id: plain.id.clone(), chat: to.clone(), letter })?
     send_waiting(mut c)?
 }
@@ -147,6 +148,9 @@ priv fn change(mut c: Client, chat: wire.Address, id: str, how: Change) needs {
             (store.edit_message(to, id, .None, words)?, letter)
         }
         .Delete => {
+            if store.lone_path(to, id)? is .Some(path) {
+                c.orders.push(.RemoveFiles { paths: [path.clone()] })
+            }
             (store.delete_message(to, id, author)?, wire.note_letter(which, .None, now))
         }
     }

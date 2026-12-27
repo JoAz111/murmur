@@ -1,0 +1,37 @@
+account ada 4912340000001
+account bo 4912340000002
+account cy 4912340000003
+group 700 open Rowing ada bo cy
+link 1 ada
+link 2 bo
+link 3 cy
+link 4 ada
+write 1 bo A1 This stays
+timer 1 bo 86400
+write 1 bo A2 This does not
+write 2 ada B1 Nor does this
+file 2 ada B2 map.pdf
+fetch 1 bo B2
+forward 1 bo A1 700 A3
+timer 3 700 604800
+write 2 700 B3 Gone in a week
+sleep 1
+open 1 bo
+open 2 ada
+timer 2 ada 0
+write 1 bo A4 This stays too
+sleep 7
+open 4 bo
+open 1 700
+open 3 700
+past 1 vanishing inside
+wait 1
+open 1 bo
+offline 1
+write 1 700 A5 Waiting
+sleep 8
+open 1 700
+online 1
+wait 2
+open 1 700
+trace 1

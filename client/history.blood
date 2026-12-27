@@ -94,6 +94,9 @@ priv fn take_past_chat(mut c: Client, past: wire.PastChat) needs { sql.Db } fail
             store.learn_name(chat, name, true)?
         }
     }
+    if wire.to_timer(past.timer_seconds, past.timer_set_at) is .Some(timer) {
+        let _ = store.set_timer(chat, timer, c.now)?
+    }
     let changes: Vec<(Envelope, wire.Said)> = []
     for item in past.letters {
         let .Some(letter) = item.letter else { continue }
@@ -137,6 +140,9 @@ priv fn take_past_letter(
         }
         let .Some(from) = past_envelope(chat, id, by.0, by.1, past) else { continue }
         changes.push((from, .Reacted { id: id.clone(), emoji: r.text.clone() ?? "" }))
+    }
+    if past.keep is .Some(keep) && keep.kind == .Some(wire.KEPT) {
+        changes.push((envelope.clone(), .Kept { id, is_kept: true }))
     }
     if said is .Edited { .. } | .Deleted { .. } | .Reacted { .. } {
         changes.push((envelope, said))

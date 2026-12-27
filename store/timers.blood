@@ -1,0 +1,62 @@
+/// Messages that vanish after a while, and which chats are set to that.
+namespace store
+
+/// So many vanish at once. The others follow a second later.
+priv const VANISHING_COUNT_MAX: u64 = 256
+
+@derive(Copy, sql.Row)
+priv struct TimerRow { timer_seconds: u32, timer_set_at: u64 }
+
+/// Sets after how long the messages of a chat vanish, unless we know something newer. Returns
+/// whether that changed anything. No clock is right that is ahead of ours.
+pub fn set_timer(chat: wire.Address, timer: wire.Timer, now: u64) -> bool needs { sql.Db } fails {
+    sql.Error
+} {
+    let (address, seconds) = (chat.text(), timer.seconds)
+    let set_at = std.num.min(timer.set_at, now)
+    let before = timer_of(chat)?
+    let _ = sql"INSERT INTO chats(address, timer_seconds, timer_set_at)
+        VALUES($address, $seconds, $set_at) ON CONFLICT(address) DO UPDATE
+        SET timer_seconds = excluded.timer_seconds, timer_set_at = excluded.timer_set_at
+        WHERE timer_set_at <= excluded.timer_set_at".exec()?
+    let after = timer_of(chat)?
+    after.is_some() != before.is_some() || (after is .Some(new) && before is .Some(old) &&
+        new.seconds != old.seconds)
+}
+
+/// Nothing if the messages of the chat stay.
+pub fn timer_of(chat: wire.Address) -> Option<wire.Timer> needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    let row = sql"SELECT timer_seconds, timer_set_at FROM chats
+        WHERE address = $address AND timer_seconds > 0".query_opt<TimerRow>()? ?? return .None
+    .Some(wire.Timer { seconds: row.timer_seconds, set_at: row.timer_set_at })
+}
+
+/// The message vanishes so long after it was sent.
+pub fn let_vanish(chat: wire.Address, id: str, seconds: u32) needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    let _ = sql"UPDATE messages SET vanishes_at = sent_at + $seconds
+        WHERE chat = $address AND id = $id".exec()?
+}
+
+/// Somebody wants a message to stay, for everybody, or not any more.
+pub fn keep_message(chat: wire.Address, id: str, is_kept: bool) needs { sql.Db } fails {
+    sql.Error
+} {
+    let address = chat.text()
+    let _ = sql"UPDATE messages SET is_kept = $is_kept WHERE chat = $address AND id = $id".exec()?
+}
+
+@derive(sql.Row)
+priv struct EndRow { chat: str, id: str }
+
+/// The messages whose time is over. One of ours that did not leave yet stays until it has.
+pub fn overdue(now: u64) -> Vec<(wire.Address, str)> needs { sql.Db } fails { sql.Error } {
+    let waiting = core.chat.Delivery.Waiting.rank()
+    let rows = sql"SELECT chat, id FROM messages WHERE vanishes_at <= $now AND is_kept = 0
+        AND (author IS NOT NULL OR delivery > $waiting)
+        ORDER BY vanishes_at LIMIT $VANISHING_COUNT_MAX".query_as<EndRow>()?
+    let over: Vec<(wire.Address, str)> = []
+    for row in move rows { over.push((stored_address(row.chat)?, row.id)) }
+    over
+}

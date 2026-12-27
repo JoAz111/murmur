@@ -209,6 +209,15 @@ pub fn set_path(chat: wire.Address, id: str, path: str) needs { sql.Db } fails {
         AND kind = $KIND_FILE".exec()?
 }
 
+/// Where the file of a message is, if no other message has the same one.
+pub fn lone_path(chat: wire.Address, id: str) -> Option<str> needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    let path = sql"SELECT path FROM messages WHERE chat = $address AND id = $id
+        AND path IS NOT NULL".scalar_opt<str>()? ?? return .None
+    let count = sql"SELECT count(*) FROM messages WHERE path = $path".scalar<u64>()?
+    if count == 1 { .Some(path) } else { .None }
+}
+
 /// The text or the file of a message, as WhatsApp describes it.
 pub fn said_of(chat: wire.Address, id: str) -> wire.Said needs { sql.Db } fails { sql.Error } {
     let address = chat.text()

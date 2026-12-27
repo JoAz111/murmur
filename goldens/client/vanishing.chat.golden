@@ -1,0 +1,356 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> account cy 4912340000003
+> group 700 open Rowing ada bo cy
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 chats: 700@g.us/Rowing/0
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> link 2 bo
+  2 is Connection.Unlinked
+  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
+  2 is Connection.Connecting
+  2 is Connection.Connecting
+  2 is 4912340000002@s.whatsapp.net ()
+  2 is Connection.Online
+  2 chats: 700@g.us/Rowing/0
+  2 is 4912340000002@s.whatsapp.net (), known: everyone everyone everyone
+> link 3 cy
+  3 is Connection.Unlinked
+  3 is Connection.Scanning { text: 2@abc,VpQlyAVliT6H5CEEednkHRGD3BU/cTUH5B8eF0D3Jnw=,LP5+4yrOk19AmNGIdjYzXSMAX1BUXjrzhRHo7veZ2j0=,Zq+1YlSGz1x+TfxIBUhr+GBgBM0BP8o1zFBED30hjYg=,7 }
+  3 is Connection.Connecting
+  3 is Connection.Connecting
+  3 is 4912340000003@s.whatsapp.net ()
+  3 is Connection.Online
+  3 chats: 700@g.us/Rowing/0
+  3 is 4912340000003@s.whatsapp.net (), known: everyone everyone everyone
+> link 4 ada
+  4 is Connection.Unlinked
+  4 is Connection.Scanning { text: 2@abc,QHaRh6kjBud7YKDnUbn4qhVXFHTQST2m4+ypnUTfXzI=,XyVSUsGthZii27HE6/nrrSssVBiyqJ0oKWdbgMFGBX4=,bSUeP55aKX8gS/jFdrCL14KRoTQ8OM8AOgLXO1Td76I=,7 }
+  4 is Connection.Connecting
+  4 is Connection.Connecting
+  4 is 4912340000001@s.whatsapp.net ()
+  4 is Connection.Online
+  4 chats: 700@g.us/Rowing/0
+  4 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> write 1 bo A1 This stays
+  - A1 to 94912340000002@lid: pkmsg pkmsg pkmsg pkmsg
+  1 A1 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/This stays
+  4 gets in 4912340000002@s.whatsapp.net (+4912340000002): A1/1797638400/sent/This stays
+  - ada trusts bo
+  - receipt inactive A1 to 94912340000001:1@lid
+  - receipt sender A1 to 94912340000001:1@lid
+  4 A1 to 4912340000002@s.whatsapp.net is delivered
+  1 A1 to 4912340000002@s.whatsapp.net is delivered
+> timer 1 bo 86400
+  1 chats: 4912340000002@s.whatsapp.net/+4912340000002/0/after 24 hours 700@g.us/Rowing/0
+  - 3EB02E4DC581F94759D7C9 to 94912340000002@lid: pkmsg pkmsg pkmsg pkmsg
+  2 chats: 4912340000001@s.whatsapp.net/ada/1/after 24 hours 700@g.us/Rowing/0
+  4 chats: 4912340000002@s.whatsapp.net/+4912340000002/0/after 24 hours 700@g.us/Rowing/0
+  - receipt inactive 3EB02E4DC581F94759D7C9 to 94912340000001:1@lid
+  - receipt sender 3EB02E4DC581F94759D7C9 to 94912340000001:1@lid
+> write 1 bo A2 This does not
+  - A2 to 94912340000002@lid: pkmsg pkmsg pkmsg pkmsg
+  1 A2 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): A2/1797638400/-/This does not
+  4 gets in 4912340000002@s.whatsapp.net (+4912340000002): A2/1797638400/sent/This does not
+  - receipt inactive A2 to 94912340000001:1@lid
+  - receipt sender A2 to 94912340000001:1@lid
+  4 A2 to 4912340000002@s.whatsapp.net is delivered
+  1 A2 to 4912340000002@s.whatsapp.net is delivered
+> write 2 ada B1 Nor does this
+  - B1 to 94912340000001@lid: msg pkmsg pkmsg pkmsg, since ada trusts
+  2 B1 to 4912340000001@s.whatsapp.net is sent
+  4 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/Nor does this
+  1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/Nor does this
+  - bo trusts ada
+  - receipt inactive B1 to 94912340000002:1@lid
+  - receipt inactive B1 to 94912340000002:1@lid
+  2 B1 to 4912340000001@s.whatsapp.net is delivered
+> file 2 ada B2 map.pdf
+  - B2 to 94912340000001@lid: msg/document pkmsg/document pkmsg/document pkmsg/document, since ada trusts
+  2 B2 to 4912340000001@s.whatsapp.net is sent
+  4 gets in 4912340000002@s.whatsapp.net (bo): B2/1797638400/-/[map.pdf FileState.Away ]
+  1 gets in 4912340000002@s.whatsapp.net (bo): B2/1797638400/-/[map.pdf FileState.Away ]
+  - receipt inactive B2 to 94912340000002:1@lid
+  - receipt inactive B2 to 94912340000002:1@lid
+  2 B2 to 4912340000001@s.whatsapp.net is delivered
+> fetch 1 bo B2
+  1 sees changed in 4912340000002@s.whatsapp.net (bo): B2/1797638400/-/[map.pdf FileState.Here { path: map.pdf with map.pdf } ]
+> forward 1 bo A1 700 A3
+  1 sees changed in 700@g.us (Rowing): A3/1797638400/waiting/This stays forwarded
+  - A3 to 700@g.us: msg pkmsg pkmsg pkmsg pkmsg pkmsg skmsg
+  1 A3 to 700@g.us is sent
+  2 gets in 700@g.us (Rowing): A3/1797638400/-/This stays forwarded
+  3 gets in 700@g.us (Rowing): A3/1797638400/-/This stays forwarded
+  4 gets in 700@g.us (Rowing): A3/1797638400/sent/This stays forwarded
+  - receipt inactive A3 to 4912340000001:1@s.whatsapp.net
+  - receipt inactive A3 to 4912340000001:1@s.whatsapp.net
+  - receipt inactive A3 to 4912340000001:1@s.whatsapp.net
+  4 A3 to 700@g.us is delivered
+  1 A3 to 700@g.us is delivered
+> timer 3 700 604800
+  - 2 lets Rowing vanish after '604800'
+  3 chats: 700@g.us/Rowing/1/after 7 days
+  3 700@g.us has +4912340000002, ada, You
+  4 chats: 700@g.us/Rowing/0/after 7 days 4912340000002@s.whatsapp.net/bo/2/after 24 hours
+  4 700@g.us has +4912340000003, bo, You
+  1 chats: 700@g.us/Rowing/0/after 7 days 4912340000002@s.whatsapp.net/bo/2/after 24 hours
+  1 700@g.us has +4912340000003, bo, You
+  2 chats: 700@g.us/Rowing/1/after 7 days 4912340000001@s.whatsapp.net/ada/2/after 24 hours
+  2 700@g.us has +4912340000003, ada, You
+> write 2 700 B3 Gone in a week
+  - B3 to 700@g.us: msg pkmsg pkmsg pkmsg pkmsg pkmsg skmsg
+  2 B3 to 700@g.us is sent
+  3 gets in 700@g.us (Rowing): B3/1797638400/-/Gone in a week
+  4 gets in 700@g.us (Rowing): B3/1797638400/-/Gone in a week
+  1 gets in 700@g.us (Rowing): B3/1797638400/-/Gone in a week
+  - receipt inactive B3 to 4912340000002:1@s.whatsapp.net
+  - receipt inactive B3 to 4912340000002:1@s.whatsapp.net
+  - receipt inactive B3 to 4912340000002:1@s.whatsapp.net
+  2 B3 to 700@g.us is delivered
+> sleep 1
+  1 loses in 4912340000002@s.whatsapp.net: A2
+  1 loses in 4912340000002@s.whatsapp.net: B1
+  1 loses in 4912340000002@s.whatsapp.net: B2
+  1 chats: 700@g.us/Rowing/1/after 7 days 4912340000002@s.whatsapp.net/bo/0/after 24 hours
+  1 is Connection.Offline
+  2 loses in 4912340000001@s.whatsapp.net: A2
+  2 loses in 4912340000001@s.whatsapp.net: B1
+  2 loses in 4912340000001@s.whatsapp.net: B2
+  2 chats: 700@g.us/Rowing/1/after 7 days 4912340000001@s.whatsapp.net/ada/1/after 24 hours
+  2 is Connection.Offline
+  3 is Connection.Offline
+  4 loses in 4912340000002@s.whatsapp.net: A2
+  4 loses in 4912340000002@s.whatsapp.net: B1
+  4 loses in 4912340000002@s.whatsapp.net: B2
+  4 chats: 700@g.us/Rowing/1/after 7 days 4912340000002@s.whatsapp.net/bo/0/after 24 hours
+  4 is Connection.Offline
+  - deletes the files [map.pdf with map.pdf]
+  - deletes the files [map.pdf]
+> open 1 bo
+  1 messages: A1/1797638400/delivered/This stays
+> open 2 ada
+  2 messages: A1/1797638400/-/This stays
+> timer 2 ada 0
+  2 chats: 700@g.us/Rowing/1/after 7 days 4912340000001@s.whatsapp.net/ada/1
+> write 1 bo A4 This stays too
+> sleep 7
+  1 is Connection.Connecting
+  1 loses in 700@g.us: B3
+  1 chats: 4912340000002@s.whatsapp.net/bo/0/after 24 hours 700@g.us/Rowing/0/after 7 days
+  2 is Connection.Connecting
+  2 loses in 700@g.us: B3
+  2 chats: 700@g.us/Rowing/1/after 7 days 4912340000001@s.whatsapp.net/ada/1
+  3 is Connection.Connecting
+  3 loses in 700@g.us: B3
+  3 chats: 700@g.us/Rowing/1/after 7 days
+  4 is Connection.Connecting
+  4 loses in 700@g.us: B3
+  4 chats: 700@g.us/Rowing/0/after 7 days 4912340000002@s.whatsapp.net/bo/0/after 24 hours
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  2 is 4912340000002@s.whatsapp.net ()
+  2 is Connection.Online
+  3 is 4912340000003@s.whatsapp.net ()
+  3 is Connection.Online
+  4 is 4912340000001@s.whatsapp.net ()
+  4 is Connection.Online
+  - A4 to 94912340000002@lid: msg pkmsg pkmsg pkmsg, since bo trusts
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+  1 A4 to 4912340000002@s.whatsapp.net is sent
+  - 3EB0B5045A05D3853C5D4C to 94912340000001@lid: msg pkmsg pkmsg pkmsg, since ada trusts
+  2 gets in 4912340000001@s.whatsapp.net (ada): A4/1797638400/-/This stays too
+  2 is 4912340000002@s.whatsapp.net (), known: everyone everyone everyone
+  3 is 4912340000003@s.whatsapp.net (), known: everyone everyone everyone
+  4 gets in 4912340000002@s.whatsapp.net (bo): A4/1797638400/sent/This stays too
+  4 chats: 700@g.us/Rowing/0/after 7 days 4912340000002@s.whatsapp.net/bo/0
+  4 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+  - ada trusts bo
+  1 chats: 4912340000002@s.whatsapp.net/bo/0 700@g.us/Rowing/0/after 7 days
+  - receipt inactive A4 to 94912340000001:1@lid
+  - bo trusts ada
+  - receipt sender A4 to 94912340000001:1@lid
+  - receipt inactive 3EB0B5045A05D3853C5D4C to 94912340000002:1@lid
+  4 A4 to 4912340000002@s.whatsapp.net is delivered
+  - receipt inactive 3EB0B5045A05D3853C5D4C to 94912340000002:1@lid
+  1 A4 to 4912340000002@s.whatsapp.net is delivered
+> open 4 bo
+  4 messages: A1/1797638400/delivered/This stays A4/1797638400/delivered/This stays too
+> open 1 700
+  1 messages: A3/1797638400/delivered/This stays forwarded
+> open 3 700
+  3 messages: A3/1797638400/-/This stays forwarded
+> past 1 vanishing inside
+  1 chats: 4912340000002@s.whatsapp.net/Cy C./0 700@g.us/Rowing/0/after 7 days
+  - receipt hist_sync vanishing-inside to 4912340000001@s.whatsapp.net
+  - receipt peer_msg vanishing-inside to 94912340000001@lid
+> wait 1
+  1 loses in 4912340000002@s.whatsapp.net: V1
+  1 loses in 4912340000002@s.whatsapp.net: A4
+  1 loses in 4912340000002@s.whatsapp.net: V3
+  1 chats: 700@g.us/Rowing/0/after 7 days 4912340000002@s.whatsapp.net/Cy C./0
+  2 loses in 4912340000001@s.whatsapp.net: A4
+  2 chats: 700@g.us/Rowing/1/after 7 days 4912340000001@s.whatsapp.net/ada/1
+  4 loses in 4912340000002@s.whatsapp.net: A4
+  4 chats: 700@g.us/Rowing/0/after 7 days 4912340000002@s.whatsapp.net/bo/0
+> open 1 bo
+  1 messages: V2/1796947200/-/I am V2 A1/1797638400/delivered/This stays
+> offline 1
+  1 is Connection.Offline
+> write 1 700 A5 Waiting
+> sleep 8
+  1 is Connection.Connecting
+  2 is Connection.Offline
+  3 is Connection.Offline
+  4 is Connection.Offline
+  1 is Connection.Offline
+> open 1 700
+  1 messages: A3/1797638400/delivered/This stays forwarded A5/1798329601/waiting/Waiting
+> online 1
+> wait 2
+  2 is Connection.Connecting
+  3 is Connection.Connecting
+  4 is Connection.Connecting
+  2 is 4912340000002@s.whatsapp.net ()
+  2 is Connection.Online
+  3 is 4912340000003@s.whatsapp.net ()
+  3 is Connection.Online
+  4 is 4912340000001@s.whatsapp.net ()
+  4 is Connection.Online
+  2 is 4912340000002@s.whatsapp.net (), known: everyone everyone everyone
+  3 is 4912340000003@s.whatsapp.net (), known: everyone everyone everyone
+  4 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  - A5 to 700@g.us: skmsg
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+  1 A5 to 700@g.us is sent
+  2 gets in 700@g.us (Rowing): A5/1797638400/-/Waiting
+  3 gets in 700@g.us (Rowing): A5/1797638400/-/Waiting
+  4 gets in 700@g.us (Rowing): A5/1797638400/sent/Waiting
+  - receipt inactive A5 to 4912340000001:1@s.whatsapp.net
+  - receipt inactive A5 to 4912340000001:1@s.whatsapp.net
+  - receipt inactive A5 to 4912340000001:1@s.whatsapp.net
+  4 A5 to 700@g.us is delivered
+  1 A5 to 700@g.us is delivered
+> open 1 700
+  1 messages: A3/1797638400/delivered/This stays forwarded A5/1798329601/delivered/Waiting
+> trace 1
+  < iq type=set: pair-device
+  > iq type=result
+  a picture to scan
+  < iq type=set: pair-success
+  > iq type=result: pair-device-sign
+  < stream:error code=515
+  < success
+  > iq xmlns=encrypt type=get: count
+  > iq xmlns=passive type=set: active
+  > iq xmlns=w:g2 type=get: participating
+  > iq xmlns=privacy type=get: privacy
+  < iq type=result: count
+  > iq xmlns=encrypt type=set: registration, type, identity, list, skey
+  < iq type=result
+  < iq type=result: groups
+  < iq type=result: privacy
+  < iq type=result
+  < notification type=devices
+  > ack type=devices
+  < notification type=devices
+  > ack type=devices
+  < notification type=devices
+  > ack type=devices
+  > iq xmlns=usync type=get: usync
+  < iq type=result: usync
+  > iq xmlns=encrypt type=get: key
+  < iq type=result: list
+  > message type=text: participants, device-identity
+  < ack
+  > iq xmlns=privacy type=set: tokens
+  < iq type=result
+  < receipt type=inactive
+  > ack type=inactive
+  < receipt type=sender
+  > ack type=sender
+  > message type=text: participants, device-identity
+  < ack
+  < receipt type=inactive
+  > ack type=inactive
+  < receipt type=sender
+  > ack type=sender
+  > message type=text: participants, device-identity
+  < ack
+  < receipt type=inactive
+  > ack type=inactive
+  < receipt type=sender
+  > ack type=sender
+  < message type=text: enc type=msg, device-identity
+  > receipt type=inactive
+  < notification type=privacy_token: tokens
+  > ack type=privacy_token
+  < message type=media: enc type=msg, device-identity
+  > receipt type=inactive
+  > iq xmlns=w:m type=set: media_conn
+  < iq type=result: media_conn
+  > iq xmlns=usync type=get: usync
+  < iq type=result: usync
+  > iq xmlns=encrypt type=get: key
+  < iq type=result: list
+  > message type=text: participants, device-identity, enc type=skmsg
+  < ack
+  < receipt type=inactive
+  > ack type=inactive
+  < receipt type=inactive
+  > ack type=inactive
+  < receipt type=inactive
+  > ack type=inactive
+  < notification type=w:gp2: ephemeral
+  > ack type=w:gp2
+  > iq xmlns=w:g2 type=get: query
+  < iq type=result: group
+  < message type=text: enc type=msg, enc type=skmsg, device-identity
+  > receipt type=inactive
+  < success
+  > iq xmlns=encrypt type=get: count
+  > iq xmlns=passive type=set: active
+  > iq xmlns=privacy type=get: privacy
+  > message type=text: participants, device-identity, tctoken
+  < iq type=result: count
+  < iq type=result
+  < iq type=result: privacy
+  < ack
+  > iq xmlns=privacy type=set: tokens
+  < message type=text: enc type=msg, device-identity
+  > receipt type=inactive
+  < iq type=result
+  < receipt type=inactive
+  > ack type=inactive
+  < notification type=privacy_token: tokens
+  > ack type=privacy_token
+  < receipt type=sender
+  > ack type=sender
+  < message type=protocol: enc type=pkmsg
+  > receipt type=hist_sync
+  > receipt type=peer_msg
+  < success
+  > iq xmlns=encrypt type=get: count
+  > iq xmlns=passive type=set: active
+  > iq xmlns=privacy type=get: privacy
+  > message type=text: enc type=skmsg
+  < iq type=result: count
+  < iq type=result
+  < iq type=result: privacy
+  < ack
+  < receipt type=inactive
+  > ack type=inactive
+  < receipt type=inactive
+  > ack type=inactive
+  < receipt type=inactive
+  > ack type=inactive

@@ -19,13 +19,20 @@ priv fn offers(desk: Desk, subject: Subject) -> Vec<Offer> {
     match subject {
         .Chat { chat } => {
             let .Some(at) = desk.state.find(chat) else { return [] }
-            [
+            if desk.asks_more { return timers(desk.state.chats[at]) }
+            let out: Vec<Offer> = [
                 Offer {
                     label: row.1.clone(),
                     keys: "⇧⌘${std.text.from_scalar(row.2.to_u32()).upper()}",
                     msg: .State(.Toggle { chat: chat.clone(), switch: row.0 }),
                 } for row in switches(desk.state.chats[at])
             ]
+            // Only WhatsApp can set that for a group, and no agent forgets.
+            let is_online = desk.state.connection is .Online
+            if chat.server is .Phone | .Hidden || (chat.server is .Group && is_online) {
+                out.push(Offer { label: "Disappearing messages…", msg: .AskMore })
+            }
+            out
         }
         .Message { id } => {
             let .Some(c) = desk.state.open else { return [] }
@@ -34,6 +41,20 @@ priv fn offers(desk: Desk, subject: Subject) -> Vec<Offer> {
         }
     }
 }
+
+/// How long the messages of a chat may stay, with a mark at what holds now.
+priv fn timers(chat: core.chat.Chat) -> Vec<Offer> {
+    let out: Vec<Offer> = []
+    for (seconds, label) in core.chat.TIMERS {
+        let msg: Msg = .State(.SetTimer { chat: chat.address.clone(), seconds })
+        out.push(Offer { label: label.clone(), keys: mark_if(chat.timer_seconds == seconds), msg })
+    }
+    let msg: Msg = .State(.SetTimer { chat: chat.address.clone(), seconds: 0 })
+    out.push(Offer { label: "Never disappear", keys: mark_if(chat.timer_seconds == 0), msg })
+    out
+}
+
+priv fn mark_if(is_so: bool) -> str { if is_so { "✓" } else { "" } }
 
 /// So long after it was sent, WhatsApp takes a change, and so long it deletes for everybody.
 priv const EDIT_SECONDS_MAX: u64 = 900
@@ -50,7 +71,7 @@ priv fn is_out(message: core.chat.Message) -> bool {
 
 priv fn message_offers(desk: Desk, message: core.chat.Message) -> Vec<Offer> {
     let id = message.id
-    if desk.deleting is .Some(which) && which == id {
+    if desk.asks_more {
         let ways: Vec<Offer> = []
         if may_delete_for_all(desk, message) {
             let msg: Msg = .State(.Delete { id: id.clone() })
@@ -81,7 +102,7 @@ priv fn message_offers(desk: Desk, message: core.chat.Message) -> Vec<Offer> {
     if message.author is .Me { delivery: .Failed } {
         out.push(Offer { label: "Try again", msg: .State(.Retry { id: id.clone() }) })
     }
-    out.push(Offer { label: "Delete…", msg: .AskDelete { id: id.clone() } })
+    out.push(Offer { label: "Delete…", msg: .AskMore })
     out
 }
 
@@ -100,7 +121,7 @@ priv fn reactable(desk: Desk, subject: Subject) -> Option<core.chat.Message> {
     let .Message { id } = subject else { return .None }
     let .Some(c) = desk.state.open else { return .None }
     let message = c.messages.find({ m => m.id == id })?
-    if is_out(message) && desk.deleting.is_none() { .Some(message) } else { .None }
+    if is_out(message) && !desk.asks_more { .Some(message) } else { .None }
 }
 
 priv fn reaction_row(mut v: ui.View<Msg>, look: app.look.Palette, message: core.chat.Message) {

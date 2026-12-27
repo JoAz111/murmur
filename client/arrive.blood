@@ -12,8 +12,23 @@ priv fn arrive(mut c: Client, envelope: Envelope, move said: wire.Said) needs {
     tell_message(mut c, chat, id, is_new)?
 }
 
-/// Stores what somebody said. Gives the message that this changed, and whether it is new.
+/// Stores what somebody said, and when it vanishes. Gives the message that this changed, and
+/// whether it is new.
 priv fn apply(mut c: Client, envelope: Envelope, move said: wire.Said) -> Option<(
+    str, bool,
+)> needs { sql.Db } fails { sql.Error } {
+    let timer: Option<wire.Timer> = match said {
+        .Text { around, .. } | .File { around, .. } => around.timer
+        _ => .None
+    }
+    let (id, is_new) = place(mut c, envelope, said)? ?? return .None
+    if is_new && timer is .Some(t) {
+        start_timer(mut c, store.chat_address(envelope.chat)?, id, t)?
+    }
+    .Some((id, is_new))
+}
+
+priv fn place(mut c: Client, envelope: Envelope, move said: wire.Said) -> Option<(
     str, bool,
 )> needs { sql.Db } fails { sql.Error } {
     let chat = store.chat_address(envelope.chat)?
@@ -22,6 +37,14 @@ priv fn apply(mut c: Client, envelope: Envelope, move said: wire.Said) -> Option
     }
     .Some(match move said {
         .Nothing => return .None
+        .Timed { timer } => {
+            if chat.server != .Group { learn_timer(mut c, chat, timer)? }
+            return .None
+        }
+        .Kept { id, is_kept } => {
+            store.keep_message(chat, id, is_kept)?
+            return .None
+        }
         .Edited { id, text } => {
             if !store.edit_message(chat, id, author, text)? { return .None }
             (id, false)
@@ -31,7 +54,9 @@ priv fn apply(mut c: Client, envelope: Envelope, move said: wire.Said) -> Option
             if envelope.is_by_admin && named is .Some(other) {
                 whose = if is_us(c, other) { .None } else { .Some(store.chat_address(other)?) }
             }
+            let path = store.lone_path(chat, id)?
             if !store.delete_message(chat, id, whose)? { return .None }
+            if path is .Some(p) { c.orders.push(.RemoveFiles { paths: [p.clone()] }) }
             (id, false)
         }
         .Reacted { id, emoji } => {

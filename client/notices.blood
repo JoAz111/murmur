@@ -78,6 +78,7 @@ priv fn take_query(mut c: Client, node: wire.Node) needs {
             }
             send_waiting(mut c)?
         }
+        .Timed { chat } => ask_members(mut c, chat)
         .Devices { accounts } => if is_answer { take_devices(mut c, node, accounts)? }
         .Number { visit } => if is_answer { take_number(mut c, node, visit)? }
         .Bots => take_bots(mut c, node)

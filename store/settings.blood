@@ -182,15 +182,21 @@ pub fn disown_name(who: wire.Address) needs { sql.Db } fails { sql.Error } {
 @derive(sql.Row)
 priv struct GoneRow { id: str }
 
-/// Removes messages without a trace, up to a moment, and gives which those were.
-pub fn remove_messages(chat: wire.Address, id: Option<str>, until: u64) -> Vec<str> needs {
+/// Messages that were removed, and the files that nothing here needs any more.
+pub struct Gone { pub ids: Vec<str>, pub paths: Vec<str> }
+
+/// Removes one message without a trace, or all up to a moment, and gives what those were.
+pub fn remove_messages(chat: wire.Address, id: Option<str>, until: u64) -> Gone needs {
     sql.Db
 } fails { sql.Error } {
     let address = chat.text()
     let some = if id is .Some(one) { sql"id = $one" } else { sql"sent_at <= $until" }
     let gone = [r.id.clone() for r in sql"SELECT id FROM messages WHERE chat = $address AND $some"
         .query_as<GoneRow>()?]
+    let paths: Vec<str> = []
     for one in gone {
+        if lone_path(chat, one)? is .Some(path) { paths.push(path) }
+        let _ = sql"DELETE FROM outbox WHERE id = $one AND is_sent = 1".exec()?
         let _ = sql"DELETE FROM messages WHERE chat = $address AND id = $one".exec()?
         let _ = sql"DELETE FROM reactions WHERE chat = $address AND id = $one".exec()?
         let _ = sql"DELETE FROM marks WHERE chat = $address AND id = $one".exec()?
@@ -199,5 +205,5 @@ pub fn remove_messages(chat: wire.Address, id: Option<str>, until: u64) -> Vec<s
         (SELECT count(*) FROM messages WHERE chat = $address AND author IS NOT NULL))
         WHERE address = $address".exec()?
     refresh_last(chat)?
-    gone
+    Gone { ids: gone, paths }
 }

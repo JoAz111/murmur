@@ -24,6 +24,7 @@ pub struct Letter {
     @wire.proto.Protobuf(number: 37) pub once: Option<Wrapped> = .None
     @wire.proto.Protobuf(number: 40) pub vanishing: Option<Wrapped> = .None
     @wire.proto.Protobuf(number: 46) pub reaction: Option<ReactionLetter> = .None
+    @wire.proto.Protobuf(number: 51) pub keep: Option<KeepLetter> = .None
     @wire.proto.Protobuf(number: 53) pub captioned: Option<Wrapped> = .None
     @wire.proto.Protobuf(number: 55) pub once_newer: Option<Wrapped> = .None
     @wire.proto.Protobuf(number: 58) pub edited: Option<Wrapped> = .None
@@ -39,6 +40,7 @@ pub struct Letter {
     @wire.proto.Protobuf(number: 104) pub from_bot: Option<Wrapped> = .None
     /// WhatsApp covers it until somebody clicks.
     @wire.proto.Protobuf(number: 118) pub hidden: Option<Wrapped> = .None
+    @wire.proto.Protobuf(number: 127) pub root: Option<RootLetter> = .None
 }
 
 /// `SenderKeyDistributionMessage`: what we need to decrypt a device's messages to a group.
@@ -78,6 +80,7 @@ pub struct Which {
 @derive(Copy, Eq, wire.proto.Protobuf)
 pub enum NoteKind {
     @wire.proto.Protobuf(number: 0) Delete
+    @wire.proto.Protobuf(number: 3) Timer
     @wire.proto.Protobuf(number: 5) History
     @wire.proto.Protobuf(number: 6) SettingsKeys
     @wire.proto.Protobuf(number: 14) Edit
@@ -88,11 +91,26 @@ pub enum NoteKind {
 pub struct Note {
     @wire.proto.Protobuf(number: 1) pub about: Option<Which> = .None
     @wire.proto.Protobuf(number: 2) pub kind: Option<NoteKind> = .None
+    @wire.proto.Protobuf(number: 4) pub timer_seconds: Option<u32> = .None
+    @wire.proto.Protobuf(number: 5) pub timer_set_at: Option<i64> = .None
     @wire.proto.Protobuf(number: 6) pub history: Option<HistoryNotice> = .None
     @wire.proto.Protobuf(number: 7) pub keys: Option<SettingsKeys> = .None
     @wire.proto.Protobuf(number: 14) pub letter: Option<Vec<u8>> = .None
     @wire.proto.Protobuf(number: 15) pub milliseconds: Option<u64> = .None
 }
+
+/// `KeepInChatMessage`: whether a message stays that would vanish. 1 is yes, and 2 not any more.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct KeepLetter {
+    @wire.proto.Protobuf(number: 1) pub about: Option<Which> = .None
+    @wire.proto.Protobuf(number: 2) pub kind: Option<u32> = .None
+}
+
+/// `KeepInChat`, the same in the history.
+@derive(Copy, Default, Eq, wire.proto.Protobuf)
+pub struct PastKeep { @wire.proto.Protobuf(number: 1) pub kind: Option<u32> = .None }
+
+pub const KEPT: u32 = 1
 
 /// `HistorySyncNotification`: where a piece of the history waits, or the piece itself if it is
 /// small.
@@ -151,6 +169,8 @@ pub struct PastChat {
     @wire.proto.Protobuf(number: 1) pub chat: Option<str> = .None
     @wire.proto.Protobuf(number: 2) pub letters: Vec<PastItem> = []
     @wire.proto.Protobuf(number: 6) pub unread_count: Option<u32> = .None
+    @wire.proto.Protobuf(number: 9) pub timer_seconds: Option<u32> = .None
+    @wire.proto.Protobuf(number: 10) pub timer_set_at: Option<i64> = .None
     @wire.proto.Protobuf(number: 13) pub name: Option<str> = .None
     @wire.proto.Protobuf(number: 16) pub is_archived: Option<bool> = .None
     @wire.proto.Protobuf(number: 19) pub is_marked_unread: Option<bool> = .None
@@ -191,6 +211,7 @@ pub struct PastLetter {
     /// `messageStubType`: what happened, when there are no words.
     @wire.proto.Protobuf(number: 24) pub stub: Option<u32> = .None
     @wire.proto.Protobuf(number: 41) pub reactions: Vec<PastReaction> = []
+    @wire.proto.Protobuf(number: 50) pub keep: Option<PastKeep> = .None
 }
 
 /// `Reaction`. `about` says who reacted.
