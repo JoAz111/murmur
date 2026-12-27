@@ -25,7 +25,7 @@ priv fn find(mut c: Client, visit: u64, query: str, sought: core.state.Sought) n
         c.finding = .None
         let hits = match sought {
             .Stars => store.starred(query)?
-            .Within { chat } => store.search(query, .Some(chat.clone()))?
+            .Within { chat, trove } => store.search(query, .Some(chat.clone()), trove)?
             _ => store.search(query, .None)?
         }
         let people = if sought is .Words { store.find_people(query)? } else { [] }

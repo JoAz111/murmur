@@ -27,3 +27,12 @@ forward 1 bo A1 120363000000000001 F4
 edit 1 bo A2 The_map
 edit 2 ada A2 Mine
 write 1 bo A5 Last
+write 1 bo L1 See example.com/hut
+write 1 bo L2 It is 10:30 now. Fine
+within 1 bo all
+within 1 bo photos
+within 1 bo files
+within 1 bo files plan
+within 1 bo links
+within 1 bo links hut
+within 1 bo links map

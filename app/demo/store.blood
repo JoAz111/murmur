@@ -195,7 +195,10 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
                 .Words => true
                 .People => false
                 .Stars => h.message.is_starred
-                .Within { chat } => h.chat == chat && !query.is_empty()
+                .Within { chat, trove } => {
+                    let is_asked = !query.is_empty() || !(trove is .All)
+                    h.chat == chat && is_asked && trove.has(h.message)
+                }
             } }
             let people = if sought is .Words | .People { people(query) } else { [] }
             s.later(now_ms + 200, .Found { visit, hits, people })
@@ -270,7 +273,11 @@ pub fn Store.search(s: Store, query: str) -> Vec<core.state.Hit> {
     let hits: Vec<core.state.Hit> = []
     for shelf in s.shelves {
         for m in shelf.messages {
-            let .Text { text } = m.content else { continue }
+            let text = match m.content {
+                .Text { text } => text.clone()
+                .File { file } => "${file.caption} ${file.name}"
+                _ => continue
+            }
             if !text.lower().contains(query.lower()) { continue }
             hits.push(core.state.Hit { chat: shelf.chat.address.clone(), message: m.clone() })
         }

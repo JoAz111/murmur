@@ -1,0 +1,25 @@
+light
+wait 1000
+click Theo Marchetti
+wait 500
+click Chat menu
+wait 200
+click Photos, files and links
+wait 800
+look
+picture troves
+click Files
+wait 500
+look
+type plan
+wait 500
+look
+click Links
+wait 500
+look
+click All
+wait 500
+look
+press escape
+wait 300
+look

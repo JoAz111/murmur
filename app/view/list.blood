@@ -38,8 +38,14 @@ priv fn nothing_there(s: core.state.State) -> str {
         if search.sought is .Stars && search.query.is_empty() {
             return "Nothing has a star yet. The menu of a message can give it one."
         }
-        if search.sought is .Within { .. } && search.query.is_empty() {
-            return "What you look for in this chat appears here."
+        if search.sought is .Within { trove, .. } && search.query.is_empty() {
+            if !(search.load is .Ready) { return "" }
+            return match trove {
+                .All => "What you look for in this chat appears here."
+                .Photos => "No photos or videos in this chat."
+                .Files => "No files in this chat."
+                .Links => "No links in this chat."
+            }
         }
         if !(search.sought is .People) { return "Nothing found for “${search.query}”." }
         if !(search.load is .Ready) { return "" }
@@ -167,6 +173,8 @@ priv struct Card {
     /// Whether its menu is open.
     has_menu: bool = false
     opens: core.state.Msg
+    /// Stands in place of the photo of the chat.
+    picture: Option<core.chat.Message> = .None
 }
 
 /// Draws a row. `below` draws its second line, and gets the width it has.
@@ -194,7 +202,9 @@ priv fn card_row(
         v.row("content", ui.Box {
             h: .Fill, align: .Center, gap: app.look.PAD, pad: spread(8.0, 0.0, 10.0, 0.0),
         }) { mut v =>
-            avatar(mut v, desk, card.name, card.chat, app.look.AVATAR)
+            if card.picture is .Some(message) { small_picture(mut v, desk, message) } else {
+                avatar(mut v, desk, card.name, card.chat, app.look.AVATAR)
+            }
             v.col("lines", ui.Box { w: .Fixed(inner) }) { mut v =>
                 v.row("top", ui.Box { align: .Center }) { mut v =>
                     let font = if card.is_new { app.look.NAME_NEW } else { app.look.NAME }
@@ -336,60 +346,4 @@ priv fn person_row(mut v: ui.View<Msg>, desk: Desk, who: core.state.Person, widt
     card_row(mut v, desk, card, width) { mut v, room =>
         line(mut v, "about", about, room, app.look.PREVIEW, desk.look.text_muted)
     }
-}
-
-priv fn hit_row(
-    mut v: ui.View<Msg>,
-    desk: Desk,
-    hit: core.state.Hit,
-    query: str,
-    width: f32,
-) needs { std.sys.Clock } {
-    let s = desk.state
-    // Within one chat, the question is who said it.
-    let is_within = s.search is .Some(search) && search.sought is .Within { .. }
-    let (who, name) = if is_within { speaker(s, hit) } else if s.find(hit.chat) is .Some(at) {
-        (hit.chat.clone(), s.chats[at].name.clone())
-    } else { (hit.chat.clone(), hit.chat.user.clone()) }
-    let card = Card {
-        chat: who,
-        name,
-        when: moment_label(hit.message.sent_at, s.now),
-        opens: .OpenAt { chat: hit.chat.clone(), message: hit.message.id.clone() },
-    }
-    card_row(mut v, desk, card, width) { mut v, room =>
-        let text = around(hit.message.summary(), query)
-        let whole = match hit.message.author {
-            .Other { name, .. } if hit.chat.server is .Group && !is_within => "$name: $text"
-            _ => text
-        }
-        line(mut v, "text", whole, room, app.look.PREVIEW, desk.look.text_muted)
-    }
-}
-
-/// Who said what was found, and how they are called.
-priv fn speaker(s: core.state.State, hit: core.state.Hit) -> (wire.Address, str) {
-    match hit.message.author {
-        .Other { address, name } => (address.clone(), name.clone())
-        .Me { .. } => {
-            let us = if s.account is .Some(account) { account.address.clone() } else {
-                hit.chat.clone()
-            }
-            (us, "You")
-        }
-    }
-}
-
-/// How much of a message stands before what was found in it.
-priv const BEFORE_BYTES: u64 = 24
-
-/// `text` from shortly before `query`, so that what was found can be seen in one line.
-priv fn around(text: str, query: str) -> str {
-    let at = text.lower().find(query.lower()) ?? 0
-    // Lower case can move things a little, so the place is only about right.
-    if at <= BEFORE_BYTES || at > text.len() { return text.clone() }
-    let near = text[text.floor_char_boundary(at - BEFORE_BYTES)..text.len()]
-    // From the next whole word on, if one starts before what was searched.
-    let word = near.find(" ") ?? 0
-    "…${near[if word < BEFORE_BYTES { word } else { 0 }..near.len()].trim_start()}"
 }

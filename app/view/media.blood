@@ -69,6 +69,21 @@ priv fn picture_part(
     }
 }
 
+/// A photo or a video as large as the photo of a person, in the list of what was found.
+priv fn small_picture(mut v: ui.View<Msg>, desk: Desk, message: core.chat.Message) {
+    let .File { file } = message.content else { return }
+    let side = app.look.AVATAR
+    let frame = v.style(ui.Style {
+        bg: .Some(desk.look.veil.color()), radius: app.look.BUTTON_RADIUS, clip_children: true,
+    })
+    v.col("small", ui.Box {
+        w: .Fixed(side), h: .Fixed(side), align: .Center, justify: .Center, style: frame,
+    }) { mut v =>
+        let .Some(image) = desk.picture_of(message.id, file) else { return }
+        v.image("image", covering(file, ui.Size { w: side, h: side }), image)
+    }
+}
+
 /// Words in a dark shape, to be read on any picture.
 priv fn on_picture(
     mut v: ui.View<Msg>,

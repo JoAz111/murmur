@@ -1,0 +1,157 @@
+wait 1000
+click Theo Marchetti
+wait 500
+click Chat menu
+wait 200
+click Photos, files and links
+wait 800
+look
+    chevron.left | Search chat | gearshape
+    Search in Theo Marchetti | magnifyingglass
+    All | Photos | Files | Links
+    You | 11:40
+    Photo
+    You | 11:40
+    Photo
+    You | 11:40
+    Photo
+    You | 11:40
+    All of the weekend
+    You | 11:40
+    Video
+    Theo Marchetti | 11:31
+    Photo
+    Theo Marchetti | 11:14
+    Video
+    Theo Marchetti | 11:05
+    The harbour last night
+        Theo Marchetti
+        ellipsis
+        last seen today at 11:41
+        11:31
+        arrow.down
+        0:42
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        plus | Message | paperplane.fill
+picture troves
+click Files
+wait 500
+look
+    chevron.left | Search chat | gearshape
+    Search in Theo Marchetti | magnifyingglass
+    All | Photos | Files | Links
+    You | 11:21
+    Y
+    Hut plan and packing list.pdf
+        Theo Marchetti
+        ellipsis
+        last seen today at 11:41
+        11:31
+        arrow.down
+        0:42
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        plus | Message | paperplane.fill
+type plan
+wait 500
+look
+    chevron.left | Search chat | gearshape
+    plan | magnifyingglass
+    All | Photos | Files | Links
+    You | 11:21
+    Y
+    Hut plan and packing list.pdf
+        Theo Marchetti
+        ellipsis
+        last seen today at 11:41
+        11:31
+        arrow.down
+        0:42
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        plus | Message | paperplane.fill
+click Links
+wait 500
+look
+    chevron.left | Search chat | gearshape
+    plan | magnifyingglass
+    All | Photos | Files | Links
+    Nothing found for “plan”.
+        Theo Marchetti
+        ellipsis
+        last seen today at 11:41
+        11:31
+        arrow.down
+        0:42
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        plus | Message | paperplane.fill
+click All
+wait 500
+look
+    chevron.left | Search chat | gearshape
+    plan | magnifyingglass
+    All | Photos | Files | Links
+    You | 11:21
+    Y
+    Hut plan and packing list.pdf
+        Theo Marchetti
+        ellipsis
+        last seen today at 11:41
+        11:31
+        arrow.down
+        0:42
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        plus | Message | paperplane.fill
+press escape
+wait 300
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Theo Marchetti
+        ellipsis
+        last seen today at 11:41
+        11:31
+        arrow.down
+        0:42
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        plus | Message | paperplane.fill

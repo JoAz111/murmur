@@ -1,0 +1,61 @@
+/// The messages that a search found, in the list.
+namespace app.view
+
+priv fn hit_row(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    hit: core.state.Hit,
+    query: str,
+    width: f32,
+) needs { std.sys.Clock } {
+    let s = desk.state
+    // Within one chat, the question is who said it.
+    let is_within = s.search is .Some(search) && search.sought is .Within { .. }
+    let (who, name) = if is_within { speaker(s, hit) } else if s.find(hit.chat) is .Some(at) {
+        (hit.chat.clone(), s.chats[at].name.clone())
+    } else { (hit.chat.clone(), hit.chat.user.clone()) }
+    let card = Card {
+        chat: who,
+        name,
+        when: moment_label(hit.message.sent_at, s.now),
+        opens: .OpenAt { chat: hit.chat.clone(), message: hit.message.id.clone() },
+        picture: if core.state.Trove.Photos.has(hit.message) { .Some(hit.message.clone()) } else {
+            .None
+        },
+    }
+    card_row(mut v, desk, card, width) { mut v, room =>
+        let text = around(hit.message.summary(), query)
+        let whole = match hit.message.author {
+            .Other { name, .. } if hit.chat.server is .Group && !is_within => "$name: $text"
+            _ => text
+        }
+        line(mut v, "text", whole, room, app.look.PREVIEW, desk.look.text_muted)
+    }
+}
+
+/// Who said what was found, and how they are called.
+priv fn speaker(s: core.state.State, hit: core.state.Hit) -> (wire.Address, str) {
+    match hit.message.author {
+        .Other { address, name } => (address.clone(), name.clone())
+        .Me { .. } => {
+            let us = if s.account is .Some(account) { account.address.clone() } else {
+                hit.chat.clone()
+            }
+            (us, "You")
+        }
+    }
+}
+
+/// How much of a message stands before what was found in it.
+priv const BEFORE_BYTES: u64 = 24
+
+/// `text` from shortly before `query`, so that what was found can be seen in one line.
+priv fn around(text: str, query: str) -> str {
+    let at = text.lower().find(query.lower()) ?? 0
+    // Lower case can move things a little, so the place is only about right.
+    if at <= BEFORE_BYTES || at > text.len() { return text.clone() }
+    let near = text[text.floor_char_boundary(at - BEFORE_BYTES)..text.len()]
+    // From the next whole word on, if one starts before what was searched.
+    let word = near.find(" ") ?? 0
+    "…${near[if word < BEFORE_BYTES { word } else { 0 }..near.len()].trim_start()}"
+}

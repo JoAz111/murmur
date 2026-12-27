@@ -1,0 +1,73 @@
+/// Looking for messages and people.
+namespace core.state
+
+pub const QUERY_BYTES_MAX: u64 = 256
+pub const HITS_COUNT_MAX: u64 = 100
+
+/// What a search is for: what was written, somebody to write to, our own marks, or what is in one
+/// chat. Only the first needs words.
+@derive(Eq, Show)
+pub enum Sought { Words, People, Stars, Within { chat: wire.Address, trove: Trove } }
+
+/// Which messages of a chat to show.
+@derive(Copy, Eq, Show, std.Name, std.FromName)
+pub enum Trove { All, Photos, Files, Links }
+
+@derive(Eq, Show)
+pub struct Hit { pub chat: wire.Address, pub message: core.chat.Message }
+
+@derive(Eq, Show)
+pub struct Search {
+    pub query: str
+    pub visit: u64
+    pub load: Load = .Waiting
+    /// Messages. The chats whose names fit are in [[State.visible]].
+    pub hits: Vec<Hit> = []
+    pub people: Vec<Person> = []
+    pub sought: Sought = .Words
+}
+
+pub fn Trove.has(trove: Trove, message: core.chat.Message) -> bool {
+    match message.content {
+        .File { file } => match trove {
+            .All => true
+            .Photos => file.kind is .Photo | .Video | .Gif
+            .Files => file.kind is .Document
+            .Links => core.prose.has_link(file.caption)
+        }
+        .Text { text } => trove is .All || (trove is .Links && core.prose.has_link(text))
+        .Deleted | .Unknown => trove is .All
+    }
+}
+
+/// Without words a search for words ends. The others then show all that there is.
+priv fn search(mut s: State, query: str, move sought: Sought) {
+    if query.len() > QUERY_BYTES_MAX { return }
+    let before = Option.take(mut s.search)
+    if query.is_empty() && sought is .Words { return }
+    let visit = next_visit(mut s)
+    // What was found stays until the answer comes, or the list would flicker at every letter.
+    let next = Search { query: query.clone(), visit, sought: sought.clone() }
+    if before is .Some(old) && old.sought == sought {
+        next.hits = old.hits.clone()
+        next.people = old.people.clone()
+    }
+    s.search = .Some(next)
+    send(mut s, .Search { visit, query: query.clone(), sought })
+    assert s.search.is_some()
+    assert visit == s.visit
+}
+
+/// What was typed counts for the other kinds of messages of the same chat too.
+priv fn seek(mut s: State, move what: Option<Sought>) {
+    let query = ""
+    if s.search is .Some(before) && before.sought is .Within { chat: old, .. } &&
+        what is .Some(.Within { chat, .. }) && chat == old {
+        query = before.query.clone()
+        assert query.len() <= QUERY_BYTES_MAX
+    }
+    let sought = what ?? .Words
+    let is_over = sought is .Words
+    search(mut s, query, sought)
+    assert s.search.is_none() == is_over
+}

@@ -139,6 +139,17 @@ pub fn Desk.jobs(mut desk: Desk) -> Vec<app.Job> {
             }
         }
     }
+    if desk.state.search is .Some(search) {
+        let at = desk.list.list.shown()
+        for row in at.first..std.num.min(at.end, desk.list.rows.len()) {
+            let .Hit { index } = desk.list.rows[row] else { continue }
+            // The rows are lined up again only after this.
+            if index >= search.hits.len() { continue }
+            let message = search.hits[index].message
+            let .File { file } = message.content else { continue }
+            ask_preview(mut desk.pictures, mut jobs, message.id, file.preview)
+        }
+    }
     for id in desk.photos_near_viewed() {
         let .Some(file) = desk.file_of(id) else { continue }
         let .Here { path } = file.state else { continue }

@@ -5,8 +5,6 @@ namespace core.state
 
 /// The window empties the outbox many times a second. More than this is a mistake in our code.
 pub const OUTBOX_COUNT_MAX: u64 = 1_024
-pub const QUERY_BYTES_MAX: u64 = 256
-pub const HITS_COUNT_MAX: u64 = 100
 /// How long the end of a chat has to be in sight before it counts as read. The clock only knows
 /// whole seconds, so two of them make sure of one.
 pub const WATCH_SECONDS_MIN: u64 = 2
@@ -184,9 +182,6 @@ pub fn Connection.needs_phone(connection: Connection) -> bool {
 @derive(Copy, Eq, Show, std.Name)
 pub enum LinkFailure { Expired, Refused, NoNetwork, NoKeychain }
 
-@derive(Eq, Show)
-pub struct Hit { pub chat: wire.Address, pub message: core.chat.Message }
-
 /// What the outside answers or reports. It may be late, twice, out of order, or about nothing that
 /// we know.
 @derive(Eq, Show)
@@ -270,22 +265,6 @@ pub struct Conversation {
     pub sees_end: bool = false
     /// Since when the end has been in sight, with the window in front.
     pub watched_since: Option<u64> = .None
-}
-
-/// What a search is for: what was written, somebody to write to, our own marks, or what was written
-/// in one chat. Only the first needs words.
-@derive(Eq, Show)
-pub enum Sought { Words, People, Stars, Within { chat: wire.Address } }
-
-@derive(Eq, Show)
-pub struct Search {
-    pub query: str
-    pub visit: u64
-    pub load: Load = .Waiting
-    /// Messages. The chats whose names fit are in [[State.visible]].
-    pub hits: Vec<Hit> = []
-    pub people: Vec<Person> = []
-    pub sought: Sought = .Words
 }
 
 pub struct State {

@@ -48,7 +48,7 @@ pub fn update(mut s: State, move msg: Msg) {
             } else { .Words }
             search(mut s, query, sought)
         }
-        .Seek { what } => search(mut s, "", what ?? .Words)
+        .Seek { what } => seek(mut s, what)
         .Begin { who } => begin(mut s, who)
         .ShowArchived { is_shown } => s.shows_archived = is_shown
         .ShowOnly { filter } => s.filter = filter

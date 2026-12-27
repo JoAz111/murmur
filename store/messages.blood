@@ -7,6 +7,8 @@ priv const KIND_UNKNOWN: u8 = 2
 priv const KIND_FILE: u8 = 3
 /// As many messages as one page has.
 priv const PAGE_COUNT: u64 = 60
+/// So many messages of a chat are looked through for photos, files or links.
+priv const SORTED_COUNT_MAX: u64 = 1_000
 /// The longest ones, families and flags, take about 30.
 priv const EMOJI_BYTES_MAX: u64 = 64
 
@@ -308,19 +310,29 @@ priv fn containing(query: str) -> str {
 }
 
 /// The newest messages that say `query` somewhere, or somewhere in one chat.
-pub fn search(query: str, within: Option<wire.Address>) -> Vec<core.state.Hit> needs {
-    sql.Db
-} fails { sql.Error } {
-    if query.is_empty() { return [] }
+pub fn search(
+    query: str,
+    within: Option<wire.Address>,
+    trove: core.state.Trove = .All,
+) -> Vec<core.state.Hit> needs { sql.Db } fails { sql.Error } {
+    if query.is_empty() && trove is .All { return [] }
     let place = if within is .Some(chat) { sql"AND m.chat = ${chat.text()}" } else { sql"" }
-    let (pattern, count) = (containing(query), core.state.HITS_COUNT_MAX)
+    // The database only knows whether there is a file, so the rest is sorted out below.
+    let (kind, count) = match trove {
+        .All => (sql"", core.state.HITS_COUNT_MAX)
+        .Photos | .Files => (sql"AND m.kind = $KIND_FILE", SORTED_COUNT_MAX)
+        .Links => (sql"AND (m.text LIKE '%.%' OR m.text LIKE '%:%')", SORTED_COUNT_MAX)
+    }
+    let pattern = containing(query)
     let rows = sql"SELECT ${message_columns()} WHERE m.text LIKE $pattern ESCAPE ${"\\"}
-        $place ORDER BY m.sent_at DESC, m.id DESC LIMIT $count"
+        $place $kind ORDER BY m.sent_at DESC, m.id DESC LIMIT $count"
         .query_as<MessageRow>()?
     let hits: Vec<core.state.Hit> = []
     for row in move rows {
+        if hits.len() == core.state.HITS_COUNT_MAX { break }
         let chat = stored_address(row.chat)?
-        hits.push(core.state.Hit { chat, message: to_message(row)? })
+        let message = to_message(row)?
+        if trove.has(message) { hits.push(core.state.Hit { chat, message }) }
     }
     hits
 }

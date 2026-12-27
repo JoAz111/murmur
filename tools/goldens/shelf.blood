@@ -234,7 +234,8 @@ priv fn patch_shelf(
 
 /// `keys M`, `mark M CHAT FLAG...`, `race`, which makes the next change of settings too late,
 /// `timer M CHAT SECONDS`, `root M NAME`, the secret for Muse in a message from the phone,
-/// `look M on|off`, `readers M CHAT ID`, `stars M`, `within M CHAT WORD`, what a search finds,
+/// `look M on|off`, `readers M CHAT ID`, `stars M`, `within M CHAT all|photos|files|links WORD`,
+/// what a search finds,
 /// `block M CHAT on|off`,
 /// `boast`, after which there is always more to come, though nothing does, and
 /// `change ACCOUNT WHAT CHAT HOW`.
@@ -252,8 +253,9 @@ priv fn act_on_shelf(mut w: World, wires: Wires, at: u64, words: Vec<str>) -> bo
         }
         "stars" => look_for(mut w, wires, at, "", .Stars)
         "within" => {
-            let sought: core.state.Sought = .Within { chat: chat_named(w.server, words[2]) }
-            look_for(mut w, wires, at, words[3].clone(), sought)
+            let trove = core.state.Trove.from_name(words[3]) ?? .All
+            let sought: core.state.Sought = .Within { chat: chat_named(w.server, words[2]), trove }
+            look_for(mut w, wires, at, words.get_view(4) ?? "", sought)
         }
         "members" => {
             let chat = chat_named(w.server, words[2])

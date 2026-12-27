@@ -6,6 +6,7 @@ wait 300
 look
     chevron.left | Search chat | gearshape
     Search in Sunday climbers | magnifyingglass
+    All | Photos | Files | Links
     What you look for in this chat appears here.
         Priya
         Sunday climbers | ellipsis
@@ -36,6 +37,7 @@ wait 500
 look
     chevron.left | Search chat | gearshape
     rope | magnifyingglass
+    All | Photos | Files | Links
     Idris | 14:20
     I
     Who has the long rope?
@@ -62,7 +64,6 @@ look
     …three people and the ropes, if someo…
     Priya | Tuesday
     P
-    …three people and the ropes, if someo…
         Priya
         Sunday climbers | ellipsis
         P | 284. Count me in | 12:32
@@ -83,12 +84,10 @@ look
         Priya
         P | 291. Count me in | 23:02
         Today
-        292. The hut was full last time, so we should call them before Friday
-        0:32 | checkmark | checkmark
+        292. The hut was full last time, so we should call them before Friday | 0:32 | checkmark | checkmark
         ↓
         Idris
-        293. 👍
-        plus | I | Message | 2:02 | paperplane.fill
+        plus | I | Message | 293. 👍 | 2:02 | paperplane.fill
 picture within
 press enter
 wait 500
@@ -126,6 +125,7 @@ look
         Sunday climbers | ellipsis
         Group info
         Search in chat | ⇧⌘F
+        Photos, files and links
         Mark as read | ⇧⌘U
         Pin | ⇧⌘P
         Mute… | ⇧⌘M

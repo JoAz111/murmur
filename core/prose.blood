@@ -88,6 +88,12 @@ pub fn target_of(text: str, link: str) -> Option<str> {
     .None
 }
 
+pub fn has_link(text: str) -> bool {
+    // Every link has a dot or a colon, and most texts are done with that.
+    if !text.contains(".") && !text.contains(":") { return false }
+    read(text).any { line => line.spans.any { span => !span.link.is_empty() } }
+}
+
 /// Whether nothing in it needs more than one kind of letters.
 pub fn is_plain(lines: Vec<Line>) -> bool {
     for line in lines {
