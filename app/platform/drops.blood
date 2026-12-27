@@ -1,5 +1,6 @@
-/// Takes files that are dropped on the window. Blood's window cannot, so a view of our own lies
-/// over it. It only sees what is dragged, and lets every click through.
+/// What Blood's window cannot do: stay after it is closed, and take files that are dropped on it.
+/// For these, a view of our own lies over it. It only sees what is dragged, and lets every click
+/// through.
 ///
 /// The system calls it in the middle of its own work, where nothing of ours is at hand. So the
 /// view keeps what happened in its own identifier, a text that nobody else uses, until the window
@@ -10,6 +11,8 @@ priv const OVER: str = "over"
 priv const DROPPED: str = "dropped\n"
 /// What the system calls a copy, which is what a drop on us makes.
 priv const COPY: u64 = 1
+/// Which of the three round buttons.
+priv const CLOSE: u64 = 0
 /// Wider and higher along with the window.
 priv const GROWS: u64 = 18
 
@@ -27,6 +30,9 @@ pub extern service Drags {
     @objc("UTF8String") fn text(string: Thing) -> Option<std.ffi.CStr>
     @objc("sharedApplication") fn app(of: Thing) -> Thing
     @objc("mainWindow") fn window(app: Thing) -> Option<Thing>
+    @objc("standardWindowButton:") fn button(window: Thing, kind: u64) -> Option<Thing>
+    @objc("setTarget:") fn set_target(of: Thing, target: Thing)
+    @objc("setAction:") fn set_action(of: Thing, name: Thing)
     @objc("contentView") fn content(window: Thing) -> Option<Thing>
     @objc("bounds") fn bounds(view: Thing) -> Rect
     @objc("alloc") fn alloc(of: Thing) -> Thing
@@ -129,6 +135,16 @@ priv fn drop_class() -> Option<Thing> needs { Drags } {
     if refused_count > 0 { .None } else { .Some(class) }
 }
 
+/// Closing the window hides Murmur, as cmd+H does, so that messages still arrive. The Dock and a
+/// notification bring it back, and cmd+Q quits.
+priv fn hide_on_close() -> Option<()> needs { Drags } {
+    let app = Drags.app(Drags.apps())
+    let button = Drags.button(Drags.window(app)?, CLOSE)?
+    Drags.set_target(button, app)
+    Drags.set_action(button, Drags.name(c"hide:"))
+    .Some(())
+}
+
 /// Lays our view over the window, once there is one.
 priv fn hang() -> Option<Thing> needs { Drags } {
     let content = Drags.content(Drags.window(Drags.app(Drags.apps()))?)?
@@ -148,7 +164,11 @@ pub layer app.Drops.Mac: app.Drops needs { Drags } {
         defer Drags.pop_pool(pool)
         Shared.with_mutex<Option<Option<Thing>>, app.Dropped>(hung) { mut now =>
             let has_window = Drags.window(Drags.app(Drags.apps())).is_some()
-            if now.is_none() && has_window { now = .Some(hang()) }
+            if now.is_none() && has_window {
+                now = .Some(hang())
+                // Without the button, closing still quits, as Blood has it.
+                let _ = hide_on_close()
+            }
             if now is .Some(.Some(view)) { read(view) } else { app.Dropped {} }
         }
     }
