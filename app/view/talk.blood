@@ -153,7 +153,7 @@ priv fn talk_head(mut v: ui.View<Msg>, desk: Desk, chat: core.chat.Chat, width: 
                 v.text("after", after, style)
             }
         }
-        if chat.is_muted {
+        if chat.is_muted(desk.state.now) {
             symbol(mut v, "muted", "bell.slash", 16.0, app.look.PREVIEW_SIZE, look.text_muted)
         }
         v.space()

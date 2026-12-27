@@ -280,9 +280,15 @@ priv fn act_on_shelf(mut w: World, wires: Wires, at: u64, words: Vec<str>) -> bo
         "race" => w.server.is_racing = true
         "boast" => w.server.is_boasting = true
         "mark" => {
+            // Muted for good, or for so many seconds.
+            let is_muted = words.contains("muted")
+            let seconds = std.num.parse_u64(words[words.len() - 1]) ?? 0
+            let until = if !is_muted { 0 } else if seconds == 0 { core.chat.MUTED_ALWAYS } else {
+                w.now + seconds
+            }
             let chat = core.chat.Chat {
                 address: chat_named(w.server, words[2]), name: "",
-                is_muted: words.contains("muted"), is_pinned: words.contains("pinned"),
+                muted_until: until, is_pinned: words.contains("pinned"),
                 is_archived: words.contains("archived"),
             }
             hand(mut w, wires, at, .Asked { effect: .Store { chat } })

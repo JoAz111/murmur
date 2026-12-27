@@ -1,0 +1,34 @@
+> clock 1000
+  asks for the chats
+> chats 1 2
+  chat1
+  chat2
+> mute-for 1 28800
+  asks to store chat1 muted until 29800
+  chat1 muted until 29800
+  chat2
+> clock 29799
+  chat1 muted until 29800
+  chat2
+> clock 29800
+  chat1 muted until 29800, which is over
+  chat2
+> mute-for 2 0
+  asks to store chat2 muted
+  chat1 muted until 29800, which is over
+  chat2 muted
+> mute 2
+  asks to store chat2
+  chat1 muted until 29800, which is over
+  chat2
+> mute 2
+  asks to store chat2 muted
+  chat1 muted until 29800, which is over
+  chat2 muted
+> mute-for 1 604800
+  asks to store chat1 muted until 634600
+  chat1 muted until 634600
+  chat2 muted
+> mute-for 9 28800
+  chat1 muted until 634600
+  chat2 muted

@@ -1,0 +1,10 @@
+clock 1000
+chats 1 2
+mute-for 1 28800
+clock 29799
+clock 29800
+mute-for 2 0
+mute 2
+mute 2
+mute-for 1 604800
+mute-for 9 28800

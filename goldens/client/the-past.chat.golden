@@ -12,7 +12,7 @@
   1 chats: 700@g.us/Rowing/0
   1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
 > past 1 first inside
-  1 chats: 4912340000002@s.whatsapp.net/Bo Boat/1/pinned 700@g.us/Rowers/0/marked/muted/archived
+  1 chats: 4912340000002@s.whatsapp.net/Bo Boat/1/pinned 700@g.us/Rowers/0/marked/muted until 1797724800/archived
   - receipt hist_sync first-inside to 4912340000001@s.whatsapp.net
   - receipt peer_msg first-inside to 94912340000001@lid
 > open 1 bo
@@ -28,13 +28,13 @@
   2 is Connection.Unlinked
   3 is Connection.Unlinked
   4 is Connection.Unlinked
-  1 chats: 4912340000002@s.whatsapp.net/Bo Boat/0/pinned 700@g.us/Rowers/0/marked/muted/archived
+  1 chats: 4912340000002@s.whatsapp.net/Bo Boat/0/pinned 700@g.us/Rowers/0/marked/muted until 1797724800/archived
   - receipt hist_sync second-away to 4912340000001@s.whatsapp.net
 > open 1 bo
   1 messages: P0/1796860800/read/I painted the boat P1/1797292800/-/Is the boat ready? edited P2/1797379200/read/The boat is ready 🎉 P3/1797465600/-/! P4/1797552000/-/See you there
 > past 1 names inside
   1 is 4912340000001@s.whatsapp.net (ada the rower), known: everyone everyone everyone
-  1 chats: 4912340000002@s.whatsapp.net/Bo Boat/0/pinned 700@g.us/Rowers/0/marked/muted/archived
+  1 chats: 4912340000002@s.whatsapp.net/Bo Boat/0/pinned 700@g.us/Rowers/0/marked/muted until 1797724800/archived
   - receipt hist_sync names-inside to 4912340000001@s.whatsapp.net
   - ada the rower is unavailable
   - receipt peer_msg names-inside to 94912340000001@lid
@@ -49,7 +49,7 @@
   - receipt peer_msg names-away to 94912340000001@lid
 > wait 1
   1 is 4912340000001@s.whatsapp.net (ada the rower), known: everyone everyone everyone
-  1 chats: 4912340000002@s.whatsapp.net/Bo Boat/0/pinned 700@g.us/Rowers/0/marked/muted/archived
+  1 chats: 4912340000002@s.whatsapp.net/Bo Boat/0/pinned 700@g.us/Rowers/0/marked/muted until 1797724800/archived
   - receipt hist_sync names-away to 4912340000001@s.whatsapp.net
   - ada the rower is unavailable
 > wait 300
@@ -68,4 +68,4 @@
   - is asked whether it still hears
   - is asked whether it still hears
 > chats 1
-  1 chats: 4912340000002@s.whatsapp.net/Bo Boat/0/pinned 700@g.us/Rowers/0/marked/muted/archived
+  1 chats: 4912340000002@s.whatsapp.net/Bo Boat/0/pinned 700@g.us/Rowers/0/marked/muted until 1797724800/archived

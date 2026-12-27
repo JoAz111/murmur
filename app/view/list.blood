@@ -238,15 +238,16 @@ priv fn chat_row(
     }
     card_row(mut v, desk, card, width) { mut v, room =>
         let left = room
-        if chat.is_muted { left -= app.look.SMALL_SYMBOL_SIDE + app.look.GAP }
+        let is_muted = chat.is_muted(s.now)
+        if is_muted { left -= app.look.SMALL_SYMBOL_SIDE + app.look.GAP }
         if chat.is_pinned { left -= app.look.SMALL_SYMBOL_SIDE + app.look.GAP }
         if chat.is_unread() { left -= count_width(mut v, chat) + app.look.GAP }
         preview(mut v, look, chat, !card.is_open, left)
         v.space()
         let (side, size) = (app.look.SMALL_SYMBOL_SIDE, app.look.SMALL_SYMBOL_SIZE)
-        if chat.is_muted { symbol(mut v, "muted", "bell.slash", side, size, look.text_muted) }
+        if is_muted { symbol(mut v, "muted", "bell.slash", side, size, look.text_muted) }
         if chat.is_pinned { symbol(mut v, "pinned", "pin.fill", side, size, look.text_muted) }
-        if chat.is_unread() { count_badge(mut v, look, chat) }
+        if chat.is_unread() { count_badge(mut v, look, chat, is_muted) }
     }
 }
 
@@ -261,8 +262,13 @@ priv fn count_width(mut v: ui.View<Msg>, chat: core.chat.Chat) -> f32 {
 }
 
 /// How many messages are new, or only a dot when the chat was marked by hand.
-priv fn count_badge(mut v: ui.View<Msg>, look: app.look.Palette, chat: core.chat.Chat) {
-    let (below, over) = if chat.is_muted { (look.quiet_count, look.on_quiet_count) } else {
+priv fn count_badge(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    chat: core.chat.Chat,
+    is_muted: bool,
+) {
+    let (below, over) = if is_muted { (look.quiet_count, look.on_quiet_count) } else {
         (look.green, look.on_green)
     }
     let shape = v.style(ui.Style { corners: .Capsule, bg: .Some(below.color()) })

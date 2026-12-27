@@ -69,6 +69,8 @@ pub enum Msg {
     /// Tries again to send a message that failed.
     Retry { id: str }
     Toggle { chat: wire.Address, switch: Switch }
+    /// Zero mutes for good.
+    Mute { chat: wire.Address, seconds: u64 }
     /// Lets the messages of a chat vanish after a while, or stay.
     SetTimer { chat: wire.Address, seconds: u32 }
     ShowOlder
@@ -375,7 +377,7 @@ pub fn State.archived_count(s: State) -> u64 {
 pub fn State.unread_count(s: State) -> u64 {
     assert s.chats.len() <= core.chat.CHATS_COUNT_MAX
     let count: u64 = 0
-    for c in s.chats { if c.is_unread() && !c.is_muted && !c.is_archived { count += 1 } }
+    for c in s.chats { if c.is_unread() && !c.is_muted(s.now) && !c.is_archived { count += 1 } }
     assert count <= s.chats.len()
     count
 }

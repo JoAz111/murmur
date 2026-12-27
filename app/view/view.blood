@@ -73,7 +73,7 @@ priv fn keys(mut v: ui.View<Msg>, desk: Desk) {
     v.key(.Char { ch: '-' }, COMMAND, .Scale { step: .Some(false) })
     v.key(.Char { ch: '0' }, COMMAND, .Scale { step: .None })
     if s.open is .Some(c) && s.find(c.chat) is .Some(at) {
-        for row in switches(s.chats[at]) {
+        for row in switches(s.chats[at], s.now) {
             let msg: Msg = .State(.Toggle { chat: c.chat.clone(), switch: row.0 })
             v.key(.Char { ch: row.2.to_u32() }, SHIFT_COMMAND, msg)
         }

@@ -27,7 +27,7 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
         }
         .StepFound { is_down } => desk.step_found(is_down)
         .OpenMenu(menu) => {
-            desk.asks_more = false
+            desk.page = .None
             desk.menu = .Some(menu)
         }
         .CloseMenu => desk.menu = .None
@@ -47,7 +47,7 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
             desk.focus = .Some(field_id())
         }
         .Detach { index } => desk.detach(index)
-        .AskMore => desk.asks_more = true
+        .AskMore { page } => desk.page = .Some(page)
         .Copy { text } => {
             desk.menu = .None
             desk.errand = .Copy { text, is_cut: false }

@@ -5,12 +5,16 @@ namespace app.view
 /// One thing that a menu offers.
 priv struct Offer { label: str, keys: str = "", msg: Msg }
 
+/// What a menu asks before it does something.
+@derive(Copy, Eq, Show)
+pub enum Page { Delete, Mute, Timer }
+
 /// What can be switched for a chat, with the letter that does it together with Shift and Command.
-priv fn switches(chat: core.chat.Chat) -> [(core.state.Switch, str, u8); 4] {
+priv fn switches(chat: core.chat.Chat, now: u64) -> [(core.state.Switch, str, u8); 4] {
     [
         (.Unread, if chat.is_unread() { "Mark as read" } else { "Mark as unread" }, 'u'),
         (.Pin, if chat.is_pinned { "Unpin" } else { "Pin" }, 'p'),
-        (.Mute, if chat.is_muted { "Unmute" } else { "Mute" }, 'm'),
+        (.Mute, if chat.is_muted(now) { "Unmute" } else { "Mute" }, 'm'),
         (.Archive, if chat.is_archived { "Move out of archive" } else { "Archive" }, 'e'),
     ]
 }
@@ -19,24 +23,28 @@ priv fn offers(desk: Desk, subject: Subject) -> Vec<Offer> {
     match subject {
         .Chat { chat } => {
             let .Some(at) = desk.state.find(chat) else { return [] }
-            if desk.asks_more { return timers(desk.state.chats[at]) }
+            let row = desk.state.chats[at]
+            if desk.page is .Some(page) {
+                return if page == .Mute { mutes(row) } else { timers(row) }
+            }
             let out: Vec<Offer> = []
             if desk.state.open is .Some(c) && c.chat == chat && info_label(chat) is .Some(label) {
                 out.push(Offer { label, msg: .OpenInfo })
             }
             let msg: Msg = .Seek(.Within { chat: chat.clone() })
             out.push(Offer { label: "Search in chat", keys: "⇧⌘F", msg })
-            for row in switches(desk.state.chats[at]) {
-                out.push(Offer {
-                    label: row.1.clone(),
-                    keys: "⇧⌘${std.text.from_scalar(row.2.to_u32()).upper()}",
-                    msg: .State(.Toggle { chat: chat.clone(), switch: row.0 }),
-                })
+            let now: u64 = desk.state.now
+            for (switch, label, key) in switches(row, now) {
+                let keys = "⇧⌘${std.text.from_scalar(key.to_u32()).upper()}"
+                let msg: Msg = .State(.Toggle { chat: chat.clone(), switch })
+                out.push(if switch == .Mute && !row.is_muted(now) {
+                    Offer { label: "Mute…", keys, msg: .AskMore { page: .Mute } }
+                } else { Offer { label: label.clone(), keys, msg } })
             }
             // Only WhatsApp can set that for a group, and no agent forgets.
             let is_online = desk.state.connection is .Online
             if chat.server is .Phone | .Hidden || (chat.server is .Group && is_online) {
-                out.push(Offer { label: "Disappearing messages…", msg: .AskMore })
+                out.push(Offer { label: "Disappearing messages…", msg: .AskMore { page: .Timer } })
             }
             out
         }
@@ -46,6 +54,12 @@ priv fn offers(desk: Desk, subject: Subject) -> Vec<Offer> {
             message_offers(desk, message)
         }
     }
+}
+
+priv fn mutes(chat: core.chat.Chat) -> Vec<Offer> {
+    [Offer {
+        label: label.clone(), msg: .State(.Mute { chat: chat.address.clone(), seconds }),
+    } for (seconds, label) in core.chat.MUTES]
 }
 
 /// How long the messages of a chat may stay, with a mark at what holds now.
@@ -77,7 +91,7 @@ priv fn is_out(message: core.chat.Message) -> bool {
 
 priv fn message_offers(desk: Desk, message: core.chat.Message) -> Vec<Offer> {
     let id = message.id
-    if desk.asks_more {
+    if desk.page.is_some() {
         let ways: Vec<Offer> = []
         if may_delete_for_all(desk, message) {
             let msg: Msg = .State(.Delete { id: id.clone() })
@@ -114,7 +128,7 @@ priv fn message_offers(desk: Desk, message: core.chat.Message) -> Vec<Offer> {
     if message.author is .Me { delivery: .Failed } {
         out.push(Offer { label: "Try again", msg: .State(.Retry { id: id.clone() }) })
     }
-    out.push(Offer { label: "Delete…", msg: .AskMore })
+    out.push(Offer { label: "Delete…", msg: .AskMore { page: .Delete } })
     out
 }
 
@@ -133,7 +147,7 @@ priv fn reactable(desk: Desk, subject: Subject) -> Option<core.chat.Message> {
     let .Message { id } = subject else { return .None }
     let .Some(c) = desk.state.open else { return .None }
     let message = c.messages.find({ m => m.id == id })?
-    if is_out(message) && !desk.asks_more { .Some(message) } else { .None }
+    if is_out(message) && desk.page.is_none() { .Some(message) } else { .None }
 }
 
 priv fn reaction_row(mut v: ui.View<Msg>, look: app.look.Palette, message: core.chat.Message) {

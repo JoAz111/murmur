@@ -50,6 +50,10 @@ priv fn play_line(mut s: core.state.State, line: str) -> bool {
         "retry" => core.state.update(mut s, .Retry { id: rest })
         "pin" => core.state.update(mut s, .Toggle { chat: person(rest), switch: .Pin })
         "mute" => core.state.update(mut s, .Toggle { chat: person(rest), switch: .Mute })
+        "mute-for" => {
+            let seconds = std.num.parse_u64(w[2]) ?? 0
+            core.state.update(mut s, .Mute { chat: person(w[1]), seconds })
+        }
         "archive" => core.state.update(mut s, .Toggle { chat: person(rest), switch: .Archive })
         "unread" => core.state.update(mut s, .Toggle { chat: person(rest), switch: .Unread })
         "only" => core.state.update(mut s, .ShowOnly { filter: match rest {
@@ -201,12 +205,17 @@ priv fn show_effect(effect: core.state.Effect) -> str {
     }
 }
 
+priv fn muted_label(c: core.chat.Chat) -> str {
+    let is_endless = c.muted_until == core.chat.MUTED_ALWAYS
+    if is_endless { "muted" } else { "muted until ${c.muted_until}" }
+}
+
 priv fn show_chat(c: core.chat.Chat) -> str {
     let out = c.name.clone()
     if c.unread_count > 0 { out.push(" new=${c.unread_count}") }
     if c.is_marked_unread { out.push(" marked") }
     if c.is_pinned { out.push(" pinned") }
-    if c.is_muted { out.push(" muted") }
+    if c.muted_until > 0 { out.push(" ${muted_label(c)}") }
     if c.is_archived { out.push(" archived") }
     if !c.draft.is_empty() { out.push(" draft=${c.draft}") }
     if c.last is .Some(m) { out.push(" last=${show_message(m)}") }
@@ -215,7 +224,11 @@ priv fn show_chat(c: core.chat.Chat) -> str {
 
 priv fn show_state(s: core.state.State) -> str {
     let out = show_connection(s.connection)
-    for i in s.visible() { out.push("  ${show_chat(s.chats[i])}\n") }
+    for i in s.visible() {
+        let c = s.chats[i]
+        let is_over = c.muted_until > 0 && !c.is_muted(s.now)
+        out.push("  ${show_chat(c)}${if is_over { ", which is over" } else { "" }}\n")
+    }
     if s.open is .Some(c) {
         out.push("  open ${c.chat.user}:")
         for m in c.messages {

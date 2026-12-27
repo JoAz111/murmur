@@ -106,7 +106,7 @@ priv fn open_store(is_linked: bool, opened_ns: u64) -> Store {
                 unread_count: seed.unread_count,
                 is_marked_unread: seed.is_marked_unread,
                 is_pinned: seed.is_pinned,
-                is_muted: seed.is_muted,
+                muted_until: if seed.is_muted { core.chat.MUTED_ALWAYS } else { 0 },
                 is_archived: seed.is_archived,
                 is_led: seed.is_led,
                 draft: seed.draft.clone(),

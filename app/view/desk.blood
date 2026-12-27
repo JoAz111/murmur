@@ -37,9 +37,8 @@ pub enum Msg {
     /// Lets the person choose files for the next message.
     Attach
     Detach { index: u64 }
-    /// Shows the second page of the open menu: how to delete a message, or how long those of a
-    /// chat stay.
-    AskMore
+    /// Shows the second page of the open menu.
+    AskMore { page: Page }
     /// Takes the last chat out of the archive again.
     UndoArchive
     /// Shows all of a long message, or only its start again.
@@ -104,8 +103,8 @@ pub struct Desk {
     pub packing_count: u64 = 0
     /// Whether files are held over the window, and could be let go here.
     pub is_dropping: bool = false
-    /// Whether the open menu shows its second page.
-    pub asks_more: bool = false
+    /// The second page of the open menu, if it shows that.
+    pub page: Option<Page> = .None
     /// Which of the found rows Enter opens.
     pub found: u64 = 0
     /// Which of the offered names Enter takes, and the @ for which nobody is wanted.

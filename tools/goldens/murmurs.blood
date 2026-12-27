@@ -337,7 +337,7 @@ priv fn show_news(news: core.state.News) -> str {
                 out.push(" ${c.address.text()}/${c.name}/${c.unread_count}")
                 if c.is_marked_unread { out.push("/marked") }
                 if c.is_pinned { out.push("/pinned") }
-                if c.is_muted { out.push("/muted") }
+                if c.muted_until > 0 { out.push("/${muted_label(c)}") }
                 if c.is_archived { out.push("/archived") }
                 if c.timer_label() is .Some(after) { out.push("/after $after") }
             }

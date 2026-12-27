@@ -1,9 +1,6 @@
 /// The chats, and what is read in them.
 namespace store
 
-/// Until when a chat is muted that will never speak up again.
-pub const MUTED_ALWAYS: u64 = core.chat.SECOND_MAX
-
 @derive(sql.Row)
 priv struct ChatRow {
     address: str
@@ -12,7 +9,7 @@ priv struct ChatRow {
     unread_count: u64
     is_marked_unread: bool
     is_pinned: bool
-    is_muted: bool
+    muted_until: u64
     is_archived: bool
     is_led: bool
     timer_seconds: u32
@@ -24,7 +21,7 @@ priv struct ChatRow {
 pub fn load_chats(now: u64) -> Vec<core.chat.Chat> needs { sql.Db } fails { sql.Error } {
     let count = core.chat.CHATS_COUNT_MAX
     let rows = sql"SELECT address, name, last_id, unread_count, is_marked_unread, is_pinned,
-        muted_until > $now AS is_muted, is_archived, is_led, timer_seconds, draft
+        muted_until, is_archived, is_led, timer_seconds, draft
         FROM chats
         WHERE last_id IS NOT NULL OR draft <> '' OR address LIKE '%@g.us'
         ORDER BY last_at DESC LIMIT $count"
@@ -41,7 +38,7 @@ pub fn load_chats(now: u64) -> Vec<core.chat.Chat> needs { sql.Db } fails { sql.
             unread_count: row.unread_count,
             is_marked_unread: row.is_marked_unread,
             is_pinned: row.is_pinned,
-            is_muted: row.is_muted,
+            muted_until: row.muted_until,
             is_archived: row.is_archived,
             is_led: row.is_led,
             timer_seconds: row.timer_seconds,
@@ -52,10 +49,10 @@ pub fn load_chats(now: u64) -> Vec<core.chat.Chat> needs { sql.Db } fails { sql.
 }
 
 @derive(Copy, Eq, sql.Row)
-priv struct SwitchRow { is_muted: bool, is_pinned: bool, is_archived: bool, is_read: bool }
+priv struct SwitchRow { muted_until: u64, is_pinned: bool, is_archived: bool, is_read: bool }
 
-priv fn switches(address: str, now: u64) -> SwitchRow needs { sql.Db } fails { sql.Error } {
-    sql"SELECT muted_until > $now AS is_muted, is_pinned, is_archived,
+priv fn switches(address: str) -> SwitchRow needs { sql.Db } fails { sql.Error } {
+    sql"SELECT muted_until, is_pinned, is_archived,
         unread_count = 0 AND is_marked_unread = 0 AS is_read
         FROM chats WHERE address = $address".query_one<SwitchRow>()?
 }
@@ -64,17 +61,20 @@ priv fn switches(address: str, now: u64) -> SwitchRow needs { sql.Db } fails { s
 pub fn save_chat(chat: core.chat.Chat, now: u64) needs { sql.Db } fails { sql.Error } {
     let address = chat.address.text()
     let _ = sql"INSERT OR IGNORE INTO chats(address) VALUES($address)".exec()?
-    let before = switches(address, now)?
+    let before = switches(address)?
     let _ = sql"UPDATE chats SET is_marked_unread = ${chat.is_marked_unread},
-        is_pinned = ${chat.is_pinned}, muted_until = CASE
-            WHEN (muted_until > $now) = ${chat.is_muted} THEN muted_until
-            WHEN ${chat.is_muted} THEN $MUTED_ALWAYS ELSE 0 END,
+        is_pinned = ${chat.is_pinned}, muted_until = ${chat.muted_until},
         is_archived = ${chat.is_archived}, draft = ${chat.draft},
         unread_count = min(unread_count, ${chat.unread_count}) WHERE address = $address".exec()?
-    let after = switches(address, now)?
+    let after = switches(address)?
+    let (old_until, until) = (before.muted_until, after.muted_until)
+    let is_on = until > now
+    // Nobody has to hear that a mute is gone which was over anyway.
+    if old_until != until && (is_on || old_until > now) {
+        add_wish(Wish { kind: .Muted, chat: chat.address.clone(), is_on, sent_at: until })?
+    }
     for (kind, was_on, is_on) in [
-        (ChatSetting.Muted, before.is_muted, after.is_muted),
-        (.Pinned, before.is_pinned, after.is_pinned),
+        (ChatSetting.Pinned, before.is_pinned, after.is_pinned),
         (.Archived, before.is_archived, after.is_archived),
         (.Read, before.is_read, after.is_read),
     ] {

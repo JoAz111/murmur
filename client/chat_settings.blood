@@ -122,7 +122,7 @@ priv fn read_switch(kind: store.ChatSetting, value: wire.SettingValue) -> Option
         .Muted => {
             let mute = value.mute?
             let until = mute.until_milliseconds ?? 0
-            let end = if until > 0 { until.to_u64() / 1_000 } else { store.MUTED_ALWAYS }
+            let end = if until > 0 { until.to_u64() / 1_000 } else { core.chat.MUTED_ALWAYS }
             .Some((mute.is_on ?? false, end))
         }
         .Pinned => .Some((value.pin.clone()?.is_on ?? false, 0))
@@ -194,6 +194,12 @@ priv fn place_of(kind: store.ChatSetting) -> (store.ChatSetting, str, str, i32) 
     (kind, "", "", 0)
 }
 
+/// With -1, a chat is muted for good.
+priv fn mute_end(until: u64) -> i64 {
+    let is_endless = until == 0 || until >= core.chat.MUTED_ALWAYS
+    if is_endless { -1 } else { milliseconds(until) }
+}
+
 priv fn value_for(c: Client, wish: store.Wish) -> wire.SettingValue needs { sql.Db } fails {
     sql.Error
 } {
@@ -209,7 +215,7 @@ priv fn value_for(c: Client, wish: store.Wish) -> wire.SettingValue needs { sql.
     match wish.kind {
         .Muted => value.mute = .Some(wire.MuteSetting {
             is_on: .Some(wish.is_on),
-            until_milliseconds: if wish.is_on { .Some(-1) } else { .None },
+            until_milliseconds: if wish.is_on { .Some(mute_end(wish.sent_at)) } else { .None },
         })
         .Pinned => value.pin = .Some(wire.Switch { is_on: .Some(wish.is_on) })
         .Archived => value.archive = .Some(wire.Switch { is_on: .Some(wish.is_on), range })

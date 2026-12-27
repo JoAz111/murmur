@@ -64,14 +64,14 @@
   4 C1 to 4912340000001@s.whatsapp.net is delivered
 > change ada mute 700
   - all of regular_high
-  1 chats: 4912340000002@s.whatsapp.net/bo of the book/2/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/muted/archived
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/2/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/muted until 1797638460/archived
 > change ada setting_pushName ada
   - all of critical_block
   1 is 4912340000001@s.whatsapp.net (Ada L.), known: everyone everyone everyone
-  1 chats: 4912340000002@s.whatsapp.net/bo of the book/2/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/muted/archived
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/2/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/muted until 1797638460/archived
   - Ada L. is unavailable
 > chats 1
-  1 chats: 4912340000002@s.whatsapp.net/bo of the book/2/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/muted/archived
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/2/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/muted until 1797638460/archived
 > wait 61
   3 is Connection.Unlinked
   - is asked whether it still hears
@@ -81,16 +81,16 @@
   - is asked whether it still hears
   - is asked whether it still hears
 > chats 1
-  1 chats: 4912340000002@s.whatsapp.net/bo of the book/2/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/archived
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/2/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/muted until 1797638460/archived
 > change ada markChatAsRead bo read
   - 1 new in regular_low
   1 read 4912340000002@s.whatsapp.net elsewhere
-  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/archived
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/muted until 1797638460/archived
 > change ada markChatAsRead bo unread
   - 1 new in regular_low
-  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/marked/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/archived
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/marked/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/muted until 1797638460/archived
 > chats 1
-  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/marked/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/archived
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/marked/pinned 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/muted until 1797638460/archived
 > link 3 ada
   3 is Connection.Scanning { text: 2@abc,VpQlyAVliT6H5CEEednkHRGD3BU/cTUH5B8eF0D3Jnw=,LP5+4yrOk19AmNGIdjYzXSMAX1BUXjrzhRHo7veZ2j0=,Zq+1YlSGz1x+TfxIBUhr+GBgBM0BP8o1zFBED30hjYg=,7 }
   3 is Connection.Connecting
@@ -107,25 +107,25 @@
   - receipt peer_msg keys to 94912340000001@lid
   3 is 4912340000001@s.whatsapp.net (Ada L.), known: everyone everyone everyone
   - Ada L. is unavailable
-  3 chats: 700@g.us/Rowing/0/archived
+  3 chats: 700@g.us/Rowing/0/muted until 1797638460/archived
 > mark 1 bo muted pinned
   - 0 shares mute 4912340000002@s.whatsapp.net: true, true
   - 0 shares markChatAsRead 4912340000002@s.whatsapp.net after a message: true, true
   - 1 new in regular_high
-  3 chats: 700@g.us/Rowing/0/archived
+  3 chats: 700@g.us/Rowing/0/muted until 1797638460/archived
   - 1 new in regular_low
   3 read 4912340000002@s.whatsapp.net elsewhere
-  3 chats: 700@g.us/Rowing/0/archived
+  3 chats: 700@g.us/Rowing/0/muted until 1797638460/archived
 > chats 3
-  3 chats: 700@g.us/Rowing/0/archived
+  3 chats: 700@g.us/Rowing/0/muted until 1797638460/archived
 > race
 > mark 3 700 archived pinned
   - regular_low of 2 is too late
   - 2 shares pin_v1 700@g.us: true, true
   - 1 new in regular_low
-  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/pinned/muted 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/pinned/archived
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/pinned/muted 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/pinned/muted until 1797638460/archived
 > chats 1
-  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/pinned/muted 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/pinned/archived
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/pinned/muted 4912340000003@s.whatsapp.net/cy of the book/1 700@g.us/Rowing/0/pinned/muted until 1797638460/archived
 > offline 1
   1 is Connection.Offline
 > mark 1 bo archived
@@ -140,7 +140,7 @@
   - Ada L. is unavailable
   - 1 new in regular_low
   1 is 4912340000001@s.whatsapp.net (Ada L.), known: everyone everyone everyone
-  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/archived 700@g.us/Rowing/0/pinned/archived
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/archived 700@g.us/Rowing/0/pinned/muted until 1797638460/archived
   - 0 shares mute 4912340000002@s.whatsapp.net: true, true
   - 0 shares pin_v1 4912340000002@s.whatsapp.net, archive 4912340000002@s.whatsapp.net: true, true
   - 1 new in regular_high
@@ -148,24 +148,24 @@
   - 1 new in regular_low
   3 chats: 700@g.us/Rowing/0/pinned/archived
 > chats 1
-  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/archived 700@g.us/Rowing/0/pinned/archived
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/archived 700@g.us/Rowing/0/pinned/muted until 1797638460/archived
 > chats 3
   3 chats: 700@g.us/Rowing/0/pinned/archived
 > change ada pin_v1 cy broken
   - 1 new in regular_low
-  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/archived 700@g.us/Rowing/0/pinned/archived
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/archived 700@g.us/Rowing/0/pinned/muted until 1797638460/archived
   - 1 new in regular_low
   3 chats: 700@g.us/Rowing/0/pinned/archived
   - all of regular_low
   - all of regular_low
-  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/muted until 1797638460/archived
   3 chats: 700@g.us/Rowing/0/pinned/archived
 > chats 1
-  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/muted until 1797638460/archived
 > change ada deleteMessageForMe bo B1
   - 1 new in regular_high
   1 loses in 4912340000002@s.whatsapp.net: B1
-  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/archived 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/muted until 1797638460/archived
   - 1 new in regular_high
   3 chats: 700@g.us/Rowing/0/pinned/archived
 > open 1 bo
@@ -181,22 +181,22 @@
 > change ada clearChat bo
   - 1 new in regular_high
   1 loses in 4912340000002@s.whatsapp.net: B2 B3
-  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/muted until 1797638460/archived
   - 1 new in regular_high
   3 loses in 4912340000002@s.whatsapp.net: B3
   3 chats: 700@g.us/Rowing/0/pinned/archived
 > open 1 bo
   1 messages:
 > chats 1
-  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/muted until 1797638460/archived
 > boast
 > change ada pin_v1 bo
   - 1 new in regular_low
-  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/muted until 1797638460/archived
   - 1 new in regular_low
   3 chats: 700@g.us/Rowing/0/pinned/archived
 > chats 1
-  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/muted until 1797638460/archived
 > write 2 700 G1 Who rows?
   - G1 to 700@g.us: pkmsg pkmsg pkmsg pkmsg pkmsg pkmsg skmsg
   2 G1 to 700@g.us is sent
@@ -230,21 +230,21 @@
   1 A9 to 4912340000002@s.whatsapp.net is delivered
 > forget 1 700 G1
   1 loses in 700@g.us: G1
-  1 chats: 700@g.us/Rowing/0/pinned/archived 4912340000002@s.whatsapp.net/bo of the book/0/pinned/archived 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived
+  1 chats: 700@g.us/Rowing/0/pinned/muted until 1797638460/archived 4912340000002@s.whatsapp.net/bo of the book/0/pinned/archived 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived
   - 0 shares deleteMessageForMe 700@g.us G1 0 94912340000002@lid: true, true
   - 1 new in regular_high
   3 loses in 700@g.us: G1
   3 chats: 700@g.us/Rowing/0/pinned/archived 4912340000002@s.whatsapp.net/bo of the book/0/pinned/archived
 > forget 1 700 G2
   1 loses in 700@g.us: G2
-  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/pinned/archived 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+  1 chats: 4912340000002@s.whatsapp.net/bo of the book/0/pinned/archived 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/muted until 1797638460/archived
   - 0 shares deleteMessageForMe 700@g.us G2 1 0: true, true
   - 1 new in regular_high
   3 loses in 700@g.us: G2
   3 chats: 4912340000002@s.whatsapp.net/bo of the book/0/pinned/archived 700@g.us/Rowing/0/pinned/archived
 > forget 1 bo A9
   1 loses in 4912340000002@s.whatsapp.net: A9
-  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/muted until 1797638460/archived
   - 0 shares deleteMessageForMe 4912340000002@s.whatsapp.net A9 1 0: true, true
   - 1 new in regular_high
   3 loses in 4912340000002@s.whatsapp.net: A9
@@ -260,7 +260,40 @@
 > write 1 bo A10 Never mind
 > forget 1 bo A10
   1 loses in 4912340000002@s.whatsapp.net: A10
-  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/archived
+  1 chats: 4912340000003@s.whatsapp.net/cy of the book/1/pinned/archived 700@g.us/Rowing/0/pinned/muted until 1797638460/archived
 > online 1
 > open 1 bo
   1 messages:
+> wait 2
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net (Ada L.)
+  1 is Connection.Online
+  - Ada L. is unavailable
+  1 is 4912340000001@s.whatsapp.net (Ada L.), known: everyone everyone everyone
+> mark 1 700 archived muted 3600
+  - 0 shares mute 700@g.us: true, true
+  - 0 shares pin_v1 700@g.us: true, true
+  - 1 new in regular_high
+  3 chats: 700@g.us/Rowing/0/pinned/muted until 1797642065/archived
+  - 1 new in regular_low
+  3 chats: 700@g.us/Rowing/0/muted until 1797642065/archived
+> mark 1 700 archived muted 28800
+  - 0 shares mute 700@g.us: true, true
+  - 1 new in regular_high
+  3 chats: 700@g.us/Rowing/0/muted until 1797667265/archived
+> chats 3
+  3 chats: 700@g.us/Rowing/0/muted until 1797667265/archived
+> mark 1 700 archived muted
+  - 0 shares mute 700@g.us: true, true
+  - 1 new in regular_high
+  3 chats: 700@g.us/Rowing/0/muted/archived
+> chats 3
+  3 chats: 700@g.us/Rowing/0/muted/archived
+> mark 1 700 archived muted 5
+  - 0 shares mute 700@g.us: true, true
+  - 1 new in regular_high
+  3 chats: 700@g.us/Rowing/0/muted until 1797638470/archived
+> wait 6
+> mark 1 700 archived
+> chats 3
+  3 chats: 700@g.us/Rowing/0/muted until 1797638470/archived

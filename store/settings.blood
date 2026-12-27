@@ -104,6 +104,7 @@ pub struct Wish {
     pub id: str = ""
     pub is_ours: bool = false
     pub author: str = ""
+    /// When that message was sent. For `Muted`, until when it holds.
     pub sent_at: u64 = 0
 }
 
@@ -112,7 +113,8 @@ pub fn add_wish(wish: Wish) needs { sql.Db } fails { sql.Error } {
     let _ = sql"INSERT INTO wishes(kind, chat, is_on, id, is_ours, author, sent_at)
         VALUES($kind, $chat, ${wish.is_on}, ${wish.id}, ${wish.is_ours}, ${wish.author},
         ${wish.sent_at})
-        ON CONFLICT(kind, chat, id) DO UPDATE SET is_on = excluded.is_on".exec()?
+        ON CONFLICT(kind, chat, id) DO UPDATE SET is_on = excluded.is_on,
+        sent_at = excluded.sent_at".exec()?
 }
 
 pub fn load_wishes(count_max: u64) -> Vec<Wish> needs { sql.Db } fails { sql.Error } {
@@ -134,7 +136,8 @@ pub fn load_wishes(count_max: u64) -> Vec<Wish> needs { sql.Db } fails { sql.Err
 pub fn remove_wish(wish: Wish) needs { sql.Db } fails { sql.Error } {
     let (kind, chat) = (wish.kind.name(), wish.chat.text())
     let _ = sql"DELETE FROM wishes WHERE kind = $kind AND chat = $chat
-        AND id = ${wish.id} AND is_on = ${wish.is_on}".exec()?
+        AND id = ${wish.id} AND is_on = ${wish.is_on}
+        AND sent_at = ${wish.sent_at}".exec()?
 }
 
 /// Takes over what another device set. What we changed ourselves meanwhile counts more. Returns
@@ -147,7 +150,7 @@ pub fn set_chat(chat: wire.Address, kind: ChatSetting, is_on: bool, until: u64) 
         .scalar<u64>()? > 0
     if is_wished { return false }
     let _ = sql"INSERT OR IGNORE INTO chats(address) VALUES($address)".exec()?
-    let end = if is_on { std.num.min(until, MUTED_ALWAYS) } else { 0 }
+    let end = if is_on { std.num.min(until, core.chat.MUTED_ALWAYS) } else { 0 }
     let count = match kind {
         // That is about a message, and changes nothing about the chat.
         .Gone | .Starred => 0

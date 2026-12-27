@@ -10,9 +10,16 @@ pub const TEXT_BYTES_MAX: u64 = 65_536
 pub const TIMERS: [(u32, str); 3] = [
     (86_400, "24 hours"), (604_800, "7 days"), (7_776_000, "90 days"),
 ]
+/// For how long a chat can be muted. Zero is for good.
+pub const MUTES: [(u64, str); 3] = [
+    (28_800, "Mute for 8 hours"), (604_800, "Mute for a week"), (0, "Mute always"),
+]
 pub const ID_BYTES_MAX: u64 = 128
 /// The end of the year 9999. Whatever claims to be later is wrong.
 pub const SECOND_MAX: u64 = 253_402_300_799
+
+/// Until when a chat is muted that will never speak up again.
+pub const MUTED_ALWAYS: u64 = SECOND_MAX
 
 /// Seconds since 1970, in UTC.
 pub type Second = u64 where self <= SECOND_MAX
@@ -97,7 +104,8 @@ pub struct Chat {
     /// Marked as unread by hand.
     pub is_marked_unread: bool = false
     pub is_pinned: bool = false
-    pub is_muted: bool = false
+    /// It makes no noise before that.
+    pub muted_until: u64 = 0
     pub is_archived: bool = false
     /// Whether we are an admin of the group, and may delete what others write in it.
     pub is_led: bool = false
@@ -117,6 +125,8 @@ pub fn Delivery.rank(delivery: Delivery) -> u64 ensures { r => r <= 4 } {
 }
 
 pub fn Chat.is_unread(chat: Chat) -> bool { chat.unread_count > 0 || chat.is_marked_unread }
+
+pub fn Chat.is_muted(chat: Chat, now: u64) -> bool { chat.muted_until > now }
 
 pub fn Chat.is_group(chat: Chat) -> bool { chat.address.server is .Group }
 

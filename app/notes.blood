@@ -13,7 +13,8 @@ pub fn announce(mut desk: app.view.Desk, news: core.state.News, now_ns: u64) {
     let .Some(at) = desk.state.find(chat) else { return }
     let row = desk.state.chats[at]
     let choices = desk.choices
-    if desk.state.is_focused || row.is_muted || row.is_archived || !choices.notifies { return }
+    let is_quiet = row.is_muted(desk.state.now) || row.is_archived || !choices.notifies
+    if desk.state.is_focused || is_quiet { return }
     let whole = if choices.shows_text { message.summary() } else { "New message" }
     let text = whole[0..whole.floor_char_boundary(std.num.min(whole.len(), NOTE_BYTES_MAX))]
     let note = app.Note {

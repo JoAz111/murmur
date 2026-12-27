@@ -46,7 +46,7 @@ pub struct Standing {
 /// Takes that over, once. Later pieces are about older messages, and somebody may have read or
 /// moved the chat here since.
 pub fn set_standing(chat: wire.Address, s: Standing) needs { sql.Db } fails { sql.Error } {
-    let (address, until) = (chat.text(), std.num.min(s.muted_until, MUTED_ALWAYS))
+    let (address, until) = (chat.text(), std.num.min(s.muted_until, core.chat.MUTED_ALWAYS))
     let _ = sql"INSERT OR IGNORE INTO chats(address) VALUES($address)".exec()?
     let _ = sql"UPDATE chats SET has_standing = 1, muted_until = $until,
         unread_count = max(unread_count, ${s.unread_count}), is_pinned = ${s.is_pinned},

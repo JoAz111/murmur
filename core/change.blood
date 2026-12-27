@@ -38,6 +38,7 @@ pub fn update(mut s: State, move msg: Msg) {
         .Meet { who } => meet(mut s, who)
         .Retry { id } => retry(mut s, id)
         .Toggle { chat, switch } => toggle(mut s, chat, switch)
+        .Mute { chat, seconds } => mute(mut s, chat, seconds)
         .SetTimer { chat, seconds } => send(mut s, .SetTimer { chat, seconds })
         .ShowOlder => show_older(mut s)
         .Search { query } => {
@@ -332,7 +333,10 @@ priv fn toggle(mut s: State, chat: wire.Address, switch: Switch) {
     let .Some(at) = s.find(chat) else { return }
     match switch {
         .Pin => s.chats[at].is_pinned = !s.chats[at].is_pinned
-        .Mute => s.chats[at].is_muted = !s.chats[at].is_muted
+        .Mute => {
+            let is_muted = s.chats[at].is_muted(s.now)
+            s.chats[at].muted_until = if is_muted { 0 } else { core.chat.MUTED_ALWAYS }
+        }
         .Archive => s.chats[at].is_archived = !s.chats[at].is_archived
         .Unread => {
             let was_unread = s.chats[at].is_unread()
@@ -345,6 +349,15 @@ priv fn toggle(mut s: State, chat: wire.Address, switch: Switch) {
     send(mut s, .Store { chat: s.chats[at].clone() })
     sort(mut s)
     assert s.find(chat).is_some()
+}
+
+priv fn mute(mut s: State, chat: wire.Address, seconds: u64) {
+    let .Some(at) = s.find(chat) else { return }
+    assert seconds <= core.chat.MUTED_ALWAYS
+    let until = if seconds == 0 { core.chat.MUTED_ALWAYS } else { s.now + seconds }
+    s.chats[at].muted_until = std.num.min(until, core.chat.MUTED_ALWAYS)
+    assert s.chats[at].is_muted(s.now)
+    send(mut s, .Store { chat: s.chats[at].clone() })
 }
 
 /// What someone marks as unread stays so, also while they still look at it.

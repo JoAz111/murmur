@@ -61,3 +61,13 @@ write 1 bo A10 Never mind
 forget 1 bo A10
 online 1
 open 1 bo
+wait 2
+mark 1 700 archived muted 3600
+mark 1 700 archived muted 28800
+chats 3
+mark 1 700 archived muted
+chats 3
+mark 1 700 archived muted 5
+wait 6
+mark 1 700 archived
+chats 3

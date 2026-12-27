@@ -1,0 +1,21 @@
+dark
+wait 1000
+click Vera Lindgren
+wait 500
+click Chat menu
+wait 200
+click Mute…
+wait 100
+picture mute-choice
+look
+click Mute for 8 hours
+wait 500
+picture mute-set
+click Chat menu
+wait 200
+look
+click Unmute
+wait 300
+click Chat menu
+wait 200
+look
