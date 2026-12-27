@@ -19,11 +19,20 @@ pub service Outside {
 @derive(Eq)
 pub enum Source { File { path: str }, Bytes { bytes: Vec<u8> } }
 
+/// Which part of a picture to show.
+@derive(Copy, Eq)
+pub enum Cut {
+    Whole
+    /// The largest square in its middle.
+    Middle
+    /// Head and shoulders of somebody who stands.
+    Bust
+}
+
 /// Work that takes too long for the window.
 pub enum Job {
-    /// Gets the pixels of a picture, at most `side` of them wide and high. If it is to be
-    /// square, only its middle.
-    Paint { key: str, source: Source, side: u32, is_square: bool }
+    /// Gets the pixels of a picture, at most `side` of them wide and high.
+    Paint { key: str, source: Source, side: u32, cut: Cut }
     /// Finds out what the page at `target` is about, for the `link` to it in a message.
     Visit { link: str, target: str }
     /// Makes a file ready to be sent. `visit` tells which chat it was chosen for.

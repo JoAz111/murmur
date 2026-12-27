@@ -71,3 +71,17 @@ priv fn show_stored(c: core.chat.Chat) -> str {
     if c.timer_label() is .Some(after) { out.push("/after $after") }
     out
 }
+
+/// Who is a company, if that was the question.
+priv fn find_companies(s: Server, node: wire.Node) -> Option<Vec<wire.Node>> {
+    let sync = node.child("usync")?
+    let _ = sync.child("query")?.child("business")?
+    let users: Vec<wire.Node> = []
+    for user in sync.child("list")?.children() {
+        let who = user.address("jid")?
+        let at = phone_of(s, who) ?? continue
+        let company = wire.parent_node("business", [], certificate_of(s.phones[at]))
+        users.push(wire.parent_node("user", [wire.address_attribute("jid", who)], [company]))
+    }
+    .Some([wire.parent_node("usync", [], [wire.parent_node("list", [], users)])])
+}

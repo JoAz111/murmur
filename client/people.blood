@@ -4,6 +4,8 @@ namespace client
 
 /// Letters come fast, and WhatsApp stops answering those who ask for too many numbers.
 priv const NUMBER_WAIT_SECONDS: u64 = 2
+/// So many names of companies are worth asking for.
+priv const NAMELESS_COUNT_MAX: u64 = 1_024
 priv const DIGITS_COUNT_MIN: u64 = 8
 priv const DIGITS_COUNT_MAX: u64 = 15
 
@@ -134,4 +136,31 @@ priv fn take_bot_names(mut c: Client, answer: wire.Node) needs { sql.Db } fails 
         store.learn_name(bot, std.text.from_utf8_lossy(bytes).trim(), false)?
     }
     tell_found(mut c)?
+}
+
+/// Whoever wrote to us and has no name may be a company. Nobody is asked for twice.
+priv fn ask_companies(mut c: Client) needs { sql.Db } fails { sql.Error } {
+    let is_waiting = waits_for(c) { topic => topic is .Companies }
+    if !c.is_online || is_waiting { return }
+    let some = store.nameless()?
+    some.retain { who => is_person(who) && !c.nameless.contains(who) }
+    some.truncate(ACCOUNTS_COUNT_MAX)
+    if some.is_empty() || c.nameless.len() + some.len() > NAMELESS_COUNT_MAX { return }
+    let users = [
+        wire.parent_node("user", [wire.address_attribute("jid", who)], []) for who in some
+    ]
+    let name = wire.parent_node("verified_name", [], [])
+    let query: Vec<wire.Node> = [wire.parent_node("business", [], [name])]
+    c.nameless.append_move(some)
+    ask_about(mut c, "interactive", query, users, .Companies)
+}
+
+priv fn take_companies(mut c: Client, answer: wire.Node) needs { sql.Db } fails { sql.Error } {
+    for user in users_in(answer) {
+        let .Some(who) = user.address("jid") else { continue }
+        let .Some(company) = user.child("business") else { continue }
+        let .Some(name) = wire.company_name(company) else { continue }
+        if c.nameless.contains(who.account()) { store.learn_name(who, name, false)? }
+    }
+    tell(mut c, .Chats { chats: store.load_chats(c.now)? })
 }

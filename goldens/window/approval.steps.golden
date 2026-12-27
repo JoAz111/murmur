@@ -14,7 +14,6 @@ look
     Noa Lindqvist | 14:32
     And the stove, if there’s room | pin.fill | 2
     Muse | 14:41
-    M
     🔎 Looking for the climbers
     טיול לגליל ⛺️ | 14:40
     ט
@@ -35,7 +34,7 @@ look
     ك
     🎉🎉
         Muse
-        M | ellipsis
+        ellipsis
         🔎 Looking for the climbers…
         Today
         Please email the climbers | 14:41 | checkmark | checkmark
@@ -53,7 +52,6 @@ look
     Noa Lindqvist | 14:32
     And the stove, if there’s room | pin.fill | 2
     Muse | 14:41
-    M
     Needs your approval
     טיול לגליל ⛺️ | 14:40
     ט
@@ -73,7 +71,7 @@ look
     كريم الحداد | 9:13
     ك
     🎉🎉
-        M | Muse | ellipsis
+        Muse | ellipsis
         Today
         Please email the climbers | 14:41 | checkmark | checkmark
         hand.raised | Muse needs your approval
@@ -105,7 +103,6 @@ look
     Noa Lindqvist | 14:32
     And the stove, if there’s room | pin.fill | 2
     Muse | 14:41
-    M
     checkmark | checkmark | Please email the climbers
     טיול לגליל ⛺️ | 14:40
     ט
@@ -125,7 +122,7 @@ look
     كريم الحداد | 9:13
     ك
     🎉🎉
-        M | Muse | ellipsis
+        Muse | ellipsis
         Today
         Please email the climbers | 14:41 | checkmark | checkmark
         plus | Message | paperplane.fill
@@ -138,7 +135,6 @@ look
     Noa Lindqvist | 14:32
     And the stove, if there’s room | pin.fill | 2
     Muse | 14:41
-    M
     Done.
     טיול לגליל ⛺️ | 14:40
     ט
@@ -158,7 +154,7 @@ look
     كريم الحداد | 9:13
     ك
     🎉🎉
-        M | Muse | ellipsis
+        Muse | ellipsis
         Today
         Please email the climbers | 14:41 | checkmark | checkmark
         Done. | 14:41
@@ -170,7 +166,7 @@ leave
 wait 2100
 wait 2000
 notes
-    Muse | Muse wants to buy a rope
+    Muse | Muse wants to buy a rope | with a photo
 return
 wait 1000
 look
@@ -181,7 +177,6 @@ look
     Noa Lindqvist | 14:32
     And the stove, if there’s room | pin.fill | 2
     Muse | 14:41
-    M
     Needs your approval
     טיול לגליל ⛺️ | 14:40
     ט
@@ -202,7 +197,7 @@ look
     كريم الحداد | 9:13
     ك
     🎉🎉
-        M | Muse | ellipsis
+        Muse | ellipsis
         Today
         Please email the climbers | 14:41 | checkmark | checkmark
         Done. | 14:41

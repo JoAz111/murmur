@@ -101,6 +101,7 @@ priv fn take_success(mut c: Client, node: wire.Node) needs { sql.Db, std.sys.Ran
     ask_privacy(mut c)
     ask_blocked(mut c)
     refresh_settings(mut c)?
+    ask_companies(mut c)?
     send_waiting(mut c)?
 }
 

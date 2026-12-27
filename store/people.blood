@@ -221,3 +221,14 @@ pub fn find_people(query: str) -> Vec<core.state.Person> needs { sql.Db } fails 
     }
     people
 }
+
+/// Everybody with a chat of their own, but without a name.
+pub fn nameless() -> Vec<wire.Address> needs { sql.Db } fails { sql.Error } {
+    let rows = sql"SELECT address FROM chats WHERE last_id IS NOT NULL
+        AND address NOT IN (SELECT account FROM names) ORDER BY last_at DESC"
+        .query_as<NamelessRow>()?
+    [stored_address(row.address)? for row in rows]
+}
+
+@derive(sql.Row)
+priv struct NamelessRow { address: str }

@@ -62,6 +62,7 @@ priv fn take_piece(mut c: Client, id: str, piece: [u8]) needs { sql.Db } fails {
         }
     }
     tell(mut c, .Chats { chats: store.load_chats(c.now)? })
+    ask_companies(mut c)?
 }
 
 priv fn confirm_piece(mut c: Client, id: str) {

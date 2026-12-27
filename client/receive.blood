@@ -71,6 +71,9 @@ priv fn take_message(mut c: Client, node: wire.Node) needs {
     if node.attribute("notify") is .Some(name) && !envelope.is_ours {
         store.learn_name(envelope.sender, name, false)?
     }
+    if wire.company_name(node) is .Some(name) && !envelope.is_ours {
+        store.learn_name(envelope.sender, name, false)?
+    }
     let failure: Option<crypt.Failure> = .None
     let sealed_count: u64 = 0
     for part in node.children() {

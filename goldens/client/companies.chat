@@ -1,0 +1,20 @@
+account ada 4912340000001
+account shop 4912340000002
+account cy 4912340000003
+company shop told Pears & Plums
+company cy untold Cy and Sons
+link 1 ada
+link 2 shop
+link 3 cy
+keys 1
+wait 2
+write 2 ada B1 We are open
+write 3 ada C1 So are we
+chats 1
+offline 1
+online 1
+wait 3
+chats 1
+offline 1
+online 1
+wait 3

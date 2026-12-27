@@ -31,6 +31,15 @@ priv const ROCKET: str = r##"<rect width="96" height="96" fill="#2b2350"/>
  fill="#f2f2f7"/><circle cx="48" cy="40" r="8" fill="#4aa3df"/>
 <path d="M42 76H54L48 92z" fill="#ffb03b"/>"##
 
+/// The whole figure, as Muse sends its own. The window should only show the upper half.
+priv const ROBOT: str = r##"<rect width="96" height="96" fill="#ffffff"/>
+<path d="M48 8V16" stroke="#33435c" stroke-width="2"/><circle cx="48" cy="7" r="3" fill="#e4572e"/>
+<rect x="37" y="14" width="22" height="18" rx="5" fill="#4aa3df"/>
+<circle cx="43" cy="23" r="3" fill="#ffffff"/><circle cx="53" cy="23" r="3" fill="#ffffff"/>
+<rect x="34" y="35" width="28" height="28" rx="5" fill="#4b5d78"/>
+<rect x="38" y="63" width="7" height="25" fill="#33435c"/>
+<rect x="51" y="63" width="7" height="25" fill="#33435c"/>"##
+
 /// The place in `SEEDS`, and what is on the photo. The others have none.
 priv const FACES: [(u64, str); 6] = [
     (0, FOX), (2, PEAK), (3, TULIP), (PHOTOS_AT, BOAT), (8, PEAK), (14, ROCKET),
@@ -38,17 +47,19 @@ priv const FACES: [(u64, str); 6] = [
 
 priv fn face_of(who: wire.Address) -> core.state.Face {
     let face = core.state.Face { who: who.clone() }
+    if who.server is .Bot { face = drawn_face(who, "robot", ROBOT, FACE_SIDE * 4) }
     for row in FACES {
-        if address_of(row.0) != who { continue }
-        let code = "$FACE_START${row.1}</svg>"
-        let side = FACE_SIDE.to_u64()
-        let photo: Option<Vec<u8>> = try {
-            let drawn = svg.render(std.bytes.of_str(code), side, side)?
-            let picture = image.Image { w: FACE_SIDE, h: FACE_SIDE, pixels: drawn.pixels.clone() }
-            image.jpeg_encode_420(picture, FACE_QUALITY)?
-        }
-        face.id = "${row.0}"
-        face.photo = photo ?? []
+        if address_of(row.0) == who { face = drawn_face(who, "${row.0}", row.1, FACE_SIDE) }
     }
     face
+}
+
+priv fn drawn_face(who: wire.Address, id: str, what: str, side: u32) -> core.state.Face {
+    let code = "$FACE_START$what</svg>"
+    let photo: Option<Vec<u8>> = try {
+        let drawn = svg.render(std.bytes.of_str(code), side.to_u64(), side.to_u64())?
+        let picture = image.Image { w: side, h: side, pixels: drawn.pixels.clone() }
+        image.jpeg_encode_420(picture, FACE_QUALITY)?
+    }
+    core.state.Face { who: who.clone(), id: id.clone(), photo: photo ?? [] }
 }

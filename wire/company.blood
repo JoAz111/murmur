@@ -1,0 +1,23 @@
+/// Companies. They come with a certificate, which has the name that WhatsApp checked. After
+/// `wacore/src/stanza/business.rs` in whatsapp-rust v0.9.0.
+namespace wire
+
+/// `VerifiedNameCertificate`. WhatsApp's own programs do not check the signature either.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct CompanyProof { @wire.proto.Protobuf(number: 1) pub about: Option<Vec<u8>> = .None }
+
+/// `VerifiedNameCertificate.Details`.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct Certified { @wire.proto.Protobuf(number: 4) pub name: Option<str> = .None }
+
+/// The name in the `verified_name` of a message or of an answer, if there is one.
+pub fn company_name(node: Node) -> Option<str> ensures { r => (r ?? "").len() <= NAME_BYTES_MAX } {
+    let bytes = child_bytes(node, "verified_name")?
+    if bytes.len() > LETTER_BYTES_MAX { return .None }
+    let found: Option<CompanyProof> = try { wire.proto.decode(bytes, LETTER_LIMITS)? }
+    let about = found?.about?
+    assert about.len() <= bytes.len()
+    let inner: Option<Certified> = try { wire.proto.decode(about, LETTER_LIMITS)? }
+    let name = clipped((inner?.name ?? "").trim(), NAME_BYTES_MAX)
+    if name.is_empty() { .None } else { .Some(name) }
+}

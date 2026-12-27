@@ -23,9 +23,11 @@ priv fn joins_album(
     to.saturating_sub(from) <= ALBUM_SECONDS_MAX
 }
 
-/// The file of a message that can stand among others.
+/// The file of a message that can stand among others. Agents draw words into their pictures, so
+/// nothing of those may be cut off.
 priv fn tile_of(message: core.chat.Message) -> Option<core.chat.File> {
     if message.quote.is_some() { return .None }
+    if message.author is .Other { address, .. } && address.server is .Bot { return .None }
     let .File { file } = message.content else { return .None }
     if file.kind is .Photo | .Video { .Some(file.clone()) } else { .None }
 }

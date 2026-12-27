@@ -130,6 +130,8 @@ pub struct Client {
     /// The picture of Muse that is on its way.
     priv agent_face: Option<wire.Locked> = .None
     priv has_bots: bool = false
+    /// Those whose name as a company we asked for, since they have no other.
+    priv nameless: Vec<wire.Address> = []
     /// Whether somebody looks at the window.
     priv is_here: bool = false
     /// The person of the chat that is open, to hear whether they are there.

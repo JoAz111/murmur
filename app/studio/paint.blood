@@ -34,15 +34,19 @@ pub fn shrink(move whole: image.Image, side: u32) -> image.Image fails { image.E
 }
 
 /// The largest square in the middle of a picture.
-pub fn middle(from: image.Image) -> image.Image {
+priv fn middle(from: image.Image) -> image.Image {
     let side = std.num.min(from.w, from.h)
-    let (left, top) = (((from.w - side) / 2).to_u64(), ((from.h - side) / 2).to_u64())
-    let pixels: Vec<u8> = []
-    for y in top..top + side.to_u64() {
+    square(from, ((from.w - side) / 2).to_u64(), ((from.h - side) / 2).to_u64(), side.to_u64())
+}
+
+/// A piece of a picture. It has to lie inside.
+priv fn square(from: image.Image, left: u64, top: u64, side: u64) -> image.Image {
+    let pixels: Vec<u8> = Vec.with_capacity(side * side * 4)
+    for y in top..top + side {
         let start = (y * from.w.to_u64() + left) * 4
-        for i in start..start + side.to_u64() * 4 { pixels.push(from.pixels[i]) }
+        for i in start..start + side * 4 { pixels.push(from.pixels[i]) }
     }
-    image.Image { w: side, h: side, pixels }
+    image.Image { w: side.to_u32(), h: side.to_u32(), pixels }
 }
 
 /// Turns and mirrors a picture the way its camera asks for.

@@ -26,6 +26,8 @@ priv fn pass_message(mut s: Server, line: u64, node: wire.Node) {
         if parts.is_empty() { continue }
         if is_spoiled { parts = [spoiled(p) for p in parts] }
         if node.child("device-identity") is .Some(proof) { parts.push(proof) }
+        let from = s.phones[s.lines[line].phone ?? 0]
+        if !from.is_untold { parts.append_move(certificate_of(from)) }
         send_to(mut s, other, wire.parent_node("message", outside(s, line, other, node, to), parts))
     }
     if to.server is .Bot { take_question(mut s, line, node) }
@@ -108,8 +110,8 @@ priv fn outside(
         wire.text_attribute("id", node.attribute("id") ?? "?"),
         wire.text_attribute("t", "$POST_START"),
         wire.text_attribute("type", node.attribute("type") ?? "?"),
-        wire.text_attribute("notify", from.name),
     ]
+    if from.company.is_none() { attributes.push(wire.text_attribute("notify", from.name)) }
     let change = node.attribute("edit") ?? ""
     if !change.is_empty() && !s.is_doubting {
         attributes.push(wire.text_attribute("edit", change))

@@ -75,12 +75,11 @@ priv fn drawn_file(kind: wire.FileKind, path: str) -> core.chat.File {
 /// Does a job at once. It never touches the disk.
 priv fn work(job: app.Job) -> app.Done {
     match job {
-        .Paint { key, source, side, is_square } => {
+        .Paint { key, source, side, cut } => {
             let picture: Option<image.Image> = match source {
                 .File { path } => drawn_at(path, side)
                 .Bytes { bytes } => try {
-                    let whole = app.studio.paint(bytes, side)?
-                    if is_square { app.studio.middle(whole) } else { whole }
+                    app.studio.paint_part(bytes, side, cut)?
                 }
             }
             let size: Option<(u32, u32)> = .None

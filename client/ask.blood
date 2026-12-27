@@ -28,6 +28,8 @@ priv enum Topic {
     /// Which agents there are, and then what they are called.
     Bots
     BotNames
+    /// Who of these is a company, and what it is called.
+    Companies
     Bundles { devices: Vec<wire.Address> }
     /// What others may know of us.
     Privacy

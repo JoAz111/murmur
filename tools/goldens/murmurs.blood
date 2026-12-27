@@ -244,6 +244,7 @@ priv fn begin(mut s: Server, words: Vec<str>) -> bool {
             })
         }
         "about" => return say_about(mut s, words)
+        "company" => found_company(mut s, words)
         "seen" => return show_up(mut s, words)
         "shun" => return shun(mut s, words)
         _ => return false

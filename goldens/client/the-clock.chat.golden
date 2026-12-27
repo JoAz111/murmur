@@ -236,12 +236,13 @@
   1 is 4912340000001@s.whatsapp.net ()
   1 is Connection.Online
   1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+  1 chats: 4912340000002@s.whatsapp.net/+4912340000002/0
   - is asked whether it still hears
   - is asked whether it still hears
   - is asked whether it still hears
   - is asked whether it still hears
 > asked 1
-  - heard 6 questions on 1 new connections, and 0 messages
+  - heard 7 questions on 1 new connections, and 0 messages
 > write 2 ada B1 Are you there
   - B1 to 94912340000001@lid: msg pkmsg pkmsg, since ada trusts
   2 B1 to 4912340000001@s.whatsapp.net is sent

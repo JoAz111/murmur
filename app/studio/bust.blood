@@ -1,0 +1,64 @@
+/// The upper half of a figure. Muse's own picture shows it from head to toe, and in a small circle
+/// nobody would know the face.
+namespace app.studio
+
+/// How far a color may be from that of the corner and still be behind the figure.
+priv const BEHIND_MAX: u32 = 48
+/// So much higher than wide is somebody who stands.
+priv const STANDS_MIN: f32 = 1.6
+/// How much of the room around the head and shoulders stays free.
+priv const FREE_SHARE: f32 = 0.08
+
+/// Of a figure only half is left, so it has to be painted larger first.
+priv const BUST_SCALE: u32 = 4
+
+/// The picture in `bytes`, or a part of it, at most `side` pixels wide and high.
+pub fn paint_part(bytes: [u8], side: u32, cut: app.Cut) -> image.Image fails { image.Error } {
+    match cut {
+        .Whole => paint(bytes, side)?
+        .Middle => middle(paint(bytes, side)?)
+        .Bust => shrink(bust(paint(bytes, side * BUST_SCALE)?), side)?
+    }
+}
+
+/// Where something is in a picture. It ends before `right` and `bottom`.
+@derive(Copy)
+priv struct Area { left: u64, top: u64, right: u64, bottom: u64 }
+
+/// Head and shoulders if the picture has one standing figure before a plain color, and else all.
+priv fn bust(move from: image.Image) -> image.Image {
+    let .Some(figure) = figure_in(from) else { return from }
+    let wide = (figure.right - figure.left).to_f32()
+    let high = (figure.bottom - figure.top).to_f32()
+    if high < wide * STANDS_MIN { return from }
+    let free = high / 2.0 * FREE_SHARE
+    let most = std.num.min(from.w, from.h).to_u64()
+    let side = std.num.min((std.num.max(wide, high / 2.0) + 2.0 * free).to_u64(), most)
+    let center = (figure.left + figure.right) / 2
+    let left = std.num.min(center.saturating_sub(side / 2), from.w.to_u64() - side)
+    let top = std.num.min(figure.top.saturating_sub(free.to_u64()), from.h.to_u64() - side)
+    square(from, left, top, side)
+}
+
+/// Everything that has another color than the first corner.
+priv fn figure_in(from: image.Image) -> Option<Area> {
+    let (w, h) = (from.w.to_u64(), from.h.to_u64())
+    if w == 0 || h == 0 { return .None }
+    let area = Area { left: w, top: h, right: 0, bottom: 0 }
+    for y in 0..h {
+        for x in 0..w {
+            let at = (y * w + x) * 4
+            let apart: u32 = 0
+            for i in 0..4u64 {
+                let (here, corner) = (from.pixels[at + i], from.pixels[i])
+                apart += (std.num.max(here, corner) - std.num.min(here, corner)).to_u32()
+            }
+            if apart <= BEHIND_MAX { continue }
+            area.left = std.num.min(area.left, x)
+            area.right = std.num.max(area.right, x + 1)
+            area.top = std.num.min(area.top, y)
+            area.bottom = y + 1
+        }
+    }
+    if area.right <= area.left { .None } else { .Some(area) }
+}

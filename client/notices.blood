@@ -85,6 +85,7 @@ priv fn take_query(mut c: Client, node: wire.Node) needs {
         .Number { visit } => if is_answer { take_number(mut c, node, visit)? }
         .Bots => take_bots(mut c, node)
         .BotNames => take_bot_names(mut c, node)?
+        .Companies => if is_answer { take_companies(mut c, node)? }
         .Privacy => take_privacy(mut c, node)?
         // Whether it worked or not, WhatsApp knows best how it is now.
         .SetPrivacy => ask_privacy(mut c)
