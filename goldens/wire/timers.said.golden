@@ -5,3 +5,17 @@ timer-without-time: nothing to show
 keep: keep A1: true
 keep-no-more: keep A1: false
 keep-nothing: nothing to show
+poll: 📊 Hill?
+    ○ Yes
+    vanishes after 604800, since 1777715347
+poll-3: 📊 Hill?
+    ○ Yes
+    answers 3EB0AA: Which way?
+    vanishes after 604800, since 1777715347
+event: 📅 Picnic
+    vanishes after 604800, since 1777715347
+button-answer: Left
+    answers 3EB0AA: Which way?
+invite: 👥 Invitation to Walkers
+    vanishes after 604800, since 1777715347
+bad-context: refused

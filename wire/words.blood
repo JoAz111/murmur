@@ -49,6 +49,11 @@ priv const WORDS: [(u32, [u32; 3], str); 38] = [
 ]
 /// Newer forms of a poll, with the same fields.
 priv const POLLS: [u32; 4] = [60, 64, 111, 119]
+/// Where such messages say what they answer and when they vanish: their kind, and the field.
+priv const CONTEXTS: [(u32, u32); 17] = [
+    (10, 7), (13, 17), (18, 17), (25, 3), (28, 7), (29, 3), (30, 17), (36, 8), (38, 17), (39, 4),
+    (42, 8), (43, 3), (45, 15), (48, 15), (49, 5), (75, 1), (86, 11),
+]
 /// As much of one message is worth reading.
 priv const WORDS_COUNT_MAX: u64 = 64
 
@@ -56,10 +61,7 @@ priv const WORDS_COUNT_MAX: u64 = 64
 priv fn words_of(letter: [u8]) -> Option<str> fails { BadLetter } {
     let out: Vec<str> = []
     for (kind, way, before) in WORDS {
-        let bodies = fields_of([letter.to_vec()], kind)?
-        if kind == 49 {
-            for poll in POLLS { bodies.append_move(fields_of([letter.to_vec()], poll)?) }
-        }
+        let bodies = bodies_of(letter, kind)?
         if bodies.is_empty() { continue }
         if way[0] == 0 {
             out.push(before.clone())
@@ -78,6 +80,32 @@ priv fn words_of(letter: [u8]) -> Option<str> fails { BadLetter } {
     let text = std.text.join(out, "\n")
     assert !text.is_empty()
     .Some(text)
+}
+
+/// What stands around such a message.
+priv fn around_words(letter: [u8]) -> Around fails { BadLetter } {
+    for (kind, number) in CONTEXTS {
+        assert number > 0
+        let found = fields_of(bodies_of(letter, kind)?, number)?
+        if found.is_empty() { continue }
+        assert found[0].len() < letter.len
+        let context: Context = try { wire.proto.decode(found[0], LETTER_LIMITS)? } catch {
+            proto.Error { .. } => fail BadLetter {}
+        }
+        return to_around(.Some(context))
+    }
+    Around {}
+}
+
+/// The messages of this kind in `letter`. There is one, or none.
+priv fn bodies_of(letter: [u8], kind: u32) -> Vec<Vec<u8>> fails { BadLetter } {
+    assert kind > 0
+    let bodies = fields_of([letter.to_vec()], kind)?
+    if kind == 49 {
+        for poll in POLLS { bodies.append_move(fields_of([letter.to_vec()], poll)?) }
+    }
+    assert bodies.len() <= 4_096 * (1 + POLLS.len())
+    bodies
 }
 
 /// All fields with this number in any of `messages`.

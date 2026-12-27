@@ -190,7 +190,9 @@ priv fn said_in(bytes: [u8]) -> Said fails { BadLetter } {
         if letter.contact is .Some(p) {
             return .Text { text: p.text(), around: to_around(p.context) }
         }
-        if words_of(inner)? is .Some(text) { return .Text { text, around: Around {} } }
+        if words_of(inner)? is .Some(text) {
+            return .Text { text, around: around_words(inner)? }
+        }
         let .Some(next) = unwrap(letter) else {
             return if is_silent(inner)? { .Nothing } else { .Unknown }
         }

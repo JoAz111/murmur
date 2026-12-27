@@ -82,7 +82,7 @@ priv fn describe_said(line: str) -> str fails { std.Malformed } {
             let size = card.preview.len()
             let target = core.prose.target_of(text, card.link) ?? "nowhere"
             "$text\n${card.title}, ${card.about}, $size bytes, leads to $target"
-        } else { text.clone() }
+        } else { "$text${describe_around(around)}" }
         .Ok(.File { file, .. }) => "a file ${file.caption}"
         .Ok(.Nothing) => "nothing to show"
         .Ok(.Unknown) => "unknown"
@@ -92,6 +92,14 @@ priv fn describe_said(line: str) -> str fails { std.Malformed } {
         .Err(_) => "refused"
     }
     "${parts[0]}: ${said.replace("\n", "\n    ")}"
+}
+
+/// What a message answers, and when it vanishes.
+priv fn describe_around(around: wire.Around) -> str {
+    let out = ""
+    if around.quote is .Some(q) { out.push("\nanswers ${q.id}: ${q.text}") }
+    if around.timer is .Some(t) { out.push("\nvanishes after ${t.seconds}, since ${t.set_at}") }
+    out
 }
 
 /// `LINK|TITLE|ABOUT|PREVIEW|TEXT`: a text of ours with a card, as bytes.
