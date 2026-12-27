@@ -37,7 +37,7 @@ priv fn ask_faces(mut c: Client) needs { sql.Db } fails { sql.Error } {
     if !c.is_online || is_resting(c, FACE_SPACE) { return }
     let asked_count = [q.asked_at for q in c.questions if q.topic is .Face { .. }].len()
     for _ in asked_count..std.num.max(FACE_QUESTIONS_COUNT_MAX, asked_count) {
-        let spare_count = c.pace.questions.available_tokens(schedule.secs(c.now))
+        let spare_count = c.pace.questions.available_tokens(schedule.secs(c.beat))
         if spare_count <= QUESTIONS_COUNT_SPARE { return }
         let .Some(who) = c.strangers.try_remove(0) else { return }
         let attributes: Vec<wire.Attribute> = [

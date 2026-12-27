@@ -36,7 +36,7 @@ priv fn transfer(mut c: Client, move new: Transfer) needs { sql.Db } fails { sql
 }
 
 priv fn order_transfers(mut c: Client) needs { sql.Db } fails { sql.Error } {
-    let hosts = if c.hosts is .Some(h) && h.good_until > c.now { h.clone() } else {
+    let hosts = if c.hosts is .Some(h) && h.good_until > c.beat { h.clone() } else {
         let is_waiting = waits_for(c) { topic => topic is .Hosts }
         if is_waiting { return }
         let wanted = wire.parent_node("media_conn", [], [])
@@ -95,7 +95,7 @@ priv fn file_name(file: wire.Attachment) -> str {
 priv fn take_hosts(mut c: Client, answer: wire.Node) needs {
     sql.Db, std.sys.Random
 } fails { sql.Error } {
-    c.hosts = wire.read_media_hosts(answer, c.now)
+    c.hosts = wire.read_media_hosts(answer, c.beat)
     if c.hosts.is_some() { return order_transfers(mut c)? }
     for t in move std.mem.take(mut c.transfers) { fail_transfer(mut c, t)? }
 }
@@ -141,7 +141,7 @@ priv fn fail_transfer(mut c: Client, transfer: Transfer) needs {
         }
         .History => {
             store.fail_piece(id)?
-            c.piece_at = .Some(c.now + PIECE_WAIT_SECONDS)
+            c.piece_at = .Some(c.beat + PIECE_WAIT_SECONDS)
         }
         .Settings => fail_settings_file(mut c)?
     }

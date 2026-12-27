@@ -73,7 +73,10 @@ priv struct Linking {
 }
 
 pub struct Client {
+    /// What the clock of the computer says, in seconds since 1970. For others to see, and to store.
     priv now: u64
+    /// Seconds that went by, which never go back. Everything that waits goes by these.
+    priv beat: u64
     priv root: [u8; 32]
     priv account: Option<wire.Account> = .None
     priv linking: Option<Linking> = .None
@@ -150,7 +153,7 @@ pub fn open(
     root: [u8; 32] = wire.WHATSAPP_ROOT,
 ) -> Client needs { sql.Db } fails { sql.Error } {
     let .Ok(pace) = try new_pace() else { assert false }
-    let c = Client { now, root, inbox: wire.Inbox.new(), pace }
+    let c = Client { now, beat: now, root, inbox: wire.Inbox.new(), pace }
     if account is .Some(ours) {
         let count = std.text.from_utf8_lossy(store.kept(LOGINS_COUNT)? ?? [])
         let logins_count = std.num.min(std.num.parse_u64(count) ?? 0, wire.LOGINS_MAX.to_u64())
@@ -172,7 +175,7 @@ priv fn connect(mut c: Client) {
     c.connect_at = .None
     c.refused_seconds = 0
     c.inbox = wire.Inbox.new()
-    c.heard_at = c.now
+    c.heard_at = c.beat
     c.orders.push(.Connect)
     if c.linking.is_none() { tell(mut c, .Connection { connection: .Connecting }) }
 }
@@ -282,14 +285,14 @@ priv fn lose(mut c: Client) {
     }
     if c.account.is_none() { return }
     tell(mut c, .Connection { connection: .Offline })
-    c.connect_at = .Some(c.now + away_seconds(mut c))
+    c.connect_at = .Some(c.beat + away_seconds(mut c))
     assert !c.is_online
 }
 
 priv fn receive(mut c: Client, chunk: [u8]) needs { sql.Db, std.sys.Random } fails {
     sql.Error
 } {
-    c.heard_at = c.now
+    c.heard_at = c.beat
     for frame in move c.inbox.receive(chunk) {
         if Option.take(mut c.handshake) is .Some(handshake) {
             if !finish_handshake(mut c, handshake, frame) { return }
@@ -367,7 +370,7 @@ priv fn question(
     ]
     if target is .Some(who) { attributes.push(wire.address_attribute("target", who)) }
     let node: Option<wire.Node> = .Some(wire.parent_node("iq", attributes, nodes))
-    c.questions.push(Question { id, space: space.clone(), topic, node, asked_at: c.now })
+    c.questions.push(Question { id, space: space.clone(), topic, node, asked_at: c.beat })
     ask_waiting(mut c)
 }
 

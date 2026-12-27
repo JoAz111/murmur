@@ -10,9 +10,9 @@
 /// `privacy M reads|last|online REACH`, `clear M`, `unlink M`,
 /// `face CHAT ID|none|secret|friends|busy|far`, what the photo is, `meet M CHAT`, who shows it,
 /// `find M WORDS`, who can be written to, `trace M`, what happened since the last time,
-/// `wait SECONDS`, `sleep DAYS`, `doubt`, after which the next message says nothing about an admin,
-/// and `spoil`, which breaks the next message on its way. The account with the number
-/// of Muse is Muse. More are in `shelf.blood`, for the settings, and in `pace.blood`.
+/// `wait SECONDS`, `sleep DAYS`, `back SECONDS`, which sets the clock back, `doubt`, after which
+/// the next message says nothing about an admin, and `spoil`, which breaks the next one on its way.
+/// Who has the number of Muse is Muse. More are in `shelf.blood`, for settings, and `pace.blood`.
 namespace goldens
 
 priv const MURMURS_COUNT: u64 = 4

@@ -87,16 +87,16 @@ priv fn salt_of(c: Client) -> u64 {
 
 /// Whether it is time for something that makes no sense more than once a minute.
 priv fn may_repeat(mut c: Client, what: str) -> bool {
-    (try c.pace.repeats.allow(what, schedule.secs(c.now))).ok() ?? false
+    (try c.pace.repeats.allow(what, schedule.secs(c.beat))).ok() ?? false
 }
 
 /// Whether a device of that chat may get a message once more. In a big group, hundreds may ask.
 priv fn may_resend(mut c: Client, chat: wire.Address) -> bool {
-    (try c.pace.resends.allow(chat.text(), schedule.secs(c.now))).ok() ?? false
+    (try c.pace.resends.allow(chat.text(), schedule.secs(c.beat))).ok() ?? false
 }
 
 priv fn is_resting(c: Client, space: str) -> bool {
-    c.pace.rests.view_of().any { r => r.space == space && r.until > c.now }
+    c.pace.rests.view_of().any { r => r.space == space && r.until > c.beat }
 }
 
 /// Leaves a part of WhatsApp alone, longer each time, and at least for `seconds`.
@@ -109,11 +109,11 @@ priv fn rest(mut c: Client, space: str, seconds: u64) {
     for at in 0..c.pace.rests.len() {
         if c.pace.rests[at].space != space { continue }
         // Several questions may have run into the same wall.
-        let is_new = c.pace.rests[at].until <= c.now
-        let wait = if is_new { next_wait(mut c.pace.rests[at].patience, c.now, salt) } else { 0 }
-        let until = c.now + std.num.max(wait, std.num.min(seconds, REST_SECONDS_MAX))
+        let is_new = c.pace.rests[at].until <= c.beat
+        let wait = if is_new { next_wait(mut c.pace.rests[at].patience, c.beat, salt) } else { 0 }
+        let until = c.beat + std.num.max(wait, std.num.min(seconds, REST_SECONDS_MAX))
         c.pace.rests[at].until = std.num.max(c.pace.rests[at].until, until)
-        assert c.pace.rests[at].until > c.now
+        assert c.pace.rests[at].until > c.beat
     }
     trace(mut c, "leaves $space alone")
 }
@@ -121,7 +121,7 @@ priv fn rest(mut c: Client, space: str, seconds: u64) {
 /// Learns from an answer whether that part of WhatsApp has had enough. Returns whether it has.
 priv fn heed(mut c: Client, question: Question, answer: wire.Node) -> bool {
     if answer.attribute("type") == .Some("result") {
-        c.pace.rests.retain { r => r.space != question.space || r.until > c.now }
+        c.pace.rests.retain { r => r.space != question.space || r.until > c.beat }
         return false
     }
     let error = answer.child("error") ?? answer.clone()
@@ -144,16 +144,16 @@ priv fn ask_waiting(mut c: Client) {
         let is_ping = c.questions[at].topic is .Ping
         let is_held = is_resting(c, c.questions[at].space) && !is_ping
         if c.questions[at].node.is_none() || is_held { continue }
-        if !c.pace.questions.allow(schedule.secs(c.now)) { return }
+        if !c.pace.questions.allow(schedule.secs(c.beat)) { return }
         let .Some(node) = Option.take(mut c.questions[at].node) else { continue }
-        c.questions[at].asked_at = c.now
+        c.questions[at].asked_at = c.beat
         send(mut c, node)
     }
 }
 
 /// Forgets what nobody answered, and does not ask there again for a while.
 priv fn drop_unanswered(mut c: Client) {
-    let oldest = c.now - std.num.min(c.now, ANSWER_SECONDS_MAX)
+    let oldest = c.beat - std.num.min(c.beat, ANSWER_SECONDS_MAX)
     let silent: Vec<str> = [
         q.space.clone() for q in c.questions
         if q.node.is_none() && q.asked_at < oldest && !(q.topic is .Ping)
@@ -175,10 +175,10 @@ priv fn ask_changed(mut c: Client) {
 
 /// How long to stay away after a connection ended.
 priv fn away_seconds(mut c: Client) -> u64 ensures { r => r > 0 } {
-    if c.online_at is .Some(at) && c.now >= at + STEADY_SECONDS { c.pace.connections.reset() }
+    if c.online_at is .Some(at) && c.beat >= at + STEADY_SECONDS { c.pace.connections.reset() }
     c.online_at = .None
     let salt = salt_of(c)
-    std.num.max(next_wait(mut c.pace.connections, c.now, salt), c.refused_seconds)
+    std.num.max(next_wait(mut c.pace.connections, c.beat, salt), c.refused_seconds)
 }
 
 /// Somebody looks at the window, and may have found a network. That is worth a try.

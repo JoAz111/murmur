@@ -13,14 +13,14 @@ priv fn take_history_notice(mut c: Client, id: str, notice: wire.HistoryNotice) 
     // The phone also tells when there is nothing to get.
     if notice.file().is_none() { return confirm_piece(mut c, id) }
     store.add_piece(id, notice)?
-    c.piece_at = .Some(c.now)
+    c.piece_at = .Some(c.beat)
 }
 
 /// Gets the next piece. One at a time, since each can be large.
 priv fn fetch_piece(mut c: Client) needs { sql.Db } fails { sql.Error } {
     let .Some(at) = c.piece_at else { return }
     let is_busy = c.transfers.view_of().any { t => t.what is .History }
-    if is_busy || !c.is_online || c.now < at { return }
+    if is_busy || !c.is_online || c.beat < at { return }
     c.piece_at = .None
     let .Some(id) = store.next_piece()? else { return }
     c.transfers.push(Transfer { chat: whatsapp(), id, what: .History })
@@ -34,7 +34,7 @@ priv fn take_piece_file(mut c: Client, transfer: Transfer, piece: [u8]) needs {
     if transfer.what is .Settings { return take_settings_file(mut c, piece)? }
     assert transfer.what is .History
     store.remove_piece(transfer.id)?
-    c.piece_at = .Some(c.now)
+    c.piece_at = .Some(c.beat)
     take_piece(mut c, transfer.id, piece)?
 }
 

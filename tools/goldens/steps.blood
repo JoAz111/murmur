@@ -43,6 +43,7 @@ priv fn act_on_line(mut w: World, wires: Wires, at: u64, words: Vec<str>) -> boo
             w.now += DAY * (std.num.parse_u64(words.get_view(1) ?? "") ?? 1)
             for i in 0..MURMURS_COUNT { hand(mut w, wires, i, .Tick { now: w.now }) }
         }
+        "back" => w.now -= std.num.parse_u64(words.get_view(1) ?? "") ?? 0
         "wait" => {
             let seconds = std.num.parse_u64(words.get_view(1) ?? "") ?? 0
             for _ in 0..seconds {

@@ -3,16 +3,18 @@
 namespace client
 
 priv fn tick(mut c: Client, now: u64) needs { sql.Db, std.sys.Random } fails { sql.Error } {
-    c.now = std.num.max(now, c.now)
-    if c.leave_at is .Some(at) && c.now >= at { return forget_account(mut c)? }
-    if c.connect_at is .Some(at) && c.now >= at { connect(mut c) }
+    // Somebody may set the clock of the computer back. Whatever waits goes on all the same.
+    if now > c.now { c.beat += now - c.now }
+    c.now = now
+    if c.leave_at is .Some(at) && c.beat >= at { return forget_account(mut c)? }
+    if c.connect_at is .Some(at) && c.beat >= at { connect(mut c) }
     sweep(mut c)?
     let is_expected = c.connect_at.is_none() && (c.account.is_some() || c.linking.is_some())
     // While somebody looks for their phone, there is nothing to hear.
     let is_scanning = c.linking is .Some(linking) && linking.turn_at.is_some()
-    let silence = c.now - c.heard_at
+    let silence = c.beat - c.heard_at
     if is_expected && !is_scanning && silence >= SILENCE_SECONDS_MAX { return hang_up(mut c) }
-    if c.linking is .Some(linking) && linking.turn_at is .Some(at) && c.now >= at {
+    if c.linking is .Some(linking) && linking.turn_at is .Some(at) && c.beat >= at {
         show_picture(mut c, PICTURE_SECONDS)
     }
     if !c.is_online { return }

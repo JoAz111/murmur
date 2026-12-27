@@ -74,5 +74,5 @@ priv fn leave(mut c: Client) needs { sql.Db } fails { sql.Error } {
         wire.text_attribute("reason", "user_initiated"),
     ], [])
     question(mut c, "md", "set", whatsapp(), [goodbye], .Leave)
-    c.leave_at = .Some(c.now + LEAVE_SECONDS_MAX)
+    c.leave_at = .Some(c.beat + LEAVE_SECONDS_MAX)
 }

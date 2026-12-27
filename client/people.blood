@@ -31,7 +31,7 @@ priv fn find(mut c: Client, visit: u64, query: str, sought: core.state.Sought) n
         let people = if sought is .Words { store.find_people(query)? } else { [] }
         return tell(mut c, .Found { visit, hits, people })
     }
-    let ask_at = c.now + NUMBER_WAIT_SECONDS
+    let ask_at = c.beat + NUMBER_WAIT_SECONDS
     c.finding = .Some(Finding { visit, query: query.clone(), number: number_in(query), ask_at })
     ask_bots(mut c)
     tell_found(mut c)?
@@ -68,7 +68,7 @@ priv fn number_in(query: str) -> Option<str> {
 priv fn ask_number(mut c: Client) {
     let .Some(finding) = Option.take(mut c.finding) else { return }
     let number: Option<str> = .None
-    if c.now >= finding.ask_at { number = Option.take(mut finding.number) }
+    if c.beat >= finding.ask_at { number = Option.take(mut finding.number) }
     if number is .Some(digits) {
         let who = wire.bytes_node("contact", std.bytes.of_str("+$digits"))
         let query = [wire.parent_node(name, [], []) for name in ["contact", "lid"]]

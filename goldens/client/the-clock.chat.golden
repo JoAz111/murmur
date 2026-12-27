@@ -1,0 +1,257 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 chats:
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> link 2 bo
+  2 is Connection.Unlinked
+  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
+  2 is Connection.Connecting
+  2 is Connection.Connecting
+  2 is 4912340000002@s.whatsapp.net ()
+  2 is Connection.Online
+  2 chats:
+  2 is 4912340000002@s.whatsapp.net (), known: everyone everyone everyone
+> wait 40
+  3 is Connection.Unlinked
+  4 is Connection.Unlinked
+  - is asked whether it still hears
+  - is asked whether it still hears
+> write 1 bo A0 Before
+  - A0 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  1 A0 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): A0/1797638400/-/Before
+  - ada trusts bo
+  - receipt inactive A0 to 94912340000001:1@lid
+  1 A0 to 4912340000002@s.whatsapp.net is delivered
+> asked 1
+  - heard 10 questions on 2 new connections, and 1 messages
+> back 7200
+> rush 1 bo 35
+  - R0 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R1 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R2 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R3 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R4 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R5 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R6 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R7 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R8 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R9 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R10 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R11 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R12 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R13 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R14 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R15 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R16 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R17 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R18 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R19 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R20 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R21 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R22 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R23 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R24 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R25 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R26 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R27 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  - R28 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  1 R0 to 4912340000002@s.whatsapp.net is sent
+  1 R1 to 4912340000002@s.whatsapp.net is sent
+  1 R2 to 4912340000002@s.whatsapp.net is sent
+  1 R3 to 4912340000002@s.whatsapp.net is sent
+  1 R4 to 4912340000002@s.whatsapp.net is sent
+  1 R5 to 4912340000002@s.whatsapp.net is sent
+  1 R6 to 4912340000002@s.whatsapp.net is sent
+  1 R7 to 4912340000002@s.whatsapp.net is sent
+  1 R8 to 4912340000002@s.whatsapp.net is sent
+  1 R9 to 4912340000002@s.whatsapp.net is sent
+  1 R10 to 4912340000002@s.whatsapp.net is sent
+  1 R11 to 4912340000002@s.whatsapp.net is sent
+  1 R12 to 4912340000002@s.whatsapp.net is sent
+  1 R13 to 4912340000002@s.whatsapp.net is sent
+  1 R14 to 4912340000002@s.whatsapp.net is sent
+  1 R15 to 4912340000002@s.whatsapp.net is sent
+  1 R16 to 4912340000002@s.whatsapp.net is sent
+  1 R17 to 4912340000002@s.whatsapp.net is sent
+  1 R18 to 4912340000002@s.whatsapp.net is sent
+  1 R19 to 4912340000002@s.whatsapp.net is sent
+  1 R20 to 4912340000002@s.whatsapp.net is sent
+  1 R21 to 4912340000002@s.whatsapp.net is sent
+  1 R22 to 4912340000002@s.whatsapp.net is sent
+  1 R23 to 4912340000002@s.whatsapp.net is sent
+  1 R24 to 4912340000002@s.whatsapp.net is sent
+  1 R25 to 4912340000002@s.whatsapp.net is sent
+  1 R26 to 4912340000002@s.whatsapp.net is sent
+  1 R27 to 4912340000002@s.whatsapp.net is sent
+  1 R28 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): R0/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R1/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R2/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R3/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R4/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R5/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R6/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R7/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R8/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R9/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R10/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R11/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R12/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R13/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R14/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R15/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R16/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R17/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R18/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R19/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R20/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R21/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R22/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R23/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R24/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R25/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R26/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R27/1797638400/-/Again
+  2 gets in 4912340000001@s.whatsapp.net (ada): R28/1797638400/-/Again
+  - receipt inactive R0 to 94912340000001:1@lid
+  - receipt inactive R1 to 94912340000001:1@lid
+  - receipt inactive R2 to 94912340000001:1@lid
+  - receipt inactive R3 to 94912340000001:1@lid
+  - receipt inactive R4 to 94912340000001:1@lid
+  - receipt inactive R5 to 94912340000001:1@lid
+  - receipt inactive R6 to 94912340000001:1@lid
+  - receipt inactive R7 to 94912340000001:1@lid
+  - receipt inactive R8 to 94912340000001:1@lid
+  - receipt inactive R9 to 94912340000001:1@lid
+  - receipt inactive R10 to 94912340000001:1@lid
+  - receipt inactive R11 to 94912340000001:1@lid
+  - receipt inactive R12 to 94912340000001:1@lid
+  - receipt inactive R13 to 94912340000001:1@lid
+  - receipt inactive R14 to 94912340000001:1@lid
+  - receipt inactive R15 to 94912340000001:1@lid
+  - receipt inactive R16 to 94912340000001:1@lid
+  - receipt inactive R17 to 94912340000001:1@lid
+  - receipt inactive R18 to 94912340000001:1@lid
+  - receipt inactive R19 to 94912340000001:1@lid
+  - receipt inactive R20 to 94912340000001:1@lid
+  - receipt inactive R21 to 94912340000001:1@lid
+  - receipt inactive R22 to 94912340000001:1@lid
+  - receipt inactive R23 to 94912340000001:1@lid
+  - receipt inactive R24 to 94912340000001:1@lid
+  - receipt inactive R25 to 94912340000001:1@lid
+  - receipt inactive R26 to 94912340000001:1@lid
+  - receipt inactive R27 to 94912340000001:1@lid
+  - receipt inactive R28 to 94912340000001:1@lid
+  1 R0 to 4912340000002@s.whatsapp.net is delivered
+  1 R1 to 4912340000002@s.whatsapp.net is delivered
+  1 R2 to 4912340000002@s.whatsapp.net is delivered
+  1 R3 to 4912340000002@s.whatsapp.net is delivered
+  1 R4 to 4912340000002@s.whatsapp.net is delivered
+  1 R5 to 4912340000002@s.whatsapp.net is delivered
+  1 R6 to 4912340000002@s.whatsapp.net is delivered
+  1 R7 to 4912340000002@s.whatsapp.net is delivered
+  1 R8 to 4912340000002@s.whatsapp.net is delivered
+  1 R9 to 4912340000002@s.whatsapp.net is delivered
+  1 R10 to 4912340000002@s.whatsapp.net is delivered
+  1 R11 to 4912340000002@s.whatsapp.net is delivered
+  1 R12 to 4912340000002@s.whatsapp.net is delivered
+  1 R13 to 4912340000002@s.whatsapp.net is delivered
+  1 R14 to 4912340000002@s.whatsapp.net is delivered
+  1 R15 to 4912340000002@s.whatsapp.net is delivered
+  1 R16 to 4912340000002@s.whatsapp.net is delivered
+  1 R17 to 4912340000002@s.whatsapp.net is delivered
+  1 R18 to 4912340000002@s.whatsapp.net is delivered
+  1 R19 to 4912340000002@s.whatsapp.net is delivered
+  1 R20 to 4912340000002@s.whatsapp.net is delivered
+  1 R21 to 4912340000002@s.whatsapp.net is delivered
+  1 R22 to 4912340000002@s.whatsapp.net is delivered
+  1 R23 to 4912340000002@s.whatsapp.net is delivered
+  1 R24 to 4912340000002@s.whatsapp.net is delivered
+  1 R25 to 4912340000002@s.whatsapp.net is delivered
+  1 R26 to 4912340000002@s.whatsapp.net is delivered
+  1 R27 to 4912340000002@s.whatsapp.net is delivered
+  1 R28 to 4912340000002@s.whatsapp.net is delivered
+> wait 1
+> asked 1
+  - heard 0 questions on 0 new connections, and 29 messages
+> wait 60
+  - R29 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  1 R29 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): R29/1797638400/-/Again
+  - receipt inactive R29 to 94912340000001:1@lid
+  1 R29 to 4912340000002@s.whatsapp.net is delivered
+  - R30 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  1 R30 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): R30/1797638400/-/Again
+  - receipt inactive R30 to 94912340000001:1@lid
+  1 R30 to 4912340000002@s.whatsapp.net is delivered
+  - R31 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  1 R31 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): R31/1797638400/-/Again
+  - receipt inactive R31 to 94912340000001:1@lid
+  1 R31 to 4912340000002@s.whatsapp.net is delivered
+  - R32 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  1 R32 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): R32/1797638400/-/Again
+  - receipt inactive R32 to 94912340000001:1@lid
+  1 R32 to 4912340000002@s.whatsapp.net is delivered
+  - R33 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  1 R33 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): R33/1797638400/-/Again
+  - receipt inactive R33 to 94912340000001:1@lid
+  1 R33 to 4912340000002@s.whatsapp.net is delivered
+  - R34 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  1 R34 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): R34/1797638400/-/Again
+  - receipt inactive R34 to 94912340000001:1@lid
+  1 R34 to 4912340000002@s.whatsapp.net is delivered
+  - is asked whether it still hears
+  - is asked whether it still hears
+  - is asked whether it still hears
+  - is asked whether it still hears
+> asked 1
+  - heard 2 questions on 0 new connections, and 6 messages
+> offline 1
+  1 is Connection.Offline
+> wait 10
+  1 is Connection.Connecting
+  1 is Connection.Offline
+  1 is Connection.Connecting
+  1 is Connection.Offline
+  1 is Connection.Connecting
+  1 is Connection.Offline
+  1 is Connection.Connecting
+  1 is Connection.Offline
+> online 1
+> wait 60
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+  - is asked whether it still hears
+  - is asked whether it still hears
+  - is asked whether it still hears
+  - is asked whether it still hears
+> asked 1
+  - heard 6 questions on 1 new connections, and 0 messages
+> write 2 ada B1 Are you there
+  - B1 to 94912340000001@lid: msg pkmsg pkmsg, since ada trusts
+  2 B1 to 4912340000001@s.whatsapp.net is sent
+  1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/Are you there
+  - bo trusts ada
+  - receipt inactive B1 to 94912340000002:1@lid
+  2 B1 to 4912340000001@s.whatsapp.net is delivered
+> write 1 bo A1 Yes
+  - A1 to 94912340000002@lid: msg pkmsg pkmsg, since bo trusts
+  1 A1 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Yes
+  - receipt inactive A1 to 94912340000001:1@lid
+  1 A1 to 4912340000002@s.whatsapp.net is delivered

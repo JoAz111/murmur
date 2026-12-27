@@ -42,7 +42,7 @@ priv fn show_picture(mut c: Client, seconds: u64) {
     let next = (try linking.references.remove(0)).ok()
     let .Some(reference) = next else { return fail_linking(mut c, .Expired) }
     let text = wire.picture_text(reference, linking.device, linking.secret)
-    linking.turn_at = .Some(c.now + seconds)
+    linking.turn_at = .Some(c.beat + seconds)
     c.linking = .Some(linking)
     trace(mut c, "a picture to scan")
     tell(mut c, .Connection { connection: .Scanning { text } })
@@ -89,9 +89,9 @@ priv fn take_success(mut c: Client, node: wire.Node) needs { sql.Db, std.sys.Ran
     store.keep(LOGINS_COUNT, std.bytes.of_str("${account.logins_count}"))?
     c.account = .Some(account)
     c.is_online = true
-    c.online_at = .Some(c.now)
+    c.online_at = .Some(c.beat)
     tell_account(mut c)?
-    c.piece_at = .Some(c.now)
+    c.piece_at = .Some(c.beat)
     question(mut c, "encrypt", "get", whatsapp(), [wire.parent_node("count", [], [])], .CountKeys)
     question(mut c, "passive", "set", whatsapp(), [wire.parent_node("active", [], [])], .Activate)
     if store.kept("has_groups")?.is_none() { ask_all_groups(mut c) }

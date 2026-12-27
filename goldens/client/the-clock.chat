@@ -1,0 +1,20 @@
+account ada 4912340000001
+account bo 4912340000002
+link 1 ada
+link 2 bo
+wait 40
+write 1 bo A0 Before
+asked 1
+back 7200
+rush 1 bo 35
+wait 1
+asked 1
+wait 60
+asked 1
+offline 1
+wait 10
+online 1
+wait 60
+asked 1
+write 2 ada B1 Are you there
+write 1 bo A1 Yes
