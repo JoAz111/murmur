@@ -152,11 +152,11 @@ priv fn marks(mut v: ui.View<Msg>, look: app.look.Palette, w: Writing) {
         for i in 0..w.lines.len() {
             let line = w.lines[i]
             if line.start >= to || line.end < from { continue }
-            let a = line.place(std.num.max(from, line.start))
-            let b = line.place(std.num.min(to, line.end))
-            // An empty line in between shows a little of the selection too.
-            let width = std.num.max(std.f32.abs(b - a), 4.0)
-            mark(mut v, "marked$i", std.num.min(a, b), i, width, style)
+            let covered = line.covered(from, to)
+            for j in 0..covered.len() {
+                let (left, right) = covered[j]
+                mark(mut v, "marked$i $j", left, i, right - left, style)
+            }
         }
         return
     }

@@ -25,6 +25,7 @@ pub struct WrittenLine {
     pub places: Vec<f32>
     /// Whether it starts at the right, as Hebrew and Arabic do.
     pub is_right: bool
+    pub runs: Vec<WrittenRun>
 }
 
 pub struct Writing {
@@ -186,8 +187,10 @@ priv fn written_line(
     if count != stops.len() { places = Vec.filled(stops.len(), 0.0) }
     let is_right = places[0] > places[places.len() - 1]
     let left = if is_right { width - places[0] } else { 0.0 }
+    let runs = runs_of(window, line, stops, is_right, start, left)
     WrittenLine {
         start, end, stops: [start + s for s in stops], places: [left + p for p in places], is_right,
+        runs,
     }
 }
 

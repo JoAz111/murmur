@@ -1,0 +1,52 @@
+light
+wait 1000
+click טיול לגליל ⛺️
+wait 500
+type קמפינג ב-Dan River בשעה 10:30
+press cmd+right
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+wait 100
+picture rtl-marked-a
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+press shift+left
+wait 100
+picture rtl-marked-b
+press cmd+a
+press back
+type Meet at דן ואילה at noon
+press cmd+left
+press shift+right
+press shift+right
+press shift+right
+press shift+right
+press shift+right
+press shift+right
+press shift+right
+press shift+right
+press shift+right
+press shift+right
+wait 100
+picture rtl-marked-c

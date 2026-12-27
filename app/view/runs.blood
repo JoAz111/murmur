@@ -1,0 +1,69 @@
+/// Where Hebrew or Arabic shares a line with Latin letters or numbers, what is one stretch of the
+/// text is in several places on the screen.
+namespace app.view
+
+/// A part of a line that goes in one direction, and where it is.
+@derive(Copy)
+pub struct WrittenRun {
+    pub start: u64, pub end: u64, pub left: f32, pub right: f32, pub is_right: bool,
+}
+
+/// The runs of a line that begins at `start` in the text and `left` on the screen, as one sees them
+/// from left to right.
+priv fn runs_of(
+    window: ui.Window,
+    line: Vec<u8>,
+    stops: Vec<u64>,
+    is_right: bool,
+    start: u64,
+    left: f32,
+) -> Vec<WrittenRun> needs { ui.WindowHost } {
+    let levels: Vec<u8> = []
+    for i in 1..stops.len() {
+        let letter = ui.tokens.BidiCluster.new()
+        let at = stops[i - 1]
+        // Ends: every round moves `at` forward, up to the next stop.
+        while at < stops[i] {
+            let (code, size) = ui.utf8_scalar(line.view_of(), at, stops[i])
+            letter.push(code)
+            at += std.num.max(size, 1)
+        }
+        levels.push(letter.finish())
+    }
+    ui.tokens.bidi_resolve_implicit_in_place(mut levels, is_right)
+    let found: Vec<ui.tokens.BidiRun> = []
+    ui.tokens.bidi_coalesce_and_reorder(levels.view_of(), mut found)
+    let out: Vec<WrittenRun> = []
+    let pen = left
+    for run in found {
+        let (from, to) = (stops[run.start], stops[run.start + run.len])
+        let width = ui.WindowHost.measure_text(
+            window.core.host_handle(), line[from..to], app.look.TEXT_SIZE,
+            app.look.REGULAR.to_u64(), [],
+        )
+        out.push(WrittenRun {
+            start: start + from, end: start + to, left: pen, right: pen + width,
+            is_right: run.is_rtl(),
+        })
+        pen += width
+    }
+    out
+}
+
+/// What a selection covers of a line. That is several pieces where the direction changes in it.
+pub fn WrittenLine.covered(line: WrittenLine, from: u64, to: u64) -> Vec<(f32, f32)> {
+    let out: Vec<(f32, f32)> = []
+    for run in line.runs {
+        if run.end <= from || run.start >= to { continue }
+        let (first, last) = if run.is_right { (run.right, run.left) } else { (run.left, run.right) }
+        let a = if from <= run.start { first } else { line.place(from) }
+        let b = if to >= run.end { last } else { line.place(to) }
+        out.push((std.num.min(a, b), std.num.max(a, b)))
+    }
+    // An empty line in between shows a little of the selection too.
+    if out.is_empty() {
+        let at = line.place(std.num.max(from, line.start))
+        out.push((at, at + 4.0))
+    }
+    out
+}

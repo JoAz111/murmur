@@ -16,14 +16,12 @@ priv const PHOTOS: [str; 5] = ["jpg", "jpeg", "png", "webp", "bmp"]
 priv const STRANGE_PHOTOS: [str; 5] = ["heic", "heif", "avif", "tif", "tiff"]
 priv const VIDEOS: [str; 3] = ["mp4", "mov", "m4v"]
 
-/// Others see a fitting symbol for these. Everything else is just bytes.
-priv const KINDS: [(str, str); 12] = [
-    ("pdf", "application/pdf"), ("txt", "text/plain"), ("csv", "text/csv"),
-    ("zip", "application/zip"), ("doc", "application/msword"), ("mp3", "audio/mpeg"),
+/// Others see a fitting symbol for these. Blood knows the rest of them, but not Microsoft's.
+priv const OFFICE: [(str, str); 4] = [
+    ("doc", "application/msword"),
     ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
     ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
     ("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
-    ("gif", "image/gif"), ("svg", "image/svg+xml"), ("m4a", "audio/mp4"),
 ]
 
 /// Why a file cannot be sent.
@@ -83,8 +81,8 @@ priv fn pack_in(source: app.Source, folder: str) -> core.chat.File needs {
     }
     let copy = std.path.join(own, name)
     let _ = std.sys.Fs.copy_file_with(path, copy, std.sys.CopyOptions {})?
-    let mime = "application/octet-stream"
-    for kind in KINDS { if kind.0 == ending { mime = kind.1.clone() } }
+    let mime = std.mime.from_extension(ending) ?? "application/octet-stream"
+    for kind in OFFICE { if kind.0 == ending { mime = kind.1.clone() } }
     core.chat.File { kind: .Document, state: .Here { path: copy }, size, mime, name }
 }
 
