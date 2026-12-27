@@ -6,6 +6,9 @@ namespace wire
 pub const MUSE: str = "1807055946647697"
 /// Which face of Muse we talk to. It has only one.
 priv const MUSE_PERSONA: str = "1807055946647697$$1"
+/// What we can show, as Muse wants to hear it with each message: `BotCapabilityMetadata` with
+/// `HATCH_NOTIFICATION_METADATA_EVENT_ENABLED`. Without it, Muse asks for approvals elsewhere.
+priv const ABILITIES: [u8; 2] = [8, 72]
 pub const SECRET_BYTES: u64 = 32
 priv const START_BYTES: u64 = 12
 
@@ -64,7 +67,7 @@ pub fn letter_with_secret(letter: [u8], secret: [u8; 32], bot: Address) -> Vec<u
 } {
     assert bot.server is .Bot
     let info: Option<BotInfo> = if bot.user == MUSE {
-        .Some(BotInfo { persona: .Some(MUSE_PERSONA), abilities: .Some([]) })
+        .Some(BotInfo { persona: .Some(MUSE_PERSONA), abilities: .Some(ABILITIES[0..].to_vec()) })
     } else { .None }
     assert bot.user != MUSE || info.is_some()
     let context = LetterContext { secret: .Some(secret.to_vec()), bot: info }

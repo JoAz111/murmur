@@ -15,7 +15,7 @@ pub struct LetterContext {
 @derive(Default, Eq, wire.proto.Protobuf)
 pub struct BotInfo {
     @wire.proto.Protobuf(number: 2) pub persona: Option<str> = .None
-    /// What we could show, such as its progress. Empty, but it has to be there.
+    /// What we can show, as `BotCapabilityMetadata`. It has to be there, even without any.
     @wire.proto.Protobuf(number: 13) pub abilities: Option<Vec<u8>> = .None
 }
 

@@ -89,6 +89,15 @@ priv fn muse_roots(name: str) -> wire.RootsSetting {
     ] }
 }
 
+/// What the window of whoever wrote can show, by the numbers of WhatsApp. Each has its field in
+/// front.
+priv fn shown_by(letter: wire.Letter) -> str {
+    let .Some(context) = letter.context else { return "nothing" }
+    let .Some(bot) = context.bot else { return "nothing" }
+    let bytes = bot.abilities.clone() ?? []
+    std.text.join(["${bytes[i]}" for i in 0..bytes.len() if i % 2 == 1], " ")
+}
+
 /// A message came for Muse, on whatever keys it has.
 priv fn take_question(mut s: Server, line: u64, node: wire.Node) {
     let .Some(to) = node.address("to") else { return }
@@ -115,13 +124,13 @@ priv fn take_question(mut s: Server, line: u64, node: wire.Node) {
     if (try wire.read_letter(letter)).ok() is .Some(l) && l.note is .Some(note) &&
         note.agent is .Some(call) && call.sync is .Some(sync) {
         let told = std.text.from_utf8_lossy(sync.data.clone() ?? [])
-        return s.log.push("Muse is told $told, with $name")
+        return s.log.push("Muse is told $told, with $name, by who shows ${shown_by(l)}")
     }
     let .Ok(.Text { text, .. }) = try wire.read_said(letter) else {
         return s.log.push("Muse got something else, with $name")
     }
-    s.log.push("Muse reads \"$text\", with $name")
     let .Ok(whole) = try wire.read_letter(letter) else { return }
+    s.log.push("Muse reads \"$text\", with $name, by who shows ${shown_by(whole)}")
     let .Some(secret) = wire.secret_of(whole) else { return s.log.push("without a secret") }
     let lock = wire.BotLock { secret, id: "M$id", us: us.clone(), bot: to.clone() }
     answer_question(mut s, line, lock, id, [

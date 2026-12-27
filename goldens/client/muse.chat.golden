@@ -73,7 +73,7 @@
   2 chats: 1807055946647697@bot/Muse/0
 > write 1 muse A2 How are you?
   - A2 to 1807055946647697@bot: msg pkmsg pkmsg
-  - Muse reads "How are you?", with root-1
+  - Muse reads "How are you?", with root-1, by who shows 72
   1 sees Muse at work on: Thinking hard
   1 sees Muse at work on: 
   1 gets in 1807055946647697@bot (Muse): MA2/1797638400/-/You said How are you?.
@@ -101,9 +101,9 @@
   - receipt inactive MA2-last to 1807055946647697@bot
 > write 2 muse B1 Good night
   - B2 to 1807055946647697@bot: msg msg pkmsg
-  - Muse reads "Wait for it", with root-1
+  - Muse reads "Wait for it", with root-1, by who shows 72
   - B1 to 1807055946647697@bot: msg msg pkmsg
-  - Muse reads "Good night", with root-1
+  - Muse reads "Good night", with root-1, by who shows 72
   2 sees Muse at work on: Thinking hard
   2 sees Muse at work on: 
   2 gets in 1807055946647697@bot (Muse): MB2/1797638400/-/You said Wait for it.
@@ -161,7 +161,7 @@
   2 chats: 1807055946647697@bot/Muse/3
 > write 1 muse A3 With a new secret
   - A3 to 1807055946647697@bot: msg msg pkmsg
-  - Muse reads "With a new secret", with root-2
+  - Muse reads "With a new secret", with root-2, by who shows 72
   1 sees Muse at work on: Thinking hard
   1 sees Muse at work on: 
   1 gets in 1807055946647697@bot (Muse): MA3/1797638400/-/You said With a new secret.
@@ -221,7 +221,7 @@
   3 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
 > write 1 muse A4 Whoever comes later has the secret as well
   - A4 to 1807055946647697@bot: msg msg pkmsg pkmsg
-  - Muse reads "Whoever comes later has the secret as well", with root-2
+  - Muse reads "Whoever comes later has the secret as well", with root-2, by who shows 72
   1 sees Muse at work on: Thinking hard
   1 sees Muse at work on: 
   1 gets in 1807055946647697@bot (Muse): MA4/1797638400/-/You said Whoever comes later has the secret as well.
@@ -264,7 +264,7 @@
   - receipt peer_msg live to 94912340000001@lid
 > write 3 muse C1 With what the phone said
   - C1 to 1807055946647697@bot: msg msg pkmsg pkmsg
-  - Muse reads "With what the phone said", with live
+  - Muse reads "With what the phone said", with live, by who shows 72
   3 sees Muse at work on: Thinking hard
   3 sees Muse at work on: 
   3 gets in 1807055946647697@bot (Muse): MC1/1797638400/-/You said With what the phone said.
