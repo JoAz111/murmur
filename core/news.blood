@@ -7,7 +7,7 @@ pub fn receive(mut s: State, move news: News) {
     match move news {
         .Clock { now } => {
             s.now = now
-            forget_typist(mut s)
+            forget_typists(mut s)
             mark_open_read(mut s)
         }
         .Connection { connection } => connect(mut s, connection)
@@ -28,7 +28,10 @@ pub fn receive(mut s: State, move news: News) {
         }
         .Found { visit, hits, people } => take_hits(mut s, visit, hits, people)
         .Presence { chat, presence } => take_presence(mut s, chat, presence)
-        .Typing { chat, name, doing } => take_typist(mut s, chat, name, doing)
+        .Typing { chat, who, name, doing } => {
+            let heard_at: u64 = s.now
+            take_typist(mut s, Typist { chat, who, name, doing, heard_at })
+        }
         .Readers { chat, id, readers } => take_readers(mut s, chat, id, readers)
         .Members { chat, members, about } => take_members(mut s, chat, members, about)
         .Removed { chat, ids } => remove(mut s, chat, ids)
@@ -251,7 +254,9 @@ priv fn take_message(mut s: State, chat: wire.Address, move message: core.chat.M
     let .Some(at) = s.find(chat) else { return }
     assert message.is_sound()
     refresh_last(mut s, at, message)
-    if message.author is .Other { .. } { take_typist(mut s, chat, "", .Nothing) }
+    if message.author is .Other { address: who, .. } {
+        s.typists.retain { t => t.chat != chat || t.who != who }
+    }
     if Option.take(mut s.open) is .Some(c) {
         if c.chat == chat { insert(mut c.messages, message) }
         s.open = .Some(c)

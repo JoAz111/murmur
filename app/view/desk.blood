@@ -209,7 +209,8 @@ pub fn Desk.refresh(mut desk: Desk) needs { std.sys.Clock } {
     desk.line_up_info()
     if desk.state.find(c.chat) is .Some(at) { desk.writing.follow(desk.state.chats[at].draft) }
     desk.follow_link()
-    let (pieces, keys) = pieces_of(c)
+    let is_awaited = !desk.state.typists_in(c.chat).is_empty()
+    let (pieces, keys) = pieces_of(c, is_awaited)
     desk.talk.set(pieces, keys, .Rows) { piece => likely_height(c, piece) }
     if !(c.load is .Ready) { return }
     if !desk.is_placed {

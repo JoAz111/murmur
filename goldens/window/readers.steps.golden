@@ -4,7 +4,7 @@ wait 500
 type On my way
 press enter
 wait 4000
-hover 2 On my way
+hover On my way
 click Message menu
 wait 100
 look
@@ -15,7 +15,7 @@ look
     Noa Lindqvist | 14:32
     And the stove, if there’s room | pin.fill | 2
     Sunday climbers | 14:41
-    checkmark | checkmark | On my way
+    Idris is recording audio
     טיול לגליל ⛺️ | 14:40
     ט
     דפנה: מתי אתם מגיעים? | 4
@@ -35,14 +35,14 @@ look
     🎉🎉
     Amira Haddad | Yesterday
     Draft: | see you at the station then?
-        I | 293. 👍 | 2:02
-        Sunday climbers | ellipsis
-        294. Meeting at the usual place, seven sharp. The gate closes at eight
-        3:32 | checkmark | checkmark
+        Sunday climbers | 294. Meeting at the usual place, seven sharp. The gate closes at eight
+        ellipsis
+        Idris is recording audio… | 3:32 | checkmark | checkmark
         Noa Lindqvist
         295. Who is in on Sunday? | 5:02
         Priya
-        P | 296. Me! | 6:32
+        296. Me!
+        P | 6:32
         Noa Lindqvist
         297. I can take three people and the ropes, if someone brings a second set of quickdraws
         8:02
@@ -62,6 +62,7 @@ look
         I | Who has the long rope? | 14:20
         Delete…
         ellipsis | On my way | 14:41 | checkmark | checkmark
+        I
         plus | Message | mic
 click Message info
 wait 300
@@ -73,7 +74,7 @@ look
     Noa Lindqvist | 14:32
     And the stove, if there’s room | pin.fill | 2
     Sunday climbers | 14:41
-    checkmark | checkmark | On my way
+    Idris is recording audio
     טיול לגליל ⛺️ | 14:40
     ט
     דפנה: מתי אתם מגיעים? | 4
@@ -110,15 +111,14 @@ look
     Noa Lindqvist | 14:32
     And the stove, if there’s room | pin.fill | 2
     Sunday climbers | 14:41
-    checkmark | checkmark | On my way
+    Idris is recording audio
     טיול לגליל ⛺️ | 14:40
     ט
     דפנה: מתי אתם מגיעים? | 4
     Vera Lindgren | 13:05
     Tell me when you’re back | 2
     Theo Marchetti | 11:48
-    checkmark | checkmark
-    Sent you the address
+    checkmark | checkmark | Sent you the address
     Flat 4B | 10:15
     F
     Priya: The plumber comes at… | bell.slash | 38
@@ -130,14 +130,14 @@ look
     🎉🎉
     Amira Haddad | Yesterday
     Draft: | see you at the station then?
-        I | 293. 👍 | 2:02
-        Sunday climbers | ellipsis
-        294. Meeting at the usual place, seven sharp. The gate closes at eight
-        3:32 | checkmark | checkmark
+        Sunday climbers | 294. Meeting at the usual place, seven sharp. The gate closes at eight
+        ellipsis
+        Idris is recording audio… | 3:32 | checkmark | checkmark
         Noa Lindqvist
         295. Who is in on Sunday? | 5:02
         Priya
-        P | 296. Me! | 6:32
+        296. Me!
+        P | 6:32
         Noa Lindqvist
         297. I can take three people and the ropes, if someone brings a second set of quickdraws
         8:02
@@ -152,4 +152,5 @@ look
         Idris
         I | Who has the long rope? | 14:20
         On my way | 14:41 | checkmark | checkmark
+        I
         plus | Message | mic

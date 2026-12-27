@@ -10,6 +10,7 @@ pub const OUTBOX_COUNT_MAX: u64 = 1_024
 pub const WATCH_SECONDS_MIN: u64 = 2
 /// WhatsApp says again and again that somebody writes. After so long without that, they stopped.
 pub const TYPING_SECONDS_MAX: u64 = 15
+pub const TYPISTS_COUNT_MAX: u64 = 64
 /// How often we say that we write.
 pub const TYPING_SECONDS_MIN: u64 = 8
 /// A quote only shows how a message begins.
@@ -221,7 +222,7 @@ pub enum News {
     /// Everybody else in the group, and how far a message of ours has come with them.
     Readers { chat: wire.Address, id: str, readers: Vec<Reader> }
     /// Somebody writes in a chat, or stopped.
-    Typing { chat: wire.Address, name: str, doing: Doing }
+    Typing { chat: wire.Address, who: wire.Address, name: str, doing: Doing }
     /// Whether the person of a chat is there. Nothing if they do not let us know.
     Presence { chat: wire.Address, presence: Option<Presence> }
     /// Messages are gone without a trace, because somebody removed them on another device of ours.
@@ -268,8 +269,6 @@ pub struct Conversation {
     /// Which message the draft will replace.
     pub editing: Option<str> = .None
     pub presence: Option<Presence> = .None
-    /// Who writes at the moment, and when we heard so.
-    pub typist: Option<Typist> = .None
     /// When we last told the others that we write.
     pub told: Doing = .Nothing
     pub told_at: u64 = 0
@@ -291,6 +290,8 @@ pub struct State {
     pub files_bytes: Option<u64> = .None
     /// Of those that were in sight.
     pub faces: Vec<Face> = []
+    /// Who writes at the moment, in all chats.
+    pub typists: Vec<Typist> = []
     pub search: Option<Search> = .None
     /// What is passed on with the next message, and the chat that it is from.
     pub passing: Option<Hit> = .None

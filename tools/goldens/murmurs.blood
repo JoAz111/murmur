@@ -365,7 +365,7 @@ priv fn show_news(news: core.state.News) -> str {
             out
         }
         .Presence { chat, presence } => "${chat.text()} ${show_seen(presence)}"
-        .Typing { chat, name, doing } => "$name in ${chat.text()}: ${doing.name()}"
+        .Typing { chat, name, doing, .. } => "$name in ${chat.text()}: ${doing.name()}"
         .Readers { id, readers, .. } => {
             let states = ["${r.who.name}: ${r.delivery.name()}" for r in readers]
             "$id, ${std.text.join(states, ", ")}"

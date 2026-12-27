@@ -141,7 +141,7 @@ priv fn talk_head(mut v: ui.View<Msg>, desk: Desk, chat: core.chat.Chat, width: 
             }
             line(mut v, "name", chat.name, width - taken, app.look.HEAD, look.text)
             if typing_label(desk, chat) is .Some(text) {
-                line(mut v, "typing", text, width - taken, app.look.SMALL, look.accent)
+                line(mut v, "typing", "$text…", width - taken, app.look.SMALL, look.accent)
             } else if desk.state.open is .Some(c) && c.presence is .Some(presence) {
                 let text = seen_label(presence, desk.state.now)
                 line(mut v, "presence", text, width - taken, app.look.SMALL, look.text_muted)
@@ -164,14 +164,6 @@ priv fn talk_head(mut v: ui.View<Msg>, desk: Desk, chat: core.chat.Chat, width: 
         let is_open = desk.has_menu(subject)
         menu_button(mut v, look, "Chat menu", size, is_open, subject)
     }
-}
-
-/// Who writes in the open chat at the moment.
-priv fn typing_label(desk: Desk, chat: core.chat.Chat) -> Option<str> {
-    let .Some(c) = desk.state.open else { return .None }
-    let .Some(typist) = c.typist else { return .None }
-    let what = if typist.doing is .Recording { "recording audio…" } else { "typing…" }
-    .Some(if chat.is_group() { "${typist.name} is $what" } else { what })
 }
 
 /// Leads back to the newest message, and says how many came since.
@@ -225,6 +217,9 @@ priv fn piece_row(
             v.row("place", ui.Box { justify: .Center }) { mut v =>
                 bubble_row(mut v, desk, some, is_group, run, column_width(width))
             }
+        }
+        .Typing => v.row("place", ui.Box { justify: .Center }) { mut v =>
+            typing_row(mut v, desk, c.chat, is_group, column_width(width))
         }
         .End => {
             let height = field_part_height(desk) + app.look.TALK_END

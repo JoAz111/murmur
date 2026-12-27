@@ -71,5 +71,6 @@ priv fn take_typing(mut c: Client, node: wire.Node) needs { sql.Db } fails { sql
         if how.attribute("media") == .Some("audio") { .Recording } else { .Typing }
     } else { .Nothing }
     let name = store.name_of(who)?
-    tell(mut c, .Typing { chat: store.chat_address(from)?, name, doing })
+    let (chat, who) = (store.chat_address(from)?, store.chat_address(who)?)
+    tell(mut c, .Typing { chat, who, name, doing })
 }

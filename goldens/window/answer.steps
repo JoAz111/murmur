@@ -28,7 +28,7 @@ press enter
 wait 500
 look
 picture answer-edited
-hover 2 The old harbour, pier four!
+hover The old harbour, pier four!
 click Message menu
 wait 100
 click Delete…

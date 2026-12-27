@@ -1,0 +1,97 @@
+/// Shows that somebody writes: in the list, in the head of the chat, and where the message will be.
+namespace app.view
+
+/// Three dots that go round, one a little after the other. The graphics card moves them, so the
+/// window is not drawn again for it.
+@derive(Copy)
+priv struct Dots { side: f32, gap: f32, reach: f32 }
+
+priv const DOTS_LARGE: Dots = Dots { side: 7.0, gap: 5.0, reach: 2.0 }
+priv const DOTS_SMALL: Dots = Dots { side: 3.5, gap: 2.5, reach: 1.0 }
+/// How far each one is behind the one before it, in a circle of 6.28.
+priv const DOT_LAG: f32 = 1.1
+priv const DOT_SPEED: f32 = 5.6
+
+priv fn Dots.size(d: Dots) -> ui.Size {
+    ui.Size { w: 3.0 * d.side + 2.0 * d.gap + 2.0 * d.reach, h: d.side + 2.0 * d.reach }
+}
+
+priv fn dots(mut v: ui.View<Msg>, d: Dots, color: app.look.Ink) {
+    let size = d.size()
+    v.canvas("dots", size) { mut c, _ =>
+        let style = ui.canvas.StrokeStyle {
+            width: d.side, ink: color.color(), caps: ui.CAP_ROUND,
+            drift: .Spin { rad_per_s: DOT_SPEED },
+        }
+        for i in 0..3 {
+            let x = d.reach + d.side / 2.0 + i.to_f32() * (d.side + d.gap)
+            let from = -DOT_LAG * i.to_f32()
+            // An arc of almost no length is a dot.
+            c.arc(ui.canvas.Pt.new(x, size.h / 2.0), d.reach, from, from + 0.01, style)
+        }
+    }
+    v.decorative()
+}
+
+/// What somebody does in a chat at the moment, in words.
+priv fn typing_label(desk: Desk, chat: core.chat.Chat) -> Option<str> {
+    let typists = desk.state.typists_in(chat.address)
+    if typists.is_empty() { return .None }
+    let last = typists[typists.len() - 1]
+    let what = if last.doing is .Recording { "recording audio" } else { "typing" }
+    if !chat.is_group() { return .Some(what) }
+    .Some(match typists.len() {
+        1 => "${last.name} is $what"
+        2 => "${typists[0].name} and ${last.name} are typing"
+        count => "$count people are typing"
+    })
+}
+
+/// In place of the last message in the list.
+priv fn typing_line(mut v: ui.View<Msg>, look: app.look.Palette, text: str, width: f32) {
+    v.row("typing", ui.Box { w: .Hug, align: .Center, gap: 4.0 }) { mut v =>
+        let left = width - DOTS_SMALL.size().w - 4.0
+        line(mut v, "text", text, left, app.look.PREVIEW, look.accent)
+        dots(mut v, DOTS_SMALL, look.accent)
+    }
+}
+
+pub fn typing_height() -> f32 {
+    app.look.RUN_GAP + app.look.LINE_HEIGHT + 2.0 * app.look.BUBBLE_PAD_Y
+}
+
+/// A bubble without words yet, of whoever began last.
+priv fn typing_row(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    chat: wire.Address,
+    is_group: bool,
+    width: f32,
+) {
+    let look = desk.look
+    let typists = desk.state.typists_in(chat)
+    if typists.is_empty() { return }
+    let last = typists[typists.len() - 1]
+    v.row("typing", ui.Box {
+        w: .Fixed(width), align: .End, gap: app.look.GAP - app.look.TAIL,
+        pad: spread(0.0, app.look.RUN_GAP, 0.0, 0.0),
+    }) { mut v =>
+        if is_group { avatar(mut v, desk, last.name, last.who, app.look.AVATAR_SMALL) }
+        let round = app.look.BUBBLE_RADIUS
+        let radii = ui.CornerRadii {
+            tl: round, tr: round, br: round, bl: app.look.BUBBLE_RADIUS_TAIL,
+        }
+        let style = v.style(ui.Style { bg: .Some(look.theirs.color()), radii: .Some(radii) })
+        let (tail, pad) = (app.look.TAIL, app.look.BUBBLE_PAD_X)
+        let outer = DOTS_LARGE.size().w + 2.0 * pad
+        v.stack("whole", ui.Box { w: .Fixed(outer + 2.0 * tail) }) { mut v =>
+            v.row("place", ui.Box { pad: ui.Insets.xy(tail, 0.0) }) { mut v =>
+                v.row("shape", ui.Box {
+                    w: .Fixed(outer), h: .Fixed(typing_height() - app.look.RUN_GAP),
+                    align: .Center, justify: .Center, style,
+                }) { mut v => dots(mut v, DOTS_LARGE, look.text_muted) }
+            }
+            v.col("end", ui.Box { h: .Fill }) { mut v => tail_part(mut v, look.theirs, false) }
+        }
+    }
+}

@@ -313,6 +313,7 @@ pub fn Store.send(mut s: Store, now_ms: u64, chat: wire.Address, message: core.c
         s.connect(now_ms + OFFLINE_MS)
         return
     }
+    if at == CLIMBERS_AT { s.write_together(now_ms, chat) }
     if chat.server is .Group { return }
     if chat.server is .Bot { return s.answer_as_muse(now_ms, chat) }
     s.replies_count += 1
@@ -322,6 +323,10 @@ pub fn Store.send(mut s: Store, now_ms: u64, chat: wire.Address, message: core.c
         sent_at: core.chat.Second(START + (now_ms + 3_000) / 1_000),
         content: .Text { text: REPLIES[s.replies_count % REPLIES.len()].clone() },
     }
+    s.later(now_ms + 2_200, .Typing {
+        chat: chat.clone(), who: chat.clone(), name: s.shelves[at].chat.name.clone(),
+        doing: .Typing,
+    })
     s.later(now_ms + 3_000, .Arrived {
         chat: chat.clone(), name: s.shelves[at].chat.name.clone(), message: reply, is_new: true,
     })

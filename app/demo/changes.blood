@@ -51,3 +51,15 @@ pub fn Store.change(
     let name = s.shelves[at].chat.name.clone()
     s.later(now_ms + 50, .Arrived { chat: chat.clone(), name, message, is_new: false })
 }
+
+/// Two of a group begin to write. One of them thinks better of it.
+pub fn Store.write_together(mut s: Store, now_ms: u64, chat: wire.Address) {
+    let steps: [(u64, str, core.state.Doing); 4] = [
+        (700, "Priya", .Typing), (900, "Idris", .Typing), (2_000, "Priya", .Nothing),
+        (2_100, "Idris", .Recording),
+    ]
+    for step in steps {
+        let .Other { address: who, name } = author_of(CLIMBERS_AT, step.1, .Read) else { continue }
+        s.later(now_ms + step.0, .Typing { chat: chat.clone(), who, name, doing: step.2 })
+    }
+}

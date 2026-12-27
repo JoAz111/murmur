@@ -1,0 +1,23 @@
+light
+wait 1000
+click Theo Marchetti
+wait 500
+type On my way
+press enter
+wait 2400
+look
+picture typing
+click Vera Lindgren
+wait 500
+picture typing-list
+wait 1000
+look
+click Sunday climbers
+wait 500
+type Me
+press enter
+wait 1200
+look
+picture typing-group
+wait 1200
+picture typing-recording

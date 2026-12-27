@@ -5,7 +5,7 @@ wait 500
 type On my way
 press enter
 wait 4000
-hover 2 On my way
+hover On my way
 click Message menu
 wait 100
 look

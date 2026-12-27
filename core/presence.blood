@@ -1,8 +1,11 @@
-/// Who is there, and who writes, in the open chat.
+/// Who is there in the open chat, and who writes in any of them.
 namespace core.state
 
 @derive(Eq, Show)
-pub struct Typist { pub name: str, pub doing: Doing, pub heard_at: u64 }
+pub struct Typist {
+    pub chat: wire.Address, pub who: wire.Address, pub name: str, pub doing: Doing,
+    pub heard_at: u64,
+}
 
 /// What somebody does at the moment that ends in a message.
 @derive(Copy, Eq, Show, std.Name, std.FromName)
@@ -23,6 +26,7 @@ priv fn take_presence(mut s: State, chat: wire.Address, presence: Option<Presenc
 
 /// Nobody tells us any more when it changes.
 priv fn forget_presence(mut s: State) {
+    s.typists = []
     let .Some(c) = Option.take(mut s.open) else { return }
     assert c.visit <= s.visit
     c.presence = .None
@@ -30,26 +34,30 @@ priv fn forget_presence(mut s: State) {
     assert s.open.is_some()
 }
 
-priv fn take_typist(mut s: State, chat: wire.Address, move name: str, doing: Doing) {
-    let .Some(c) = Option.take(mut s.open) else { return }
-    assert c.visit <= s.visit
-    if c.chat == chat {
-        c.typist = if doing is .Nothing { .None } else {
-            .Some(Typist { name, doing, heard_at: s.now })
-        }
-    }
-    s.open = .Some(c)
-    assert s.open.is_some()
+/// Nothing means that they stopped, or that their message is here.
+priv fn take_typist(mut s: State, move heard: Typist) {
+    assert heard.heard_at <= s.now
+    s.typists.retain { t => t.chat != heard.chat || t.who != heard.who }
+    if heard.doing is .Nothing { return }
+    // With so many, the rest is told once some of them have stopped.
+    if s.typists.len() < TYPISTS_COUNT_MAX { s.typists.push(heard) }
+    assert s.typists.len() <= TYPISTS_COUNT_MAX
 }
 
 /// Nobody writes for ever. Their network may have gone before they could say that they stopped.
-priv fn forget_typist(mut s: State) {
-    let .Some(c) = Option.take(mut s.open) else { return }
+priv fn forget_typists(mut s: State) {
     let now: u64 = s.now
-    if c.typist is .Some(t) && now > t.heard_at + TYPING_SECONDS_MAX { c.typist = .None }
-    assert c.visit <= s.visit
-    s.open = .Some(c)
-    assert s.open.is_some()
+    for t in s.typists { assert t.heard_at <= now }
+    s.typists.retain { t => now <= t.heard_at + TYPING_SECONDS_MAX }
+    assert s.typists.len() <= TYPISTS_COUNT_MAX
+}
+
+/// Who writes in a chat at the moment. The last one began last.
+pub fn State.typists_in(s: State, chat: wire.Address) -> Vec<Typist> {
+    let found = [t.clone() for t in s.typists if t.chat == chat]
+    assert found.len() <= s.typists.len()
+    for t in found { assert !(t.doing is .Nothing) }
+    found
 }
 
 /// Says that we write, or that we stopped once the field is empty.

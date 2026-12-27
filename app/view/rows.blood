@@ -25,6 +25,8 @@ pub enum Piece {
     Divider { count: u64 }
     /// One message, or `count` that stand in one bubble: an album, or what cannot be shown.
     Message { index: u64, count: u64, run: Run }
+    /// Somebody writes the next one.
+    Typing
     /// The room that the field covers.
     End
 }
@@ -121,7 +123,10 @@ pub fn Desk.found_rows(desk: Desk) -> Vec<u64> {
     [row for row in 0..desk.list.rows.len() if desk.leads_to(row).is_some()]
 }
 
-priv fn pieces_of(c: core.state.Conversation) -> (Vec<Piece>, Vec<str>) needs { std.sys.Clock } {
+priv fn pieces_of(
+    c: core.state.Conversation,
+    is_awaited: bool,
+) -> (Vec<Piece>, Vec<str>) needs { std.sys.Clock } {
     let pieces: Vec<Piece> = []
     let keys: Vec<str> = []
     if c.messages.is_empty() { return (pieces, keys) }
@@ -161,6 +166,10 @@ priv fn pieces_of(c: core.state.Conversation) -> (Vec<Piece>, Vec<str>) needs { 
         let is_last = starts[index + 1]
         pieces.push(.Message { index, count: 1, run: Run { is_first: starts[index], is_last } })
         keys.push("message ${message.id}")
+    }
+    if is_awaited {
+        pieces.push(.Typing)
+        keys.push("typing")
     }
     pieces.push(.End)
     keys.push("end")
@@ -234,6 +243,7 @@ priv fn likely_height(c: core.state.Conversation, piece: Piece) -> f32 {
     let (index, count, run) = match piece {
         .Start => return app.look.HEAD_HEIGHT
         .Older | .Day(_) | .Divider { .. } => return app.look.DAY_HEIGHT
+        .Typing => return typing_height()
         .End => return app.look.FIELD_HEIGHT_MIN + app.look.FIELD_BELOW + app.look.TALK_END
         .Message { index, count, run } => (index, count, run)
     }
