@@ -46,3 +46,17 @@ type - ראשון ל⁨@נועה לינדקוויסט⁩
 press enter
 wait 300
 picture rtl-marks
+type שלום Bo
+wait 100
+picture rtl-writing
+press left
+press left
+press right
+type !
+press shift+left
+wait 100
+picture rtl-arrows
+press shift+enter
+type ומה
+wait 100
+picture rtl-two-lines

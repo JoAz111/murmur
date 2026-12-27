@@ -23,6 +23,8 @@ pub struct WrittenLine {
     /// Where a caret can stand, and how far from the left that is.
     pub stops: Vec<u64>
     pub places: Vec<f32>
+    /// Whether it starts at the right, as Hebrew and Arabic do.
+    pub is_right: bool
 }
 
 pub struct Writing {
@@ -182,11 +184,10 @@ priv fn written_line(
         stops, mut places,
     )
     if count != stops.len() { places = Vec.filled(stops.len(), 0.0) }
-    // A line that starts from the right is drawn at the right.
-    let last = places[places.len() - 1]
-    let left = if places[0] > last { width - places[0] } else { 0.0 }
+    let is_right = places[0] > places[places.len() - 1]
+    let left = if is_right { width - places[0] } else { 0.0 }
     WrittenLine {
-        start, end, stops: [start + s for s in stops], places: [left + p for p in places],
+        start, end, stops: [start + s for s in stops], places: [left + p for p in places], is_right,
     }
 }
 
@@ -200,6 +201,12 @@ pub fn Writing.line_of(w: Writing, at: u64) -> u64 {
 pub fn WrittenLine.place(line: WrittenLine, at: u64) -> f32 {
     for i in 0..line.stops.len() { if line.stops[i] >= at { return line.places[i] } }
     if line.places.is_empty() { 0.0 } else { line.places[line.places.len() - 1] }
+}
+
+/// Whether the line with the caret starts at the right, so that the text goes on to the left.
+pub fn Writing.is_right(w: Writing) -> bool {
+    let at = w.line_of(w.caret())
+    at < w.lines.len() && w.lines[at].is_right
 }
 
 /// The place in the text that is nearest to `x` on a line.
@@ -260,10 +267,12 @@ pub fn Writing.answer_key(w: Writing, key: ui.KeyIn, mods: ui.Mods) -> ui.Reply<
     let stroke: Stroke = match ui.edit_key(key, mods) {
         .Move { unit, right, extend } => {
             let is_word_or_letter = !(unit is .Line)
+            // The arrows point to a side of the screen.
+            let is_onward = right != w.is_right()
             // Without Shift, a selection first collapses to the side that was asked for.
             let caret = if is_word_or_letter && !extend && !here.empty() {
-                if right { here.end() } else { here.start() }
-            } else { w.reach(unit, right) }
+                if is_onward { here.end() } else { here.start() }
+            } else { w.reach(unit, is_onward) }
             .Select { selection: moved(here, caret, extend), is_drag: false }
         }
         .Delete { unit, right } => {

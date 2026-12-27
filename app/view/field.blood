@@ -129,6 +129,8 @@ priv fn text_part(mut v: ui.View<Msg>, desk: Desk) {
         hover_bg: .Some(clear),
         pressed_bg: .Some(clear),
         pad: spread(app.look.FIELD_PAD_X, app.look.FIELD_PAD_Y, 0.0, app.look.FIELD_PAD_Y),
+        // The system puts each of several lines on its side by itself, but not a single one.
+        text_align: if w.lines.len() == 1 && w.is_right() { .Some(.Right) } else { .None },
     })
     let spec = ui.FieldSpec { h: .Fill, style }
     let (name, rev) = ("Message", w.doc.rev())
