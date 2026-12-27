@@ -10,6 +10,10 @@ priv struct Phone {
     devices_count: u16 = 0
     /// What they say about themselves. Without it, they do not show it.
     about: Option<str> = .None
+    /// `here`, when they were there last, or `deny`.
+    seen: str = "deny"
+    /// The lines that want to hear when that changes, and by which address they asked.
+    watchers: Vec<(u64, wire.Address)> = []
     /// What others may know, and who.
     privacy: Vec<(str, str)>
 }
@@ -72,4 +76,39 @@ priv fn say_about(mut s: Server, words: Vec<str>) -> bool {
     let at = s.circles.find_index { x => x.address.user == words[1] } ?? return false
     s.circles[at].about = about
     true
+}
+
+/// `seen NAME here|SECOND|deny`
+priv fn show_up(mut s: Server, words: Vec<str>) -> bool {
+    let at = s.phones.find_index { p => p.name == words[1] } ?? return false
+    s.phones[at].seen = words[2].clone()
+    for w in s.phones[at].watchers.clone() { send_to(mut s, w.0, presence_of(s.phones[at], w.1)) }
+    true
+}
+
+priv fn watch_phone(mut s: Server, line: u64, who: wire.Address) {
+    let at = phone_of(s, who) ?? return
+    s.log.push("somebody watches ${s.phones[at].name}")
+    let watcher = (line, who.clone())
+    if !s.phones[at].watchers.contains(watcher) { s.phones[at].watchers.push(watcher) }
+    send_to(mut s, line, presence_of(s.phones[at], who))
+}
+
+priv fn presence_of(p: Phone, who: wire.Address) -> wire.Node {
+    let from = wire.address_attribute("from", who)
+    let attributes: Vec<wire.Attribute> = if p.seen == "here" { [from] } else { [
+        from, wire.text_attribute("type", "unavailable"), wire.text_attribute("last", p.seen),
+    ] }
+    wire.parent_node("presence", attributes, [])
+}
+
+priv fn show_seen(presence: Option<core.state.Presence>) -> str {
+    match presence {
+        .None => "does not say when they are here"
+        .Some(.Here) => "is here"
+        .Some(.Seen { at }) => {
+            let second: u64 = at
+            "was here at $second"
+        }
+    }
 }

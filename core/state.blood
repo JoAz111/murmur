@@ -211,6 +211,8 @@ pub enum News {
     Readers { chat: wire.Address, id: str, readers: Vec<Reader> }
     /// Somebody writes in a chat, or stopped.
     Typing { chat: wire.Address, name: str, is_typing: bool }
+    /// Whether the person of a chat is there. Nothing if they do not let us know.
+    Presence { chat: wire.Address, presence: Option<Presence> }
     /// Messages are gone without a trace, because somebody removed them on another device of ours.
     Removed { chat: wire.Address, ids: Vec<str> }
     /// The file of a message could not be had.
@@ -231,9 +233,6 @@ pub enum News {
 /// Where the new messages began when the chat was opened. It stays there until the chat is left.
 @derive(Eq, Show)
 pub struct Divider { pub before: str, pub count: u64 }
-
-@derive(Eq, Show)
-pub struct Typist { pub name: str, pub heard_at: u64 }
 
 /// The chat that is open.
 @derive(Eq, Show)
@@ -257,6 +256,7 @@ pub struct Conversation {
     pub reply: Option<core.chat.Quote> = .None
     /// Which message the draft will replace.
     pub editing: Option<str> = .None
+    pub presence: Option<Presence> = .None
     /// Who writes at the moment, and when we heard so.
     pub typist: Option<Typist> = .None
     /// When we last told the others that we write.

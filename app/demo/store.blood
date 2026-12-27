@@ -161,7 +161,15 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
             s.tell_account(now_ms)
             s.connect(now_ms)
         }
-        .LoadMessages { chat, visit, page } => s.load(now_ms, chat, visit, page)
+        .LoadMessages { chat, visit, page } => {
+            s.load(now_ms, chat, visit, page)
+            if chat.server is .Phone {
+                let presence: core.state.Presence = if chat == address_of(0) { .Here } else {
+                    .Seen { at: core.chat.Second(START - 10_800) }
+                }
+                s.later(now_ms + 200, .Presence { chat, presence: .Some(presence) })
+            }
+        }
         .Send { chat, message } | .Forward { chat, message, .. } => {
             let at = s.shelf_for(chat)
             if !s.shelves[at].messages.any({ m => m.id == message.id }) {

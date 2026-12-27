@@ -1,0 +1,63 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> account cy 4912340000003
+> group 700 hidden Rowing ada bo
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 chats: 700@g.us/Rowing/0
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> past 1 names inside
+  1 is 4912340000001@s.whatsapp.net (ada the rower), known: everyone everyone everyone
+  1 chats: 700@g.us/Rowing/0
+  - receipt hist_sync names-inside to 4912340000001@s.whatsapp.net
+  - ada the rower is unavailable
+  - receipt peer_msg names-inside to 94912340000001@lid
+> seen bo 1797638000
+> write 1 bo A1 Are you there?
+  - A1 to 94912340000002@lid: msg pkmsg
+  1 A1 to 4912340000002@s.whatsapp.net is sent
+  - ada trusts bo
+> open 1 bo
+  1 messages: A1/1797638400/sent/Are you there?
+> look 1 on
+  - ada the rower is available
+  - somebody watches bo
+  1 4912340000002@s.whatsapp.net was here at 1797638000
+> seen bo here
+  1 4912340000002@s.whatsapp.net is here
+> open 1 bo
+  1 messages: A1/1797638400/sent/Are you there?
+> seen bo 1797638500
+  1 4912340000002@s.whatsapp.net was here at 1797638500
+> open 1 700
+  1 messages:
+> open 1 cy
+  1 messages:
+  - somebody watches cy
+  1 4912340000003@s.whatsapp.net does not say when they are here
+> look 1 off
+  - ada the rower is unavailable
+> offline 1
+  1 is Connection.Offline
+> seen cy here
+> look 1 on
+> online 1
+> wait 2
+  1 is Connection.Connecting
+  2 is Connection.Unlinked
+  3 is Connection.Unlinked
+  4 is Connection.Unlinked
+  1 is 4912340000001@s.whatsapp.net (ada the rower)
+  1 is Connection.Online
+  1 4912340000003@s.whatsapp.net is here
+  - ada the rower is available
+  - somebody watches cy
+  1 4912340000003@s.whatsapp.net is here
+  1 is 4912340000001@s.whatsapp.net (ada the rower), known: everyone everyone everyone
+> seen cy deny
+  1 4912340000003@s.whatsapp.net does not say when they are here

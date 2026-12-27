@@ -27,6 +27,7 @@ pub fn receive(mut s: State, move news: News) {
             s.chats[at].is_marked_unread = false
         }
         .Found { visit, hits, people } => take_hits(mut s, visit, hits, people)
+        .Presence { chat, presence } => take_presence(mut s, chat, presence)
         .Typing { chat, name, is_typing } => take_typist(mut s, chat, name, is_typing)
         .Readers { chat, id, readers } => take_readers(mut s, chat, id, readers)
         .Members { chat, members, about } => take_members(mut s, chat, members, about)
@@ -47,6 +48,7 @@ priv fn connect(mut s: State, move connection: Connection) {
     // That is about the time before we asked.
     if connection is .Unlinked && s.connection is .Asking { return }
     assert !(connection is .Asking)
+    if !(connection is .Online) { forget_presence(mut s) }
     s.connection = connection
     assert s.chats.len() <= core.chat.CHATS_COUNT_MAX
 }
@@ -63,26 +65,6 @@ priv fn sort(mut s: State) {
         assert above || !below
         if above == below { assert s.chats[i - 1].active_at() >= s.chats[i].active_at() }
     }
-}
-
-priv fn take_typist(mut s: State, chat: wire.Address, move name: str, is_typing: bool) {
-    let .Some(c) = Option.take(mut s.open) else { return }
-    assert c.visit <= s.visit
-    if c.chat == chat {
-        c.typist = if is_typing { .Some(Typist { name, heard_at: s.now }) } else { .None }
-    }
-    s.open = .Some(c)
-    assert s.open.is_some()
-}
-
-/// Nobody writes for ever. Their network may have gone before they could say that they stopped.
-priv fn forget_typist(mut s: State) {
-    let .Some(c) = Option.take(mut s.open) else { return }
-    let now: u64 = s.now
-    if c.typist is .Some(t) && now > t.heard_at + TYPING_SECONDS_MAX { c.typist = .None }
-    assert c.visit <= s.visit
-    s.open = .Some(c)
-    assert s.open.is_some()
 }
 
 /// Storage knows what each chat is called and where it belongs. What arrived before it answered is

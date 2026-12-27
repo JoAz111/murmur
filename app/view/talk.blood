@@ -107,7 +107,9 @@ priv fn words_on_pattern(mut v: ui.View<Msg>, look: app.look.Palette, text: str)
 /// As much as the longest time after the name takes, with its symbol and the gap.
 priv const TIMER_WIDTH: f32 = 80.0
 
-priv fn talk_head(mut v: ui.View<Msg>, desk: Desk, chat: core.chat.Chat, width: f32) {
+priv fn talk_head(mut v: ui.View<Msg>, desk: Desk, chat: core.chat.Chat, width: f32) needs {
+    std.sys.Clock
+} {
     let look = desk.look
     let is_alone = side_width(desk.width).is_none()
     let left: f32 = if is_alone { app.look.LIGHTS_WIDTH } else { 16.0 }
@@ -138,6 +140,9 @@ priv fn talk_head(mut v: ui.View<Msg>, desk: Desk, chat: core.chat.Chat, width: 
             line(mut v, "name", chat.name, width - taken, app.look.HEAD, look.text)
             if typing_label(desk, chat) is .Some(text) {
                 line(mut v, "typing", text, width - taken, app.look.SMALL, look.accent)
+            } else if desk.state.open is .Some(c) && c.presence is .Some(presence) {
+                let text = seen_label(presence, desk.state.now)
+                line(mut v, "presence", text, width - taken, app.look.SMALL, look.text_muted)
             }
         }
         if chat.timer_label() is .Some(after) {

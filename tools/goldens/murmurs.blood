@@ -243,6 +243,7 @@ priv fn begin(mut s: Server, words: Vec<str>) -> bool {
             })
         }
         "about" => return say_about(mut s, words)
+        "seen" => return show_up(mut s, words)
         _ => return false
     }
     true
@@ -359,6 +360,7 @@ priv fn show_news(news: core.state.News) -> str {
             for p in people { out.push(", ${p.name} ${p.address.text()}") }
             out
         }
+        .Presence { chat, presence } => "${chat.text()} ${show_seen(presence)}"
         .Typing { chat, name, is_typing } => "$name writes in ${chat.text()}: $is_typing"
         .Readers { id, readers, .. } => {
             let states = ["${r.who.name}: ${r.delivery.name()}" for r in readers]

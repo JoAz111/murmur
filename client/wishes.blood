@@ -9,6 +9,7 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
         .LoadMessages { chat, visit, page } => {
             let (messages, has_older) = store.load_page(chat, page)?
             tell(mut c, .Messages { visit, messages, has_older })
+            watch(mut c, chat)?
         }
         .Send { chat, message } => write(mut c, chat, message)?
         .Forward { from, id, chat, message } => forward(mut c, from, id, chat, message)?

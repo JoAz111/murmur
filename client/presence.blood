@@ -16,6 +16,39 @@ priv fn show_presence(mut c: Client) needs { sql.Db } fails { sql.Error } {
     send(mut c, wire.parent_node("presence", [
         wire.text_attribute("type", kind), wire.text_attribute("name", name),
     ], []))
+    ask_presence(mut c)?
+}
+
+/// A chat was opened. With a group there is nobody in particular to watch.
+priv fn watch(mut c: Client, chat: wire.Address) needs { sql.Db } fails { sql.Error } {
+    let next: Option<wire.Address> = if is_person(chat) && !is_us(c, chat) {
+        .Some(chat.clone())
+    } else { .None }
+    if next == c.watched { return }
+    c.watched = next
+    ask_presence(mut c)?
+}
+
+/// WhatsApp tells until the connection ends, but only as long as we are there ourselves.
+priv fn ask_presence(mut c: Client) needs { sql.Db } fails { sql.Error } {
+    let .Some(who) = c.watched.clone() else { return }
+    if !c.is_online || !c.is_here { return }
+    let token = trust_node(c, who)?
+    let nodes: Vec<wire.Node> = if token is .Some(node) { [node] } else { [] }
+    send(mut c, wire.parent_node("presence", [
+        wire.text_attribute("type", "subscribe"),
+        wire.address_attribute("to", store.key_address(who)?),
+    ], nodes))
+}
+
+priv fn take_presence(mut c: Client, node: wire.Node) needs { sql.Db } fails { sql.Error } {
+    let .Some(from) = node.address("from") else { return }
+    if !is_person(from) { return }
+    let last = (try std.num.parse_u64(node.attribute("last") ?? "")).ok()
+    let presence: Option<core.state.Presence> = if node.attribute("type") != .Some("unavailable") {
+        .Some(.Here)
+    } else if last is .Some(at) { .Some(.Seen { at: store.to_second(at) }) } else { .None }
+    tell(mut c, .Presence { chat: store.chat_address(from.account())?, presence })
 }
 
 priv fn show_typing(mut c: Client, chat: wire.Address, is_typing: bool) needs { sql.Db } fails {

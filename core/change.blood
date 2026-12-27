@@ -13,6 +13,8 @@ pub fn update(mut s: State, move msg: Msg) {
         }
         .Focus { is_focused } => {
             s.is_focused = is_focused
+            // WhatsApp only tells us about others while we are there ourselves.
+            if !is_focused { forget_presence(mut s) }
             send(mut s, .Appear { is_here: is_focused })
             watch(mut s)
         }

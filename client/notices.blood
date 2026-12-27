@@ -18,7 +18,7 @@ priv fn take_node(mut c: Client, node: wire.Node) needs {
         "ack" => take_answer(mut c, node)?
         "ib" => take_word(mut c, node)
         "chatstate" => take_typing(mut c, node)?
-        // Who is there. Nothing shows that yet.
+        "presence" => take_presence(mut c, node)?
         _ => {}
     }
 }

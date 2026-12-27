@@ -45,3 +45,13 @@ pub fn moment_label(at: core.chat.Second, now: core.chat.Second) -> str needs { 
     let (day, today) = (day_of(at), day_of(now))
     if day == today { time_label(at) } else { day_label(day, today) }
 }
+
+/// When somebody last looked at WhatsApp.
+pub fn seen_label(presence: core.state.Presence, now: core.chat.Second) -> str needs {
+    std.sys.Clock
+} {
+    let .Seen { at } = presence else { return "online" }
+    let (day, today) = (day_of(at), day_of(now))
+    let label = day_label(day, today)
+    "last seen ${if day + 1 >= today { label.lower() } else { label }} at ${time_label(at)}"
+}

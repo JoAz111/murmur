@@ -1,0 +1,47 @@
+/// Who is there, and who writes, in the open chat.
+namespace core.state
+
+@derive(Eq, Show)
+pub struct Typist { pub name: str, pub heard_at: u64 }
+
+/// Whether somebody looks at WhatsApp, or when they last did.
+@derive(Copy, Eq, Show)
+pub enum Presence { Here, Seen { at: core.chat.Second } }
+
+/// Nothing if they do not let us know.
+priv fn take_presence(mut s: State, chat: wire.Address, presence: Option<Presence>) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    assert c.visit <= s.visit
+    if c.chat == chat { c.presence = presence }
+    s.open = .Some(c)
+    assert s.open.is_some()
+}
+
+/// Nobody tells us any more when it changes.
+priv fn forget_presence(mut s: State) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    assert c.visit <= s.visit
+    c.presence = .None
+    s.open = .Some(c)
+    assert s.open.is_some()
+}
+
+priv fn take_typist(mut s: State, chat: wire.Address, move name: str, is_typing: bool) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    assert c.visit <= s.visit
+    if c.chat == chat {
+        c.typist = if is_typing { .Some(Typist { name, heard_at: s.now }) } else { .None }
+    }
+    s.open = .Some(c)
+    assert s.open.is_some()
+}
+
+/// Nobody writes for ever. Their network may have gone before they could say that they stopped.
+priv fn forget_typist(mut s: State) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    let now: u64 = s.now
+    if c.typist is .Some(t) && now > t.heard_at + TYPING_SECONDS_MAX { c.typist = .None }
+    assert c.visit <= s.visit
+    s.open = .Some(c)
+    assert s.open.is_some()
+}

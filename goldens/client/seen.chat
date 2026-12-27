@@ -1,0 +1,22 @@
+account ada 4912340000001
+account bo 4912340000002
+account cy 4912340000003
+group 700 hidden Rowing ada bo
+link 1 ada
+past 1 names inside
+seen bo 1797638000
+write 1 bo A1 Are you there?
+open 1 bo
+look 1 on
+seen bo here
+open 1 bo
+seen bo 1797638500
+open 1 700
+open 1 cy
+look 1 off
+offline 1
+seen cy here
+look 1 on
+online 1
+wait 2
+seen cy deny

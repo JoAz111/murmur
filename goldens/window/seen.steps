@@ -1,0 +1,10 @@
+light
+wait 1000
+click Noa Lindqvist
+wait 600
+look
+picture seen-here
+click Theo Marchetti
+wait 600
+look
+picture seen-ago

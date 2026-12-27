@@ -110,6 +110,8 @@ pub struct Client {
     priv has_bots: bool = false
     /// Whether somebody looks at the window.
     priv is_here: bool = false
+    /// The person of the chat that is open, to hear whether they are there.
+    priv watched: Option<wire.Address> = .None
     /// Whether to keep `traces`, of what came, what left, and what went wrong.
     pub is_traced: bool = false
     pub traces: Vec<str> = []

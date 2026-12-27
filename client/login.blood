@@ -136,6 +136,7 @@ priv fn forget_account(mut c: Client) needs { sql.Db } fails { sql.Error } {
     c.leave_at = .None
     c.transfers = []
     c.strangers = []
+    c.watched = .None
     c.orders.push(.ForgetAccount)
     c.orders.push(.ClearFiles { but: [] })
     drop_line(mut c)
