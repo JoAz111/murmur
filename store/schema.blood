@@ -14,6 +14,7 @@ pub fn migrations() -> Vec<sql.Migration> { [
     sql.Migration { version: 6, name: "timers", up: TIMERS },
     sql.Migration { version: 7, name: "about", up: ABOUT },
     sql.Migration { version: 8, name: "stars", up: STARS },
+    sql.Migration { version: 9, name: "ours", up: OURS },
 ] }
 
 priv const TABLES: str = "
@@ -148,6 +149,12 @@ ALTER TABLE wishes ADD COLUMN is_ours INTEGER NOT NULL DEFAULT 0;
 UPDATE wishes SET is_ours = is_on, is_on = 1 WHERE kind = 'Gone';
 DELETE FROM collections WHERE name = 'regular_high';
 DELETE FROM settings_proofs WHERE collection = 'regular_high';
+"
+
+/// The step before looked for `Gone`, but `gone` is what is stored. There, `is_on` still says
+/// whether the message was ours.
+priv const OURS: str = "
+UPDATE wishes SET is_ours = is_on, is_on = 1 WHERE kind = 'gone' AND is_ours = 0;
 "
 
 priv const TABLE_NAMES: [str; 25] = [

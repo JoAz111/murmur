@@ -1,0 +1,6 @@
+7
+INSERT INTO messages(chat, id, author, sent_at, kind, text, delivery) VALUES('4912340000002@s.whatsapp.net', 'A3', NULL, 90, 0, 'Still here', 3);
+INSERT INTO collections(name, version, sum) VALUES('regular_high', 41, zeroblob(128)), ('regular', 12, zeroblob(128));
+INSERT INTO wishes(kind, chat, is_on, id, sent_at) VALUES('gone', '4912340000002@s.whatsapp.net', 1, 'A1', 70);
+INSERT INTO wishes(kind, chat, is_on, id, sent_at) VALUES('gone', '4912340000002@s.whatsapp.net', 0, 'B1', 80);
+INSERT INTO wishes(kind, chat, is_on) VALUES('muted', '4912340000002@s.whatsapp.net', 0);
