@@ -60,7 +60,7 @@ pub enum Msg {
     Edit { id: str }
     /// Gets the file of a message.
     Fetch { id: str }
-    /// Somebody wants to see who is in the open group.
+    /// Somebody wants to see who is in the open group, or more about a person.
     ShowMembers
     /// Somebody came into sight, so their photo is needed.
     Meet { who: wire.Address }
@@ -124,7 +124,7 @@ pub enum Effect {
     /// Gets the photo of a person or a group.
     Meet { who: wire.Address }
     Type { chat: wire.Address, is_typing: bool }
-    /// Finds out who is in a group.
+    /// Finds out who is in a group, or about a person.
     FindMembers { chat: wire.Address }
     /// Whether somebody is looking at the window. Others see that we are online then.
     Appear { is_here: bool }
@@ -201,7 +201,8 @@ pub enum News {
     ReadElsewhere { chat: wire.Address }
     /// It may come more than once for a search, whenever there is more to find.
     Found { visit: u64, hits: Vec<Hit>, people: Vec<Person> }
-    /// Who is in a group, and what it says about itself. No two of them have the same name.
+    /// Who is in a group, and what it says about itself. No two of them have the same name. For a
+    /// person, the groups that we share with them.
     Members { chat: wire.Address, members: Vec<Person>, about: str }
     /// Somebody writes in a chat, or stopped.
     Typing { chat: wire.Address, name: str, is_typing: bool }
@@ -242,9 +243,9 @@ pub struct Conversation {
     /// How many were unread when the chat was opened.
     pub unread_count: u64 = 0
     pub divider: Option<Divider> = .None
-    /// Who is in this group. Nothing if nobody asked.
+    /// Who is in this group, or which groups we share with this person. Nothing if nobody asked.
     pub members: Option<Vec<Person>> = .None
-    /// What the group says about itself.
+    /// What the group says about itself, or the person.
     pub about: str = ""
     /// What the next message answers.
     pub reply: Option<core.chat.Quote> = .None

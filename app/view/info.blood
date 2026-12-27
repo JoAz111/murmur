@@ -1,4 +1,5 @@
-/// The page about a group: its photo, what it says about itself, and who is in it.
+/// The page about a group: its photo, what it says about itself, and who is in it. Or about a
+/// person, with the groups that we share with them.
 namespace app.view
 
 /// A row of the page.
@@ -19,6 +20,15 @@ priv const TOP_HEIGHT: f32 = 260.0
 
 priv fn info_id() -> ui.Id {
     ui.key("root").child("panes").child("info").child("list").child("rows")
+}
+
+/// What the page is called. There is none about an agent.
+priv fn info_label(chat: wire.Address) -> Option<str> {
+    match chat.server {
+        .Group => .Some("Group info")
+        .Phone | .Hidden => .Some("Contact info")
+        _ => .None
+    }
 }
 
 /// To be called whenever the state changed.
@@ -72,6 +82,7 @@ pub fn Desk.members_in_sight(desk: Desk) -> Vec<core.state.Person> {
 
 priv fn info_page(mut v: ui.View<Msg>, desk: Desk, width: f32) {
     let .Some(reel) = desk.info else { return }
+    let .Some(c) = desk.state.open else { return }
     let look = desk.look
     let ground = v.style(ui.Style { bg: .Some(look.sidebar.color()), clip_children: true })
     let is_alone = side_width(desk.width).is_none()
@@ -84,7 +95,7 @@ priv fn info_page(mut v: ui.View<Msg>, desk: Desk, width: f32) {
             let back = Face { symbol: "chevron.left", label: "Back", color: look.text_second }
             icon_button(mut v, look, "back", back, .CloseInfo)
             let style = ink(mut v, app.look.HEAD, look.text)
-            v.text("title", "Group info", style)
+            v.text("title", info_label(c.chat) ?? "", style)
             v.describe_heading()
         }
         reel.draw_rows(mut v, "list", look, .Fill) { mut v, fact =>
@@ -124,27 +135,44 @@ priv fn info_top(
     }) { mut v =>
         avatar(mut v, desk, name, c.chat, INFO_PHOTO)
         line(mut v, "name", name, width, app.look.TITLE, look.text)
-        // Nobody is in it as long as we do not know.
-        let label = match count {
-            0 => "Looking who is in it…"
-            1 => "Only you"
-            _ => "$count members"
-        }
-        line(mut v, "count", label, width, app.look.SMALL, look.text_muted)
-        if c.about.is_empty() { return }
-        let card = v.style(ui.Style {
-            bg: .Some(look.raised.color()), radius: app.look.CARD_RADIUS,
-        })
-        let pad = app.look.SETTING_PAD
-        v.col("about", ui.Box { pad: ui.Insets.xy(pad, app.look.PAD), style: card }) { mut v =>
-            let room = width - 2.0 * pad
-            let strips = strips_of(mut v, core.prose.read(c.about), room)
-            strips_part(mut v, look, strips, room, look.text)
+        let under = under_name(c.chat, name, count)
+        line(mut v, "count", under, width, app.look.SMALL, look.text_muted)
+        if !c.about.is_empty() { about_card(mut v, look, c.about, width) }
+        if c.chat.server is .Group || count == 0 { return }
+        let label = if count == 1 { "1 group in common" } else { "$count groups in common" }
+        v.row("shared", ui.Box { pad: spread(8.0, app.look.PAD, 0.0, 0.0) }) { mut v =>
+            line(mut v, "label", label, width - 8.0, app.look.SMALL, look.text_muted)
         }
     }
 }
 
-/// Somebody in the group. A click opens the chat with them.
+priv fn under_name(chat: wire.Address, name: str, count: u64) -> str {
+    match chat.server {
+        // Nobody is in it as long as we do not know.
+        .Group => match count {
+            0 => "Looking who is in it…"
+            1 => "Only you"
+            _ => "$count members"
+        }
+        // Whoever has no name goes by their number already.
+        .Phone => if name.starts_with("+") { "" } else { "+${chat.user}" }
+        _ => ""
+    }
+}
+
+priv fn about_card(mut v: ui.View<Msg>, look: app.look.Palette, about: str, width: f32) {
+    let card = v.style(ui.Style {
+        bg: .Some(look.raised.color()), radius: app.look.CARD_RADIUS,
+    })
+    let pad = app.look.SETTING_PAD
+    v.col("about", ui.Box { pad: ui.Insets.xy(pad, app.look.PAD), style: card }) { mut v =>
+        let room = width - 2.0 * pad
+        let strips = strips_of(mut v, core.prose.read(about), room)
+        strips_part(mut v, look, strips, room, look.text)
+    }
+}
+
+/// Somebody in the group, or a group. A click opens that chat.
 priv fn member_row(mut v: ui.View<Msg>, desk: Desk, who: core.state.Person, width: f32) {
     let look = desk.look
     let is_us = desk.state.is_ours(who.address)

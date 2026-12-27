@@ -1,0 +1,17 @@
+account ada 4912340000001
+account bo 4912340000002
+account cy 4912340000003
+group 700 hidden Rowing ada bo cy
+group 800 open Archery ada bo
+about bo Mostly on the water
+link 1 ada
+keys 1
+members 1 bo
+members 1 cy
+members 1 ada
+about bo Back on land
+offline 1
+members 1 bo
+online 1
+wait 2
+members 1 bo

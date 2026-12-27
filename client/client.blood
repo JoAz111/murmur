@@ -343,7 +343,8 @@ priv fn question(
     move topic: Topic,
     target: Option<wire.Address> = .None,
 ) {
-    if c.questions.len() >= QUESTIONS_COUNT_MAX { return }
+    // Nobody would hear it, and waiting for the answer would keep us from asking again.
+    if !c.is_online || c.questions.len() >= QUESTIONS_COUNT_MAX { return }
     let id = next_id(mut c)
     let attributes: Vec<wire.Attribute> = [
         wire.text_attribute("id", id), wire.text_attribute("xmlns", space),

@@ -190,9 +190,12 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
             s.later(now_ms, .Removed { chat, ids: [id] })
         }
         .Meet { who } => s.later(now_ms + 120, .Face { face: face_of(who) })
-        .FindMembers { chat } => s.later(now_ms + 50, .Members {
-            chat, members: climbers(), about: CLIMBERS_ABOUT,
-        })
+        .FindMembers { chat } => {
+            let is_group = chat.server is .Group
+            let members = if is_group { climbers() } else { shared_with(chat) }
+            let about = if is_group { CLIMBERS_ABOUT } else { PERSON_ABOUT }
+            s.later(now_ms + 50, .Members { chat, members, about })
+        }
         .Type { .. } | .Appear { .. } => {}
         .Link => s.link(now_ms)
         other => s.ask_for_change(now_ms, other)

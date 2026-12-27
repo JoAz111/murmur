@@ -1,0 +1,19 @@
+light
+wait 1000
+click Noa Lindqvist
+wait 500
+click 1 Noa Lindqvist
+wait 300
+look
+picture person
+click Back
+wait 100
+click Chat menu
+wait 100
+click Contact info
+wait 300
+press escape
+wait 100
+type @
+wait 100
+look

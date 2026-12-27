@@ -50,6 +50,22 @@ pub fn people_in(chat: wire.Address) -> Option<Vec<core.state.Person>> needs { s
     .Some(out)
 }
 
+/// The groups that somebody is in with us. For ourselves that would be all of them.
+pub fn groups_with(who: wire.Address) -> Vec<core.state.Person> needs { sql.Db } fails {
+    sql.Error
+} {
+    if is_us(who)? { return [] }
+    let account = key_address(who.account())?.text()
+    let rows = sql"SELECT c.address AS account, c.name FROM members m
+        JOIN chats c ON c.address = m.chat WHERE m.account = $account".query_as<PersonRow>()?
+    let out = [
+        core.state.Person { address: stored_address(r.account)?, name: r.name.clone() }
+        for r in rows
+    ]
+    out.sort_by { a, b => a.name.lower().cmp(b.name.lower()) }
+    out
+}
+
 /// The text with digits instead of names, as it goes out, and who is mentioned in it.
 pub fn without_names(chat: wire.Address, text: str) -> (str, Vec<wire.Address>) needs {
     sql.Db

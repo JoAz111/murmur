@@ -18,6 +18,8 @@ priv enum Topic {
     Hosts
     AllGroups
     Members { chat: wire.Address }
+    /// What somebody says about themselves.
+    Person { who: wire.Address }
     /// To let the messages of a group vanish after a while.
     Timed { chat: wire.Address }
     Devices { accounts: Vec<wire.Address> }
@@ -209,9 +211,13 @@ priv fn ask_members(mut c: Client, chat: wire.Address) {
     question(mut c, "w:g2", "get", chat, [query], .Members { chat: chat.clone() })
 }
 
-/// Who is in a group goes to the window, if we know it already.
+/// Who is in a group goes to the window, if we know it already. For a person, the groups do that we
+/// share with them.
 priv fn tell_members(mut c: Client, chat: wire.Address) needs { sql.Db } fails { sql.Error } {
-    let .Some(members) = store.people_in(chat)? else { return }
+    let known = if is_person(chat) { Option.Some(store.groups_with(chat)?) } else {
+        store.people_in(chat)?
+    }
+    let .Some(members) = known else { return }
     tell(mut c, .Members { chat: chat.clone(), members, about: store.about_of(chat)? })
 }
 
@@ -222,13 +228,31 @@ priv fn take_groups(mut c: Client, answer: wire.Node) needs { sql.Db } fails { s
     tell(mut c, .Chats { chats: store.load_chats(c.now)? })
 }
 
+priv fn ask_person(mut c: Client, who: wire.Address) {
+    let is_waiting = waits_for(c) { topic => topic is .Person { who: known } && known == who }
+    if is_waiting { return }
+    let users: Vec<wire.Node> = [
+        wire.parent_node("user", [wire.address_attribute("jid", who)], []),
+    ]
+    let query: Vec<wire.Node> = [wire.parent_node("status", [], [])]
+    ask_about(mut c, "interactive", query, users, .Person { who: who.clone() })
+}
+
+/// Whoever does not show us what they say has nothing in there.
+priv fn take_person(mut c: Client, answer: wire.Node, who: wire.Address) needs { sql.Db } fails {
+    sql.Error
+} {
+    for user in users_in(answer) {
+        if user.child("status").is_some() { store.set_about(who, about_in(user, "status"))? }
+    }
+    tell_members(mut c, who)?
+}
+
 /// WhatsApp lets people write 2,048 letters about a group.
 priv const ABOUT_BYTES_MAX: u64 = 8_192
 
-/// What a group says about itself.
-priv fn about_in(group: wire.Node) -> str {
-    let .Some(node) = group.child("description") else { return "" }
-    let text = std.text.from_utf8_lossy(wire.child_bytes(node, "body") ?? [])
+priv fn about_in(node: wire.Node, name: str) -> str {
+    let text = std.text.from_utf8_lossy(wire.child_bytes(node, name) ?? [])
     let end = text.floor_char_boundary(std.num.min(text.len(), ABOUT_BYTES_MAX))
     text[0..end].trim().clone()
 }
@@ -258,7 +282,8 @@ priv fn take_group(c: Client, group: wire.Node) -> bool needs { sql.Db } fails {
     }
     let is_hidden = (group.attribute("addressing_mode") ?? "") == "lid"
     store.set_members(chat, store.Members { is_hidden, accounts, admins })?
-    store.set_about(chat, about_in(group))?
+    let about = if group.child("description") is .Some(d) { about_in(d, "body") } else { "" }
+    store.set_about(chat, about)?
     let how: Option<str> = if group.child("ephemeral") is .Some(some) {
         some.attribute("expiration")
     } else { .None }

@@ -8,6 +8,8 @@ priv struct Phone {
     keys: wire.Device
     name: str
     devices_count: u16 = 0
+    /// What they say about themselves. Without it, they do not show it.
+    about: Option<str> = .None
     /// What others may know, and who.
     privacy: Vec<(str, str)>
 }
@@ -58,4 +60,16 @@ priv fn device_at(p: Phone, device: u16, is_hidden: bool) -> wire.Address {
     if is_hidden { wire.Address { user: p.hidden.clone(), server: .Hidden, device } } else {
         wire.Address { user: p.number.clone(), server: .Phone, device }
     }
+}
+
+/// Somebody says something about themselves, or about a group.
+priv fn say_about(mut s: Server, words: Vec<str>) -> bool {
+    let about = std.text.join(words[2..words.len()].to_vec(), " ")
+    if s.phones.find_index({ p => p.name == words[1] }) is .Some(at) {
+        s.phones[at].about = .Some(about)
+        return true
+    }
+    let at = s.circles.find_index { x => x.address.user == words[1] } ?? return false
+    s.circles[at].about = about
+    true
 }

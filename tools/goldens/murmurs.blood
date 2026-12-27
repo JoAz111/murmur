@@ -242,10 +242,7 @@ priv fn begin(mut s: Server, words: Vec<str>) -> bool {
                 address, is_hidden: words[2] == "hidden", name: words[3].clone(), members,
             })
         }
-        "about" => {
-            let at = s.circles.find_index { x => x.address.user == words[1] } ?? return false
-            s.circles[at].about = std.text.join(words[2..words.len()].to_vec(), " ")
-        }
+        "about" => return say_about(mut s, words)
         _ => return false
     }
     true

@@ -156,7 +156,7 @@ priv fn draft(mut s: State, move text: str) {
     assert s.open.is_some()
     assert at < s.chats.len()
     if text.len() > core.chat.TEXT_BYTES_MAX { return }
-    if text.contains("@") { need_members(mut s) }
+    if s.chats[at].is_group() && text.contains("@") { need_members(mut s) }
     s.chats[at].draft = text
     tell_typing(mut s, at)
     assert s.chats[at].draft.len() <= core.chat.TEXT_BYTES_MAX

@@ -21,8 +21,8 @@ priv fn offers(desk: Desk, subject: Subject) -> Vec<Offer> {
             let .Some(at) = desk.state.find(chat) else { return [] }
             if desk.asks_more { return timers(desk.state.chats[at]) }
             let out: Vec<Offer> = []
-            if chat.server is .Group && desk.state.open is .Some(c) && c.chat == chat {
-                out.push(Offer { label: "Group info", msg: .OpenInfo })
+            if desk.state.open is .Some(c) && c.chat == chat && info_label(chat) is .Some(label) {
+                out.push(Offer { label, msg: .OpenInfo })
             }
             for row in switches(desk.state.chats[at]) {
                 out.push(Offer {

@@ -33,7 +33,7 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
         .Meet { who } => meet(mut c, who)?
         .Type { chat, is_typing } => show_typing(mut c, chat, is_typing)?
         .FindMembers { chat } => {
-            ask_members(mut c, chat)
+            if is_person(chat) { ask_person(mut c, chat) } else { ask_members(mut c, chat) }
             tell_members(mut c, chat)?
         }
         .Appear { is_here } => {

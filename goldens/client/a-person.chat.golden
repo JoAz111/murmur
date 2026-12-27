@@ -1,0 +1,43 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> account cy 4912340000003
+> group 700 hidden Rowing ada bo cy
+> group 800 open Archery ada bo
+> about bo Mostly on the water
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 chats: 700@g.us/Rowing/0 800@g.us/Archery/0
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> keys 1
+  - receipt peer_msg keys to 94912340000001@lid
+> members 1 bo
+  1 4912340000002@s.whatsapp.net has Archery, Rowing
+  1 4912340000002@s.whatsapp.net has Archery, Rowing, about “Mostly on the water”
+> members 1 cy
+  1 4912340000003@s.whatsapp.net has Rowing
+  1 4912340000003@s.whatsapp.net has Rowing
+> members 1 ada
+  1 4912340000001@s.whatsapp.net has 
+  1 4912340000001@s.whatsapp.net has 
+> about bo Back on land
+> offline 1
+  1 is Connection.Offline
+> members 1 bo
+  1 4912340000002@s.whatsapp.net has Archery, Rowing, about “Mostly on the water”
+> online 1
+> wait 2
+  1 is Connection.Connecting
+  2 is Connection.Unlinked
+  3 is Connection.Unlinked
+  4 is Connection.Unlinked
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> members 1 bo
+  1 4912340000002@s.whatsapp.net has Archery, Rowing, about “Mostly on the water”
+  1 4912340000002@s.whatsapp.net has Archery, Rowing, about “Back on land”

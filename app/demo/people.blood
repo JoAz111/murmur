@@ -163,6 +163,14 @@ priv fn climbers() -> Vec<core.state.Person> {
     out
 }
 
+priv const PERSON_ABOUT: str = "Mostly outside. If it is urgent, call twice."
+
+/// The groups that somebody is in with us.
+priv fn shared_with(who: wire.Address) -> Vec<core.state.Person> {
+    if !climbers().any({ p => p.address == who }) { return [] }
+    [core.state.Person { address: address_of(CLIMBERS_AT), name: SEEDS[CLIMBERS_AT].name.clone() }]
+}
+
 /// Members of groups who have no chat of their own get a number that depends on their name.
 priv fn author_of(chat: u64, who: str, delivery: core.chat.Delivery) -> core.chat.Author {
     if who == ME { return .Me { delivery } }

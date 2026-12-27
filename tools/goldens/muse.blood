@@ -178,3 +178,18 @@ priv fn find_accounts(s: Server, node: wire.Node) -> Option<Vec<wire.Node>> {
     if users.is_empty() { return .None }
     .Some([wire.parent_node("usync", [], [wire.parent_node("list", [], users)])])
 }
+
+/// What somebody says about themselves, if that was the question.
+priv fn find_about(s: Server, node: wire.Node) -> Option<Vec<wire.Node>> {
+    let sync = node.child("usync")?
+    let _ = sync.child("query")?.child("status")?
+    let users: Vec<wire.Node> = []
+    for user in sync.child("list")?.children() {
+        let at = phone_of(s, user.address("jid")?)?
+        let status = if s.phones[at].about is .Some(about) {
+            wire.bytes_node("status", std.bytes.of_str(about))
+        } else { wire.parent_node("status", [wire.text_attribute("code", "401")], []) }
+        users.push(wire.parent_node("user", user.attributes.clone(), [status]))
+    }
+    .Some([wire.parent_node("usync", [], [wire.parent_node("list", [], users)])])
+}

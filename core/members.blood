@@ -1,4 +1,4 @@
-/// Who is in the open group.
+/// Who is in the open group, or which groups we share with somebody.
 namespace core.state
 
 /// WhatsApp lets 1,024 people into a group.
@@ -8,12 +8,13 @@ pub const MEMBERS_COUNT_MAX: u64 = 2_048
 pub const NAME_START: str = "\u{2068}"
 pub const NAME_END: str = "\u{2069}"
 
-/// Asks once for each visit, and only if somebody begins to write a name or wants to see them.
+/// Asks once for each visit, and only if somebody begins to write a name or wants to see them. An
+/// agent has nothing to tell.
 priv fn need_members(mut s: State) {
     let .Some(c) = Option.take(mut s.open) else { return }
     let chat = c.chat.clone()
     assert c.visit <= s.visit
-    let is_asked = c.members.is_some() || chat.server != .Group
+    let is_asked = c.members.is_some() || chat.server is .Bot
     if !is_asked { c.members = .Some([]) }
     s.open = .Some(c)
     assert s.open.is_some()
@@ -58,6 +59,7 @@ pub fn State.members_in_order(s: State) -> Vec<u64> {
 /// The others in the open group who have a word in their name that starts with `query`.
 pub fn State.members_like(s: State, query: str) -> Vec<Person> {
     let .Some(c) = s.open else { return [] }
+    if c.chat.server != .Group { return [] }
     let members = c.members ?? return []
     assert members.len() <= MEMBERS_COUNT_MAX
     let start = query.lower()
