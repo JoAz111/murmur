@@ -94,7 +94,11 @@ priv fn describe_reply(line: str) -> str {
 
 priv fn shown_extra(extra: wire.Extra) -> str {
     match extra {
-        .Say { label, says } => if label == says { "[$label]" } else { "[$label] says $says" }
+        .Say { label, says, pick } => {
+            let how = if pick is .Words { "" } else { ", as $pick" }
+            if label == says { "[$label]$how" } else { "[$label] says $says$how" }
+        }
+        .Copy { label, code } => "[$label] copies $code"
         .Open { label, target } => "[$label] opens $target"
         .Card { title, about, note, target } => "card: $title | $about | $note | $target"
     }
@@ -170,7 +174,7 @@ priv fn take_question(mut s: Server, line: u64, node: wire.Node) {
     s.log.push("Muse reads \"$text\", with $name, by who shows ${shown_by(whole)}")
     let .Some(secret) = wire.secret_of(whole) else { return s.log.push("without a secret") }
     let lock = wire.BotLock { secret, id: "M$id", us: us.clone(), bot: to.clone() }
-    answer_question(mut s, line, lock, id, [
+    let pieces: Vec<(str, wire.Letter)> = [
         // Before the first word, there is only a sign that it thinks.
         ("first", wire.Letter { rich: .Some(wire.RichLetter {
             unified: .Some(wire.UnifiedAnswer { data: .Some(std.bytes.of_str(THINKS)) }),
@@ -185,7 +189,9 @@ priv fn take_question(mut s: Server, line: u64, node: wire.Node) {
         ("last", wire.Letter { rich: .Some(wire.RichLetter {
             unified: .Some(wire.UnifiedAnswer { data: .Some(std.bytes.of_str(UNIFIED)) }),
         }) }),
-    ])
+    ]
+    let whole = [(way.clone(), wire.proto.encode(letter)) for (way, letter) in pieces]
+    answer_question(mut s, line, lock, id, whole)
 }
 
 /// Opens what is sealed twice.
@@ -209,7 +215,7 @@ priv fn answer_question(
     line: u64,
     lock: wire.BotLock,
     question: str,
-    pieces: Vec<(str, wire.Letter)>,
+    pieces: Vec<(str, Vec<u8>)>,
 ) {
     let about: Vec<wire.Attribute> = [wire.address_attribute("target_sender_jid", lock.us)]
     if !question.is_empty() { about.push(wire.text_attribute("target_id", question)) }
@@ -217,7 +223,7 @@ priv fn answer_question(
         let start: [u8; 12] = [way.len().to_u8(); 12]
         let sealed = wire.proto.encode(wire.SealedAnswer {
             start: .Some(start.to_vec()),
-            sealed: .Some(lock.seal(lock.bot, start, wire.proto.encode(letter))),
+            sealed: .Some(lock.seal(lock.bot, start, letter)),
         })
         let body = wire.bytes_node("enc", sealed)
         body.attributes = [wire.text_attribute("v", "2"), wire.text_attribute("type", "msmsg")]

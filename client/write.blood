@@ -20,7 +20,12 @@ priv fn write(mut c: Client, chat: wire.Address, message: core.chat.Message) nee
             let (words, mentioned) = store.without_names(to, text)?
             plain.content = .Text { text: words.clone() }
             let link = message.link.clone()
-            wire.text_letter(words, wire.Around { quote, mentioned, timer, link })
+            let around = wire.Around { quote, mentioned, timer, link }
+            match message.pick {
+                .Words => wire.text_letter(words, around)
+                .Flow { id, .. } if to.server is .Bot => wire.agent_pick_letter(text, id, around)
+                pick => wire.pick_letter(text, pick, around, message.card())
+            }
         }
         .File { file } => {
             let (caption, mentioned) = store.without_names(to, file.caption)?

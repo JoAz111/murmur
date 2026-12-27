@@ -58,7 +58,7 @@ pub fn update(mut s: State, move msg: Msg) {
         .ShowOnly { filter } => s.filter = filter
         .SetPrivacy { what, reach } => set_privacy(mut s, what, reach)
         .Size { id, width, height } => learn_size(mut s, id, width, height)
-        .Say { id, about, text } => say(mut s, id, about, text)
+        .Say { id, about, choice } => say(mut s, id, about, choice)
         .Decide { id, choice } => decide(mut s, id, choice)
         .Measure => send(mut s, .Measure)
         .ClearFiles => send(mut s, .ClearFiles)

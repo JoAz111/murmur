@@ -1,0 +1,231 @@
+/// What companies send with their words: buttons, lists, links and cards, in four forms that came
+/// one after the other. The numbers come from `waproto/src/whatsapp.proto` in whatsapp-rust v0.9.0.
+namespace wire
+
+/// How a choice has to be said, so that the program on the other side knows which one it was.
+@derive(Eq, Show)
+pub enum Pick {
+    /// As somebody would write it.
+    Words
+    Button { id: str }
+    /// A line of a list, and what is written below it.
+    Row { id: str, about: str }
+    /// The button at `index` of a template.
+    Template { id: str, index: u32 }
+    /// The same of the newest form.
+    Flow { id: str, index: u32 }
+}
+
+/// Where a message has the newest form in it: alone, and in a template.
+priv const FLOWS: [[u32; 2]; 2] = [[45, 0], [25, 5]]
+/// Where the pictures, films and documents above the words are.
+priv const HEADS: [([u32; 3], [u32; 3]); 4] = [
+    ([42, 0, 0], [3, 4, 2]), ([25, 4, 0], [3, 4, 1]),
+    ([45, 1, 0], [4, 7, 3]), ([25, 5, 1], [4, 7, 3]),
+]
+
+/// Everything in a message with buttons, or nothing if it is another one.
+priv fn company_said(letter: [u8]) -> Option<Said> fails { BadLetter } {
+    let r = Reply {}
+    add_buttons(mut r, letter)?
+    add_rows(mut r, letter)?
+    add_template(mut r, letter)?
+    let cards: Vec<Vec<u8>> = []
+    for way in FLOWS {
+        let forms = along([letter.to_vec()], way[0..])?
+        let buttons = along(forms, [6, 1])?
+        for at in 0..buttons.len() { add_flow(mut r, buttons[at], at.to_u32())? }
+        for card in along(forms, [7, 1])? {
+            if cards.len() == REPLY_FILES_COUNT_MAX { break }
+            cards.push(wire.proto.encode(FlowLetter { form: .Some(card.clone()) }))
+        }
+    }
+    let head = head_of(letter)?
+    if r.extras.is_empty() && cards.is_empty() && head.is_none() { return .None }
+    let text = words_of(letter)? ?? labels_of(r.extras)
+    let extras = r.extras.clone()
+    let around = Around { extras, cards, whole: letter.to_vec(), ..around_words(letter)? }
+    assert around.whole.len() == letter.len
+    let .Some(file) = head else { return .Some(.Text { text, around }) }
+    .Some(.File { file: Attachment { caption: text, ..file }, around })
+}
+
+/// The oldest form.
+priv fn add_buttons(mut r: Reply, letter: [u8]) fails { BadLetter } {
+    let before = r.extras.len()
+    for button in along([letter.to_vec()], [42, 9])? {
+        assert button.len() < letter.len
+        let label = word_in(button, [2, 1])?
+        add(mut r, .Say { label: label.clone(), says: label, pick: .Button {
+            id: word_in(button, [1])?,
+        } })
+    }
+    assert r.extras.len() >= before
+    assert r.extras.len() <= EXTRAS_COUNT_MAX
+}
+
+/// A list. The name of a section stands with each of its lines.
+priv fn add_rows(mut r: Reply, letter: [u8]) fails { BadLetter } {
+    for section in along([letter.to_vec()], [36, 5])? {
+        assert section.len() < letter.len
+        let name = word_in(section, [1])?
+        for row in along([section.clone()], [2])? {
+            let (label, about) = (word_in(row, [1])?, joined([name.clone(), word_in(row, [2])?]))
+            let pick: Pick = .Row { id: word_in(row, [3])?, about: clipped(about, NAME_BYTES_MAX) }
+            add(mut r, .Say { label: label.clone(), says: label, pick })
+        }
+    }
+    assert r.extras.len() <= EXTRAS_COUNT_MAX
+}
+
+priv fn add_template(mut r: Reply, letter: [u8]) fails { BadLetter } {
+    let buttons = along([letter.to_vec()], [25, 4, 8])?
+    for at in 0..buttons.len() {
+        let button = buttons[at]
+        let label = word_in(button, [1, 1])?
+        add(mut r, .Say { label: label.clone(), says: label, pick: .Template {
+            id: word_in(button, [1, 2])?, index: at.to_u32(),
+        } })
+        add_link(mut r, word_in(button, [2, 1])?, word_in(button, [2, 2])?)
+        add_card(mut r, (word_in(button, [3, 1])?, word_in(button, [3, 2])?), "", "")
+    }
+    assert buttons.is_empty() || letter.len > buttons.len()
+    assert r.extras.len() <= EXTRAS_COUNT_MAX
+}
+
+/// A button of the newest form: what it is, and the rest as JSON.
+priv fn add_flow(mut r: Reply, button: [u8], index: u32) fails { BadLetter } {
+    assert button.len < LETTER_BYTES_MAX
+    let bytes = along([button.to_vec()], [2])?
+    if bytes.is_empty() { return }
+    let data = std.json.Cursor.new(bytes[0])
+    let label = words_at(data, "display_text")
+    if (try data.opt_bool("disabled")).ok() is .Some(.Some(true)) { return }
+    match word_in(button, [1])? {
+        "quick_reply" => add(mut r, .Say { label: label.clone(), says: label, pick: .Flow {
+            id: words_at(data, "id"), index,
+        } })
+        "cta_url" => add_link(mut r, label, words_at(data, "url"))
+        "cta_copy" => add(mut r, .Copy { label, code: words_at(data, "copy_code") })
+        "cta_call" => add_card(mut r, (label, words_at(data, "phone_number")), "", "")
+        // Forms, catalogues and payments.
+        _ => add_card(mut r, (filled(label) ?? words_at(data, "flow_cta"), ""), ON_PHONE, "")
+    }
+    assert r.extras.len() <= EXTRAS_COUNT_MAX
+}
+
+/// Anybody can send this, so it says where it leads, whatever stands on it.
+priv fn add_link(mut r: Reply, label: str, link: str) {
+    if label.is_empty() { return }
+    let target = page_of(link)
+    assert target.len() <= link.len()
+    if target.is_empty() { return add_card(mut r, (label.clone(), ""), ON_PHONE, "") }
+    add(mut r, .Open { label: joined([label.clone(), site_of(target)]), target })
+}
+
+/// The file above the words.
+priv fn head_of(letter: [u8]) -> Option<Attachment> fails { BadLetter } {
+    for (way, kinds) in HEADS {
+        let heads = along([letter.to_vec()], way[0..])?
+        for i in 0..kinds.len {
+            let files = along(heads, [kinds[i]])?
+            if files.is_empty() { continue }
+            assert files[0].len() < letter.len
+            let whole = match i {
+                0 => HeadLetter { image: .Some(files[0].clone()) }
+                1 => HeadLetter { video: .Some(files[0].clone()) }
+                _ => HeadLetter { document: .Some(files[0].clone()) }
+            }
+            if attachment_of(read_letter(wire.proto.encode(whole))?) is .Some((file, _)) {
+                assert file.locked.size <= FILE_BYTES_MAX
+                return .Some(file)
+            }
+        }
+    }
+    .None
+}
+
+/// What stands on them, for a message without any other words.
+priv fn labels_of(extras: Vec<Extra>) -> str ensures { r => r.len() <= QUOTE_BYTES_MAX } {
+    assert extras.len() <= EXTRAS_COUNT_MAX
+    let labels = std.text.join([e.label() for e in extras], DOT)
+    assert labels.is_empty() == extras.is_empty()
+    clipped(labels, QUOTE_BYTES_MAX)
+}
+
+/// All that one gets to by following these fields. A 0 is where the way ends.
+priv fn along(messages: Vec<Vec<u8>>, way: [u32]) -> Vec<Vec<u8>> fails { BadLetter } {
+    assert way.len > 0
+    let found = messages.clone()
+    for number in way { if number > 0 { found = fields_of(found, number)? } }
+    assert found.is_empty() || !messages.is_empty()
+    found
+}
+
+/// The words at the end of such a way, or none.
+priv fn word_in(message: [u8], way: [u32]) -> str fails { BadLetter } {
+    assert way.len > 0
+    let found = along([message.to_vec()], way)?
+    if found.is_empty() { return "" }
+    assert found[0].len() < message.len
+    ((try std.text.from_utf8_slice(found[0])).ok() ?? "").trim().clone()
+}
+
+/// Says a choice in the way that `pick` wants. A card of several has its place among them.
+pub fn pick_letter(label: str, pick: Pick, around: Around, card: Option<u32>) -> Vec<u8> ensures {
+    r => r.len() > label.len()
+} {
+    assert !label.is_empty()
+    let (text, context) = (Option.Some(label.clone()), to_context(around))
+    let id: Option<str> = match pick {
+        .Words => return text_letter(label, around)
+        .Button { id } | .Row { id, .. } => .Some(id.clone())
+        .Template { id, .. } | .Flow { id, .. } => .Some(id.clone())
+    }
+    wire.proto.encode(match pick {
+        .Button { .. } => PickLetter { button: .Some(ButtonPick {
+            id, text, context, kind: .Some(1),
+        }) }
+        .Row { about, .. } => PickLetter { row: .Some(RowPick {
+            title: text, kind: .Some(1), row: .Some(RowId { id }), context, about: filled(about),
+        }) }
+        .Template { index, .. } | .Flow { index, .. } => PickLetter { template: .Some(TemplatePick {
+            id, text, context, index: .Some(index), card,
+        }) }
+        .Words => PickLetter {}
+    })
+}
+
+@derive(std.Json)
+priv struct FlowId { id: str }
+
+/// The same for the newest form, when an agent asks.
+pub fn agent_pick_letter(label: str, id: str, around: Around) -> Vec<u8> ensures {
+    r => r.len() > label.len()
+} {
+    assert !label.is_empty()
+    let data = std.json.encode(FlowId { id: id.clone() })
+    assert data.len() > id.len()
+    wire.proto.encode(PickLetter { flow: .Some(FlowPick {
+        body: .Some(FlowBody { text: .Some(label.clone()) }), context: to_context(around),
+        flow: .Some(FlowAnswer {
+            name: .Some("menu_options"), data: .Some(data), version: .Some(1),
+        }),
+    }) })
+}
+
+/// What WhatsApp's server wants to know about a choice of ours. It takes the others for texts.
+pub fn pick_kind(letter: [u8]) -> str {
+    let found = (try numbers_of(letter)).ok() ?? ""
+    assert letter.len > 0 || found.is_empty()
+    assert letter.len <= LETTER_BYTES_MAX || found.is_empty()
+    for number in found.split(",") {
+        match number {
+            "39" => return "list_response"
+            "43" => return "buttons_response"
+            "48" => return "native_flow_response"
+            _ => {}
+        }
+    }
+    ""
+}

@@ -1,0 +1,16 @@
+light
+wait 1000
+press cmd+n
+wait 400
+click Muse
+wait 400
+type Is my table ready
+press enter
+wait 1500
+picture company-buttons
+click Copy code
+wait 300
+click Open Large soup
+wait 1500
+look
+picture company-chosen

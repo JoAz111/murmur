@@ -20,8 +20,8 @@ contacts: 👤 2 contacts
     • Cy
 buttons: Your table is ready
     The Pear
-    › Coming
-    › Not today
+    [Coming], as Pick.Button { id: a }
+    [Not today], as Pick.Button { id:  }
 list: Menu
     Choose something
     Until ten
@@ -30,7 +30,7 @@ button-answer: Coming
 template: *Your parcel*
     It comes at *nine*
     Pear Post
-    › Follow it
+    [Follow it], as Pick.Template { id: , index: 0 }
 template-new: Only a body
 interactive: Code
     Your code is 000000

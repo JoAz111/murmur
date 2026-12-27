@@ -40,12 +40,16 @@ pub fn Store.answer_as_muse(mut s: Store, now_ms: u64, chat: wire.Address, words
         s.later(now_ms + 500, .Arrived { chat: chat.clone(), name: "Muse", message, is_new: true })
         return
     }
-    if words.contains("dinner") || words.contains("rope") {
-        let extras = if words.contains("dinner") { dinner() } else { ropes() }
-        let text = if words.contains("dinner") { "What shall it be?" } else { "I found these." }
+    let offers: [(str, str, Vec<wire.Extra>); 3] = [
+        ("dinner", "What shall it be?", dinner()), ("rope", "I found these.", ropes()),
+        ("table", "*The Pear*\nYour table is ready.", table()),
+    ]
+    for (about, text, extras) in offers {
+        if !words.contains(about) { continue }
         let message = core.chat.Message {
             id: "reply${s.replies_count}", author: .Other { address: chat.clone(), name: "Muse" },
-            sent_at: core.chat.Second(START + now_ms / 1_000), content: .Text { text }, extras,
+            sent_at: core.chat.Second(START + now_ms / 1_000),
+            content: .Text { text: text.clone() }, extras: extras.clone(),
         }
         s.later(now_ms + 500, .Arrived { chat: chat.clone(), name: "Muse", message, is_new: true })
         return
@@ -64,7 +68,22 @@ pub fn Store.answer_as_muse(mut s: Store, now_ms: u64, chat: wire.Address, words
 }
 
 priv fn dinner() -> Vec<wire.Extra> {
-    [.Say { label: name.clone(), says: name.clone() } for name in ["Sushi", "Pizza", "Soup"]]
+    let names: Vec<str> = ["Sushi", "Pizza", "Soup"]
+    [.Say { label: name.clone(), says: name.clone(), pick: .Words } for name in names]
+}
+
+/// Everything that a company can send.
+priv fn table() -> Vec<wire.Extra> {
+    [
+        .Say { label: "Small soup", says: "Small soup", pick: .Row {
+            id: "s", about: "Soups · Two spoons, and bread with it",
+        } },
+        .Say { label: "Large soup", says: "Large soup", pick: .Row { id: "l", about: "Soups" } },
+        .Say { label: "Not today", says: "Not today", pick: .Button { id: "no" } },
+        .Copy { label: "Copy code", code: "0000" },
+        .Open { label: "See the menu · example.com", target: "https://example.com/menu" },
+        .Card { title: "Book another table", about: "", note: "Only on your phone", target: "" },
+    ]
 }
 
 /// More than are shown at once.

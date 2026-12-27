@@ -3,21 +3,36 @@
 namespace client
 
 /// Stores what somebody said, and tells the window. The files in an answer of a bot are messages
-/// of their own.
+/// of their own, and so are the cards of a company.
 priv fn arrive(mut c: Client, envelope: Envelope, move said: wire.Said) needs {
     sql.Db
 } fails { sql.Error } {
-    let files: Vec<wire.Attachment> = if said is .Text { around, .. } && is_by_bot(envelope) {
-        around.files.clone()
-    } else { [] }
+    let parts = parts_of(envelope, said)
     arrive_one(mut c, envelope, said)?
-    let id = envelope.rewrites.clone() ?? envelope.id.clone()
-    for i in 0..files.len() {
-        let part = Envelope {
-            id: wire.part_id(id, i + 1), rewrites: .None, ..envelope.clone()
-        }
-        arrive_one(mut c, part, .File { file: files[i].clone(), around: wire.Around {} })?
+    for (whole, part) in move parts { arrive_one(mut c, whole, part)? }
+}
+
+priv fn parts_of(envelope: Envelope, said: wire.Said) -> Vec<(Envelope, wire.Said)> {
+    let around = match said {
+        .Text { around, .. } | .File { around, .. } => around.clone()
+        _ => return []
     }
+    let parts: Vec<wire.Said> = []
+    if is_by_bot(envelope) {
+        for file in around.files {
+            parts.push(.File { file: file.clone(), around: wire.Around {} })
+        }
+    }
+    for card in around.cards {
+        if (try wire.read_said(card)).ok() is .Some(what) { parts.push(what.clone()) }
+    }
+    let id = envelope.rewrites.clone() ?? envelope.id.clone()
+    let out: Vec<(Envelope, wire.Said)> = []
+    for part in move parts {
+        let name = wire.part_id(id, out.len() + 1)
+        out.push((Envelope { id: name, rewrites: .None, ..envelope.clone() }, part))
+    }
+    out
 }
 
 /// What a bot edits is no change of mind, but the next piece of what it writes.
@@ -98,7 +113,9 @@ priv fn place(mut c: Client, envelope: Envelope, move said: wire.Said) -> Option
         .File { file, around } => {
             // Without a path nobody can get it.
             let is_there = !file.locked.path.is_empty()
-            let letter = if is_there { wire.attachment_letter(file, around) } else { [] }
+            let letter = if !around.whole.is_empty() { around.whole.clone() } else if is_there {
+                wire.attachment_letter(file, around)
+            } else { [] }
             let content: core.chat.Content = if is_there {
                 .File { file: core.chat.File { kind: file.locked.kind, name: file.name.clone(),
                     caption: file.caption.clone() } }
@@ -131,7 +148,9 @@ priv fn place_text(
     // Whatever we do not know in it today, we may know tomorrow.
     let letter = if !around.answer.is_empty() && is_by_bot(envelope) {
         wire.answer_letter(around.answer)
-    } else if has_more { wire.text_letter(text, around) } else { [] }
+    } else if !around.whole.is_empty() { around.whole.clone() } else if has_more {
+        wire.text_letter(text, around)
+    } else { [] }
     if envelope.rewrites is .Some(first) && store.edit_message(chat, first, author, text)? {
         store.set_letter(chat, first, letter)?
         return .Some((first.clone(), false))

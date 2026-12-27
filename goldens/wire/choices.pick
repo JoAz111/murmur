@@ -1,0 +1,5 @@
+button yes-1 0 Coming
+row s-s 0 Small
+template stop 1 Stop
+flow yellow 0 Buy 1
+agent a"b 0 Buy

@@ -1,0 +1,71 @@
+/// What we say when somebody chose something below the words of a company: `ListResponseMessage`,
+/// `ButtonsResponseMessage`, `TemplateButtonReplyMessage` and `InteractiveResponseMessage`. The
+/// numbers come from `waproto/src/whatsapp.proto` in whatsapp-rust v0.9.0.
+namespace wire
+
+/// `Message`, with nothing but a choice.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct PickLetter {
+    @wire.proto.Protobuf(number: 29) pub template: Option<TemplatePick> = .None
+    @wire.proto.Protobuf(number: 39) pub row: Option<RowPick> = .None
+    @wire.proto.Protobuf(number: 43) pub button: Option<ButtonPick> = .None
+    @wire.proto.Protobuf(number: 48) pub flow: Option<FlowPick> = .None
+}
+
+/// `Message`, with one card of several.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct FlowLetter { @wire.proto.Protobuf(number: 45) pub form: Option<Vec<u8>> = .None }
+
+/// `Message`, with the file from above the words of another one.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct HeadLetter {
+    @wire.proto.Protobuf(number: 3) pub image: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 7) pub document: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 9) pub video: Option<Vec<u8>> = .None
+}
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct TemplatePick {
+    @wire.proto.Protobuf(number: 1) pub id: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub text: Option<str> = .None
+    @wire.proto.Protobuf(number: 3) pub context: Option<Context> = .None
+    @wire.proto.Protobuf(number: 4) pub index: Option<u32> = .None
+    @wire.proto.Protobuf(number: 5) pub card: Option<u32> = .None
+}
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct RowPick {
+    @wire.proto.Protobuf(number: 1) pub title: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub kind: Option<u32> = .None
+    @wire.proto.Protobuf(number: 3) pub row: Option<RowId> = .None
+    @wire.proto.Protobuf(number: 4) pub context: Option<Context> = .None
+    @wire.proto.Protobuf(number: 5) pub about: Option<str> = .None
+}
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct RowId { @wire.proto.Protobuf(number: 1) pub id: Option<str> = .None }
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct ButtonPick {
+    @wire.proto.Protobuf(number: 1) pub id: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub text: Option<str> = .None
+    @wire.proto.Protobuf(number: 3) pub context: Option<Context> = .None
+    @wire.proto.Protobuf(number: 4) pub kind: Option<u32> = .None
+}
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct FlowPick {
+    @wire.proto.Protobuf(number: 1) pub body: Option<FlowBody> = .None
+    @wire.proto.Protobuf(number: 2) pub flow: Option<FlowAnswer> = .None
+    @wire.proto.Protobuf(number: 15) pub context: Option<Context> = .None
+}
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct FlowBody { @wire.proto.Protobuf(number: 1) pub text: Option<str> = .None }
+
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct FlowAnswer {
+    @wire.proto.Protobuf(number: 1) pub name: Option<str> = .None
+    @wire.proto.Protobuf(number: 2) pub data: Option<str> = .None
+    @wire.proto.Protobuf(number: 3) pub version: Option<u32> = .None
+}

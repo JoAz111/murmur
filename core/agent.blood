@@ -82,15 +82,23 @@ pub fn Conversation.choice_in(c: Conversation, id: str) -> Option<str> {
     .None
 }
 
-/// Only once, and only what the message really offers.
-priv fn say(mut s: State, id: str, about: str, text: str) {
+/// Only once, and only what the message really offers. The lines of a list stay a menu. A company
+/// has to hear which of its messages this answers.
+priv fn say(mut s: State, id: str, about: str, choice: wire.Extra) {
+    let .Say { says, pick, .. } = choice else { return }
     let .Some(place) = place_of_open(s) else { return }
     let .Some(c) = s.open else { return }
     let .Some(message) = c.messages.find({ m => m.id == about }) else { return }
-    if !offers(message, text) || c.choice_in(about).is_some() { return }
-    assert !text.is_empty()
+    let is_menu = pick is .Row { .. }
+    if !message.extras.contains(choice) { return }
+    if !is_menu && c.choice_in(about).is_some() { return }
+    assert !says.is_empty()
     assert !id.is_empty()
-    put(mut s, place, id, .Text { text: text.clone() })
+    if pick != wire.Pick.Words { reply(mut s, .Some(about.clone())) }
+    let chat = s.chats[place].address.clone()
+    let shown = show_new(mut s, place, id, .Text { text: says.clone() }, false)
+    assert shown.quote.is_some() == (pick != wire.Pick.Words)
+    send(mut s, .Send { chat, message: core.chat.Message { pick: pick.clone(), ..shown } })
 }
 
 /// What Muse waits for in a chat. The first question comes first.

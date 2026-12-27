@@ -113,6 +113,20 @@ priv fn past_names(s: Server) -> wire.History {
     wire.History { names }
 }
 
+/// `posted M NAME ID BYTES`: the phone remembers such a message of a company.
+priv fn send_posted(mut w: World, at: u64, words: Vec<str>) {
+    let who = chat_named(w.server, words[2]).text()
+    let letter = std.enc.hex_decode_vec(words[4]) ?? []
+    let chat = wire.PastChat {
+        chat: .Some(who.clone()), letters: [past_item(words[3], who, 0, .Some(letter))],
+    }
+    let history = wire.History { chats: [wire.proto.encode(chat)] }
+    let piece = std.compress.deflate.deflate_zlib(wire.proto.encode(history))
+    let notice = wire.HistoryNotice { piece: .Some(piece) }
+    let note = wire.Note { kind: .Some(.History), history: .Some(notice) }
+    send_peer(mut w, at, "H${words[3]}", wire.proto.encode(wire.Letter { note: .Some(note) }))
+}
+
 /// `past M first|second|vanishing|names|broken inside|away|lost`
 priv fn send_past(mut w: World, at: u64, what: str, way: str) {
     let history = match what {

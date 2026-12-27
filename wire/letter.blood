@@ -195,6 +195,7 @@ priv fn said_in(bytes: [u8]) -> Said fails { BadLetter } {
         if letter.contact is .Some(p) {
             return .Text { text: p.text(), around: to_around(p.context) }
         }
+        if company_said(inner)? is .Some(said) { return said }
         if words_of(inner)? is .Some(text) {
             return .Text { text, around: around_words(inner)? }
         }

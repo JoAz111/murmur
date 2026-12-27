@@ -153,7 +153,9 @@ priv fn take_past_letter(
     if said is .Edited { .. } | .Deleted { .. } | .Reacted { .. } {
         changes.push((envelope, said))
     } else {
+        let parts = parts_of(envelope, said)
         let _ = apply(mut c, envelope, said)?
+        for (whole, part) in move parts { let _ = apply(mut c, whole, part)? }
         if past.delivery is .Some(.Played) { let _ = store.set_played(chat, id)? }
     }
 }

@@ -6,12 +6,14 @@ namespace wire
 /// Something below the words of an answer.
 @derive(Eq, Show)
 pub enum Extra {
-    /// Whoever clicks it says `says`.
-    Say { label: str, says: str }
+    /// Whoever clicks it says `says`, in the way of `pick`.
+    Say { label: str, says: str, pick: Pick }
     /// Leads to a page.
     Open { label: str, target: str }
     /// A product, a place, a flight or a source. Without a target it is only there to read.
     Card { title: str, about: str, note: str, target: str }
+    /// Something to type in elsewhere, such as the code to log in.
+    Copy { label: str, code: str }
 }
 
 @derive(Eq)
@@ -38,8 +40,7 @@ priv fn reply_of(rich: RichLetter) -> Option<Reply> {
     }
     if reply.text.is_empty() {
         // Something has to stand in the list of chats, and in a notification.
-        let labels = [e.label() for e in reply.extras]
-        reply.text = clipped(std.text.join(labels, DOT), QUOTE_BYTES_MAX)
+        reply.text = labels_of(reply.extras)
     }
     assert reply.extras.len() <= EXTRAS_COUNT_MAX
     assert reply.files.len() <= REPLY_FILES_COUNT_MAX
@@ -48,7 +49,7 @@ priv fn reply_of(rich: RichLetter) -> Option<Reply> {
 
 pub fn Extra.label(e: Extra) -> str ensures { r => !r.is_empty() } {
     let label = match e {
-        .Say { label, .. } | .Open { label, .. } => label.clone()
+        .Say { label, .. } | .Open { label, .. } | .Copy { label, .. } => label.clone()
         .Card { title, .. } => title.clone()
     }
     assert label.len() <= NAME_BYTES_MAX
@@ -207,7 +208,7 @@ priv fn add_choices(mut r: Reply, data: std.json.Cursor) {
     let count_before = r.extras.len()
     each(data, "options") { option =>
         let words = ((try option.as_str()).ok() ?? "").trim().clone()
-        add(mut r, .Say { label: words.clone(), says: words })
+        add(mut r, .Say { label: words.clone(), says: words, pick: .Words })
     }
     assert r.extras.len() >= count_before
     assert r.extras.len() <= count_before + DETAILS_COUNT_MAX
@@ -222,7 +223,7 @@ priv fn add_button(mut r: Reply, button: std.json.Cursor) {
     // Something that should lead away, but to no page that we open.
     if !words_at(button, "url").is_empty() { return }
     assert r.extras.len() <= EXTRAS_COUNT_MAX
-    add(mut r, .Say { label: label.clone(), says: label })
+    add(mut r, .Say { label: label.clone(), says: label, pick: .Words })
 }
 
 priv fn add_card(mut r: Reply, name: (str, str), note: str, target: str) {
@@ -241,11 +242,13 @@ priv fn add(mut r: Reply, move extra: Extra) {
     if r.extras.len() == EXTRAS_COUNT_MAX { return }
     let is_whole = match extra {
         // Nobody may say more than they can see.
-        .Say { label, says } => !label.is_empty() && !says.is_empty() &&
+        .Say { label, says, .. } => !label.is_empty() && !says.is_empty() &&
             label.len() <= NAME_BYTES_MAX && says.len() <= QUOTE_BYTES_MAX
         .Open { label, target } => !label.is_empty() && !target.is_empty() &&
             label.len() <= NAME_BYTES_MAX
         .Card { title, .. } => !title.is_empty()
+        .Copy { label, code } => !label.is_empty() && !code.is_empty() &&
+            label.len() <= NAME_BYTES_MAX && code.len() <= NAME_BYTES_MAX
     }
     if is_whole { r.extras.push(extra) }
     assert !r.extras.is_empty() || !is_whole
@@ -281,7 +284,10 @@ priv fn joined(facts: Vec<str>) -> str {
 priv fn page_at(c: std.json.Cursor, key: str) -> str ensures {
     r => r.len() <= LINK_BYTES_MAX
 } {
-    let link = words_at(c, key)
+    page_of(words_at(c, key))
+}
+
+priv fn page_of(link: str) -> str ensures { r => r.len() <= link.len() } {
     let is_web = link.starts_with("https://") || link.starts_with("http://")
     if !is_web || link.len() > LINK_BYTES_MAX { return "" }
     for i in 0..link.len() {
@@ -291,7 +297,8 @@ priv fn page_at(c: std.json.Cursor, key: str) -> str ensures {
     // Whoever puts a name in front of the site wants to look like another one.
     let site = site_of(link)
     assert site.len() < link.len()
-    if site.is_empty() || site.contains("@") { "" } else { link }
+    assert link.len() <= LINK_BYTES_MAX
+    if site.is_empty() || site.contains("@") { "" } else { link.clone() }
 }
 
 /// `example.com` of `https://www.example.com/pears`.

@@ -65,6 +65,10 @@ pub struct Around {
     pub files: Vec<Attachment> = []
     /// The answer that all this was in, to keep it.
     pub answer: Vec<u8> = []
+    /// Cards that a company sent below its words, each a message of its own.
+    pub cards: Vec<Vec<u8>> = []
+    /// The message that the buttons of a company were in, to keep it.
+    pub whole: Vec<u8> = []
 }
 
 /// The files of an answer are messages of their own here, called after the answer. WhatsApp only
@@ -73,6 +77,14 @@ pub fn part_id(id: str, number: u64) -> str ensures { r => r.starts_with(id) } {
     assert number > 0
     assert !id.is_empty()
     "$id/$number"
+}
+
+/// The number of such a part.
+pub fn part_of(id: str) -> Option<u32> {
+    let end = (try id.find("/")).ok()?
+    assert end < id.len()
+    let number = (try std.num.parse_u64(id[end + 1..id.len()])).ok()?
+    if number == 0 || number > REPLY_FILES_COUNT_MAX { .None } else { .Some(number.to_u32()) }
 }
 
 /// What WhatsApp calls a message.
@@ -286,9 +298,10 @@ priv fn to_quote(context: Option<Context>) -> Option<Quote> {
     if id.is_empty() { return .None }
     assert !id.is_empty()
     let quoted = (try read_letter(c.letter ?? [])).ok() ?? Letter {}
+    let others: Option<str> = (try words_of(c.letter ?? [])).ok() ?? .None
     let text = text_of(quoted) ?? if attachment_of(quoted) is .Some((a, _)) {
         filled(a.caption) ?? filled(a.name) ?? a.locked.kind.name()
-    } else { "" }
+    } else { others ?? "" }
     .Some(Quote { id, author: parse_address(c.author.clone() ?? ""), text })
 }
 

@@ -25,6 +25,50 @@ priv fn message_from(words: Vec<str>, line: str, now: u64) -> core.chat.Message 
     }
 }
 
+/// `HOW WHICH INDEX`
+priv fn pick_from(words: [str]) -> wire.Pick {
+    let (id, index) = (words[1].clone(), (std.num.parse_u64(words[2]) ?? 0).to_u32())
+    match words[0] {
+        "button" => .Button { id }
+        "row" => .Row { id, about: "Soups" }
+        "template" => .Template { id, index }
+        _ => .Flow { id, index }
+    }
+}
+
+/// `HOW WHICH INDEX WORD`, and the card if there are several: what we say to choose that.
+priv fn write_pick(line: str) -> str {
+    let words = line.split(" ")
+    let quote = wire.Quote { id: "S1", author: .None, text: "Which?" }
+    let around = wire.Around { quote: .Some(quote) }
+    if words[0] == "agent" {
+        return std.enc.hex_str(wire.agent_pick_letter(words[3], words[1], around))
+    }
+    let card: Option<u32> = if words.len() == 5 {
+        .Some((std.num.parse_u64(words[4]) ?? 0).to_u32())
+    } else { .None }
+    std.enc.hex_str(wire.pick_letter(words[3], pick_from(words[0..3]), around, card))
+}
+
+/// `pick M CHAT ID NEW HOW WHICH INDEX WORDS`: chooses something below the message `ID`.
+priv fn act_on_company(mut w: World, wires: Wires, at: u64, words: Vec<str>) -> bool {
+    if words[0] == "posted" {
+        send_posted(mut w, at, words)
+        return true
+    }
+    if words[0] != "pick" { return false }
+    let text = std.text.join(words[8..words.len()].to_vec(), " ")
+    let pick = pick_from(words[5..8])
+    let message = core.chat.Message {
+        id: words[4].clone(), author: .Me { delivery: .Waiting }, sent_at: store.to_second(w.now),
+        content: .Text { text: text.clone() }, pick,
+        quote: .Some(core.chat.Quote { id: words[3].clone(), author: "", text: "quoted" }),
+    }
+    let chat = chat_named(w.server, words[2])
+    hand(mut w, wires, at, .Asked { effect: .Send { chat, message } })
+    true
+}
+
 /// What happens to the connection, and with time.
 priv fn act_on_line(mut w: World, wires: Wires, at: u64, words: Vec<str>) -> bool {
     match words[0] {

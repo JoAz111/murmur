@@ -85,7 +85,9 @@ pub struct Message {
     pub quote: Option<Quote> = .None
     /// What the page behind a link in the text is about.
     pub link: Option<wire.LinkCard> = .None
-    /// What a bot lets us choose or open.
+    /// How it says what we chose, if it does.
+    pub pick: wire.Pick = .Words
+    /// What a bot or a company lets us choose or open.
     pub extras: Vec<wire.Extra> = []
     pub is_edited: bool = false
     /// Whether somebody passed it on, and did not write it.
@@ -101,6 +103,14 @@ pub struct Message {
 /// An emoji on a message. `who` is missing when it is ours.
 @derive(Eq, Show)
 pub struct Reaction { pub who: Option<wire.Address>, pub name: str, pub emoji: str }
+
+/// Which card of several this answers, if it answers one.
+pub fn Message.card(m: Message) -> Option<u32> {
+    let at = wire.part_of(m.quote?.id)?
+    assert at > 0
+    assert m.quote.is_some()
+    .Some(at - 1)
+}
 
 /// The emoji that we put on it, or an empty one.
 pub fn Message.our_reaction(m: Message) -> str {

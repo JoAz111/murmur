@@ -120,7 +120,8 @@ priv fn add_item(mut r: Reply, item: std.json.Cursor) {
     assert lines.len() <= DETAILS_COUNT_MAX + 1
     assert terms.len() <= 5
     add_card(mut r, (title, std.text.join(lines, "\n")), joined(terms), page_at(f, "flight_link"))
-    add(mut r, .Say { label: words_at(f, "cta_text"), says: words_at(f, "response_message") })
+    let says = words_at(f, "response_message")
+    add(mut r, .Say { label: words_at(f, "cta_text"), says, pick: .Words })
 }
 
 priv fn time_at(leg: std.json.Cursor, key: str) -> str {

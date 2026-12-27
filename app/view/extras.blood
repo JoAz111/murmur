@@ -1,4 +1,5 @@
-/// What stands below an answer of Muse: things to choose, buttons, and cards that lead to a page.
+/// What stands below an answer of Muse, or the words of a company: things to choose, buttons, and
+/// cards that lead to a page.
 namespace app.view
 
 /// So many are shown before somebody asks for the rest, and one more than that is no reason to.
@@ -24,18 +25,7 @@ priv fn extras_part(mut v: ui.View<Msg>, desk: Desk, message: core.chat.Message,
         for i in 0..count {
             let (key, look) = ("extra$i", desk.look.clone())
             match extras[i] {
-                .Say { label, says } => {
-                    let is_said = said is .Some(words) && words == says
-                    let sign = if is_said { "checkmark" } else { "" }
-                    let msg: Option<Msg> = if said.is_some() { .None } else {
-                        .Some(.Say { about: message.id.clone(), text: says.clone() })
-                    }
-                    let color = if said.is_none() || is_said { look.accent } else {
-                        look.text_muted
-                    }
-                    let face = Face { symbol: sign, label: label.clone(), color }
-                    extra_button(mut v, look, key, face, width, msg)
-                }
+                .Say { .. } => extra_choice(mut v, look, key, message, extras[i], said, width)
                 .Open { label, target } => {
                     let face = Face {
                         symbol: "arrow.up.right", label: label.clone(), color: look.accent,
@@ -43,7 +33,19 @@ priv fn extras_part(mut v: ui.View<Msg>, desk: Desk, message: core.chat.Message,
                     let msg: Option<Msg> = .Some(.Browse { link: target.clone() })
                     extra_button(mut v, look, key, face, width, msg)
                 }
-                .Card { .. } => extra_card(mut v, look, key, extras[i], width)
+                .Copy { label, code } => {
+                    let face = Face {
+                        symbol: "square.on.square", label: label.clone(), color: look.accent,
+                    }
+                    extra_button(mut v, look, key, face, width, .Some(.Copy { text: code.clone() }))
+                }
+                .Card { title, about, note, target } => {
+                    let msg: Option<Msg> = if target.is_empty() { .None } else {
+                        .Some(.Browse { link: target.clone() })
+                    }
+                    let words = (title.clone(), about.clone(), note.clone())
+                    extra_card(mut v, look, key, words, width, msg)
+                }
             }
         }
         if is_long {
@@ -57,6 +59,30 @@ priv fn extras_part(mut v: ui.View<Msg>, desk: Desk, message: core.chat.Message,
             }
         }
     }
+}
+
+/// Something to say. It is only said once, but a list stays a menu.
+priv fn extra_choice(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    key: str,
+    message: core.chat.Message,
+    choice: wire.Extra,
+    said: Option<str>,
+    width: f32,
+) {
+    let .Say { label, says, pick } = choice else { return }
+    let is_said = said is .Some(words) && words == says
+    let msg: Msg = .Say { about: message.id.clone(), choice: choice.clone() }
+    if pick is .Row { about, .. } {
+        let note = if is_said { "Chosen" } else { "" }
+        let words = (label.clone(), about.clone(), note)
+        return extra_card(mut v, look, key, words, width, .Some(msg))
+    }
+    let color = if said.is_none() || is_said { look.accent } else { look.text_muted }
+    let sign = if is_said { "checkmark" } else { "" }
+    let face = Face { symbol: sign, label: label.clone(), color }
+    extra_button(mut v, look, key, face, width, if said.is_some() { .None } else { .Some(msg) })
 }
 
 /// The symbol says what happens, or that this is what was chosen.
@@ -87,14 +113,12 @@ priv fn extra_card(
     mut v: ui.View<Msg>,
     look: app.look.Palette,
     key: str,
-    card: wire.Extra,
+    card: (str, str, str),
     width: f32,
+    move msg: Option<Msg>,
 ) {
-    let .Card { title, about, note, target } = card else { return }
+    let (title, about, note) = card
     let room = width - 2.0 * app.look.PAD
-    let msg: Option<Msg> = if target.is_empty() { .None } else {
-        .Some(.Browse { link: target.clone() })
-    }
     let note_color = if msg.is_some() { look.accent } else { look.text_muted }
     v.stack(key, ui.Box { w: .Fixed(width) }) { mut v =>
         extra_back(mut v, look, "Open $title", msg)

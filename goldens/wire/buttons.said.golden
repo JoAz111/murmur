@@ -1,0 +1,45 @@
+buttons: Your table is ready
+    The Pear
+    answers Q1: Are you open?
+    [Coming], as Pick.Button { id: yes-1 }
+    [Not today], as Pick.Button { id: no-1 }
+rows: Menu
+    Choose something
+    Until ten
+    [Small], as Pick.Row { id: s-s, about: Soups · Two spoons }
+    [Large], as Pick.Row { id: s-l, about: Soups }
+    [Bread], as Pick.Row { id: b, about:  }
+template: *Your parcel*
+    It comes at *nine*
+    Pear Post
+    [Stop], as Pick.Template { id: stop, index: 0 }
+    [Google · evil.example.com] opens https://evil.example.com/x?y=1
+    card: Call us | +4912340000099 |  | 
+    card: Settings |  | Only on your phone | 
+code: Code
+    Your code is 0000
+    Tell nobody
+    [Copy code] copies 0000
+photo: a file Pears are here
+    [Two, please], as Pick.Flow { id: p2, index: 0 }
+    [See all · pears.example.com] opens https://pears.example.com/all
+    card: Call | +4912340000099 |  | 
+    card: Book a table |  | Only on your phone | 
+cards: Two kinds
+    ---
+    a file Green pear
+    [Buy], as Pick.Flow { id: green, index: 0 }
+    ---
+    Yellow pear
+    [Buy], as Pick.Flow { id: yellow, index: 0 }
+wrapped: From a template
+    [Hi], as Pick.Flow { id: hi, index: 0 }
+bare: Yes · No
+    [Yes], as Pick.Button { id: a }
+    [No], as Pick.Button { id: b }
+bad: Broken
+    card: Pay |  | Only on your phone | 
+answers-list: See this
+    answers L1: Menu
+    Choose something
+    Until ten

@@ -313,7 +313,8 @@ priv fn act(mut w: World, wires: Wires, words: Vec<str>, line: str) -> bool {
         "chats" => hand(mut w, wires, at, .Asked { effect: .LoadChats })
         _ => return begin(mut w.server, words) || act_on_shelf(mut w, wires, at, words) ||
             act_on_line(mut w, wires, at, words) || act_on_voice(mut w, wires, at, words) ||
-            act_on_mood(mut w, wires, at, words) || act_on_muse(mut w, wires, at, words, line)
+            act_on_mood(mut w, wires, at, words) || act_on_muse(mut w, wires, at, words, line) ||
+            act_on_company(mut w, wires, at, words)
     }
     true
 }

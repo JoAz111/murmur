@@ -5,7 +5,7 @@ namespace wire
 
 /// Where some words are in a message: the kind of message, the fields that lead to them, with 0
 /// where the way ends, and what to write in front of each. They stand in the order of reading.
-priv const WORDS: [(u32, [u32; 3], str); 38] = [
+priv const WORDS: [(u32, [u32; 3], str); 36] = [
     (10, [0, 0, 0], "📞 Call"),
     (13, [1, 0, 0], "👤 "),
     (13, [2, 1, 0], "• "),
@@ -18,7 +18,6 @@ priv const WORDS: [(u32, [u32; 3], str); 38] = [
     (25, [4, 2, 0], "*"),
     (25, [4, 6, 0], ""),
     (25, [4, 7, 0], ""),
-    (25, [4, 8, 1], "› "),
     (25, [5, 2, 1], ""),
     (28, [4, 0, 0], "👥 Invitation to "),
     (28, [6, 0, 0], ""),
@@ -33,7 +32,6 @@ priv const WORDS: [(u32, [u32; 3], str); 38] = [
     (39, [1, 0, 0], ""),
     (42, [6, 0, 0], ""),
     (42, [7, 0, 0], ""),
-    (42, [9, 2, 1], "› "),
     (43, [2, 0, 0], ""),
     (45, [1, 1, 0], ""),
     (45, [2, 1, 0], ""),

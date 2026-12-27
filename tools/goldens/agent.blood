@@ -26,6 +26,14 @@ priv fn act_on_muse(
             let way = if is_edit { "last" } else { words[3].clone() }
             say_as_muse(mut w.server, at, words[2], sent, way)
         }
+        // Agents of companies send what companies send.
+        "posts" => {
+            let us = device_at(w.server.phones[w.server.lines[at].phone ?? 0], 0, true)
+            let bot = wire.Address { user: wire.MUSE, server: .Bot }
+            let lock = wire.BotLock { secret: MUSE_ROOT, id: words[2].clone(), us, bot }
+            let letter = std.enc.hex_decode_vec(words[3]) ?? []
+            answer_question(mut w.server, at, lock, "", [("first", letter)])
+        }
         "liar" => {
             let start = words[0].len() + words[1].len() + words[2].len() + 3
             send_peer(mut w, at, words[2], wire.proto.encode(agent_note(line[start..])))
@@ -83,7 +91,7 @@ priv fn say_as_muse(
     let us = device_at(s.phones[s.lines[line].phone ?? 0], 0, true)
     let muse = wire.Address { user: wire.MUSE, server: .Bot }
     let lock = wire.BotLock { secret: MUSE_ROOT, id: id.clone(), us, bot: muse }
-    answer_question(mut s, line, lock, "", [(way.clone(), letter)])
+    answer_question(mut s, line, lock, "", [(way.clone(), wire.proto.encode(letter))])
 }
 
 /// `works WHAT`, or without it when that is over, `asks ID KIND...`, `settled ID` and

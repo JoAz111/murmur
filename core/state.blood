@@ -99,8 +99,8 @@ pub enum Msg {
     Unlink
     /// How large a photo is, if its message did not say.
     Size { id: str, width: u32, height: u32 }
-    /// Says what an answer of a bot, the message `about`, lets us choose.
-    Say { id: str, about: str, text: str }
+    /// Says what the message `about` of a bot or a company lets us choose.
+    Say { id: str, about: str, choice: wire.Extra }
     /// Answers something that Muse asked.
     Decide { id: str, choice: wire.Choice }
     /// Asks for a picture that the phone can scan.

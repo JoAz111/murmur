@@ -1,0 +1,64 @@
+wait 1000
+press cmd+n
+wait 400
+click Muse
+wait 400
+type Is my table ready
+press enter
+wait 1500
+picture company-buttons
+click Copy code
+wait 300
+click Open Large soup
+wait 1500
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Muse | 14:41
+    I can look things up, write, draw and sl…
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+        The Pear
+        Your table is ready. | Muse | 14:41 | ellipsis
+        Small soup
+        Soups · Two spoons, and bread with it
+        Large soup
+        Soups
+        Chosen
+        Not today
+        Copy code | square.on.square
+        See the menu · example.com | arrow.up.right
+        Book another table
+        Only on your phone | ellipsis
+        Muse
+        The Pear Your table is ready.
+        Large soup | 14:41 | checkmark | checkmark
+        I can | look things up | , | write | , | draw | and | sleep | explain, as on
+        example.com/a/way | . For example:
+        Plan a walk with a rest on every second hill
+        Check a sentence
+        Or a bit of code:
+        let tents = people / 2 | 14:41
+        The system did not take the copy.
+        plus | Message | paperplane.fill
+picture company-chosen

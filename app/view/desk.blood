@@ -35,7 +35,7 @@ pub enum Msg {
     Save { path: str, asks_where: bool }
     CopyPhoto { path: str }
     /// Says what stands on a button below the message `about`.
-    Say { about: str, text: str }
+    Say { about: str, choice: wire.Extra }
     /// Opens a link of a message in the browser.
     Browse { link: str }
     /// Lets the person choose files for the next message.
