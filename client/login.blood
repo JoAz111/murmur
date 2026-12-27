@@ -99,6 +99,7 @@ priv fn take_success(mut c: Client, node: wire.Node) needs { sql.Db, std.sys.Ran
     show_presence(mut c)?
     c.restarted = []
     ask_privacy(mut c)
+    ask_blocked(mut c)
     refresh_settings(mut c)?
     send_waiting(mut c)?
 }

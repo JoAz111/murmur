@@ -149,6 +149,8 @@ pub fn Store.connect(mut s: Store, now_ms: u64) {
     s.later(now_ms + 600, .Connection { connection: .Online })
 }
 
+pub fn Store.chats(s: Store) -> Vec<core.chat.Chat> { [shelf.chat.clone() for shelf in s.shelves] }
+
 /// Answers a question, later.
 pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
     match move effect {
@@ -157,7 +159,7 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
                 s.later(now_ms, .Connection { connection: .Unlinked })
                 return
             }
-            s.later(now_ms + 100, .Chats { chats: [shelf.chat.clone() for shelf in s.shelves] })
+            s.later(now_ms + 100, .Chats { chats: s.chats() })
             s.tell_account(now_ms)
             s.connect(now_ms)
         }
@@ -181,10 +183,10 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
         }
         .SetTimer { chat, seconds } => if s.find(chat) is .Some(at) {
             s.shelves[at].chat.timer_seconds = seconds
-            s.later(now_ms, .Chats { chats: [shelf.chat.clone() for shelf in s.shelves] })
+            s.later(now_ms, .Chats { chats: s.chats() })
         }
-        .MarkRead { chat, .. } => {
-            if s.find(chat) is .Some(at) { s.shelves[at].chat.unread_count = 0 }
+        .MarkRead { chat, .. } => if s.find(chat) is .Some(at) {
+            s.shelves[at].chat.unread_count = 0
         }
         .Store { chat } => if s.find(chat.address) is .Some(at) { s.shelves[at].chat = chat }
         .Search { visit, query, sought } => {
@@ -334,7 +336,7 @@ pub fn Store.link(mut s: Store, now_ms: u64) {
     }
     s.is_linked = true
     s.tell_account(now_ms + 8_000)
-    s.later(now_ms + 8_000, .Chats { chats: [shelf.chat.clone() for shelf in s.shelves] })
+    s.later(now_ms + 8_000, .Chats { chats: s.chats() })
     s.connect(now_ms + 8_000)
 }
 

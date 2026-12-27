@@ -27,7 +27,9 @@ priv fn talk(mut v: ui.View<Msg>, desk: Desk, width: f32) needs { std.sys.Clock 
         v.on_input { move e => rolled(e, .Talk) }
         talk_head(mut v, desk, s.chats[at], width)
         if c.load is .Ready && !desk.talk.is_near_end() { end_button(mut v, desk) }
-        field_part(mut v, desk, width)
+        if s.chats[at].is_blocked { blocked_part(mut v, desk, s.chats[at], width) } else {
+            field_part(mut v, desk, width)
+        }
         if desk.is_dropping { drop_cover(mut v, look) }
     }
 }

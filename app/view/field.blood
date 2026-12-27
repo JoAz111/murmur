@@ -81,6 +81,30 @@ priv fn field_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
     }
 }
 
+/// Stands where the field would be, since nothing that we write would arrive.
+priv fn blocked_part(mut v: ui.View<Msg>, desk: Desk, chat: core.chat.Chat, width: f32) {
+    let look = desk.look
+    v.col("write", ui.Box {
+        h: .Fill, align: .Center, justify: .End, pad: spread(0.0, 0.0, 0.0, app.look.FIELD_BELOW),
+    }) { mut v =>
+        let shape = v.style(ui.Style {
+            corners: .Capsule, bg: .Some(look.glass.color()), overlay: true, frost: 1.0,
+            pad: ui.Insets.xy(app.look.FIELD_PAD_X, 0.0),
+        })
+        v.row("blocked", ui.Box {
+            w: .Hug, h: .Fixed(app.look.FIELD_HEIGHT_MIN), align: .Center, gap: app.look.GAP,
+            style: shape,
+        }) { mut v =>
+            let style = ink(mut v, app.look.BODY, look.text_second)
+            v.text("text", "You blocked this person.", style)
+            if desk.state.connection is .Online {
+                let offer = block_offer(chat, "Unblock")
+                text_button(mut v, "undo", offer.label, app.look.BODY, look.accent, offer.msg)
+            }
+        }
+    }
+}
+
 priv fn text_part(mut v: ui.View<Msg>, desk: Desk) {
     let look = desk.look
     let w = desk.writing

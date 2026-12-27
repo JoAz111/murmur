@@ -1,0 +1,82 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> account cy 4912340000003
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 chats:
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> link 2 ada
+  2 is Connection.Unlinked
+  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
+  2 is Connection.Connecting
+  2 is Connection.Connecting
+  2 is 4912340000001@s.whatsapp.net ()
+  2 is Connection.Online
+  2 chats:
+  2 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> link 3 bo
+  3 is Connection.Unlinked
+  3 is Connection.Scanning { text: 2@abc,VpQlyAVliT6H5CEEednkHRGD3BU/cTUH5B8eF0D3Jnw=,LP5+4yrOk19AmNGIdjYzXSMAX1BUXjrzhRHo7veZ2j0=,Zq+1YlSGz1x+TfxIBUhr+GBgBM0BP8o1zFBED30hjYg=,7 }
+  3 is Connection.Connecting
+  3 is Connection.Connecting
+  3 is 4912340000002@s.whatsapp.net ()
+  3 is Connection.Online
+  3 chats:
+  3 is 4912340000002@s.whatsapp.net (), known: everyone everyone everyone
+> write 3 ada B1 Hi
+  - B1 to 94912340000001@lid: pkmsg pkmsg pkmsg pkmsg
+  3 B1 to 4912340000001@s.whatsapp.net is sent
+  1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/Hi
+  2 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/Hi
+  - bo trusts ada
+  - receipt inactive B1 to 94912340000002:1@lid
+  - receipt inactive B1 to 94912340000002:1@lid
+  3 B1 to 4912340000001@s.whatsapp.net is delivered
+> wait 2
+  4 is Connection.Unlinked
+> block 1 bo on
+  - ada: block 94912340000002@lid
+  1 chats: 4912340000002@s.whatsapp.net/bo/1/blocked
+  2 chats: 4912340000002@s.whatsapp.net/bo/1/blocked
+> chats 2
+  2 chats: 4912340000002@s.whatsapp.net/bo/1/blocked
+> block 1 bo on
+  - ada: block 94912340000002@lid
+> block 2 bo off
+  - ada: unblock 94912340000002@lid
+  2 chats: 4912340000002@s.whatsapp.net/bo/1
+  1 chats: 4912340000002@s.whatsapp.net/bo/1
+> chats 1
+  1 chats: 4912340000002@s.whatsapp.net/bo/1
+> shun ada bo on
+  1 chats: 4912340000002@s.whatsapp.net/bo/1/blocked
+  2 chats: 4912340000002@s.whatsapp.net/bo/1/blocked
+> chats 1
+  1 chats: 4912340000002@s.whatsapp.net/bo/1/blocked
+> block 1 cy on
+  - ada: block 94912340000003@lid
+  1 chats: 4912340000002@s.whatsapp.net/bo/1/blocked
+  2 chats: 4912340000002@s.whatsapp.net/bo/1/blocked
+> wait 2
+> chats 1
+  1 chats: 4912340000002@s.whatsapp.net/bo/1/blocked
+> block 1 ada on
+> offline 1
+  1 is Connection.Offline
+> shun ada bo off
+  2 chats: 4912340000002@s.whatsapp.net/bo/1
+> block 1 cy off
+> online 1
+> wait 2
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+  1 chats: 4912340000002@s.whatsapp.net/bo/1
+> chats 1
+  1 chats: 4912340000002@s.whatsapp.net/bo/1

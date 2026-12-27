@@ -1,0 +1,45 @@
+/// Whom the accounts of the invented WhatsApp blocked.
+namespace goldens
+
+priv fn list_blocked(mut s: Server, line: u64, node: wire.Node) -> Vec<wire.Node> {
+    let .Some(at) = s.lines[line].phone else { return [] }
+    let name = s.phones[at].name.clone()
+    let .Some(item) = node.child("item") else {
+        let items = [
+            wire.parent_node("item", [wire.address_attribute("jid", who)], [])
+            for who in s.phones[at].blocked
+        ]
+        return [wire.parent_node("list", [], items)]
+    }
+    let action = item.attribute("action") ?? ""
+    let .Some(who) = item.address("jid") else { return [] }
+    let is_whole = action == "unblock" || item.address("pn_jid").is_some()
+    if who.server != .Hidden || !is_whole {
+        s.log.push("$name may not $action by the number alone")
+        return []
+    }
+    s.log.push("$name: $action ${who.text()}")
+    set_blocked(mut s, at, who, action == "block")
+    []
+}
+
+/// All devices of the account hear that the list changed.
+priv fn set_blocked(mut s: Server, at: u64, who: wire.Address, is_blocked: bool) {
+    s.phones[at].blocked.retain { other => other != who }
+    if is_blocked { s.phones[at].blocked.push(who.clone()) }
+    for line in 0..s.lines.len() {
+        if s.lines[line].phone != .Some(at) { continue }
+        send_to(mut s, line, wire.parent_node("notification", [
+            wire.text_attribute("id", "blocks"), wire.text_attribute("type", "account_sync"),
+            wire.address_attribute("from", device_at(s.phones[at], 0, false)),
+        ], [wire.parent_node("blocklist", [], [])]))
+    }
+}
+
+/// `shun ACCOUNT NAME on|off`, on the phone.
+priv fn shun(mut s: Server, words: Vec<str>) -> bool {
+    let at = s.phones.find_index { p => p.name == words[1] } ?? return false
+    let other = s.phones.find_index { p => p.name == words[2] } ?? return false
+    set_blocked(mut s, at, device_at(s.phones[other], 0, true), words[3] == "on")
+    true
+}

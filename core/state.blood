@@ -71,6 +71,7 @@ pub enum Msg {
     Toggle { chat: wire.Address, switch: Switch }
     /// Zero mutes for good.
     Mute { chat: wire.Address, seconds: u64 }
+    Block { who: wire.Address, is_blocked: bool }
     /// Lets the messages of a chat vanish after a while, or stay.
     SetTimer { chat: wire.Address, seconds: u32 }
     ShowOlder
@@ -142,6 +143,7 @@ pub enum Effect {
     /// Finds messages and people, or only people.
     Search { visit: u64, query: str, sought: Sought }
     SetPrivacy { what: Trait, reach: Reach }
+    Block { who: wire.Address, is_blocked: bool }
     Measure
     ClearFiles
     Unlink

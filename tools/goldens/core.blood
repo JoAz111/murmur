@@ -194,6 +194,7 @@ priv fn show_effect(effect: core.state.Effect) -> str {
         .Type { chat, is_typing } => "to tell ${chat.user} that we write: $is_typing"
         .Appear { is_here } => "to be seen: $is_here"
         .MarkRead { chat, until } => "to mark ${chat.user} as read until $until"
+        .Block { who, is_blocked } => "to block ${who.user}: $is_blocked"
         .Store { chat } => "to store ${show_chat(chat)}"
         .Search { visit, query } => "to search $query, visit $visit"
         .Link => "for a picture to scan"

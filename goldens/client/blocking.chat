@@ -1,0 +1,25 @@
+account ada 4912340000001
+account bo 4912340000002
+account cy 4912340000003
+link 1 ada
+link 2 ada
+link 3 bo
+write 3 ada B1 Hi
+wait 2
+block 1 bo on
+chats 2
+block 1 bo on
+block 2 bo off
+chats 1
+shun ada bo on
+chats 1
+block 1 cy on
+wait 2
+chats 1
+block 1 ada on
+offline 1
+shun ada bo off
+block 1 cy off
+online 1
+wait 2
+chats 1

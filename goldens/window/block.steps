@@ -1,0 +1,17 @@
+dark
+wait 1000
+click Vera Lindgren
+wait 500
+click Chat menu
+wait 200
+look
+click Block…
+wait 100
+look
+click Block this person
+wait 500
+look
+picture blocked
+click Unblock
+wait 500
+look

@@ -244,6 +244,7 @@ priv fn begin(mut s: Server, words: Vec<str>) -> bool {
         }
         "about" => return say_about(mut s, words)
         "seen" => return show_up(mut s, words)
+        "shun" => return shun(mut s, words)
         _ => return false
     }
     true
@@ -339,6 +340,7 @@ priv fn show_news(news: core.state.News) -> str {
                 if c.is_pinned { out.push("/pinned") }
                 if c.muted_until > 0 { out.push("/${muted_label(c)}") }
                 if c.is_archived { out.push("/archived") }
+                if c.is_blocked { out.push("/blocked") }
                 if c.timer_label() is .Some(after) { out.push("/after $after") }
             }
             out

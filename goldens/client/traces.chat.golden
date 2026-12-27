@@ -21,11 +21,13 @@
   > iq xmlns=passive type=set: active
   > iq xmlns=w:g2 type=get: participating
   > iq xmlns=privacy type=get: privacy
+  > iq xmlns=blocklist type=get
   < iq type=result: count
   > iq xmlns=encrypt type=set: registration, type, identity, list, skey
   < iq type=result
   < iq type=result: groups
   < iq type=result: privacy
+  < iq type=result: list
   < iq type=result
 > link 2 bo
   2 is Connection.Unlinked

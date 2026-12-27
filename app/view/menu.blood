@@ -7,7 +7,7 @@ priv struct Offer { label: str, keys: str = "", msg: Msg }
 
 /// What a menu asks before it does something.
 @derive(Copy, Eq, Show)
-pub enum Page { Delete, Mute, Timer }
+pub enum Page { Delete, Mute, Timer, Block }
 
 /// What can be switched for a chat, with the letter that does it together with Shift and Command.
 priv fn switches(chat: core.chat.Chat, now: u64) -> [(core.state.Switch, str, u8); 4] {
@@ -25,7 +25,14 @@ priv fn offers(desk: Desk, subject: Subject) -> Vec<Offer> {
             let .Some(at) = desk.state.find(chat) else { return [] }
             let row = desk.state.chats[at]
             if desk.page is .Some(page) {
-                return if page == .Mute { mutes(row) } else { timers(row) }
+                return match page {
+                    .Mute => mutes(row)
+                    .Block => [
+                        block_offer(row, "Block this person"),
+                        Offer { label: "Cancel", msg: .CloseMenu },
+                    ]
+                    .Timer | .Delete => timers(row)
+                }
             }
             let out: Vec<Offer> = []
             if desk.state.open is .Some(c) && c.chat == chat && info_label(chat) is .Some(label) {
@@ -46,6 +53,12 @@ priv fn offers(desk: Desk, subject: Subject) -> Vec<Offer> {
             if chat.server is .Phone | .Hidden || (chat.server is .Group && is_online) {
                 out.push(Offer { label: "Disappearing messages…", msg: .AskMore { page: .Timer } })
             }
+            let is_us = desk.state.account is .Some(ours) && ours.address == chat
+            if is_online && chat.server is .Phone | .Hidden && !is_us {
+                out.push(if row.is_blocked { block_offer(row, "Unblock") } else {
+                    Offer { label: "Block…", msg: .AskMore { page: .Block } }
+                })
+            }
             out
         }
         .Message { id } => {
@@ -54,6 +67,12 @@ priv fn offers(desk: Desk, subject: Subject) -> Vec<Offer> {
             message_offers(desk, message)
         }
     }
+}
+
+/// Blocks the person of a chat, or not any more.
+priv fn block_offer(chat: core.chat.Chat, label: str) -> Offer {
+    let msg: Msg = .State(.Block { who: chat.address.clone(), is_blocked: !chat.is_blocked })
+    Offer { label: label.clone(), msg }
 }
 
 priv fn mutes(chat: core.chat.Chat) -> Vec<Offer> {

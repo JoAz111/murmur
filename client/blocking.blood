@@ -1,0 +1,42 @@
+/// Who may not write to us. WhatsApp keeps the list, and all our devices follow it. After
+/// `src/features/blocking.rs` and `wacore/src/iq/blocklist.rs` in whatsapp-rust v0.9.0.
+namespace client
+
+priv fn ask_blocked(mut c: Client) {
+    question(mut c, "blocklist", "get", whatsapp(), [], .Blocked)
+}
+
+/// An answer without a list says nothing. Taking it for an empty one would let everybody in again.
+priv fn take_blocked(mut c: Client, answer: wire.Node) needs { sql.Db } fails { sql.Error } {
+    let .Some(list) = answer.child("list") else { return }
+    let people: Vec<wire.Address> = []
+    for item in list.children() {
+        let .Some(who) = item.address("jid") else { continue }
+        if item.address("pn_jid") is .Some(phone) { store.learn_pair(who, phone)? }
+        let chat = store.chat_address(who)?
+        if is_person(chat) && !people.contains(chat) { people.push(chat) }
+    }
+    if store.set_blocked(people)? { tell(mut c, .Chats { chats: store.load_chats(c.now)? }) }
+}
+
+/// WhatsApp wants to hear both addresses of whom we block. If we only know the number, we first ask
+/// for the other one, and `take_devices` comes back here.
+priv fn block(mut c: Client, who: wire.Address, is_blocked: bool) needs { sql.Db } fails {
+    sql.Error
+} {
+    if !is_person(who) || is_us(c, who) { return }
+    let (hidden, phone) = (store.key_address(who)?, store.chat_address(who)?)
+    if hidden.server != .Hidden || (is_blocked && phone.server != .Phone) {
+        let is_first = c.blocking.is_none()
+        c.blocking = if is_first { .Some((who.clone(), is_blocked)) } else { .None }
+        if is_first { ask_devices(mut c, [who.clone()]) }
+        return
+    }
+    c.blocking = .None
+    let item: Vec<wire.Attribute> = [
+        wire.address_attribute("jid", hidden),
+        wire.text_attribute("action", if is_blocked { "block" } else { "unblock" }),
+    ]
+    if is_blocked { item.push(wire.address_attribute("pn_jid", phone)) }
+    question(mut c, "blocklist", "set", whatsapp(), [wire.parent_node("item", item, [])], .Block)
+}

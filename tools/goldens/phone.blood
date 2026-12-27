@@ -14,6 +14,8 @@ priv struct Phone {
     seen: str = "deny"
     /// The lines that want to hear when that changes, and by which address they asked.
     watchers: Vec<(u64, wire.Address)> = []
+    /// By their hidden addresses.
+    blocked: Vec<wire.Address> = []
     /// What others may know, and who.
     privacy: Vec<(str, str)>
 }

@@ -3,6 +3,10 @@ namespace app.demo
 
 pub fn Store.ask_for_change(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
     match move effect {
+        .Block { who, is_blocked } => if s.find(who) is .Some(at) {
+            s.shelves[at].chat.is_blocked = is_blocked
+            s.later(now_ms, .Chats { chats: s.chats() })
+        }
         .Edit { chat, id, text } => s.change(now_ms, chat, id) { mut m =>
             m.content = if m.content is .File { file } {
                 .File { file: core.chat.File { caption: text.clone(), ..file.clone() } }

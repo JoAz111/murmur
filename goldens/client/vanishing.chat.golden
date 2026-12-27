@@ -255,11 +255,13 @@
   > iq xmlns=passive type=set: active
   > iq xmlns=w:g2 type=get: participating
   > iq xmlns=privacy type=get: privacy
+  > iq xmlns=blocklist type=get
   < iq type=result: count
   > iq xmlns=encrypt type=set: registration, type, identity, list, skey
   < iq type=result
   < iq type=result: groups
   < iq type=result: privacy
+  < iq type=result: list
   < iq type=result
   < notification type=devices
   > ack type=devices
@@ -321,10 +323,12 @@
   > iq xmlns=encrypt type=get: count
   > iq xmlns=passive type=set: active
   > iq xmlns=privacy type=get: privacy
+  > iq xmlns=blocklist type=get
   > message type=text: participants, device-identity, tctoken
   < iq type=result: count
   < iq type=result
   < iq type=result: privacy
+  < iq type=result: list
   < ack
   > iq xmlns=privacy type=set: tokens
   < message type=text: enc type=msg, device-identity
@@ -343,10 +347,12 @@
   > iq xmlns=encrypt type=get: count
   > iq xmlns=passive type=set: active
   > iq xmlns=privacy type=get: privacy
+  > iq xmlns=blocklist type=get
   > message type=text: enc type=skmsg
   < iq type=result: count
   < iq type=result
   < iq type=result: privacy
+  < iq type=result: list
   < ack
   < receipt type=inactive
   > ack type=inactive

@@ -180,6 +180,7 @@ priv fn Server.take_query(mut s: Server, line: u64, node: wire.Node) {
         "w:g2" => if kind == "set" { time_circle(mut s, line, node) } else {
             s.find_circles(node)
         }
+        "blocklist" => list_blocked(mut s, line, node)
         "w:m" => [wire.parent_node("media_conn", [
             wire.text_attribute("auth", "word"), wire.text_attribute("ttl", "300"),
         ], [wire.parent_node("host", [wire.text_attribute("hostname", "media.invalid")], [])])]

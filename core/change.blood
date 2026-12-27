@@ -38,6 +38,7 @@ pub fn update(mut s: State, move msg: Msg) {
         .Meet { who } => meet(mut s, who)
         .Retry { id } => retry(mut s, id)
         .Toggle { chat, switch } => toggle(mut s, chat, switch)
+        .Block { who, is_blocked } => send(mut s, .Block { who, is_blocked })
         .Mute { chat, seconds } => mute(mut s, chat, seconds)
         .SetTimer { chat, seconds } => send(mut s, .SetTimer { chat, seconds })
         .ShowOlder => show_older(mut s)

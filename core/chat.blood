@@ -109,6 +109,8 @@ pub struct Chat {
     pub is_archived: bool = false
     /// Whether we are an admin of the group, and may delete what others write in it.
     pub is_led: bool = false
+    /// Whether we do not want to hear from this person.
+    pub is_blocked: bool = false
     /// After how long a message vanishes. With 0 it stays.
     pub timer_seconds: u32 = 0
     pub draft: str = ""

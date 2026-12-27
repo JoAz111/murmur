@@ -12,6 +12,7 @@ priv struct ChatRow {
     muted_until: u64
     is_archived: bool
     is_led: bool
+    is_blocked: bool
     timer_seconds: u32
     draft: str
 }
@@ -21,7 +22,7 @@ priv struct ChatRow {
 pub fn load_chats(now: u64) -> Vec<core.chat.Chat> needs { sql.Db } fails { sql.Error } {
     let count = core.chat.CHATS_COUNT_MAX
     let rows = sql"SELECT address, name, last_id, unread_count, is_marked_unread, is_pinned,
-        muted_until, is_archived, is_led, timer_seconds, draft
+        muted_until, is_archived, is_led, is_blocked, timer_seconds, draft
         FROM chats
         WHERE last_id IS NOT NULL OR draft <> '' OR address LIKE '%@g.us'
         ORDER BY last_at DESC LIMIT $count"
@@ -41,6 +42,7 @@ pub fn load_chats(now: u64) -> Vec<core.chat.Chat> needs { sql.Db } fails { sql.
             muted_until: row.muted_until,
             is_archived: row.is_archived,
             is_led: row.is_led,
+            is_blocked: row.is_blocked,
             timer_seconds: row.timer_seconds,
             draft: row.draft,
         })
@@ -99,6 +101,22 @@ pub fn set_led(chat: wire.Address, is_led: bool) -> bool needs { sql.Db } fails 
 pub fn is_led(chat: wire.Address) -> bool needs { sql.Db } fails { sql.Error } {
     let address = chat.text()
     sql"SELECT is_led FROM chats WHERE address = $address".scalar_opt<bool>()? ?? false
+}
+
+@derive(sql.Row)
+priv struct BlockedRow { address: str }
+
+/// These are all whom we blocked, each once. Returns whether that is new.
+pub fn set_blocked(people: Vec<wire.Address>) -> bool needs { sql.Db } fails { sql.Error } {
+    let known = sql"SELECT address FROM chats WHERE is_blocked".query_as<BlockedRow>()?
+    let texts = [who.text() for who in people]
+    if known.len() == texts.len() && known.all({ k => texts.contains(k.address) }) { return false }
+    let _ = sql"UPDATE chats SET is_blocked = 0 WHERE is_blocked".exec()?
+    for address in texts {
+        let _ = sql"INSERT INTO chats(address, is_blocked) VALUES($address, 1)
+            ON CONFLICT(address) DO UPDATE SET is_blocked = 1".exec()?
+    }
+    true
 }
 
 /// Keeps what a group says about itself, or a person.

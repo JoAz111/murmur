@@ -112,6 +112,8 @@ pub struct Client {
     priv is_here: bool = false
     /// The person of the chat that is open, to hear whether they are there.
     priv watched: Option<wire.Address> = .None
+    /// Whom to block, or not any more, once we know their other address.
+    priv blocking: Option<(wire.Address, bool)> = .None
     /// Whether to keep `traces`, of what came, what left, and what went wrong.
     pub is_traced: bool = false
     pub traces: Vec<str> = []
