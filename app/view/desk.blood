@@ -48,6 +48,8 @@ pub enum Msg {
     Scale { step: Option<bool> }
     /// Who is in the open group, and what it says about itself.
     OpenInfo
+    /// Shows who read a message.
+    OpenReaders { id: str }
     CloseInfo
     OpenSettings
     CloseSettings

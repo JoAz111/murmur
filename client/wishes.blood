@@ -36,6 +36,10 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
             if is_person(chat) { ask_person(mut c, chat) } else { ask_members(mut c, chat) }
             tell_members(mut c, chat)?
         }
+        .FindReaders { chat, id } => {
+            let readers = store.readers_of(chat, id)?
+            tell(mut c, .Readers { chat: chat.clone(), id: id.clone(), readers })
+        }
         .Appear { is_here } => {
             c.is_here = is_here
             show_presence(mut c)?

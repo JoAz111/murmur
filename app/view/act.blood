@@ -90,6 +90,11 @@ priv fn Desk.turn_page(mut desk: Desk, move msg: Msg) {
             desk.info = .Some(Reel<Fact> { is_at_end: false })
             core.state.update(mut desk.state, .ShowMembers)
         }
+        .OpenReaders { id } => {
+            desk.menu = .None
+            desk.info = .Some(Reel<Fact> { is_at_end: false })
+            core.state.update(mut desk.state, .ShowReaders { id })
+        }
         .CloseInfo => {
             desk.info = .None
             desk.focus = .Some(field_id())

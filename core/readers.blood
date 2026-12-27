@@ -1,0 +1,39 @@
+/// Who in a group got a message of ours, and who read it.
+namespace core.state
+
+@derive(Eq, Show)
+pub struct Reader {
+    pub who: Person
+    /// How far the message has come with them.
+    pub delivery: core.chat.Delivery
+}
+
+/// What the window shows about one message.
+@derive(Eq, Show)
+pub struct Readers {
+    pub id: str
+    /// Nothing until storage answers.
+    pub readers: Option<Vec<Reader>> = .None
+}
+
+priv fn need_readers(mut s: State, id: str) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    let chat = c.chat.clone()
+    assert !id.is_empty()
+    let is_there = chat.server is .Group && c.messages.any({ m => m.id == id })
+    if is_there { c.readers = .Some(Readers { id: id.clone() }) }
+    s.open = .Some(c)
+    assert s.open.is_some()
+    if is_there { send(mut s, .FindReaders { chat, id: id.clone() }) }
+}
+
+priv fn take_readers(mut s: State, chat: wire.Address, id: str, move readers: Vec<Reader>) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    assert c.visit <= s.visit
+    let is_wanted = c.chat == chat && c.readers is .Some(asked) && asked.id == id
+    if is_wanted && readers.len() <= MEMBERS_COUNT_MAX {
+        c.readers = .Some(Readers { id: id.clone(), readers: .Some(readers) })
+    }
+    s.open = .Some(c)
+    assert s.open.is_some()
+}

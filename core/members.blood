@@ -16,6 +16,7 @@ priv fn need_members(mut s: State) {
     assert c.visit <= s.visit
     let is_asked = c.members.is_some() || chat.server is .Bot
     if !is_asked { c.members = .Some([]) }
+    c.readers = .None
     s.open = .Some(c)
     assert s.open.is_some()
     if !is_asked { send(mut s, .FindMembers { chat }) }

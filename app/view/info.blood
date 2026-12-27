@@ -9,11 +9,16 @@ pub enum Fact {
     Top
     /// By the place in the members of the conversation.
     Member { index: u64 }
+    /// Above those with whom a message has come so far.
+    Stage { delivery: core.chat.Delivery, count: u64 }
+    /// By the place among those who read a message, or did not yet.
+    Reader { index: u64 }
     End
 }
 
 priv const INFO_PHOTO: f32 = 96.0
 priv const INFO_WIDTH_MAX: f32 = 520.0
+priv const STAGE_HEIGHT: f32 = 44.0
 priv const MEMBER_HEIGHT: f32 = 52.0
 /// How tall the top probably is, before it was drawn.
 priv const TOP_HEIGHT: f32 = 260.0
@@ -34,22 +39,46 @@ priv fn info_label(chat: wire.Address) -> Option<str> {
 /// To be called whenever the state changed.
 pub fn Desk.line_up_info(mut desk: Desk) {
     let .Some(reel) = Option.take(mut desk.info) else { return }
-    let rows: Vec<Fact> = [.Top]
-    let keys: Vec<str> = ["top"]
-    if desk.state.open is .Some(c) && c.members is .Some(members) {
-        for index in desk.state.members_in_order() {
-            rows.push(.Member { index })
-            keys.push(members[index].address.text())
+    let (rows, keys): (Vec<Fact>, Vec<str>) = ([], [])
+    if desk.state.open is .Some(c) && c.readers is .Some(some) {
+        line_up_readers(some.readers ?? [], mut rows, mut keys)
+    } else {
+        rows.push(.Top)
+        keys.push("top")
+        if desk.state.open is .Some(c) && c.members is .Some(members) {
+            for index in desk.state.members_in_order() {
+                rows.push(.Member { index })
+                keys.push(members[index].address.text())
+            }
         }
     }
     rows.push(.End)
     keys.push("end")
     reel.set(rows, keys, .Offset) { row => match row {
         .Top => TOP_HEIGHT
-        .Member { .. } => MEMBER_HEIGHT
+        .Stage { .. } => STAGE_HEIGHT
+        .Member { .. } | .Reader { .. } => MEMBER_HEIGHT
         .End => PAGE_PAD
     } }
     desk.info = .Some(reel)
+}
+
+priv fn line_up_readers(
+    readers: Vec<core.state.Reader>,
+    mut rows: Vec<Fact>,
+    mut keys: Vec<str>,
+) {
+    let stages: [core.chat.Delivery; 3] = [.Read, .Delivered, .Sent]
+    for delivery in stages {
+        let some = [i for i in 0..readers.len() if readers[i].delivery == delivery]
+        if some.is_empty() { continue }
+        rows.push(.Stage { delivery, count: some.len() })
+        keys.push(delivery.name())
+        for index in some {
+            rows.push(.Reader { index })
+            keys.push(readers[index].who.address.text())
+        }
+    }
 }
 
 pub fn Desk.roll_info(mut desk: Desk, distance: f32) {
@@ -69,15 +98,24 @@ pub fn Desk.measure_info(mut desk: Desk, scene: ui.Scene<Msg>) -> bool {
 pub fn Desk.members_in_sight(desk: Desk) -> Vec<core.state.Person> {
     let .Some(reel) = desk.info else { return [] }
     let .Some(c) = desk.state.open else { return [] }
-    let members = c.members ?? return []
+    let members = c.members ?? []
+    let readers = readers_in(c)
     let at = reel.list.shown()
     let out: Vec<core.state.Person> = []
     for row in at.first..std.num.min(at.end, reel.rows.len()) {
         if reel.rows[row] is .Member { index } && index < members.len() {
             out.push(members[index].clone())
         }
+        if reel.rows[row] is .Reader { index } && index < readers.len() {
+            out.push(readers[index].who.clone())
+        }
     }
     out
+}
+
+priv fn readers_in(c: core.state.Conversation) -> Vec<core.state.Reader> {
+    let .Some(some) = c.readers else { return [] }
+    some.readers.clone() ?? []
 }
 
 priv fn info_page(mut v: ui.View<Msg>, desk: Desk, width: f32) {
@@ -95,7 +133,8 @@ priv fn info_page(mut v: ui.View<Msg>, desk: Desk, width: f32) {
             let back = Face { symbol: "chevron.left", label: "Back", color: look.text_second }
             icon_button(mut v, look, "back", back, .CloseInfo)
             let style = ink(mut v, app.look.HEAD, look.text)
-            v.text("title", info_label(c.chat) ?? "", style)
+            let title = if c.readers.is_some() { "Message info" } else { info_label(c.chat) ?? "" }
+            v.text("title", title, style)
             v.describe_heading()
         }
         reel.draw_rows(mut v, "list", look, .Fill) { mut v, fact =>
@@ -115,6 +154,11 @@ priv fn fact_row(mut v: ui.View<Msg>, desk: Desk, fact: Fact, width: f32) {
         .Top => info_top(mut v, desk, c, members.len(), width)
         .Member { index } => if index < members.len() {
             member_row(mut v, desk, members[index], width)
+        }
+        .Stage { delivery, count } => stage_row(mut v, desk, delivery, count, width)
+        .Reader { index } => {
+            let readers = readers_in(c)
+            if index < readers.len() { member_row(mut v, desk, readers[index].who, width) }
         }
         .End => v.spacer("end", .Fill, .Fixed(PAGE_PAD))
     }
@@ -143,6 +187,26 @@ priv fn info_top(
         v.row("shared", ui.Box { pad: spread(8.0, app.look.PAD, 0.0, 0.0) }) { mut v =>
             line(mut v, "label", label, width - 8.0, app.look.SMALL, look.text_muted)
         }
+    }
+}
+
+priv fn stage_row(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    delivery: core.chat.Delivery,
+    count: u64,
+    width: f32,
+) {
+    let look = desk.look
+    let label = match delivery {
+        .Read => "Read by $count"
+        .Delivered => "Delivered to $count"
+        _ => "Not delivered yet to $count"
+    }
+    v.row("stage", ui.Box {
+        w: .Fixed(width), h: .Fixed(STAGE_HEIGHT), align: .Center, pad: ui.Insets.xy(8.0, 0.0),
+    }) { mut v =>
+        line(mut v, "label", label, width - 16.0, app.look.SMALL, look.text_muted)
     }
 }
 

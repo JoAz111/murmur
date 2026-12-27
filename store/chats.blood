@@ -177,6 +177,31 @@ priv fn refresh_last(chat: wire.Address) needs { sql.Db } fails { sql.Error } {
     let _ = sql"UPDATE chats SET last_id = $id, last_at = $at WHERE address = $address".exec()?
 }
 
+@derive(sql.Row)
+priv struct MarkRow { account: str, rank: u8 }
+
+/// How far a message of ours has come with everybody else in a group.
+pub fn readers_of(chat: wire.Address, id: str) -> Vec<core.state.Reader> needs { sql.Db } fails {
+    sql.Error
+} {
+    let group = chat.text()
+    let marks = sql"SELECT account, rank FROM marks WHERE chat = $group AND id = $id"
+        .query_as<MarkRow>()?
+    let ranks: Map<str, u8> = Map.new()
+    for row in marks { ranks.insert(row.account.clone(), row.rank) }
+    let out: Vec<core.state.Reader> = []
+    let people = people_in(chat)? ?? []
+    for who in move people {
+        if is_us(who.address)? { continue }
+        let rank = ranks.get(key_address(who.address)?.text()) ?? 0
+        let delivery: core.chat.Delivery = if rank >= core.chat.Delivery.Read.rank() {
+            .Read
+        } else if rank >= core.chat.Delivery.Delivered.rank() { .Delivered } else { .Sent }
+        out.push(core.state.Reader { who, delivery })
+    }
+    out
+}
+
 /// Notes that somebody in a group got or read a message of ours, and says how far that brings it.
 /// It only counts as delivered or read once that is true for everybody.
 pub fn mark(

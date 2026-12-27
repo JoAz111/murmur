@@ -32,6 +32,7 @@ pub fn update(mut s: State, move msg: Msg) {
         .Edit { id } => edit(mut s, id)
         .Fetch { id } => fetch(mut s, id)
         .ShowMembers => need_members(mut s)
+        .ShowReaders { id } => need_readers(mut s, id)
         .Meet { who } => meet(mut s, who)
         .Retry { id } => retry(mut s, id)
         .Toggle { chat, switch } => toggle(mut s, chat, switch)

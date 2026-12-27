@@ -96,6 +96,10 @@ priv fn message_offers(desk: Desk, message: core.chat.Message) -> Vec<Offer> {
         let label = if message.is_starred { "Remove star" } else { "Star" }
         out.push(Offer { label, msg: .State(.Star { id: id.clone() }) })
     }
+    let is_in_group = desk.state.open is .Some(c) && c.chat.server is .Group
+    if is_in_group && is_out(message) && message.author is .Me { .. } {
+        out.push(Offer { label: "Message info", msg: .OpenReaders { id: id.clone() } })
+    }
     let now: u64 = desk.state.now
     let age = now.saturating_sub(message.sent_at)
     if message.content is .Text { text } {

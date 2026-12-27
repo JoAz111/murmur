@@ -163,6 +163,18 @@ priv fn climbers() -> Vec<core.state.Person> {
     out
 }
 
+/// One read it, one got it and one is far from any signal.
+priv fn climbers_who_read() -> Vec<core.state.Reader> {
+    let out: Vec<core.state.Reader> = []
+    let stages: [core.chat.Delivery; 3] = [.Read, .Delivered, .Sent]
+    for who in climbers() {
+        if who.name == "You" { continue }
+        let who = core.state.Person { address: who.address.clone(), name: who.name.clone() }
+        out.push(core.state.Reader { who, delivery: stages[out.len()] })
+    }
+    out
+}
+
 priv const PERSON_ABOUT: str = "Mostly outside. If it is urgent, call twice."
 
 /// The groups that somebody is in with us.

@@ -73,9 +73,13 @@
 > members 3 120363000000000001
   3 120363000000000001@g.us has ada (admin), bo, You
   3 120363000000000001@g.us has ada (admin), bo, You
+> readers 1 120363000000000001 A1
+  1 A1, bo: delivered, cy: delivered
 > read 2 120363000000000001 A1
   - receipt read A1 to 94912340000001@lid
   - is asked whether it still hears
+> readers 1 120363000000000001 A1
+  1 A1, bo: read, cy: delivered
 > read 3 120363000000000001 A1
   - receipt read A1 to 94912340000001@lid
   - is asked whether it still hears

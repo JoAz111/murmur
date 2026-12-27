@@ -201,6 +201,9 @@ pub fn Store.ask(mut s: Store, now_ms: u64, move effect: core.state.Effect) {
             let about = if is_group { CLIMBERS_ABOUT } else { PERSON_ABOUT }
             s.later(now_ms + 50, .Members { chat, members, about })
         }
+        .FindReaders { chat, id } => {
+            s.later(now_ms + 50, .Readers { chat, id, readers: climbers_who_read() })
+        }
         .Type { .. } | .Appear { .. } => {}
         .Link => s.link(now_ms)
         other => s.ask_for_change(now_ms, other)

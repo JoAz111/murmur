@@ -62,6 +62,8 @@ pub enum Msg {
     Fetch { id: str }
     /// Somebody wants to see who is in the open group, or more about a person.
     ShowMembers
+    /// Somebody wants to see who read a message in the open group.
+    ShowReaders { id: str }
     /// Somebody came into sight, so their photo is needed.
     Meet { who: wire.Address }
     /// Tries again to send a message that failed.
@@ -126,6 +128,7 @@ pub enum Effect {
     Type { chat: wire.Address, is_typing: bool }
     /// Finds out who is in a group, or about a person.
     FindMembers { chat: wire.Address }
+    FindReaders { chat: wire.Address, id: str }
     /// Whether somebody is looking at the window. Others see that we are online then.
     Appear { is_here: bool }
     /// Tells our other devices and the sender that everything up to this message was read.
@@ -204,6 +207,8 @@ pub enum News {
     /// Who is in a group, and what it says about itself. No two of them have the same name. For a
     /// person, the groups that we share with them.
     Members { chat: wire.Address, members: Vec<Person>, about: str }
+    /// Everybody else in the group, and how far a message of ours has come with them.
+    Readers { chat: wire.Address, id: str, readers: Vec<Reader> }
     /// Somebody writes in a chat, or stopped.
     Typing { chat: wire.Address, name: str, is_typing: bool }
     /// Messages are gone without a trace, because somebody removed them on another device of ours.
@@ -247,6 +252,7 @@ pub struct Conversation {
     pub members: Option<Vec<Person>> = .None
     /// What the group says about itself, or the person.
     pub about: str = ""
+    pub readers: Option<Readers> = .None
     /// What the next message answers.
     pub reply: Option<core.chat.Quote> = .None
     /// Which message the draft will replace.
