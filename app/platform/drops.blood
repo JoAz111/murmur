@@ -1,6 +1,6 @@
 /// What Blood's window cannot do: stay after it is closed, and take files that are dropped on it.
-/// For these, a view of our own lies over it. It only sees what is dragged, and lets every click
-/// through.
+/// For these, a view of our own lies below everything in it. It only sees what is dragged, and lets
+/// every click through. Over the window, it would stop Blood from blurring what is behind the bars.
 ///
 /// The system calls it in the middle of its own work, where nothing of ours is at hand. So the
 /// view keeps what happened in its own identifier, a text that nobody else uses, until the window
@@ -13,6 +13,8 @@ priv const DROPPED: str = "dropped\n"
 priv const COPY: u64 = 1
 /// Which of the three round buttons.
 priv const CLOSE: u64 = 0
+/// Behind another view, or behind all of them.
+priv const BELOW: i64 = -1
 /// Wider and higher along with the window.
 priv const GROWS: u64 = 18
 
@@ -38,7 +40,8 @@ pub extern service Drags {
     @objc("alloc") fn alloc(of: Thing) -> Thing
     @objc("initWithFrame:") fn open(view: Thing, move frame: Rect) -> Option<Thing>
     @objc("setAutoresizingMask:") fn set_growth(view: Thing, mask: u64)
-    @objc("addSubview:") fn add(parent: Thing, view: Thing)
+    @objc("addSubview:positioned:relativeTo:")
+    fn add(parent: Thing, view: Thing, order: i64, other: Option<Thing>)
     @objc("arrayWithObject:") fn array(of: Thing, one: Thing) -> Thing
     @objc("registerForDraggedTypes:") fn listen(view: Thing, types: Thing)
     @objc("identifier") fn note(view: Thing) -> Option<Thing>
@@ -145,13 +148,13 @@ priv fn hide_on_close() -> Option<()> needs { Drags } {
     .Some(())
 }
 
-/// Lays our view over the window, once there is one.
+/// Lays our view below what is in the window, once there is one.
 priv fn hang() -> Option<Thing> needs { Drags } {
     let content = Drags.content(Drags.window(Drags.app(Drags.apps()))?)?
     let view = Drags.open(Drags.alloc(drop_class()?), Drags.bounds(content))?
     Drags.set_growth(view, GROWS)
     Drags.listen(view, Drags.array(Drags.arrays(), string("public.file-url")?))
-    Drags.add(content, view)
+    Drags.add(content, view, BELOW, .None)
     .Some(view)
 }
 

@@ -1,0 +1,18 @@
+light
+wait 800
+click Theo Marchetti
+wait 400
+type All quiet on my end. Brief delivered, calendar rendered, news read about from a safe distance. Still waiting on one thing from you though: which, 10 or 11?
+press enter
+wait 300
+type All quiet on my end. Brief delivered, calendar rendered, news read about from a safe distance. Still waiting on one thing from you though: which, 10 or 11 or 12?
+press enter
+wait 300
+type All quiet on my end. Brief delivered, calendar rendered, news read about from a safe distance. Still waiting on one thing from you though: which, 10?
+press enter
+wait 300
+type One line only
+press enter
+wait 500
+picture wrapped
+look

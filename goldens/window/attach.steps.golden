@@ -177,7 +177,7 @@ look
     🎉🎉
     Amira Haddad | Yesterday
     Draft: | see you at the station then?
-        13:05
+        Tell me when you’re back | 13:05
         Vera Lindgren | ellipsis
         Tomorrow then, at nine
         Edited | 14:41 | checkmark | checkmark
@@ -233,14 +233,12 @@ look
         Did the parcel arrive? | 13:03
         Tell me when you’re back | 13:05
         Tomorrow then, at nine
-        checkmark | checkmark
-        Edited | 14:41
+        Edited | 14:41 | checkmark | checkmark
         Route.pdf
-        ↓ | doc.fill
-        PDF · 48 KB
+        doc.fill
+        ↓ | PDF · 48 KB
         14:41 | checkmark | checkmark
-        plus | Message | mic
-        lake
+        plus | Message | lake | mic
         doc.fill
         File · 48 KB
 notes

@@ -18,7 +18,8 @@ look
     Vera Lindgren | 13:05
     Tell me when you’re back | 2
     Theo Marchetti | 11:48
-    checkmark | checkmark | Sent you the address
+    checkmark | checkmark
+    Sent you the address
     Flat 4B | 10:15
     F
     Priya: The plumber comes at… | bell.slash | 38
@@ -30,8 +31,7 @@ look
     🎉🎉
     Amira Haddad | Yesterday
     Draft: | see you at the station then?
-        Priya
-        Sunday climbers | ellipsis
+        Sunday climbers | Priya | ellipsis
         P | 284. Count me in | 12:32
         Noa Lindqvist
         285. The hut was full last time, so we should call them before Friday | 14:02
@@ -45,8 +45,8 @@ look
         Priya
         P | 289. Me! | 20:02
         Noa Lindqvist
-        290. I can take three people and the ropes, if someone brings a second set of quickdraws
-        21:32
+        290. I can take three people and the ropes, if someone brings a second set
+        of quickdraws | 21:32
         Priya
         P | 291. Count me in | 23:02
         P | Priya | Today
@@ -76,7 +76,8 @@ look
     Vera Lindgren | 13:05
     Tell me when you’re back | 2
     Theo Marchetti | 11:48
-    checkmark | checkmark | Sent you the address
+    checkmark | checkmark
+    Sent you the address
     Flat 4B | 10:15
     F
     Priya: The plumber comes at… | bell.slash | 38
@@ -88,8 +89,7 @@ look
     🎉🎉
     Amira Haddad | Yesterday
     Draft: | see you at the station then?
-        Priya
-        Sunday climbers | ellipsis
+        Sunday climbers | Priya | ellipsis
         P | 284. Count me in | 12:32
         Noa Lindqvist
         285. The hut was full last time, so we should call them before Friday | 14:02
@@ -103,8 +103,8 @@ look
         Priya
         P | 289. Me! | 20:02
         Noa Lindqvist
-        290. I can take three people and the ropes, if someone brings a second set of quickdraws
-        21:32
+        290. I can take three people and the ropes, if someone brings a second set
+        of quickdraws | 21:32
         Priya
         P | 291. Count me in | 23:02
         Today
@@ -135,7 +135,8 @@ look
     Vera Lindgren | 13:05
     Tell me when you’re back | 2
     Theo Marchetti | 11:48
-    checkmark | checkmark | Sent you the address
+    checkmark | checkmark
+    Sent you the address
     Flat 4B | 10:15
     F
     Priya: The plumber comes at… | bell.slash | 38
@@ -147,8 +148,7 @@ look
     🎉🎉
     Amira Haddad | Yesterday
     Draft: | see you at the station then?
-        Priya
-        Sunday climbers | ellipsis
+        Sunday climbers | Priya | ellipsis
         P | 284. Count me in | 12:32
         Noa Lindqvist
         285. The hut was full last time, so we should call them before Friday | 14:02
@@ -162,8 +162,8 @@ look
         Priya
         P | 289. Me! | 20:02
         Noa Lindqvist
-        290. I can take three people and the ropes, if someone brings a second set of quickdraws
-        21:32
+        290. I can take three people and the ropes, if someone brings a second set
+        of quickdraws | 21:32
         Priya
         P | 291. Count me in | 23:02
         Today
@@ -202,8 +202,8 @@ look
     🎉🎉
     Amira Haddad | Yesterday
     Draft: | see you at the station then?
+        Sunday climbers | Idris | ellipsis
         I | 293. 👍 | 2:02
-        Sunday climbers | ellipsis
         294. Meeting at the usual place, seven sharp. The gate closes at eight
         3:32 | checkmark | checkmark
         Noa Lindqvist
@@ -211,12 +211,11 @@ look
         Priya
         P | 296. Me! | 6:32
         Noa Lindqvist
-        297. I can take three people and the ropes, if someone brings a second set of quickdraws
-        8:02
+        297. I can take three people and the ropes, if someone brings a second set
+        of quickdraws | 8:02
         Idris
         I | 298. Count me in | 9:32
-        299. The hut was full last time, so we should call them before Friday
-        11:02 | checkmark | checkmark
+        299. The hut was full last time, so we should call them before Friday | 11:02 | checkmark | checkmark
         Idris
         I | 300. 👍 | 12:32
         Priya

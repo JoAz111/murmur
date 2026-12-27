@@ -205,6 +205,10 @@ priv fn words(
     color: app.look.Ink,
 ) {
     if text.is_empty() { return }
-    let style = ink(mut v, font, color)
+    // On a Mac, Blood leaves room for the height of our lines, but does not write them that far
+    // apart. More than one line gets no more room than it takes.
+    let is_single = !text.contains("\n") && v.measure_text(text, font) <= width
+    let line_height = if is_single { font.line_height } else { 0.0 }
+    let style = ink(mut v, ui.Font { line_height, ..font }, color)
     v.text_box(key, text, .Fixed(width), .Hug, style)
 }

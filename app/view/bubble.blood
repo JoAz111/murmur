@@ -216,13 +216,18 @@ priv fn measure(
     if is_beside { m.blank = blank_of(mut v, room, shape.font) }
     let extra = if is_beside { room } else { 0.0 }
     let prose = core.prose.read(shape.text)
-    if has_text && !core.prose.is_plain(prose) {
+    let widest = widest_line(mut v, shape.text, inner, shape.font, extra)
+    // On a Mac, Blood leaves room for the height of our lines, but does not write them that far
+    // apart. So it only writes single lines by itself.
+    let is_single = widest < inner && !shape.text.contains("\n")
+    if has_text && !(core.prose.is_plain(prose) && is_single) {
         m.strips = strips_of(mut v, prose, inner)
-        let beside = strips_width(m.strips, extra)
-        if beside > inner { m.is_beside = false }
-        m.width = std.num.max(m.width, std.num.min(beside, inner))
+        // Other lines may end in a blank that nobody sees, and that is wider than the room.
+        let last = m.strips[m.strips.len() - 1]
+        if last.width + indent_of(last.kind) + extra + 1.0 > inner { m.is_beside = false }
+        m.width = std.num.max(m.width, std.num.min(strips_width(m.strips, extra), inner))
     } else if has_text {
-        m.width = std.num.max(m.width, widest_line(mut v, shape.text, inner, shape.font, extra))
+        m.width = std.num.max(m.width, widest)
     }
     let author = v.measure_text(shape.author, app.look.SMALL_STRONG)
     let quote = if shape.quote is .Some(q) { quote_width(mut v, q) } else { 0.0 }
