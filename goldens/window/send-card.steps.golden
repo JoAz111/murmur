@@ -1,0 +1,336 @@
+wait 1000
+click Theo Marchetti
+wait 500
+type Look at example.com/harbour
+wait 1500
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | ellipsis
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Theo Marchetti
+        ellipsis
+        last seen today at 11:41
+        11:31
+        arrow.down
+        0:42
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        plus | Look at example.com/harbour | paperplane.fill
+picture card-off
+press cmd+a
+click gearshape
+wait 200
+click Cards for links you send
+press escape
+wait 200
+type Look at example.com/harbour
+wait 200
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Theo Marchetti
+        ellipsis
+        last seen today at 11:41
+        11:31
+        arrow.down
+        0:42
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        plus | Look at example.com/harbour | paperplane.fill
+wait 1000
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Theo Marchetti
+        ellipsis
+        last seen today at 11:41
+        11:31
+        arrow.down
+        0:42
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        The harbour at night
+        Forty pictures of boats, lamps and one very patient heron | xmark
+        example.com
+        plus | Look at example.com/harbour | paperplane.fill
+picture card-above
+press enter
+wait 300
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Theo Marchetti | 14:41
+    checkmark | Look at example.com/harbour
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Theo Marchetti
+        ellipsis
+        last seen today at 11:41
+        11:31
+        arrow.down
+        0:42
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Where do I have to go? | 11:40
+        Sent you the address
+        11:48 | checkmark | checkmark
+        The harbour at night
+        Forty pictures of boats, lamps and one…
+        example.com
+        Look at | example.com/harbour | 14:41 | checkmark
+        plus | Message | paperplane.fill
+picture card-sent
+type And example.com/harbour/two
+press enter
+wait 300
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Theo Marchetti | 14:41
+    checkmark | And example.com/harbour/two
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Theo Marchetti
+        ellipsis
+        last seen today at 11:41
+        arrow.down
+        0:42
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        The harbour at night
+        Forty pictures of boats, lamps and one…
+        example.com
+        Look at | example.com/harbour | 14:41 | checkmark
+        The harbour at night
+        Forty pictures of boats, lamps and one…
+        example.com
+        And | example.com/harbour/two | 14:41 | checkmark
+        plus | Message | paperplane.fill
+type One example.com/harbour/three
+wait 1000
+click Send no card
+wait 200
+press enter
+wait 300
+type It is slow: example.com/slow
+press enter
+wait 100
+type But this stays behind it
+press enter
+wait 1000
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Theo Marchetti | 14:41
+    clock | But this stays behind it
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Theo Marchetti
+        ellipsis
+        last seen today at 11:41
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        The harbour at night
+        Forty pictures of boats, lamps and one…
+        example.com
+        Look at | example.com/harbour | 14:41 | checkmark | checkmark
+        The harbour at night
+        Forty pictures of boats, lamps and one…
+        example.com
+        And | example.com/harbour/two | 14:41 | checkmark | checkmark
+        One | example.com/harbour/three | 14:41 | checkmark | checkmark
+        It is slow: | example.com/slow | 14:41 | clock
+        Ha, I knew it | 14:41
+        But this stays behind it | 14:41 | clock
+        plus | Message | paperplane.fill
+wait 5000
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Theo Marchetti | 14:41
+    Sounds good!
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Theo Marchetti
+        ellipsis
+        last seen today at 11:41
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        The harbour at night
+        Forty pictures of boats, lamps and one…
+        example.com
+        Look at | example.com/harbour | 14:41 | checkmark | checkmark
+        The harbour at night
+        Forty pictures of boats, lamps and one…
+        example.com
+        And | example.com/harbour/two | 14:41 | checkmark | checkmark
+        One | example.com/harbour/three | 14:41 | checkmark | checkmark
+        It is slow: | example.com/slow | 14:41 | checkmark | checkmark
+        Ha, I knew it | 14:41
+        Let me check and tell you tonight | 14:41
+        But this stays behind it | 14:41 | checkmark | checkmark
+        Sounds good! | 14:41
+        plus | Message | paperplane.fill
+picture card-late

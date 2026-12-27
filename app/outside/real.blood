@@ -50,7 +50,9 @@ pub layer app.Outside.Real(wires: Wires): app.Outside needs {
         }
         out
     }
-    fn give(move job: app.Job) { let _ = wires.jobs.send(job) }
+    fn give(move job: app.Job) {
+        let _ = if job is .Visit { .. } { wires.visits.send(job) } else { wires.jobs.send(job) }
+    }
     fn finished() -> Vec<app.Done> {
         let out: Vec<app.Done> = []
         // More of them wait for the next turn, since each can be a large picture.

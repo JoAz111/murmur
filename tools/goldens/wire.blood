@@ -46,9 +46,37 @@ priv fn show_bytes(bytes: [u8]) -> str {
     "${std.enc.hex_str(bytes[0..8])}.. ${bytes.len} bytes"
 }
 
-/// `NAME BYTES`: a decrypted message, and what is shown of it.
+/// Far too long, as somebody could send it: how much is left, also once it was written down again.
+priv fn describe_huge(name: str, count: u64) -> str {
+    let long = "é".repeat(count / 2)
+    let quote = wire.Quote { id: "A1", author: .None, text: long.clone() }
+    let link = wire.LinkCard { link: "example.com", title: long.clone(), about: long.clone() }
+    let bytes = if name == "huge-file" {
+        let nothing: [u8; 32] = [1; 32]
+        let locked = wire.Locked {
+            kind: .Document, path: "/x", size: 1, key: nothing, hash: nothing, sealed_hash: nothing,
+        }
+        wire.attachment_letter(wire.Attachment { locked, name: long.clone() }, wire.Around {})
+    } else if name == "huge-text" {
+        let who = wire.Address { user: "1", server: .Phone }
+        wire.text_letter(long, wire.Around { mentioned: [who] })
+    } else {
+        wire.text_letter("See example.com", wire.Around { quote: .Some(quote), link: .Some(link) })
+    }
+    let again = match (try wire.read_said(bytes)).ok() ?? wire.Said.Unknown {
+        .Text { text, around } => wire.text_letter(text, around)
+        .File { file, around } => wire.attachment_letter(file, around)
+        _ => []
+    }
+    "$name: ${bytes.len()} bytes, then ${again.len()}"
+}
+
+/// `NAME BYTES`: a decrypted message, and what is shown of it. Or `huge-NAME LENGTH`.
 priv fn describe_said(line: str) -> str fails { std.Malformed } {
     let parts = line.split(" ")
+    if parts[0].starts_with("huge") {
+        return describe_huge(parts[0], std.num.parse_u64(parts[1]) ?? 0)
+    }
     let said = match try wire.read_said(std.enc.hex_decode_vec(parts[1])?) {
         .Ok(.Text { text, around }) => if around.link is .Some(card) {
             let size = card.preview.len()
@@ -64,6 +92,28 @@ priv fn describe_said(line: str) -> str fails { std.Malformed } {
         .Err(_) => "refused"
     }
     "${parts[0]}: ${said.replace("\n", "\n    ")}"
+}
+
+/// `LINK|TITLE|ABOUT|PREVIEW|TEXT`: a text of ours with a card, as bytes.
+priv fn write_card(line: str) -> str {
+    let parts = line.split("|")
+    let link = wire.LinkCard {
+        link: parts[0].clone(), title: parts[1].clone(), about: parts[2].clone(),
+        preview: std.bytes.of_str(parts[3]),
+    }
+    std.enc.hex_str(wire.text_letter(parts[4], wire.Around { link: .Some(link) }))
+}
+
+/// Pages, with `---` between them, and what their cards say.
+priv fn describe_pages(text: str) -> str {
+    let out = ""
+    for page in text.split("\n---\n") {
+        let said = if core.page.describe(page) is .Some(found) {
+            "${found.title}\n    ${found.about}\n    ${found.picture}"
+        } else { "nothing" }
+        out.push("$said\n")
+    }
+    out
 }
 
 /// `WHO TEXT`: a text of ours that mentions somebody, as bytes.

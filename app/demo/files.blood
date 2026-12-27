@@ -7,6 +7,7 @@ priv const HARBOUR: str = "demo/harbour"
 priv const HILLS: str = "demo/hills"
 priv const PEAR: str = "demo/pear"
 priv const PREVIEW_SIDE: u32 = 40
+priv const CARD_SIDE: u32 = 200
 priv const PREVIEW_QUALITY: u32 = 60
 
 priv const HARBOUR_SVG: str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
@@ -58,8 +59,8 @@ priv fn drawn_at(path: str, side: u32) -> Option<image.Image> {
     .Some(image.Image { w, h, pixels: made?.pixels.clone() })
 }
 
-priv fn thumbnail(path: str) -> Vec<u8> {
-    let small = drawn_at(path, PREVIEW_SIDE) ?? return []
+priv fn thumbnail(path: str, side: u32 = PREVIEW_SIDE) -> Vec<u8> {
+    let small = drawn_at(path, side) ?? return []
     let made: Option<Vec<u8>> = try { image.jpeg_encode_420(small, PREVIEW_QUALITY)? }
     made ?? []
 }
@@ -74,12 +75,21 @@ priv fn drawn_file(kind: wire.FileKind, path: str) -> core.chat.File {
 /// Does a job at once. It never touches the disk.
 priv fn work(job: app.Job) -> app.Done {
     match job {
-        .Paint { key, source, side } => {
+        .Paint { key, source, side, is_square } => {
             let picture: Option<image.Image> = match source {
                 .File { path } => drawn_at(path, side)
-                .Bytes { bytes } => try { app.studio.paint(bytes, side)? }
+                .Bytes { bytes } => try {
+                    let whole = app.studio.paint(bytes, side)?
+                    if is_square { app.studio.middle(whole) } else { whole }
+                }
             }
             .Painted { key: key.clone(), picture }
+        }
+        .Visit { link, target } => {
+            let card: Option<wire.LinkCard> = if target.contains("harbour") {
+                .Some(harbour_card(link))
+            } else { .None }
+            .Visited { target: target.clone(), card }
         }
         .Watch { .. } | .AskTheme | .Keep { .. } => .Nothing
         .Pack { visit, source } => {
@@ -171,12 +181,16 @@ priv fn filled_messages() -> Vec<(u64, core.chat.Message)> {
     }
     let words = "More of them are on example.com/harbour if you like"
     let message = message_of("link", (LINK_AT, "", 40, 1_110, words), .Read)
-    message.link = .Some(wire.LinkCard {
-        link: "example.com/harbour", title: "The harbour at night", preview: thumbnail(HARBOUR),
-        about: "Forty pictures of boats, lamps and one very patient heron",
-    })
+    message.link = .Some(harbour_card("example.com/harbour"))
     out.push((LINK_AT, message))
     out
+}
+
+priv fn harbour_card(link: str) -> wire.LinkCard {
+    wire.LinkCard {
+        link: link.clone(), title: "The harbour at night", preview: thumbnail(HARBOUR, CARD_SIDE),
+        about: "Forty pictures of boats, lamps and one very patient heron",
+    }
 }
 
 /// Where the file of an invented message is, once somebody asked for it.

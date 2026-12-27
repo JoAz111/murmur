@@ -27,6 +27,18 @@ pub fn shrink(move whole: image.Image, side: u32) -> image.Image fails { image.E
     image.resample(whole, width, height, .Lanczos)?
 }
 
+/// The largest square in the middle of a picture.
+pub fn middle(from: image.Image) -> image.Image {
+    let side = std.num.min(from.w, from.h)
+    let (left, top) = (((from.w - side) / 2).to_u64(), ((from.h - side) / 2).to_u64())
+    let pixels: Vec<u8> = []
+    for y in top..top + side.to_u64() {
+        let start = (y * from.w.to_u64() + left) * 4
+        for i in start..start + side.to_u64() * 4 { pixels.push(from.pixels[i]) }
+    }
+    image.Image { w: side, h: side, pixels }
+}
+
 /// Turns and mirrors a picture the way its camera asks for.
 priv fn turn(move from: image.Image, orientation: u64) -> image.Image {
     if orientation < 2 || orientation > 8 { return from }

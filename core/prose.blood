@@ -88,6 +88,21 @@ pub fn target_of(text: str, link: str) -> Option<str> {
     .None
 }
 
+/// The first link to a page that keeps to itself who reads it, as it stands in the text, and where
+/// it leads.
+pub fn first_page(text: str) -> Option<(str, str)> {
+    if !has_link(text) { return .None }
+    for line in read(text) {
+        for span in line.spans {
+            if !span.link.lower().starts_with("https://") { continue }
+            assert text.contains(span.text)
+            assert !span.text.is_empty()
+            return .Some((span.text.clone(), span.link.clone()))
+        }
+    }
+    .None
+}
+
 pub fn has_link(text: str) -> bool {
     // Every link has a dot or a colon, and most texts are done with that.
     if !text.contains(".") && !text.contains(":") { return false }
@@ -159,7 +174,7 @@ priv fn spans_of(line: str, first: Style, mut fence: Fence) -> Vec<Span> {
 
 priv fn add(mut spans: Vec<Span>, move text: str, style: Style, move link: str) {
     assert link.is_empty() || !style.is_code
-    assert link.len() <= LINK_BYTES_MAX + 8
+    assert link.len() <= 3 * LINK_BYTES_MAX + 8
     if !text.is_empty() { spans.push(Span { text, style, link }) }
 }
 
@@ -249,7 +264,7 @@ priv fn link_at(line: str, at: u64) -> Option<(u64, str)> {
     let lower = word.lower()
     for scheme in ["https://", "http://", "mailto:"] {
         if lower.starts_with(scheme) {
-            return if word.len() > scheme.len() { .Some((end, word.clone())) } else { .None }
+            return if word.len() > scheme.len() { .Some((end, encoded(word))) } else { .None }
         }
     }
     let name = lower.find("@") ?? 0
@@ -258,7 +273,19 @@ priv fn link_at(line: str, at: u64) -> Option<(u64, str)> {
         return if is_mail { .Some((end, "mailto:$word")) } else { .None }
     }
     let host_end = lower.skip_bytes(0) { b => b != '/' && b != '?' && b != '#' && b != ':' }
-    if is_host(lower[0..host_end]) { .Some((end, "https://$word")) } else { .None }
+    if is_host(lower[0..host_end]) { .Some((end, encoded("https://$word"))) } else { .None }
+}
+
+/// The link as a computer wants it, where only plain letters stand for themselves.
+priv fn encoded(link: str) -> str ensures { r => r.len() <= 3 * link.len() } {
+    let out = ""
+    for letter in link.chars() {
+        if letter < 128 { out.push_scalar(letter) } else {
+            std.enc.push_percent(mut out, std.text.from_scalar(letter), .Component)
+        }
+    }
+    assert out.len() >= link.len()
+    out
 }
 
 /// Without what belongs to the sentence around a link and not to the link.

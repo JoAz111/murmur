@@ -1,0 +1,20 @@
+/// Cards for the links that we send.
+namespace core.state
+
+/// Gives a message of ours the card of its link, as long as it has not left the window. Those that
+/// left stay as they are, since others have them already.
+priv fn describe(mut s: State, id: str, link: wire.LinkCard) {
+    assert !id.is_empty()
+    let at = s.outbox.find_index { effect => effect is .Send { message, .. } && message.id == id }
+    let .Some(place) = at else { return }
+    let .Send { chat, message } = s.outbox[place].clone() else { return }
+    if !(message.content is .Text { text } && text.contains(link.link)) { return }
+    message.link = .Some(link.clone())
+    assert message.is_sound()
+    s.outbox[place] = .Send { chat: chat.clone(), message: message.clone() }
+    let .Some(c) = Option.take(mut s.open) else { return }
+    if c.chat == chat && c.messages.find_index({ m => m.id == id }) is .Some(i) {
+        c.messages[i].link = message.link.clone()
+    }
+    s.open = .Some(c)
+}

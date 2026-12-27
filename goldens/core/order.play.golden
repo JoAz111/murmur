@@ -1,0 +1,61 @@
+> chats 1
+  asks for the chats
+  chat1
+> open 1
+  asks for messages of 1, visit 1, before now
+  chat1
+  open 1:
+> messages 1 all A9/1000/-/hello
+  chat1
+  open 1: A9/1000/-/hello
+> draft one
+  asks to tell 1 that we write: true
+  chat1 draft=one
+  open 1: A9/1000/-/hello
+> send M3
+  asks to tell 1 that we write: false
+  asks to send 1 M3/1000/waiting/one
+  chat1 last=M3/1000/waiting/one
+  open 1: A9/1000/-/hello M3/1000/waiting/one
+> draft two
+  asks to tell 1 that we write: true
+  chat1 draft=two last=M3/1000/waiting/one
+  open 1: A9/1000/-/hello M3/1000/waiting/one
+> send M2
+  asks to tell 1 that we write: false
+  asks to send 1 M2/1001/waiting/two
+  chat1 last=M2/1001/waiting/two
+  open 1: A9/1000/-/hello M3/1000/waiting/one M2/1001/waiting/two
+> draft three
+  asks to tell 1 that we write: true
+  chat1 draft=three last=M2/1001/waiting/two
+  open 1: A9/1000/-/hello M3/1000/waiting/one M2/1001/waiting/two
+> send M1
+  asks to tell 1 that we write: false
+  asks to send 1 M1/1002/waiting/three
+  chat1 last=M1/1002/waiting/three
+  open 1: A9/1000/-/hello M3/1000/waiting/one M2/1001/waiting/two M1/1002/waiting/three
+> clock 1001
+  chat1 last=M1/1002/waiting/three
+  open 1: A9/1000/-/hello M3/1000/waiting/one M2/1001/waiting/two M1/1002/waiting/three
+> draft four
+  asks to tell 1 that we write: true
+  chat1 draft=four last=M1/1002/waiting/three
+  open 1: A9/1000/-/hello M3/1000/waiting/one M2/1001/waiting/two M1/1002/waiting/three
+> send M0
+  asks to tell 1 that we write: false
+  asks to send 1 M0/1003/waiting/four
+  chat1 last=M0/1003/waiting/four
+  open 1: A9/1000/-/hello M3/1000/waiting/one M2/1001/waiting/two M1/1002/waiting/three M0/1003/waiting/four
+> arrived 1 Z9/9000/-/early
+  chat1 new=1 last=Z9/9000/-/early
+  open 1: A9/1000/-/hello M3/1000/waiting/one M2/1001/waiting/two M1/1002/waiting/three M0/1003/waiting/four Z9/9000/-/early
+> draft five
+  asks to tell 1 that we write: true
+  chat1 new=1 draft=five last=Z9/9000/-/early
+  open 1: A9/1000/-/hello M3/1000/waiting/one M2/1001/waiting/two M1/1002/waiting/three M0/1003/waiting/four Z9/9000/-/early
+> send M9
+  asks to tell 1 that we write: false
+  asks to send 1 M9/1001/waiting/five
+  chat1 new=1 last=Z9/9000/-/early
+  open 1: A9/1000/-/hello M3/1000/waiting/one M2/1001/waiting/two M9/1001/waiting/five M1/1002/waiting/three M0/1003/waiting/four Z9/9000/-/early

@@ -20,6 +20,8 @@ click Yes, do it
 wait 200
 look
 picture settings-end
+scroll -400
+wait 100
 click 115%
 wait 200
 picture settings-large

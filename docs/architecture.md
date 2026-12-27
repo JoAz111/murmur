@@ -78,6 +78,7 @@ docs/             this file
 | Line | The WebSocket | Orders from the engine, and WhatsApp |
 | Files | Nothing | Orders to fetch or give away a file |
 | Studio | Nothing | Pictures to paint, and files to make ready |
+| Visitor | Nothing | Links that we are about to send, if they get cards |
 
 - The engine takes each event in one transaction, and hands on the orders only after it was stored.
 - `--trace` tells the terminal which kinds of nodes come and leave, and every error. The client only
@@ -128,6 +129,11 @@ writes these, and whoever works on a part asks before changing them.
 - What the person chose for this computer, such as the theme, lies in `choices.json` beside the
   database: the window needs it before it opens, and it stays when the account goes. What others may
   know of us belongs to the whole account, so WhatsApp keeps that, and tells us at each login.
+- A link that we send only gets a card if the person switched that on, because the page then learns
+  our address. The card is looked up while they write. If it is still on its way when they send, the
+  message waits up to four seconds, in the window and before it is stored, and then leaves without.
+  Pages come over HTTPS only, and never from the local network. `core/page.blood` reads them.
+- What others write is cut to a sensible size in `wire/bounds.blood`, before anything else sees it.
 - Unlinking deletes the messages, keys and files here. WhatsApp is told first if it can be reached,
   and gets five seconds to answer.
 - The photo of a person or a group is asked for when they are in sight, and again after a day or when

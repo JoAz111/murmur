@@ -47,6 +47,10 @@ priv fn show(choices: Choices, start: core.chat.Second) needs {
     let desk = app.view.Desk { state, look: look_for(choices), choices }
     // Ends: when the window closes.
     while app.window.turn(mut desk, mut r) {}
+    // A message that still waits for the page behind its link leaves without it.
+    for effect in move std.mem.take(mut desk.state.outbox) {
+        app.Outside.ask(effect, std.sys.Clock.now())
+    }
     if r.has_open_error(ui.app.MAIN) {
         std.sys.Stdio.eprintln("murmur: the system did not open a window")
     }
@@ -84,6 +88,7 @@ pub fn main() -> u8 {
             let line = fork { app.outside.hold_line(wires.line, wires.events, route) }
             let files = fork { app.outside.move_files(wires.files, wires.events, folder) }
             let studio = fork { app.studio.run(wires.jobs, wires.results, folder) }
+            let visitor = fork { app.studio.run(wires.visits, wires.results, folder) }
             provide {
                 app.Outside.Real(wires), app.Drops.Mac, app.platform.Audio, app.Sound.Mac,
                 app.platform.NoteCenter, app.Notes.Mac(folder),
@@ -96,6 +101,7 @@ pub fn main() -> u8 {
             std.tasks.Task.cancel(move line)
             std.tasks.Task.cancel(move files)
             std.tasks.Task.cancel(move studio)
+            std.tasks.Task.cancel(move visitor)
         } }
         0
     }

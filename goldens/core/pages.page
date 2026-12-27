@@ -1,0 +1,39 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<title>Harbour — Example</title>
+<meta property="og:title" content="The harbour at night">
+<meta property="og:description" content="Forty pictures of boats,
+   lamps &amp; one very patient heron">
+<meta property="og:image" content="/harbour.jpg?a=1&amp;b=2">
+</head><body><p>Hello</p></body></html>
+---
+<title>
+  Only   a title &#8211; and &lt;b&gt;
+</title><meta content='In another &quot;order&quot;' name=description />
+---
+<META NAME="Twitter:Title" CONTENT="Large letters"><meta property=og:image content=https://example.com/a/b.png><meta name="twitter:title" content="The second one does not count">
+---
+<!-- <title>Not this</title> --><script>var x = "<title>Nor this</title>";</script>
+<style>/* <title>Nor that</title> */</style><title>This one</title>
+<svg><title>A drawing</title></svg>
+---
+<html><body>No title, and nothing about itself</body></html>
+---
+<title></title><meta property="og:title" content="   ">
+---
+<meta property="og:title" content="Cut off here
+---
+<title>Never ends
+---
+<meta property="og:title" content="A quote that never ends><title>Swallowed</title>
+---
+<meta = = "" '' <title>After a broken tag</title>
+---
+<meta property="og:title" content=>
+---
+<title>Bad letters �</title>
+---
+<
+---
+<title
+---
+<meta property="og:title" content="Much too long: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaüüüüüüüüüüüüüüüüüüüü">

@@ -88,8 +88,17 @@ pub fn text_letter(text: str, around: Around) -> Vec<u8> ensures {
 } {
     assert text.len() <= LETTER_BYTES_MAX / 2
     let context = to_context(around)
-    if context.is_none() { return wire.proto.encode(Letter { text: .Some(text.clone()) }) }
+    if context.is_none() && around.link.is_none() {
+        return wire.proto.encode(Letter { text: .Some(text.clone()) })
+    }
     let long = LongText { text: .Some(text.clone()), context }
+    if around.link is .Some(card) {
+        assert !card.link.is_empty()
+        long.link = .Some(card.link.clone())
+        long.title = filled(card.title)
+        long.about = filled(card.about)
+        long.preview = if card.preview.is_empty() { .None } else { .Some(card.preview.clone()) }
+    }
     let bytes = wire.proto.encode(Letter { long_text: .Some(long) })
     assert bytes.len() <= LETTER_BYTES_MAX
     bytes
@@ -151,8 +160,10 @@ priv fn card_in(long: LongText) -> Option<LinkCard> {
     .Some(LinkCard { link, title, about, preview })
 }
 
-/// What the message in `bytes` says, however it is wrapped.
-pub fn read_said(bytes: [u8]) -> Said fails { BadLetter } {
+/// What the message in `bytes` says, however it is wrapped, and no more than anybody would write.
+pub fn read_said(bytes: [u8]) -> Said fails { BadLetter } { bounded(said_in(bytes)?) }
+
+priv fn said_in(bytes: [u8]) -> Said fails { BadLetter } {
     let inner = bytes.to_vec()
     for _ in 0..WRAPS_COUNT_MAX {
         let letter = read_letter(inner)?

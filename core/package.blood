@@ -3,5 +3,8 @@ Package {
     name: "core"
     version: "0.0.1"
     caps: []
-    deps: [Dep { name: "wire", caps: [] }]
+    deps: [
+        Dep { name: "wire", caps: [] }
+        Dep { name: "html", source: .Blood, caps: [] }
+    ]
 }

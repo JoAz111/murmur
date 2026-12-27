@@ -37,6 +37,8 @@ pub enum Msg {
     /// Lets the person choose files for the next message.
     Attach
     Detach { index: u64 }
+    /// The next message goes without the card of its link.
+    DropCard
     /// Shows the second page of the open menu.
     AskMore { page: Page }
     /// Takes the last chat out of the archive again.
@@ -101,6 +103,7 @@ pub struct Desk {
     /// The files for the next message, and how many more are being made ready.
     pub tray: Vec<core.chat.File> = []
     pub packing_count: u64 = 0
+    pub card: Option<DraftCard> = .None
     /// Whether files are held over the window, and could be let go here.
     pub is_dropping: bool = false
     /// The second page of the open menu, if it shows that.
@@ -187,6 +190,7 @@ pub fn Desk.refresh(mut desk: Desk) needs { std.sys.Clock } {
     if c.visit != desk.visit { desk.turn_to(c.visit, c.chat) }
     desk.line_up_info()
     if desk.state.find(c.chat) is .Some(at) { desk.writing.follow(desk.state.chats[at].draft) }
+    desk.follow_link()
     let (pieces, keys) = pieces_of(c)
     desk.talk.set(pieces, keys, .Rows) { piece => likely_height(c, piece) }
     if !(c.load is .Ready) { return }
@@ -256,6 +260,9 @@ pub fn Desk.waiting(desk: Desk) -> Vec<(str, u64)> {
     if s.search is .Some(search) && search.load is .Waiting { out.push((SEARCHING, 300)) }
     if s.open is .Some(c) && c.load is .Waiting { out.push((LOADING, 300)) }
     if desk.archived.is_some() { out.push((ARCHIVED, 6_000)) }
+    if desk.card is .Some(card) && card.lookup is .Wanted {
+        out.push((card.wait_name(), TYPING_MS))
+    }
     out
 }
 

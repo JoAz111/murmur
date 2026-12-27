@@ -72,7 +72,7 @@ pub fn Around.passed_on(around: Around) -> Around ensures { r => r.forwards_coun
     let count = if around.forwards_count.is_some() { before + 1 } else { 0 }
     let next = if count >= FORWARDS_COUNT_OFTEN { FORWARDS_MANY } else { count }
     assert next <= FORWARDS_MANY
-    Around { forwards_count: .Some(next) }
+    Around { forwards_count: .Some(next), link: around.link.clone() }
 }
 
 priv fn to_locked(

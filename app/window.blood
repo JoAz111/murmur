@@ -70,8 +70,11 @@ priv fn exchange(mut desk: app.view.Desk) -> bool needs {
     app.Outside, std.sys.Clock
 } {
     let now_ns = std.sys.Clock.now()
+    desk.stop_waiting(now_ns)
     for effect in move std.mem.take(mut desk.state.outbox) {
-        app.Outside.ask(effect, now_ns)
+        if desk.holds(effect) { desk.state.outbox.push(effect) } else {
+            app.Outside.ask(effect, now_ns)
+        }
     }
     let has_news = false
     for news in move app.Outside.collect(now_ns) {
@@ -183,6 +186,7 @@ priv fn hang_pictures(
                 desk.pictures.keep(key, if id.is_none() { .None } else { .Some(id) })
             }
             .Packed { visit, file } => if desk.takes(visit) { desk.tray.push(file.clone()) }
+            .Visited { target, card } => desk.take_page(target, card)
             .Theme { is_dark } => if desk.choices.theme is .System { desk.wear(is_dark) }
             .Nothing => {}
             .Refused { visit, why } => if desk.takes(visit) { desk.writing.notice = why.clone() }

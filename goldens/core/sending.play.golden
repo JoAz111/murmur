@@ -138,3 +138,38 @@
   chat2 last=M3/2000/read/again
   chat1 last=F2/2000/waiting/And this
   open 1: F1/2000/waiting/hello forwarded F2/2000/waiting/And this
+> open 2
+  asks for messages of 2, visit 6, before now
+  chat2 last=M3/2000/read/again
+  chat1 last=F2/2000/waiting/And this
+  open 2:
+> draft See example.com/a
+  asks to tell 2 that we write: true
+  chat2 draft=See example.com/a last=M3/2000/read/again
+  chat1 last=F2/2000/waiting/And this
+  open 2:
+> send-describe L1 example.com/a Boats
+  asks to tell 2 that we write: false
+  asks to send 2 L1/2000/waiting/See example.com/a with a card “Boats”
+  chat2 last=M3/2000/read/again
+  chat1 last=F2/2000/waiting/And this
+  open 2: L1/2000/waiting/See example.com/a with a card “Boats”
+> describe L1 example.com/a Later
+  chat2 last=M3/2000/read/again
+  chat1 last=F2/2000/waiting/And this
+  open 2: L1/2000/waiting/See example.com/a with a card “Boats”
+> draft See example.com/b
+  asks to tell 2 that we write: true
+  chat2 draft=See example.com/b last=M3/2000/read/again
+  chat1 last=F2/2000/waiting/And this
+  open 2: L1/2000/waiting/See example.com/a with a card “Boats”
+> send-describe L2 example.com/a Elsewhere
+  asks to tell 2 that we write: false
+  asks to send 2 L2/2000/waiting/See example.com/b
+  chat2 last=M3/2000/read/again
+  chat1 last=F2/2000/waiting/And this
+  open 2: L1/2000/waiting/See example.com/a with a card “Boats” L2/2000/waiting/See example.com/b
+> describe L9 example.com/a Nobody
+  chat2 last=M3/2000/read/again
+  chat1 last=F2/2000/waiting/And this
+  open 2: L1/2000/waiting/See example.com/a with a card “Boats” L2/2000/waiting/See example.com/b

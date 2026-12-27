@@ -34,6 +34,7 @@ priv fn settings_page(mut v: ui.View<Msg>, desk: Desk) {
                     account_part(mut v, desk)
                     notice_part(mut v, desk)
                     look_part(mut v, desk)
+                    writing_part(mut v, desk)
                     privacy_part(mut v, desk)
                     files_part(mut v, desk)
                 }
@@ -216,6 +217,15 @@ priv fn look_part(mut v: ui.View<Msg>, desk: Desk) {
         rule(mut v, "rule2", look.line)
         let next = choose(app.Choices { has_pattern: !now.has_pattern, ..now })
         switch_row(mut v, look, "Pattern behind chats", "", now.has_pattern, next)
+    }
+}
+
+priv fn writing_part(mut v: ui.View<Msg>, desk: Desk) {
+    let now = desk.choices
+    group(mut v, desk.look, "Messages") { mut v =>
+        let next = choose(app.Choices { sends_cards: !now.sends_cards, ..now })
+        let about = "Murmur opens the page while you write, so the site sees your address."
+        switch_row(mut v, desk.look, "Cards for links you send", about, now.sends_cards, next)
     }
 }
 

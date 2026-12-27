@@ -104,6 +104,9 @@ priv fn tray_height(desk: Desk) -> f32 {
     if desk.state.passing.is_some() {
         height += app.look.QUOTE_HEIGHT + 2.0 * app.look.QUOTE_PAD + app.look.GAP
     }
+    if card_above(desk).is_some() {
+        height += app.look.LINK_HEIGHT + 2.0 * app.look.QUOTE_PAD + app.look.GAP
+    }
     if desk.has_tray() { height += app.look.TRAY_SIDE + 2.0 * app.look.QUOTE_PAD + app.look.GAP }
     height
 }
@@ -126,6 +129,7 @@ priv fn tray_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
         let what = core.chat.Quote { id: old.message.id.clone(), author, text }
         above_field(mut v, look, "passing", what, width, "Do not forward", .Forward { id: .None })
     }
+    card_part(mut v, desk, width)
     if !desk.has_tray() { return }
     tray_box(mut v, look, "tray", width) { mut v =>
         let each = app.look.TRAY_SIDE + app.look.GAP

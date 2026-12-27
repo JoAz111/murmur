@@ -20,9 +20,9 @@ look
     Theme
     Size
     Pattern behind chats
-    Privacy, on your phone too
-    Read receipts
-    Without them, you do not see those of others either. Groups always have them.
+    Messages
+    Cards for links you send
+    Murmur opens the page while you write, so the site sees your address.
         Unlink…
         System | Light | Dark
         90% | 100% | 115% | 130% | 150%
@@ -41,8 +41,9 @@ click Yes, do it
 wait 200
 look
     chevron.left | Settings
-    Size
-    Pattern behind chats
+    Messages
+    Cards for links you send
+    Murmur opens the page while you write, so the site sees your address.
     Privacy, on your phone too
     Read receipts
     Without them, you do not see those of others either. Groups always have them.
@@ -55,11 +56,12 @@ look
     Load documents by themselves
     Files on this computer
     0 bytes. Old files may not be on WhatsApp’s servers any more.
-        90% | 100% | 115% | 130% | 150%
         Everyone | Contacts | Nobody
         Everyone | Like last seen
         Delete…
 picture settings-end
+scroll -400
+wait 100
 click 115%
 wait 200
 picture settings-large
@@ -96,6 +98,7 @@ look
         ellipsis
         last seen today at 11:41
         11:31
+        play.fill
         0:42
         +1
         All of the | weekend | 11:40 | checkmark | checkmark

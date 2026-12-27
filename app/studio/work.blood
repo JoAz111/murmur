@@ -9,7 +9,7 @@ pub fn run(
     jobs: std.sync.Channel<app.Job>,
     results: std.sync.Channel<app.Done>,
     folder: str,
-) needs { std.sys.Fs, std.sys.Process, std.sys.Random } {
+) needs { std.sys.Fs, std.sys.Process, std.sys.Random, http.Client } {
     // Ends: the channel closes when the window is gone.
     while (try jobs.recv()).ok() is .Some(job) {
         let _ = results.send(work(job, folder))
@@ -17,12 +17,19 @@ pub fn run(
 }
 
 priv fn work(job: app.Job, folder: str) -> app.Done needs {
-    std.sys.Fs, std.sys.Process, std.sys.Random
+    std.sys.Fs, std.sys.Process, std.sys.Random, http.Client
 } {
     match job {
-        .Paint { key, source, side } => {
-            let picture: Option<image.Image> = try { paint(read(source)?, side)? }
+        .Paint { key, source, side, is_square } => {
+            let picture: Option<image.Image> = try {
+                let whole = paint(read(source)?, side)?
+                if is_square { middle(whole) } else { whole }
+            }
             .Painted { key: key.clone(), picture }
+        }
+        .Visit { link, target } => {
+            let card: Option<wire.LinkCard> = try { visit(link, target)? }
+            .Visited { target: target.clone(), card }
         }
         .Watch { path } => {
             let _ = app.platform.watch(path)

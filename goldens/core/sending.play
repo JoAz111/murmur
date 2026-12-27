@@ -29,3 +29,10 @@ send F2
 pass F3
 forward M9
 pass F4
+open 2
+draft See example.com/a
+send-describe L1 example.com/a Boats
+describe L1 example.com/a Later
+draft See example.com/b
+send-describe L2 example.com/a Elsewhere
+describe L9 example.com/a Nobody

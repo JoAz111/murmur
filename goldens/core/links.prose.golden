@@ -24,7 +24,7 @@ line
 ---
 line
   [ראו ]
-   https://example.com/א[https://example.com/א]
+   https://example.com/%D7%90[https://example.com/א]
   [ ו👍example.com…שלום 日本語example.com。é]
 ---
 line
@@ -67,4 +67,9 @@ line
   [ ]
    https://my-example.com[my-example.com]
   [ a/example.com]
+---
+line
+   https://example.com/wiki/K%C3%B6ln?a=1&b=%C3%BC[https://example.com/wiki/Köln?a=1&b=ü]
+  [ and ]
+   https://example.com/%D7%96%D7%99%D7%AA#%D7%A9[example.com/זית#ש]
 ---

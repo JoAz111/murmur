@@ -15,6 +15,8 @@ pub struct Wires {
     pub line: std.sync.Channel<LineOrder>
     pub files: std.sync.Channel<client.Order>
     pub jobs: std.sync.Channel<app.Job>
+    /// Pages to look at. They have a thread of their own, since they can be slow.
+    pub visits: std.sync.Channel<app.Job>
     pub results: std.sync.Channel<app.Done>
     /// Our account to keep, or nothing to forget it.
     pub secrets: std.sync.Channel<Option<Vec<u8>>>
@@ -36,6 +38,7 @@ pub fn Wires.new() -> Wires {
         line: std.sync.Channel.new(EVENTS_COUNT_MAX),
         files: std.sync.Channel.new(EVENTS_COUNT_MAX),
         jobs: std.sync.Channel.new(EVENTS_COUNT_MAX),
+        visits: std.sync.Channel.new(EVENTS_COUNT_MAX),
         results: std.sync.Channel.new(EVENTS_COUNT_MAX),
         secrets: std.sync.Channel.new(1),
         kept: std.sync.Channel.new(1),
@@ -49,18 +52,20 @@ pub fn Wires.close(w: Wires) {
     w.line.close()
     w.files.close()
     w.jobs.close()
+    w.visits.close()
     w.results.close()
     w.secrets.close()
     w.kept.close()
 }
 
 pub fn Wires.release(move w: Wires) {
-    let Wires { events, news, line, files, jobs, results, secrets, kept } = move w
+    let Wires { events, news, line, files, jobs, visits, results, secrets, kept } = move w
     events.release()
     news.release()
     line.release()
     files.release()
     jobs.release()
+    visits.release()
     results.release()
     secrets.release()
     kept.release()

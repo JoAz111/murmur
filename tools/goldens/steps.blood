@@ -13,9 +13,14 @@ priv fn message_from(words: Vec<str>, line: str, now: u64) -> core.chat.Message 
             kind: .Document, name: words[4].clone(), state: .Here { path: words[4].clone() },
         } }
     } else { .Text { text: line[start..].clone() } }
+    // Every `https://` link goes with an invented card.
+    let link: Option<wire.LinkCard> = if words[0] == "write" &&
+        core.prose.first_page(line[start..]) is .Some((shown, _)) {
+        .Some(wire.LinkCard { link: shown.clone(), title: "About $shown" })
+    } else { .None }
     core.chat.Message {
         id: words[3].clone(), author: .Me { delivery: .Waiting }, sent_at: store.to_second(now),
-        content, quote,
+        content, quote, link,
     }
 }
 

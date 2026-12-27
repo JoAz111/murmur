@@ -21,8 +21,11 @@ pub enum Source { File { path: str }, Bytes { bytes: Vec<u8> } }
 
 /// Work that takes too long for the window.
 pub enum Job {
-    /// Gets the pixels of a picture, at most `side` of them wide and high.
-    Paint { key: str, source: Source, side: u32 }
+    /// Gets the pixels of a picture, at most `side` of them wide and high. If it is to be
+    /// square, only its middle.
+    Paint { key: str, source: Source, side: u32, is_square: bool }
+    /// Finds out what the page at `target` is about, for the `link` to it in a message.
+    Visit { link: str, target: str }
     /// Makes a file ready to be sent. `visit` tells which chat it was chosen for.
     Pack { visit: u64, source: Source }
     /// Shows a video in the player of the system.
@@ -36,6 +39,7 @@ pub enum Done {
     /// Nothing if it is no picture, or a broken one.
     Painted { key: str, picture: Option<image.Image> }
     Packed { visit: u64, file: core.chat.File }
+    Visited { target: str, card: Option<wire.LinkCard> }
     Theme { is_dark: bool }
     /// For work that nobody waits for.
     Nothing

@@ -1,0 +1,15 @@
+chats 1
+open 1
+messages 1 all A9/1000/-/hello
+draft one
+send M3
+draft two
+send M2
+draft three
+send M1
+clock 1001
+draft four
+send M0
+arrived 1 Z9/9000/-/early
+draft five
+send M9

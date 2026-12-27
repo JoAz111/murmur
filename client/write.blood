@@ -19,7 +19,8 @@ priv fn write(mut c: Client, chat: wire.Address, message: core.chat.Message) nee
         .Text { text } => {
             let (words, mentioned) = store.without_names(to, text)?
             plain.content = .Text { text: words.clone() }
-            wire.text_letter(words, wire.Around { quote, mentioned, timer })
+            let link = message.link.clone()
+            wire.text_letter(words, wire.Around { quote, mentioned, timer, link })
         }
         .File { file } => {
             let (caption, mentioned) = store.without_names(to, file.caption)?
@@ -29,7 +30,8 @@ priv fn write(mut c: Client, chat: wire.Address, message: core.chat.Message) nee
         }
         .Deleted | .Unknown => return
     }
-    let has_more = message.quote.is_some() || message.content is .File { .. }
+    let has_more = message.quote.is_some() || message.link.is_some() ||
+        message.content is .File { .. }
     post(mut c, to, plain, letter, has_more)?
 }
 

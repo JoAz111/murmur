@@ -8,6 +8,7 @@ priv const BUBBLE_SIDE: u32 = 660
 priv const VIEWER_SIDE: u32 = 2_400
 priv const PREVIEW_SIDE: u32 = 100
 priv const FACE_SIDE: u32 = 96
+priv const CARD_SIDE: u32 = 200
 
 /// A picture that was asked for. Without an image, it is on its way, or there is none.
 pub struct Picture { pub key: str, pub image: Option<ui.ImageId> = .None, used_at: u64 }
@@ -125,19 +126,24 @@ pub fn Desk.jobs(mut desk: Desk) -> Vec<app.Job> {
     for row in desk.files_in_sight() {
         let (id, file) = (row.0.clone(), row.1.clone())
         if !(file.kind is .Photo | .Video | .Gif | .Sticker) { continue }
-        ask_preview(mut desk.pictures, mut jobs, id, file.preview)
+        ask_preview(mut desk.pictures, mut jobs, id, file.preview, false)
         if file.state is .Here { path } && desk.pictures.need(path) {
             let source: app.Source = .File { path: path.clone() }
-            jobs.push(.Paint { key: path.clone(), source, side: BUBBLE_SIDE })
+            jobs.push(.Paint { key: path.clone(), source, side: BUBBLE_SIDE, is_square: false })
         }
     }
     if desk.state.open is .Some(c) {
         for index in desk.messages_in_sight() {
             let message = c.messages[index]
             if message.link is .Some(card) {
-                ask_preview(mut desk.pictures, mut jobs, message.id, card.preview)
+                ask_preview(mut desk.pictures, mut jobs, message.id, card.preview, true)
             }
         }
+    }
+    if desk.card_job() is .Some(job) { jobs.push(job) }
+    if card_above(desk) is .Some(site) {
+        let id = "$DRAFT_CARD ${site.target}"
+        ask_preview(mut desk.pictures, mut jobs, id, site.card.preview, true)
     }
     if desk.state.search is .Some(search) {
         let at = desk.list.list.shown()
@@ -147,7 +153,7 @@ pub fn Desk.jobs(mut desk: Desk) -> Vec<app.Job> {
             if index >= search.hits.len() { continue }
             let message = search.hits[index].message
             let .File { file } = message.content else { continue }
-            ask_preview(mut desk.pictures, mut jobs, message.id, file.preview)
+            ask_preview(mut desk.pictures, mut jobs, message.id, file.preview, false)
         }
     }
     for id in desk.photos_near_viewed() {
@@ -155,20 +161,21 @@ pub fn Desk.jobs(mut desk: Desk) -> Vec<app.Job> {
         let .Here { path } = file.state else { continue }
         let key = large_key(path)
         if !desk.pictures.need(key) { continue }
-        jobs.push(.Paint { key, source: .File { path: path.clone() }, side: VIEWER_SIDE })
+        let source: app.Source = .File { path: path.clone() }
+        jobs.push(.Paint { key, source, side: VIEWER_SIDE, is_square: false })
     }
     for who in desk.people_in_sight() {
         let .Some(face) = desk.state.face(who) else { continue }
         if face.photo.is_empty() || !desk.pictures.need(face_key(face)) { continue }
         let source: app.Source = .Bytes { bytes: face.photo.clone() }
-        jobs.push(.Paint { key: face_key(face), source, side: FACE_SIDE })
+        jobs.push(.Paint { key: face_key(face), source, side: FACE_SIDE, is_square: false })
     }
     for i in 0..desk.tray.len() {
         let file = desk.tray[i].clone()
-        ask_preview(mut desk.pictures, mut jobs, tray_id(file), file.preview)
+        ask_preview(mut desk.pictures, mut jobs, tray_id(file), file.preview, false)
         if file.kind is .Photo && file.state is .Here { path } && desk.pictures.need(path) {
             let source: app.Source = .File { path: path.clone() }
-            jobs.push(.Paint { key: path.clone(), source, side: BUBBLE_SIDE })
+            jobs.push(.Paint { key: path.clone(), source, side: BUBBLE_SIDE, is_square: false })
         }
     }
     jobs
@@ -193,11 +200,13 @@ priv fn ask_preview(
     mut jobs: Vec<app.Job>,
     id: str,
     preview: Vec<u8>,
+    is_square: bool,
 ) {
     let key = preview_key(id)
     if preview.is_empty() || !pictures.need(key) { return }
     let source: app.Source = .Bytes { bytes: preview.clone() }
-    jobs.push(.Paint { key, source, side: PREVIEW_SIDE })
+    let side = if is_square { CARD_SIDE } else { PREVIEW_SIDE }
+    jobs.push(.Paint { key, source, side, is_square })
 }
 
 priv fn loads_itself(choices: app.Choices, kind: wire.FileKind) -> bool {

@@ -22,6 +22,8 @@ pub struct Choices {
     pub loads_voice: bool = true
     pub loads_videos: bool = false
     pub loads_documents: bool = false
+    /// Whether links that we send get a card. The page is asked for it from this computer.
+    pub sends_cards: bool = false
 }
 
 priv const CHOICES_BYTES_MAX: u64 = 65_536

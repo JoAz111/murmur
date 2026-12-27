@@ -1,0 +1,61 @@
+/// How large what others write may be. A message can hold a megabyte, and whoever sends one that
+/// large means no good. What is too long is cut here, so that nothing behind it has to care.
+namespace wire
+
+/// WhatsApp takes no longer text.
+pub const TEXT_BYTES_MAX: u64 = 65_536
+priv const QUOTE_BYTES_MAX: u64 = 4_096
+priv const NAME_BYTES_MAX: u64 = 1_024
+priv const ID_BYTES_MAX: u64 = 128
+priv const LINK_BYTES_MAX: u64 = 2_048
+
+priv fn clipped(text: str, bytes_max: u64) -> str ensures { r => r.len() <= bytes_max } {
+    if text.len() <= bytes_max { return text.clone() }
+    let end = text.floor_char_boundary(bytes_max)
+    assert end <= bytes_max
+    // No letter is longer than four bytes.
+    assert end + 4 > bytes_max
+    text[0..end].clone()
+}
+
+priv fn bounded(said: Said) -> Said {
+    match said {
+        .Text { text, around } => .Text {
+            text: clipped(text, TEXT_BYTES_MAX), around: bounded_around(around),
+        }
+        .File { file, around } => .File {
+            file: Attachment {
+                caption: clipped(file.caption, TEXT_BYTES_MAX),
+                name: clipped(file.name, NAME_BYTES_MAX), mime: clipped(file.mime, NAME_BYTES_MAX),
+                ..file.clone()
+            }
+            around: bounded_around(around)
+        }
+        .Edited { id, text } => .Edited { id: id.clone(), text: clipped(text, TEXT_BYTES_MAX) }
+        _ => said.clone()
+    }
+}
+
+priv fn bounded_around(around: Around) -> Around {
+    let next = around.clone()
+    if around.quote is .Some(q) {
+        assert !q.id.is_empty()
+        let quote = Quote { text: clipped(q.text, QUOTE_BYTES_MAX), ..q.clone() }
+        next.quote = if q.id.len() > ID_BYTES_MAX { .None } else { .Some(quote) }
+    }
+    if around.link is .Some(card) {
+        assert !card.link.is_empty()
+        assert !card.title.is_empty()
+        let preview = if card.preview.len() > PREVIEW_BYTES_MAX { [] } else {
+            card.preview.clone()
+        }
+        let link = LinkCard {
+            link: card.link.clone(), title: clipped(card.title, NAME_BYTES_MAX),
+            about: clipped(card.about, QUOTE_BYTES_MAX), preview,
+        }
+        next.link = if card.link.len() > LINK_BYTES_MAX { .None } else { .Some(link) }
+    }
+    assert next.quote.is_none() || around.quote.is_some()
+    assert next.link.is_none() || around.link.is_some()
+    next
+}

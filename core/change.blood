@@ -20,7 +20,8 @@ pub fn update(mut s: State, move msg: Msg) {
         }
         .SeeEnd { is_seen } => see_end(mut s, is_seen)
         .Draft { text } => draft(mut s, text)
-        .Send { id } => send_draft(mut s, id)
+        .Send { id, link } => send_draft(mut s, id, link)
+        .Describe { id, link } => describe(mut s, id, link)
         .SendFile { id, file } => send_file(mut s, id, file)
         .Reply { id } => reply(mut s, id)
         .React { id, emoji } => if chat_of_open(s) is .Some(chat) {
@@ -184,7 +185,7 @@ priv fn tell_typing(mut s: State, at: u64) {
     if has_news { send(mut s, .Type { chat, is_typing }) }
 }
 
-priv fn send_draft(mut s: State, id: str) {
+priv fn send_draft(mut s: State, id: str, link: Option<wire.LinkCard>) {
     let .Some(at) = place_of_open(s) else { return }
     let text = s.chats[at].draft.trim().clone()
     if text.is_empty() { return }
@@ -199,6 +200,7 @@ priv fn send_draft(mut s: State, id: str) {
         return send(mut s, .Edit { chat, id: changed, text })
     }
     put(mut s, at, id, .Text { text })
+    if link is .Some(card) { describe(mut s, id, card) }
 }
 
 /// The text in the field goes along with the file.
@@ -237,6 +239,7 @@ priv fn show_new(
     let message = core.chat.Message {
         id: id.clone(), author, sent_at: s.now, content, quote, is_forwarded,
     }
+    if s.open is .Some(c) { core.chat.put_last(mut message, c.messages) }
     assert message.is_sound()
     assert message.author is .Me { delivery: .Waiting }
     stop_answering(mut s)

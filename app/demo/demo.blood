@@ -19,6 +19,8 @@ pub layer app.Outside.Demo(store: Shared<Mutex<Store>>): app.Outside {
         }
     }
     fn give(move job: app.Job) {
+        // A page that never answers.
+        if job is .Visit { target, .. } && target.contains("slow") { return }
         let done = work(job)
         Shared.with_mutex<Store, ()>(store) { mut s => s.done.push(done.clone()) }
     }

@@ -1,0 +1,44 @@
+light
+wait 1000
+click Theo Marchetti
+wait 500
+type Look at example.com/harbour
+wait 1500
+look
+picture card-off
+press cmd+a
+click gearshape
+wait 200
+click Cards for links you send
+press escape
+wait 200
+type Look at example.com/harbour
+wait 200
+look
+wait 1000
+look
+picture card-above
+press enter
+wait 300
+look
+picture card-sent
+type And example.com/harbour/two
+press enter
+wait 300
+look
+type One example.com/harbour/three
+wait 1000
+click Send no card
+wait 200
+press enter
+wait 300
+type It is slow: example.com/slow
+press enter
+wait 100
+type But this stays behind it
+press enter
+wait 1000
+look
+wait 5000
+look
+picture card-late

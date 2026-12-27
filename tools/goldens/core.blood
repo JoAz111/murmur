@@ -44,7 +44,8 @@ priv fn play_line(mut s: core.state.State, line: str) -> bool {
         "away" => core.state.update(mut s, .SeeEnd { is_seen: false })
         "behind" => core.state.update(mut s, .Focus { is_focused: false })
         "draft" => core.state.update(mut s, .Draft { text: rest })
-        "send" => core.state.update(mut s, .Send { id: rest })
+        "send" => core.state.update(mut s, .Send { id: rest, link: .None })
+        "describe" | "send-describe" => play_card(mut s, w)
         "forward" => core.state.update(mut s, .Forward { id: .Some(rest) })
         "pass" => core.state.update(mut s, .SendForward { id: rest })
         "retry" => core.state.update(mut s, .Retry { id: rest })
@@ -77,6 +78,14 @@ priv fn play_line(mut s: core.state.State, line: str) -> bool {
         _ => return false
     }
     true
+}
+
+/// `describe ID LINK TITLE` comes too late, and with `send-` just in time.
+priv fn play_card(mut s: core.state.State, w: Vec<str>) {
+    let id = w[1].clone()
+    if w[0] != "describe" { core.state.update(mut s, .Send { id, link: .None }) }
+    let link = wire.LinkCard { link: w[2].clone(), title: w[3].clone() }
+    core.state.update(mut s, .Describe { id: w[1].clone(), link })
 }
 
 /// `messages VISIT more|all MESSAGE...`
@@ -159,6 +168,7 @@ priv fn show_message(m: core.chat.Message) -> str {
     let at: u64 = m.sent_at
     let out = "${m.id}/$at/$from/$what"
     if m.quote is .Some(q) { out.push(" answers ${q.id} of ${q.author}: ${q.text}") }
+    if m.link is .Some(card) { out.push(" with a card “${card.title}”") }
     if m.is_edited { out.push(" edited") }
     if m.is_forwarded { out.push(" forwarded") }
     if m.is_starred { out.push(" starred") }

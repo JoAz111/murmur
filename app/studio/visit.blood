@@ -1,0 +1,45 @@
+/// Visits the page behind a link that is about to be sent. The page is a stranger's: Blood refuses
+/// addresses that are not on the open internet and pages without encryption, also after a
+/// redirect, and the rest has limits here.
+namespace app.studio
+
+priv const PATIENCE: http.ClientTimeout = http.ClientTimeout {
+    connect_ms: 3_000, headers_ms: 5_000, idle_ms: 3_000, total_ms: 8_000,
+}
+priv const HOPS: http.RedirectConfig = http.RedirectConfig { max_redirects: 4 }
+/// What WhatsApp says as well. Many pages only tell such visitors what they are about.
+priv const VISITOR: str = "WhatsApp/2"
+priv const PAGE_PICTURE_BYTES_MAX: u64 = 8 << 20
+/// Sharp on a card, and still a few kilobytes.
+priv const CARD_SIDE: u32 = 200
+priv const CARD_QUALITY: u32 = 70
+
+/// The page says nothing about itself.
+@derive(Copy, Eq, Show)
+priv struct NoCard {}
+
+priv fn visit(link: str, target: str) -> wire.LinkCard needs { http.Client } fails {
+    NoCard, http.ClientError, http.InvalidHeader
+} {
+    let answer = load(target, core.page.PAGE_BYTES_MAX)?
+    let page = core.page.describe(std.text.from_utf8_lossy(answer.body)) ?? fail NoCard {}
+    let preview: Option<Vec<u8>> = if page.picture.is_empty() { .None } else {
+        try {
+            let place = http.resolve_location(http.parse_url(answer.url)?, page.picture)?
+            let picture = load(http.url_text(place), PAGE_PICTURE_BYTES_MAX)?.body.clone()
+            image.jpeg_encode_420(paint(picture, CARD_SIDE)?, CARD_QUALITY)?
+        }
+    }
+    wire.LinkCard {
+        link: link.clone(), title: page.title.clone(), about: page.about.clone(),
+        preview: preview ?? [],
+    }
+}
+
+priv fn load(url: str, bytes_max: u64) -> http.ClientResponse needs { http.Client } fails {
+    http.ClientError, http.InvalidHeader
+} {
+    let request = http.ClientRequest.get(url).with_header("User-Agent", VISITOR)?
+        .with_timeout(PATIENCE).with_max_response_bytes(bytes_max)
+    http.execute_with_redirects(request, HOPS)?.filter_status_ok()?
+}

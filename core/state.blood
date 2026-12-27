@@ -39,7 +39,9 @@ pub enum Msg {
     /// The whole text in the field, after each change.
     Draft { text: str }
     /// Sends the draft. The window makes `id` from randomness.
-    Send { id: str }
+    Send { id: str, link: Option<wire.LinkCard> }
+    /// Gives a message that has not left yet the card of its link.
+    Describe { id: str, link: wire.LinkCard }
     /// Sends a file that is here already, with the draft as its caption.
     SendFile { id: str, file: core.chat.File }
     /// The next message answers this one, or none any more.

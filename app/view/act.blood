@@ -109,6 +109,7 @@ priv fn Desk.turn_page(mut desk: Desk, move msg: Msg) {
             desk.shows_settings = false
             desk.focus = .Some(field_id())
         }
+        .DropCard => desk.drop_card()
         .Choose(choices) => desk.choose(choices)
         .Doubt(what) => desk.doubt = what
         .Certain(what) => {
@@ -241,7 +242,8 @@ priv fn Desk.send(mut desk: Desk) needs { std.sys.Random } {
         desk.writing.notice = NO_RANDOMNESS
         return
     }
-    core.state.update(mut desk.state, .Send { id })
+    let link = desk.card_for(id)
+    core.state.update(mut desk.state, .Send { id, link })
 }
 
 priv const NO_RANDOMNESS: str = "The system gave no randomness for this message. Send it again."

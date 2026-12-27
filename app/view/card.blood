@@ -1,0 +1,141 @@
+/// The card of the message that is being written: the page behind its first link is looked up, and
+/// what it says about itself leaves with the message.
+namespace app.view
+
+/// Somebody who still types the link would send us to the wrong page.
+priv const TYPING_MS: u64 = 600
+/// A message that was sent before the page was here waits this long for it.
+priv const LATE_NS: u64 = 4_000_000_000
+
+priv enum Lookup {
+    Wanted
+    Asked
+    Here { card: wire.LinkCard }
+    /// The page says nothing, or nobody wants the card.
+    Nothing
+}
+
+/// A message that has left the field, but not the window.
+priv struct Late { id: str, until_ns: u64 }
+
+pub struct DraftCard {
+    /// As it stands in the text, and where it leads.
+    link: str
+    target: str
+    lookup: Lookup = .Wanted
+    late: Option<Late> = .None
+}
+
+/// The link in the field that gets a card, and where it leads.
+pub fn Desk.link_in_field(desk: Desk) -> Option<(str, str)> {
+    let c = desk.state.open?
+    if !desk.choices.sends_cards || !(desk.state.connection is .Online) { return .None }
+    // Only a text of its own can have one.
+    if c.editing.is_some() || desk.state.passing.is_some() || desk.has_tray() { return .None }
+    let at = desk.state.find(c.chat)?
+    core.prose.first_page(desk.state.chats[at].draft)
+}
+
+/// Lines the card up with what stands in the field now.
+pub fn Desk.follow_link(mut desk: Desk) {
+    if desk.card is .Some(card) && card.late.is_some() { return }
+    let next: Option<DraftCard> = .None
+    if desk.link_in_field() is .Some((link, target)) {
+        let is_same = desk.card is .Some(card) && card.link == link && card.target == target
+        if is_same { return }
+        next = .Some(DraftCard { link, target })
+    }
+    desk.card = next
+}
+
+/// What is waited for before the page is asked for.
+pub fn DraftCard.wait_name(card: DraftCard) -> str { "page ${card.target}" }
+
+/// Asks for the page, once the link stands still or the message has to go.
+pub fn Desk.card_job(mut desk: Desk) -> Option<app.Job> {
+    let .Some(card) = Option.take(mut desk.card) else { return .None }
+    let is_due = card.late.is_some() || desk.waits.has_passed(card.wait_name())
+    let is_asking = card.lookup is .Wanted && is_due
+    if is_asking { card.lookup = .Asked }
+    let job: Option<app.Job> = if is_asking {
+        .Some(.Visit { link: card.link.clone(), target: card.target.clone() })
+    } else { .None }
+    desk.card = .Some(card)
+    job
+}
+
+/// Takes in what a page says. It may be one that nobody waits for any more.
+pub fn Desk.take_page(mut desk: Desk, target: str, found: Option<wire.LinkCard>) {
+    let .Some(card) = Option.take(mut desk.card) else { return }
+    if card.target != target {
+        desk.card = .Some(card)
+        return
+    }
+    if card.late is .Some(late) {
+        // Without the card in the way, the message leaves.
+        if found is .Some(link) {
+            core.state.update(mut desk.state, .Describe { id: late.id.clone(), link: link.clone() })
+        }
+        return
+    }
+    card.lookup = if found is .Some(link) { .Here { card: link.clone() } } else { .Nothing }
+    desk.card = .Some(card)
+}
+
+/// The card for the text that leaves now as the message `id`. If the page is still on its way, the
+/// message waits for it.
+pub fn Desk.card_for(mut desk: Desk, id: str) -> Option<wire.LinkCard> {
+    let .Some(card) = Option.take(mut desk.card) else { return .None }
+    if card.late.is_none() {
+        match card.lookup {
+            .Here { card: link } => return .Some(link.clone())
+            .Nothing => return .None
+            .Wanted | .Asked => {}
+        }
+        card.late = .Some(Late { id: id.clone(), until_ns: desk.waits.now_ns + LATE_NS })
+    }
+    desk.card = .Some(card)
+    .None
+}
+
+/// Whether `effect` has to wait for a page. What was written after it waits too, to stay behind it.
+pub fn Desk.holds(desk: Desk, effect: core.state.Effect) -> bool {
+    if !(desk.card is .Some(card) && card.late.is_some()) { return false }
+    effect is .Send { .. } | .Forward { .. }
+}
+
+/// Lets a message go that has waited long enough.
+pub fn Desk.stop_waiting(mut desk: Desk, now_ns: u64) {
+    if desk.card is .Some(card) && card.late is .Some(late) && late.until_ns <= now_ns {
+        desk.card = .None
+    }
+}
+
+pub fn Desk.drop_card(mut desk: Desk) {
+    let .Some(card) = Option.take(mut desk.card) else { return }
+    card.lookup = .Nothing
+    desk.card = .Some(card)
+    desk.focus = .Some(field_id())
+}
+
+/// What the next message will have above its text.
+priv fn card_above(desk: Desk) -> Option<Site> {
+    let .Some(card) = desk.card else { return .None }
+    if card.late.is_some() { return .None }
+    let .Here { card: link } = card.lookup else { return .None }
+    site_at(link, card.target)
+}
+
+/// The key of its picture.
+priv const DRAFT_CARD: str = "the next message"
+
+priv fn card_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
+    let look = desk.look
+    let .Some(site) = card_above(desk) else { return }
+    tray_box(mut v, look, "card", width) { mut v =>
+        let room = width - 2.0 * app.look.QUOTE_PAD - app.look.BUTTON_SIDE - app.look.GAP
+        site_part(mut v, desk, "$DRAFT_CARD ${site.target}", site, room)
+        let face = Face { symbol: "xmark", label: "Send no card", color: look.text_second }
+        icon_button(mut v, look, "stop", face, .DropCard)
+    }
+}

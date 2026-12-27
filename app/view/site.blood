@@ -14,9 +14,12 @@ priv const SITE_WIDTH: f32 = 300.0
 /// The page of a message, if the link to it really stands in the text.
 priv fn site_of(message: core.chat.Message, text: str) -> Option<Site> {
     let card = message.link.clone()?
-    let target = core.prose.target_of(text, card.link)?
+    site_at(card, core.prose.target_of(text, card.link)?)
+}
+
+priv fn site_at(card: wire.LinkCard, target: str) -> Option<Site> {
     let .Ok(url) = try http.parse_url(target) else { return .None }
-    .Some(Site { card, target, host: url.host.clone() })
+    .Some(Site { card: card.clone(), target: target.clone(), host: url.host.clone() })
 }
 
 priv fn site_part(mut v: ui.View<Msg>, desk: Desk, id: str, site: Site, width: f32) {

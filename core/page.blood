@@ -1,0 +1,130 @@
+/// What a web page says about itself, for a card above the message with the link to it. The page is
+/// a stranger's and may hold anything, so what is odd in it is left out.
+namespace core.page
+
+/// Large ones carry their whole program with them, and say what they are only after that.
+pub const PAGE_BYTES_MAX: u64 = 4 << 20
+priv const TITLE_BYTES_MAX: u64 = 200
+priv const ABOUT_BYTES_MAX: u64 = 400
+priv const LINK_BYTES_MAX: u64 = 2_048
+priv const FACTS_COUNT_MAX: u64 = 64
+
+/// Of several names for the same thing, the first one that the page uses counts.
+priv const TITLES: [str; 3] = ["og:title", "twitter:title", "title"]
+priv const ABOUTS: [str; 3] = ["og:description", "twitter:description", "description"]
+priv const PICTURES: [str; 4] = ["og:image:secure_url", "og:image", "og:image:url", "twitter:image"]
+
+@derive(Eq, Show)
+pub struct Page {
+    pub title: str
+    pub about: str = ""
+    /// Where its picture is, as the page says it, or empty. It may be only a part of an address.
+    pub picture: str = ""
+}
+
+/// Something that the page says about itself, under this name.
+priv struct Fact { name: str, value: str }
+
+/// Nothing without a title, since there would be nothing to show.
+pub fn describe(text: str) -> Option<Page> {
+    let facts = facts_in(text)
+    assert facts.len() <= FACTS_COUNT_MAX
+    let title = shortened(value_of(facts, TITLES), TITLE_BYTES_MAX)
+    if title.is_empty() { return .None }
+    let picture = value_of(facts, PICTURES)
+    if picture.len() > LINK_BYTES_MAX { picture = "" }
+    let about = shortened(value_of(facts, ABOUTS), ABOUT_BYTES_MAX)
+    assert about.len() <= ABOUT_BYTES_MAX
+    .Some(Page { title, about, picture })
+}
+
+priv fn value_of(facts: Vec<Fact>, names: [str]) -> str {
+    assert names.len > 0
+    for name in names {
+        assert !name.is_empty()
+        if facts.find({ f => f.name == name }) is .Some(fact) { return fact.value.clone() }
+    }
+    ""
+}
+
+priv fn shortened(text: str, bytes_max: u64) -> str ensures { r => r.len() <= bytes_max } {
+    if text.len() <= bytes_max { return text.clone() }
+    assert bytes_max > "…".len()
+    "${text[0..text.floor_char_boundary(bytes_max - "…".len())].trim_end()}…"
+}
+
+/// What the page says in its `<title>` and in every `<meta>`.
+priv fn facts_in(text: str) -> Vec<Fact> {
+    let out: Vec<Fact> = []
+    let at: u64 = 0
+    // Ends: `at` grows in every round.
+    while out.len() < FACTS_COUNT_MAX {
+        let from = text.find_from("<", at) ?? break
+        assert from >= at
+        if text.matches_at(from, "<!--") {
+            at = text.find_from("-->", from) ?? break
+            continue
+        }
+        at = text.skip_bytes(from + 1) { b => std.text.is_ascii_alnum(b) }
+        match text[from + 1..at].lower() {
+            // Within these, nothing is about the page.
+            "script" => at = std.text.find_fold_from(text, "</script", at) ?? break
+            "style" => at = std.text.find_fold_from(text, "</style", at) ?? break
+            "title" => {
+                let start = text.find_from(">", at) ?? break
+                at = std.text.find_fold_from(text, "</title", start) ?? break
+                add(mut out, "title", html.decode_entities(text[start + 1..at].clone()))
+            }
+            "meta" => {
+                let (parts, end) = parts_of(text, at)
+                at = end
+                let name = value_of(parts, ["property", "name"]).lower()
+                add(mut out, name, value_of(parts, ["content"]))
+            }
+            _ => {}
+        }
+    }
+    assert out.len() <= FACTS_COUNT_MAX
+    out
+}
+
+/// Keeps a fact in one line, unless it says nothing or was written in letters of another kind.
+priv fn add(mut facts: Vec<Fact>, name: str, value: str) {
+    let line = std.text.join(std.text.split_whitespace(value), " ")
+    assert !line.contains("\n")
+    if name.is_empty() || line.is_empty() || line.contains("\u{FFFD}") { return }
+    facts.push(Fact { name: name.clone(), value: line })
+    assert !facts.is_empty()
+}
+
+/// What stands in a tag after its name, like `name="value"`, and where the tag ends.
+priv fn parts_of(text: str, from: u64) -> (Vec<Fact>, u64) {
+    assert from <= text.len()
+    let out: Vec<Fact> = []
+    let at = from
+    // Ends: every round but the last goes past at least one letter.
+    while out.len() < FACTS_COUNT_MAX {
+        at = text.skip_bytes(at) { b => is_blank(b) || b == '/' }
+        if at == text.len() || text.byte(at) == '>' { break }
+        let end = text.skip_bytes(at + 1) { b =>
+            !is_blank(b) && b != '=' && b != '>' && b != '/'
+        }
+        let name = text[at..end].lower()
+        at = text.skip_bytes(end) { b => is_blank(b) }
+        if at == text.len() || text.byte(at) != '=' { continue }
+        at = text.skip_bytes(at + 1) { b => is_blank(b) }
+        let quote: u8 = if at < text.len() { text.byte(at) } else { ' ' }
+        let is_quoted = quote == '"' || quote == '\''
+        if is_quoted { at += 1 }
+        let stop = text.skip_bytes(at) { b =>
+            if is_quoted { b != quote } else { !is_blank(b) && b != '>' }
+        }
+        assert stop >= at
+        let value = html.decode_entities_in(text[at..stop].clone(), .Attribute)
+        out.push(Fact { name, value })
+        at = if is_quoted { std.num.min(stop + 1, text.len()) } else { stop }
+    }
+    (out, at)
+}
+
+priv fn is_blank(b: u8) -> bool { b <= ' ' }

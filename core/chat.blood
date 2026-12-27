@@ -5,7 +5,7 @@ pub const CHATS_COUNT_MAX: u64 = 10_000
 /// As many messages as an open chat holds at once. The rest is in storage.
 pub const MESSAGES_COUNT_MAX: u64 = 2_000
 /// WhatsApp takes no longer text.
-pub const TEXT_BYTES_MAX: u64 = 65_536
+pub const TEXT_BYTES_MAX: u64 = wire.TEXT_BYTES_MAX
 /// After how long WhatsApp lets messages vanish.
 pub const TIMERS: [(u32, str); 3] = [
     (86_400, "24 hours"), (604_800, "7 days"), (7_776_000, "90 days"),
@@ -17,6 +17,9 @@ pub const MUTES: [(u64, str); 3] = [
 pub const ID_BYTES_MAX: u64 = 128
 /// The end of the year 9999. Whatever claims to be later is wrong.
 pub const SECOND_MAX: u64 = 253_402_300_799
+
+/// As many as files leave at once, and a little.
+priv const AHEAD_SECONDS_MAX: u64 = 60
 
 /// Until when a chat is muted that will never speak up again.
 pub const MUTED_ALWAYS: u64 = SECOND_MAX
@@ -157,6 +160,19 @@ pub fn Chat.active_at(chat: Chat) -> u64 {
 pub fn is_later(a: Message, b: Message) -> bool {
     if a.sent_at != b.sent_at { return a.sent_at > b.sent_at }
     a.id > b.id
+}
+
+/// Gives a new message of ours a time that puts it after the others. In the same second, only
+/// chance would decide. A clock that is far ahead does not take ours along.
+pub fn put_last(mut message: Message, others: Vec<Message>) {
+    if others.is_empty() { return }
+    let last = others[others.len() - 1].clone()
+    let next = last.sent_at + 1
+    assert next > last.sent_at
+    if is_later(message, last) || next > message.sent_at + AHEAD_SECONDS_MAX { return }
+    if next > SECOND_MAX { return }
+    message.sent_at = Second(next)
+    assert is_later(message, last)
 }
 
 /// What a file is called when it says nothing itself.
