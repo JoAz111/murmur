@@ -7,8 +7,10 @@ pub const MUSE: str = "1807055946647697"
 /// Which face of Muse we talk to. It has only one.
 priv const MUSE_PERSONA: str = "1807055946647697$$1"
 /// What we can show, as Muse wants to hear it with each message: `BotCapabilityMetadata` with
-/// `HATCH_NOTIFICATION_METADATA_EVENT_ENABLED`. Without it, Muse asks for approvals elsewhere.
-priv const ABILITIES: [u8; 2] = [8, 72]
+/// `HATCH_NOTIFICATION_METADATA_EVENT_ENABLED`, without which Muse asks for approvals elsewhere,
+/// then its cards for connected apps and for tasks in a browser, and its own answers and cards.
+/// Not 77: passwords are typed in on the phone.
+priv const ABILITIES: [u8; 10] = [8, 72, 8, 76, 8, 78, 8, 81, 8, 85]
 pub const SECRET_BYTES: u64 = 32
 priv const START_BYTES: u64 = 12
 
@@ -112,7 +114,9 @@ priv fn rich_text(r: RichLetter) -> str {
     // Each part gives a text of its own, a table too.
     assert parts.len() <= r.parts.len() * 4
     if parts.is_empty() && r.unified is .Some(unified) {
-        return (try unified_text(unified.data.clone() ?? [])).ok() ?? ""
+        let data = unified.data.clone() ?? []
+        if enveloped(data) is .Some(reply) { return reply.text.clone() }
+        return (try unified_text(data)).ok() ?? ""
     }
     std.text.join(parts, "\n\n")
 }

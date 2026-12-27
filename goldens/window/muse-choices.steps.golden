@@ -1,0 +1,113 @@
+wait 1000
+press cmd+n
+wait 400
+click Muse
+wait 400
+type What about dinner
+press enter
+wait 1500
+picture muse-choices
+click Pizza
+wait 400
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Muse | 14:41
+    M
+    checkmark | Pizza
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+        M | Muse | ellipsis
+        Today
+        What about dinner | 14:41 | checkmark | checkmark
+        What shall it be? | 14:41
+        Sushi
+        Pizza | checkmark
+        Soup
+        Pizza | 14:41 | checkmark
+        plus | Message | paperplane.fill
+picture muse-chosen
+click Soup
+wait 1500
+click Message
+type Where do I get a rope
+press enter
+wait 1500
+picture muse-cards
+click Show all 9
+wait 300
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Muse | 14:41
+    M
+    I found these.
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+        M | Rope of 30 metres | Muse | ellipsis
+        Rope Shop
+        $30
+        Rope of 40 metres
+        Rope Shop
+        $40
+        Rope of 50 metres
+        Rope Shop
+        $50
+        Rope of 60 metres
+        Rope Shop
+        $60
+        Rope of 70 metres
+        Rope Shop
+        $70
+        Rope of 80 metres
+        Rope Shop
+        $80
+        Rope of 90 metres
+        Rope Shop
+        $90
+        Knots.pdf
+        Only on your phone
+        See all ropes | arrow.up.right
+        Show less
+        plus | Message | paperplane.fill
+picture muse-cards-all

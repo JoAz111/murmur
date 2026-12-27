@@ -1,0 +1,313 @@
+/// An answer of Muse with more than words in it: things to choose, buttons, products, flights,
+/// sources and files. It is JSON inside JSON, and the names come from what WhatsApp's own page
+/// reads, as archived in `oxidezap/whatspec`. What we do not know still has its words.
+namespace wire
+
+/// Something below the words of an answer.
+@derive(Eq, Show)
+pub enum Extra {
+    /// Whoever clicks it says `says`.
+    Say { label: str, says: str }
+    /// Leads to a page.
+    Open { label: str, target: str }
+    /// A product, a place, a flight or a source. Without a target it is only there to read.
+    Card { title: str, about: str, note: str, target: str }
+}
+
+@derive(Eq)
+priv struct Reply { text: str = "", extras: Vec<Extra> = [], files: Vec<Attachment> = [] }
+
+priv const EXTRAS_COUNT_MAX: u64 = 64
+priv const REPLY_FILES_COUNT_MAX: u64 = 16
+/// Where Muse keeps its files, by which its words name them.
+priv const SANDBOX: str = "sandbox://"
+priv const ON_PHONE: str = "Only on your phone"
+/// Between facts on one line.
+priv const DOT: str = " · "
+
+/// Everything in an answer, or nothing if it has only words.
+priv fn reply_of(rich: RichLetter) -> Option<Reply> {
+    let data = rich.unified.clone()?.data?
+    assert data.len() <= LETTER_BYTES_MAX
+    let reply = enveloped(data) ?? {
+        let found = Reply {}
+        let done = try each_primitive(data) { one => add_primitive(mut found, one) }
+        if done is .Err(_) || found.extras.is_empty() { return .None }
+        found.text = rich_text(rich)
+        found
+    }
+    if reply.text.is_empty() {
+        // Something has to stand in the list of chats, and in a notification.
+        let labels = [e.label() for e in reply.extras]
+        reply.text = clipped(std.text.join(labels, DOT), QUOTE_BYTES_MAX)
+    }
+    assert reply.extras.len() <= EXTRAS_COUNT_MAX
+    assert reply.files.len() <= REPLY_FILES_COUNT_MAX
+    .Some(reply)
+}
+
+pub fn Extra.label(e: Extra) -> str ensures { r => !r.is_empty() } {
+    let label = match e {
+        .Say { label, .. } | .Open { label, .. } => label.clone()
+        .Card { title, .. } => title.clone()
+    }
+    assert label.len() <= NAME_BYTES_MAX
+    label
+}
+
+/// What only Muse sends: an envelope, as text in the JSON.
+priv fn enveloped(data: [u8]) -> Option<Reply> {
+    let outer = within(std.json.Cursor.new(data), "passthrough_payload")?
+    if words_at(outer, "__typename") != "XMSGGenAIJarvisPayload" { return .None }
+    if words_at(outer, "envelope_schema_version") != "1" { return .None }
+    let envelope = std.bytes.of_str(words_at(outer, "jarvis_envelope"))
+    assert envelope.len() <= data.len
+    let whole = std.json.Cursor.new(envelope)
+    let row = within(whole, "stream_event_row")?
+    let files = within(whole, "file_metadata")
+    let is_shown = words_at(row, "event_name") == "delta.presentation"
+    let shown: Option<std.json.Cursor> = if is_shown { within(row, "payload") } else { .None }
+    let (text, reply) = (words_at(row, "display_text"), Reply {})
+    if shown is .Some(p) {
+        text = filled(words_at(p, "fallback_text")) ?? filled(text) ?? words_at(p, "display_text")
+        let kind = words_at(p, "kind")
+        if !kind.is_empty() { add_shown(mut reply, kind, within(p, "data") ?? p, text, files) }
+    }
+    // Whatever we do not know has its words at least.
+    if reply == (Reply {}) { add_text(mut reply, text, files) }
+    if shown.is_none() {
+        each(whole, "inline_widgets") { one =>
+            if words_at(one, "kind") == "option" && within(one, "data") is .Some(d) {
+                add_choices(mut reply, d)
+            }
+        }
+    }
+    each(row, "resources") { one =>
+        if words_at(one, "kind") == "citation" {
+            let (title, target) = (words_at(one, "label"), page_at(one, "uri"))
+            let more = std.bytes.of_str(words_at(one, "metadata"))
+            let domain = words_at(std.json.Cursor.new(more), "domain")
+            add_card(mut reply, (title, ""), filled(domain) ?? site_of(target), target)
+        }
+    }
+    assert reply.text.len() <= LETTER_BYTES_MAX
+    .Some(reply)
+}
+
+/// What other answers have beside their words. They are the same things under other names.
+priv fn add_primitive(mut r: Reply, one: std.json.Cursor) {
+    let title = filled(words_at(one, "title")) ?? words_at(one, "display_name")
+    let about = words_at(one, "subtitle")
+    assert title.trim().len() == title.len()
+    match words_at(one, "__typename") {
+        "GenAISearchResultPrimitive" => each(one, "sources") { s =>
+            let target = page_at(s, "source_url")
+            let site = filled(words_at(s, "source_subtitle")) ?? site_of(target)
+            add_card(mut r, (words_at(s, "source_display_name"), ""), site, target)
+        }
+        "GenAIMuseConnectorActionCardPrimitive" => {
+            let target = page_at(one, "action_url")
+            add_card(mut r, (title, about), site_of(target), target)
+        }
+        "GenAIBrowserTaskPrimitive" => {
+            let doing = filled(words_at(one, "status_label")) ?? words_at(one, "status")
+            let site = within(one, "current_site") ?? one
+            add_card(mut r, (title, words_at(one, "activity_title")), doing, page_at(site, "url"))
+        }
+        "GenAISecureCredentialRequestPrimitive" | "GenAISpaceCardPrimitive" => {
+            add_card(mut r, (title, about), ON_PHONE, "")
+        }
+        _ => {}
+    }
+    assert r.extras.len() <= EXTRAS_COUNT_MAX
+}
+
+/// The words, without the lines that only name files.
+priv fn add_text(mut r: Reply, text: str, files: Option<std.json.Cursor>) {
+    let (lines, is_code): (Vec<str>, bool) = ([], false)
+    for line in text.split("\n") {
+        if line.trim().starts_with("```") { is_code = !is_code }
+        let names = if is_code { [] } else { files_in(line) }
+        // Where a file was, no gap stays.
+        let is_after_gap = lines.is_empty() || lines[lines.len() - 1].trim().is_empty()
+        let is_gap = !is_code && is_after_gap && line.trim().is_empty()
+        if names.is_empty() && !is_gap { lines.push(line.clone()) }
+        for name in names { add_file(mut r, files, name) }
+    }
+    r.text = std.text.join(lines, "\n").trim().clone()
+    assert r.text.len() <= text.len()
+    assert lines.len() <= text.count("\n") + 1
+}
+
+/// The files that a line names, if there is nothing else on it: `![label](sandbox://a.png)`.
+priv fn files_in(line: str) -> Vec<str> {
+    let (out, rest): (Vec<str>, str) = ([], line.trim().clone())
+    // Ends: each round takes a file off the line, and there is a limit.
+    while rest.starts_with("![") && out.len() < REPLY_FILES_COUNT_MAX {
+        let middle = rest.find("](") ?? return []
+        let end = rest.find_from(")", middle) ?? return []
+        assert end > middle
+        let name = rest[middle + 2..end].clone()
+        if !name.starts_with(SANDBOX) || name.len() == SANDBOX.len() { return [] }
+        out.push(name)
+        rest = rest[end + 1..rest.len()].trim().clone()
+    }
+    assert out.len() <= REPLY_FILES_COUNT_MAX
+    if rest.is_empty() { out } else { [] }
+}
+
+/// A file that we can get is one, and any other at least has its name.
+priv fn add_file(mut r: Reply, files: Option<std.json.Cursor>, name: str) {
+    if name.is_empty() || r.files.len() == REPLY_FILES_COUNT_MAX { return }
+    assert name.trim().len() == name.len()
+    let about: Option<std.json.Cursor> = if files is .Some(all) { within(all, name) } else { .None }
+    let last = name[(name.rfind("/") ?? return) + 1..name.len()].clone()
+    let shown = if about is .Some(a) { filled(words_at(a, "filename")) ?? last } else { last }
+    if about is .Some(a) && within(a, "encrypted_media") is .Some(media) {
+        if to_reply_file(a, media, shown) is .Some(file) { return r.files.push(file) }
+    }
+    assert r.files.len() < REPLY_FILES_COUNT_MAX
+    add_card(mut r, (shown, ""), ON_PHONE, "")
+}
+
+priv fn to_reply_file(about: std.json.Cursor, media: std.json.Cursor, name: str) -> Option<
+    Attachment,
+> {
+    if words_at(media, "media_transport") != "mmg" { return .None }
+    let kind: FileKind = match words_at(media, "media_type") {
+        "image" | "sticker" | "xma-image" => .Photo
+        "video" | "ptv" => .Video
+        "gif" => .Gif
+        "ptt" => .Voice
+        "audio" => .Audio
+        _ => .Document
+    }
+    let locked = secure_file(media, kind)?
+    let picture = std.bytes.of_str(words_at(about, "thumbnail_jpeg_b64"))
+    let preview = (try std.enc.base64_decode_vec_with(picture, .Standard, .Lenient)).ok() ?? []
+    let (width, height) = (number_at(media, "width"), number_at(media, "height"))
+    let is_sized = width <= SIDE_MAX && height <= SIDE_MAX
+    let file = Attachment {
+        locked, mime: words_at(media, "mime_type"), preview,
+        name: if kind is .Document { clipped(name, NAME_BYTES_MAX) } else { "" },
+        width: if is_sized { width.to_u32() } else { 0 },
+        height: if is_sized { height.to_u32() } else { 0 },
+        seconds: std.num.min(number_at(media, "seconds"), SECONDS_MAX).to_u32(),
+    }
+    assert file.width.to_u64() <= SIDE_MAX
+    assert file.height.to_u64() <= SIDE_MAX
+    .Some(file.checked())
+}
+
+/// No picture is wider or higher, and nothing plays longer than a day.
+priv const SIDE_MAX: u64 = 1 << 16
+priv const SECONDS_MAX: u64 = 86_400
+
+priv fn add_choices(mut r: Reply, data: std.json.Cursor) {
+    let count_before = r.extras.len()
+    each(data, "options") { option =>
+        let words = ((try option.as_str()).ok() ?? "").trim().clone()
+        add(mut r, .Say { label: words.clone(), says: words })
+    }
+    assert r.extras.len() >= count_before
+    assert r.extras.len() <= count_before + DETAILS_COUNT_MAX
+}
+
+/// Without a page behind it, a button says what stands on it.
+priv fn add_button(mut r: Reply, button: std.json.Cursor) {
+    let (label, target) = (words_at(button, "label"), page_at(button, "url"))
+    if (try button.opt_bool("disabled")).ok() is .Some(.Some(true)) { return }
+    if !target.is_empty() { return add(mut r, .Open { label, target }) }
+    assert target.is_empty()
+    // Something that should lead away, but to no page that we open.
+    if !words_at(button, "url").is_empty() { return }
+    assert r.extras.len() <= EXTRAS_COUNT_MAX
+    add(mut r, .Say { label: label.clone(), says: label })
+}
+
+priv fn add_card(mut r: Reply, name: (str, str), note: str, target: str) {
+    let (title, about) = name
+    if title.is_empty() { return }
+    assert target.is_empty() || target.starts_with("http")
+    assert target.len() <= LINK_BYTES_MAX
+    add(mut r, .Card {
+        title: clipped(title, NAME_BYTES_MAX), about: clipped(about, QUOTE_BYTES_MAX),
+        note: clipped(note, NAME_BYTES_MAX), target: target.clone(),
+    })
+}
+
+/// Only what somebody can read, and that says or opens something.
+priv fn add(mut r: Reply, move extra: Extra) {
+    if r.extras.len() == EXTRAS_COUNT_MAX { return }
+    let is_whole = match extra {
+        // Nobody may say more than they can see.
+        .Say { label, says } => !label.is_empty() && !says.is_empty() &&
+            label.len() <= NAME_BYTES_MAX && says.len() <= QUOTE_BYTES_MAX
+        .Open { label, target } => !label.is_empty() && !target.is_empty() &&
+            label.len() <= NAME_BYTES_MAX
+        .Card { title, .. } => !title.is_empty()
+    }
+    if is_whole { r.extras.push(extra) }
+    assert !r.extras.is_empty() || !is_whole
+    assert r.extras.len() <= EXTRAS_COUNT_MAX
+}
+
+/// A title and what stands below it, as WhatsApp writes that.
+priv fn headed(title: str, about: str) -> str ensures { r => r.len() >= about.len() } {
+    assert title.trim().len() == title.len()
+    if title.is_empty() { return about.clone() }
+    if about.is_empty() { "*$title*" } else { "*$title*\n$about" }
+}
+
+priv fn numbered(data: std.json.Cursor, list: str, key: str) -> str {
+    let lines: Vec<str> = []
+    each(data, list) { one =>
+        if filled(words_at(one, key)) is .Some(name) { lines.push("${lines.len() + 1}. $name") }
+    }
+    assert !key.is_empty()
+    assert lines.len() <= DETAILS_COUNT_MAX
+    std.text.join(lines, "\n")
+}
+
+priv fn joined(facts: Vec<str>) -> str {
+    let there = [f.clone() for f in facts if !f.is_empty()]
+    assert there.len() <= facts.len()
+    let line = std.text.join(there, DOT)
+    assert line.is_empty() == there.is_empty()
+    line
+}
+
+/// The link to a page, or nothing if it is none that a browser should open.
+priv fn page_at(c: std.json.Cursor, key: str) -> str ensures {
+    r => r.len() <= LINK_BYTES_MAX
+} {
+    let link = words_at(c, key)
+    let is_web = link.starts_with("https://") || link.starts_with("http://")
+    if !is_web || link.len() > LINK_BYTES_MAX { return "" }
+    for i in 0..link.len() {
+        let byte = link.byte(i)
+        if byte <= ' ' || byte == 0x7f || byte == '\\' { return "" }
+    }
+    // Whoever puts a name in front of the site wants to look like another one.
+    let site = site_of(link)
+    assert site.len() < link.len()
+    if site.is_empty() || site.contains("@") { "" } else { link }
+}
+
+/// `example.com` of `https://www.example.com/pears`.
+priv fn site_of(link: str) -> str {
+    let start = (link.find("://") ?? return "") + 3
+    assert start <= link.len()
+    let end = link.skip_bytes(start) { b => b != '/' && b != '?' && b != '#' }
+    assert end >= start
+    link[if link[start..end].starts_with("www.") { start + 4 } else { start }..end].clone()
+}
+
+/// The answer once more, to keep it with everything below its words.
+pub fn answer_letter(answer: [u8]) -> Vec<u8> ensures { r => r.len() > answer.len } {
+    assert answer.len > 0
+    assert answer.len <= LETTER_BYTES_MAX
+    wire.proto.encode(Letter { rich: .Some(RichLetter {
+        unified: .Some(UnifiedAnswer { data: .Some(answer.to_vec()) }),
+    }) })
+}

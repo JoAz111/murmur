@@ -169,6 +169,7 @@ priv fn show_message(m: core.chat.Message) -> str {
     let out = "${m.id}/$at/$from/$what"
     if m.quote is .Some(q) { out.push(" answers ${q.id} of ${q.author}: ${q.text}") }
     if m.link is .Some(card) { out.push(" with a card “${card.title}”") }
+    for extra in m.extras { out.push(" ${shown_extra(extra)}") }
     if m.is_edited { out.push(" edited") }
     if m.is_forwarded { out.push(" forwarded") }
     if m.is_starred { out.push(" starred") }

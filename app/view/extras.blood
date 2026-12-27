@@ -1,0 +1,128 @@
+/// What stands below an answer of Muse: things to choose, buttons, and cards that lead to a page.
+namespace app.view
+
+/// So many are shown before somebody asks for the rest, and one more than that is no reason to.
+priv const EXTRAS_COUNT_SHOWN: u64 = 6
+priv const EXTRA_WIDTH: f32 = 300.0
+/// As tall as a card with one line of each kind.
+priv const EXTRA_HEIGHT: f32 = 58.0
+
+priv fn extras_part(mut v: ui.View<Msg>, desk: Desk, message: core.chat.Message, most: f32) {
+    let extras = message.extras
+    if extras.is_empty() { return }
+    let is_open = desk.unfolded is .Some(id) && id == message.id
+    let is_long = extras.len() > EXTRAS_COUNT_SHOWN + 1
+    let count = if is_long && !is_open { EXTRAS_COUNT_SHOWN } else { extras.len() }
+    let width = std.num.min(most, EXTRA_WIDTH)
+    let said: Option<str> = if desk.state.open is .Some(c) { c.choice_in(message.id) } else {
+        .None
+    }
+    v.col("extras", ui.Box {
+        w: .Hug, gap: app.look.BUBBLE_GAP,
+        pad: spread(app.look.TAIL, app.look.BUBBLE_GAP, 0.0, 0.0),
+    }) { mut v =>
+        for i in 0..count {
+            let (key, look) = ("extra$i", desk.look.clone())
+            match extras[i] {
+                .Say { label, says } => {
+                    let is_said = said is .Some(words) && words == says
+                    let sign = if is_said { "checkmark" } else { "" }
+                    let msg: Option<Msg> = if said.is_some() { .None } else {
+                        .Some(.Say { about: message.id.clone(), text: says.clone() })
+                    }
+                    let color = if said.is_none() || is_said { look.accent } else {
+                        look.text_muted
+                    }
+                    let face = Face { symbol: sign, label: label.clone(), color }
+                    extra_button(mut v, look, key, face, width, msg)
+                }
+                .Open { label, target } => {
+                    let face = Face {
+                        symbol: "arrow.up.right", label: label.clone(), color: look.accent,
+                    }
+                    let msg: Option<Msg> = .Some(.Browse { link: target.clone() })
+                    extra_button(mut v, look, key, face, width, msg)
+                }
+                .Card { .. } => extra_card(mut v, look, key, extras[i], width)
+            }
+        }
+        if is_long {
+            let msg: Msg = .Unfold { id: message.id.clone() }
+            let shape = v.style(ui.Style { bg: .Some(desk.look.theirs.color()), corners: .Capsule })
+            v.row("rest", ui.Box {
+                w: .Hug, pad: ui.Insets.xy(app.look.PAD, 4.0), style: shape,
+            }) { mut v =>
+                let label = if is_open { "Show less" } else { "Show all ${extras.len()}" }
+                text_button(mut v, "all", label, app.look.NAME_NEW, desk.look.accent, msg)
+            }
+        }
+    }
+}
+
+/// The symbol says what happens, or that this is what was chosen.
+priv fn extra_button(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    key: str,
+    face: Face,
+    width: f32,
+    move msg: Option<Msg>,
+) {
+    let size = app.look.SMALL_SYMBOL_SIDE
+    let side = if face.symbol.is_empty() { 0.0 } else { size + 6.0 }
+    v.stack(key, ui.Box { w: .Fixed(width) }) { mut v =>
+        extra_back(mut v, look, face.label, msg)
+        v.row("face", ui.Box {
+            align: .Center, justify: .Center, gap: 6.0, pad: ui.Insets.xy(app.look.PAD, 8.0),
+        }) { mut v =>
+            v.decorative()
+            let room = width - 2.0 * app.look.PAD - side
+            line(mut v, "label", face.label, room, app.look.NAME, face.color)
+            if side > 0.0 { symbol(mut v, "sign", face.symbol, size, size, face.color) }
+        }
+    }
+}
+
+priv fn extra_card(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    key: str,
+    card: wire.Extra,
+    width: f32,
+) {
+    let .Card { title, about, note, target } = card else { return }
+    let room = width - 2.0 * app.look.PAD
+    let msg: Option<Msg> = if target.is_empty() { .None } else {
+        .Some(.Browse { link: target.clone() })
+    }
+    let note_color = if msg.is_some() { look.accent } else { look.text_muted }
+    v.stack(key, ui.Box { w: .Fixed(width) }) { mut v =>
+        extra_back(mut v, look, "Open $title", msg)
+        v.col("face", ui.Box { pad: ui.Insets.xy(app.look.PAD, 8.0), gap: 1.0 }) { mut v =>
+            v.decorative()
+            words(mut v, "title", title, room, app.look.NAME, look.text)
+            words(mut v, "about", about, room, app.look.PREVIEW, look.text_second)
+            words(mut v, "note", note, room, app.look.SMALL, note_color)
+        }
+    }
+}
+
+/// What stands behind the words. All of it can be clicked, or nothing.
+priv fn extra_back(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    label: str,
+    move msg: Option<Msg>,
+) {
+    let radius = app.look.BUBBLE_RADIUS
+    let below = look.theirs.color()
+    let .Some(does) = move msg else {
+        let shape = v.style(ui.Style { bg: .Some(below), radius })
+        return v.rect("back", ui.Box { h: .Fill, style: shape })
+    }
+    let hit = v.style(ui.Style {
+        font: ui.Font.sized(0.0, 0), radius, bg: .Some(below),
+        hover_bg: .Some(look.hover.color()), pressed_bg: .Some(look.selected.color()),
+    })
+    v.button_box("back", label, .Fill, .Fill, hit, does)
+}

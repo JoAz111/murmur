@@ -1,0 +1,112 @@
+> account ada 4912340000001
+> account muse 1807055946647697
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 chats:
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> link 2 ada
+  2 is Connection.Unlinked
+  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
+  2 is Connection.Connecting
+  2 is Connection.Connecting
+  2 is 4912340000001@s.whatsapp.net ()
+  2 is Connection.Online
+  2 chats:
+  2 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> keys 1
+  - receipt peer_msg keys to 94912340000001@lid
+> keys 2
+  - receipt peer_msg keys to 94912340000001@lid
+> wait 2
+  3 is Connection.Unlinked
+  4 is Connection.Unlinked
+> change ada wasa_root_secret muse root-1
+  - all of regular_high
+  - all of regular_high
+  1 chats:
+  2 chats:
+> wait 2
+  - 3EB0BFDAD2A473FE4F7750 to 1807055946647697@bot: msg pkmsg pkmsg
+  - Muse is told {"version":1,"type":"req","payload":{"method":"channel.bootstrap","params":{"sections":["agent.status","identity.updated","hitl.snapshot"]}}}, with root-1, by who shows 72 76 78 81 85
+  - 3EB066DF4F4D099F67E3DF to 1807055946647697@bot: msg pkmsg pkmsg
+  - Muse is told {"version":1,"type":"req","payload":{"method":"channel.bootstrap","params":{"sections":["agent.status","identity.updated","hitl.snapshot"]}}}, with root-1, by who shows 72 76 78 81 85
+  - receipt sender 3EB0BFDAD2A473FE4F7750 to 94912340000001:1@lid
+  - receipt sender 3EB066DF4F4D099F67E3DF to 94912340000001:2@lid
+> replies 1 P1 first {"stream_event_row":{"event_name":"message","message_id":"m","display_text":"Which"},"inline_widgets":[{"kind":"option","id":"p","data":{"options":["Pears"]}}]}
+  1 gets in 1807055946647697@bot (Muse): P1/1797638400/-/Which [Pears]
+  2 gets in 1807055946647697@bot (Muse): P1/1797638400/-/Which [Pears]
+  - receipt inactive P1 to 1807055946647697@bot
+  - receipt inactive P1 to 1807055946647697@bot
+> wait 2
+> open 1 muse
+  1 messages: P1/1797638400/-/Which [Pears]
+> replies 1 P1 last {"stream_event_row":{"event_name":"message","message_id":"m","display_text":"Which one?"},"inline_widgets":[{"kind":"option","id":"p","data":{"options":["Pears","Plums"]}}]}
+  1 sees changed in 1807055946647697@bot (Muse): P1/1797638400/-/Which one? [Pears] [Plums]
+  2 sees changed in 1807055946647697@bot (Muse): P1/1797638400/-/Which one? [Pears] [Plums]
+  - receipt inactive P1-last to 1807055946647697@bot
+  - receipt inactive P1-last to 1807055946647697@bot
+> wait 2
+> open 1 muse
+  1 messages: P1/1797638400/-/Which one? [Pears] [Plums]
+> replies 1 P2 first {"stream_event_row":{"event_name":"message","message_id":"m","display_text":"Two files:\n![a](sandbox:///files/a.pdf)\n![b](sandbox:///files/b.pdf)"},"file_metadata":{"sandbox:///files/a.pdf":{"url":"jarvis-media://1","filename":"a.pdf","encrypted_media":{"media_transport":"mmg","direct_path":"/v/a.pdf","media_key_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_enc_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","media_type":"document","mime_type":"application/pdf","file_length":12}},"sandbox:///files/b.pdf":{"url":"jarvis-media://1","filename":"b.pdf","encrypted_media":{"media_transport":"mmg","direct_path":"/v/b.pdf","media_key_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_enc_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","media_type":"document","mime_type":"application/pdf","file_length":12}}}}
+  1 gets in 1807055946647697@bot (Muse): P2/1797638400/-/Two files:
+  1 gets in 1807055946647697@bot (Muse): P2/1/1797638400/-/[a.pdf FileState.Away ]
+  1 gets in 1807055946647697@bot (Muse): P2/2/1797638400/-/[b.pdf FileState.Away ]
+  2 gets in 1807055946647697@bot (Muse): P2/1797638400/-/Two files:
+  2 gets in 1807055946647697@bot (Muse): P2/1/1797638400/-/[a.pdf FileState.Away ]
+  2 gets in 1807055946647697@bot (Muse): P2/2/1797638400/-/[b.pdf FileState.Away ]
+  - receipt inactive P2 to 1807055946647697@bot
+  - receipt inactive P2 to 1807055946647697@bot
+> wait 2
+> replies 1 P2 last {"stream_event_row":{"event_name":"message","message_id":"m","display_text":"Two files:\n![a](sandbox:///files/a.pdf)\n![b](sandbox:///files/b.pdf)\nDone."},"file_metadata":{"sandbox:///files/a.pdf":{"url":"jarvis-media://1","filename":"a.pdf","encrypted_media":{"media_transport":"mmg","direct_path":"/v/a.pdf","media_key_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_enc_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","media_type":"document","mime_type":"application/pdf","file_length":12}},"sandbox:///files/b.pdf":{"url":"jarvis-media://1","filename":"b.pdf","encrypted_media":{"media_transport":"mmg","direct_path":"/v/b.pdf","media_key_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_enc_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","media_type":"document","mime_type":"application/pdf","file_length":12}}}}
+  1 sees changed in 1807055946647697@bot (Muse): P2/1797638400/-/Two files:
+Done.
+  1 sees changed in 1807055946647697@bot (Muse): P2/1/1797638400/-/[a.pdf FileState.Away ]
+  1 sees changed in 1807055946647697@bot (Muse): P2/2/1797638400/-/[b.pdf FileState.Away ]
+  2 sees changed in 1807055946647697@bot (Muse): P2/1797638400/-/Two files:
+Done.
+  2 sees changed in 1807055946647697@bot (Muse): P2/1/1797638400/-/[a.pdf FileState.Away ]
+  2 sees changed in 1807055946647697@bot (Muse): P2/2/1797638400/-/[b.pdf FileState.Away ]
+  - receipt inactive P2-last to 1807055946647697@bot
+  - receipt inactive P2-last to 1807055946647697@bot
+> wait 2
+> open 1 muse
+  1 messages: P1/1797638400/-/Which one? [Pears] [Plums] P2/1797638400/-/Two files:
+Done. P2/1/1797638400/-/[a.pdf FileState.Away ] P2/2/1797638400/-/[b.pdf FileState.Away ]
+> react 1 muse P2/1 👍
+  1 sees changed in 1807055946647697@bot (Muse): P2/1/1797638400/-/[a.pdf FileState.Away ] ours 👍
+  - 3EB0C475C546F7E504C57B to 1807055946647697@bot: msg msg pkmsg
+  - Muse got something else, with root-1
+  2 sees changed in 1807055946647697@bot (Muse): P2/1797638400/-/Two files:
+Done. ours 👍
+  - receipt sender 3EB0C475C546F7E504C57B to 94912340000001:1@lid
+> read 1 muse P2/2
+  - receipt read P2 to 1807055946647697@bot
+  - is asked whether it still hears
+  2 read 1807055946647697@bot elsewhere
+> wait 5
+> star 1 muse P2/2 on
+  1 sees changed in 1807055946647697@bot (Muse): P2/2/1797638400/-/[b.pdf FileState.Away ] starred
+  - 0 shares star 1807055946647697@bot P2 0 0: true, true
+  - 1 new in regular_high
+  2 sees changed in 1807055946647697@bot (Muse): P2/1797638400/-/Two files:
+Done. starred ours 👍
+  2 chats: 1807055946647697@bot/Muse/2
+> wait 5
+> forget 1 muse P2/1
+  1 loses in 1807055946647697@bot: P2 P2/1 P2/2
+  1 chats: 1807055946647697@bot/Muse/0
+  - 0 shares deleteMessageForMe 1807055946647697@bot P2 0 0: true, true
+  - 1 new in regular_high
+  2 loses in 1807055946647697@bot: P2 P2/1 P2/2
+  2 chats: 1807055946647697@bot/Muse/1
+> wait 5
+> open 1 muse
+  1 messages: P1/1797638400/-/Which one? [Pears] [Plums]
+> open 2 muse
+  2 messages: P1/1797638400/-/Which one? [Pears] [Plums]

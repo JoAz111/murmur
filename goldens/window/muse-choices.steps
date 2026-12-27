@@ -1,0 +1,25 @@
+light
+wait 1000
+press cmd+n
+wait 400
+click Muse
+wait 400
+type What about dinner
+press enter
+wait 1500
+picture muse-choices
+click Pizza
+wait 400
+look
+picture muse-chosen
+click Soup
+wait 1500
+click Message
+type Where do I get a rope
+press enter
+wait 1500
+picture muse-cards
+click Show all 9
+wait 300
+look
+picture muse-cards-all

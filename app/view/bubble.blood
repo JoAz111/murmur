@@ -35,6 +35,7 @@ priv fn bubble_row(
         v.col("stack", ui.Box { w: .Hug, align: if is_mine { .End } else { .Start } }) { mut v =>
             if is_album { album(mut v, desk, messages, is_group, run, most) } else {
                 content(mut v, desk, messages, is_group, run, most)
+                extras_part(mut v, desk, message, most)
             }
             if message.author is .Me { delivery: .Failed } {
                 let again: Msg = .State(.Retry { id: message.id.clone() })
@@ -147,7 +148,7 @@ priv fn content(
             let is_open = desk.unfolded is .Some(id) && id == message.id
             shape.site = site_of(message, text)
             shape.text = if is_open { text.clone() } else { shorten(text) }
-            if is_open || shape.text.len() < text.len() { shape.fold = .Some(is_open) }
+            if shorten(text).len() < text.len() { shape.fold = .Some(is_open) }
         }
         .File { file } => {
             if file.kind is .Sticker {

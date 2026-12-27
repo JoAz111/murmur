@@ -70,7 +70,8 @@ priv fn to_message(move row: MessageRow) -> core.chat.Message needs { sql.Db } f
     core.chat.Message {
         id: row.id, author, sent_at: to_second(row.sent_at), content, reactions,
         quote: if around.quote is .Some(q) { .Some(to_quote(q)?) } else { .None },
-        link: around.link.clone(), is_forwarded: around.forwards_count.is_some(),
+        link: around.link.clone(), extras: around.extras.clone(),
+        is_forwarded: around.forwards_count.is_some(),
         is_edited: row.is_edited, is_starred: row.is_starred, is_played: row.is_played,
     }
 }

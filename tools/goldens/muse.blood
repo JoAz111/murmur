@@ -63,6 +63,37 @@ priv fn describe_asked(line: str) -> str {
     }
 }
 
+/// The envelope that Muse puts into an answer, or the sections that all bots write.
+priv fn answer_of(line: str) -> Vec<u8> {
+    if line.starts_with("{\"sections\"") { return std.bytes.of_str(line) }
+    let kind = "\"__typename\":\"XMSGGenAIJarvisPayload\",\"envelope_schema_version\":\"1\""
+    let envelope = "\"jarvis_envelope\":${std.json.encode(line)}"
+    std.bytes.of_str("{\"passthrough_payload\":{$kind,$envelope}}")
+}
+
+/// An answer of Muse with more than words.
+priv fn describe_reply(line: str) -> str {
+    let said = try wire.read_said(wire.answer_letter(answer_of(line)))
+    let .Ok(.Text { text, around }) = said else {
+        return if said is .Ok(.Nothing) { "nothing" } else { "something else" }
+    }
+    let lines: Vec<str> = ["says ${if text.is_empty() { "nothing" } else { text.clone() }}"]
+    for extra in around.extras { lines.push(shown_extra(extra)) }
+    for f in around.files {
+        let more = "${f.width} by ${f.height}, ${f.seconds} s, preview of ${f.preview.len()}"
+        lines.push("file: ${f.locked.kind.name()} ${f.name}, ${f.locked.size} bytes, $more")
+    }
+    std.text.join(lines, "\n").replace("\n", "\n  ")
+}
+
+priv fn shown_extra(extra: wire.Extra) -> str {
+    match extra {
+        .Say { label, says } => if label == says { "[$label]" } else { "[$label] says $says" }
+        .Open { label, target } => "[$label] opens $target"
+        .Card { title, about, note, target } => "card: $title | $about | $note | $target"
+    }
+}
+
 priv fn describe_approval(a: wire.Approval) -> str {
     let about = if a.is_purchase { ", a purchase" } else { "" }
     let lines: Vec<str> = ["asks ${a.id}: ${a.question}$about"]

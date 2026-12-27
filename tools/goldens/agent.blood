@@ -2,7 +2,8 @@
 namespace goldens
 
 /// `muse M ID JSON`, which Muse says in a message with this ID, `liar M ID JSON`, where
-/// our own phone claims it, `named M ID NAME PHOTO`, and `decide M ID KIND`.
+/// our own phone claims it, `replies M ID WAY JSON` with an answer that has more than words,
+/// `named M ID NAME PHOTO`, and `decide M ID KIND`.
 priv fn act_on_muse(
     mut w: World,
     wires: Wires,
@@ -13,7 +14,13 @@ priv fn act_on_muse(
     match words[0] {
         "muse" => {
             let start = words[0].len() + words[1].len() + words[2].len() + 3
-            say_as_muse(mut w.server, at, words[2], line[start..])
+            say_as_muse(mut w.server, at, words[2], agent_note(line[start..]))
+        }
+        "replies" => {
+            let start = words[0].len() + words[1].len() + words[2].len() + words[3].len() + 4
+            let letter = try wire.read_letter(wire.answer_letter(answer_of(line[start..])))
+            let .Ok(answer) = letter else { return false }
+            say_as_muse(mut w.server, at, words[2], answer, words[3])
         }
         "liar" => {
             let start = words[0].len() + words[1].len() + words[2].len() + 3
@@ -24,7 +31,7 @@ priv fn act_on_muse(
             let (file, sealed) = wire.lock_file(.Photo, [9; 32], photo)
             let path = "/v/${words[4]}"
             w.server.files.push((path.clone(), sealed))
-            say_as_muse(mut w.server, at, words[2], identity_of(words[3], file, path))
+            say_as_muse(mut w.server, at, words[2], agent_note(identity_of(words[3], file, path)))
         }
         "decide" => {
             let choice = wire.Choice { kind: words[3].clone(), label: "" }
@@ -55,11 +62,17 @@ priv fn agent_note(json: str) -> wire.Letter {
 }
 
 /// Nobody asked anything, so it is sealed with the secret that all devices share.
-priv fn say_as_muse(mut s: Server, line: u64, id: str, json: str) {
+priv fn say_as_muse(
+    mut s: Server,
+    line: u64,
+    id: str,
+    move letter: wire.Letter,
+    way: str = "first",
+) {
     let us = device_at(s.phones[s.lines[line].phone ?? 0], 0, true)
     let muse = wire.Address { user: wire.MUSE, server: .Bot }
     let lock = wire.BotLock { secret: MUSE_ROOT, id: id.clone(), us, bot: muse }
-    answer_question(mut s, line, lock, "", [("first", agent_note(json))])
+    answer_question(mut s, line, lock, "", [(way.clone(), letter)])
 }
 
 /// `works WHAT`, or without it when that is over, `asks ID KIND...`, `settled ID` and

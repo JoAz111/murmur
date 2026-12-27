@@ -86,6 +86,11 @@ priv fn read_identity(body: std.json.Cursor) -> AgentNote {
 /// A picture that is encrypted like the photo of a message, but told in JSON.
 priv fn read_secure_image(image: std.json.Cursor) -> Option<Locked> {
     if words_at(image, "media_type") != "image" { return .None }
+    secure_file(image, .Photo)
+}
+
+/// How to get and open such a file.
+priv fn secure_file(image: std.json.Cursor, kind: FileKind) -> Option<Locked> {
     let names: [str; 3] = ["media_key_b64", "file_sha256_b64", "file_enc_sha256_b64"]
     let keys: [Option<Vec<u8>>; 3] = [.None, .None, .None]
     for i in 0..names.len {
@@ -93,9 +98,9 @@ priv fn read_secure_image(image: std.json.Cursor) -> Option<Locked> {
             std.bytes.of_str(words_at(image, names[i])), .Standard, .Lenient)).ok()
     }
     let path = filled(words_at(image, "direct_path"))
-    let found = to_locked(.Photo, path, .Some(number_at(image, "file_length")), keys)
+    let found = to_locked(kind, path, .Some(number_at(image, "file_length")), keys)
     assert found.is_none() || path.is_some()
-    if found is .Some(file) { assert file.kind is .Photo }
+    if found is .Some(file) { assert file.kind == kind }
     found
 }
 

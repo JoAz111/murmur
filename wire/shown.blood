@@ -1,0 +1,141 @@
+/// What an answer of Muse shows beside its words, by the kinds that Muse knows. See
+/// [[wire.Extra]] for what we make of them.
+namespace wire
+
+/// One of the things that Muse can show, by its kind.
+priv fn add_shown(
+    mut r: Reply,
+    kind: str,
+    data: std.json.Cursor,
+    text: str,
+    files: Option<std.json.Cursor>,
+) {
+    assert !kind.is_empty()
+    let title = filled(words_at(data, "title")) ?? words_at(data, "display_name")
+    let about = filled(words_at(data, "subtitle")) ?? words_at(data, "summary")
+    match kind {
+        "generic_list" => {
+            r.text = headed(title, about)
+            each(data, "items") { item => add_item(mut r, item) }
+        }
+        "option" => {
+            r.text = text.clone()
+            add_choices(mut r, data)
+        }
+        "image_options" => {
+            each(data, "images") { i => add_file(mut r, files, words_at(i, "path")) }
+            r.text = numbered(data, "images", "label")
+        }
+        "voice_options" => r.text = numbered(data, "options", "name")
+        "avatar_share" | "navigation" | "space_build_completed" => r.text = headed(title, about)
+        "idea_group" => if within(data, "navigation") is .Some(to) {
+            r.text = headed(words_at(to, "title"), words_at(to, "summary"))
+        }
+        "html" => {
+            r.text = words_at(data, "fallback_text")
+            add_file(mut r, files, words_at(data, "html_file"))
+        }
+        _ => add_shown_cards(mut r, kind, data, (title, about))
+    }
+    assert r.files.len() <= REPLY_FILES_COUNT_MAX
+}
+
+/// The part of [[add_shown]] with things that lead to a page.
+priv fn add_shown_cards(mut r: Reply, kind: str, data: std.json.Cursor, name: (str, str)) {
+    let (title, about) = name
+    assert !kind.is_empty()
+    match kind {
+        "shopping_results" | "shopping_results_v2" => each(data, "products") { p =>
+            let product = filled(words_at(p, "name")) ?? words_at(p, "product_name")
+            let shop = filled(words_at(p, "retailer_name")) ?? words_at(p, "merchant")
+            let price = filled(words_at(p, "sale_price")) ?? words_at(p, "price")
+            add_card(mut r, (product, shop), price, page_at(p, "url"))
+        }
+        "browser_task" => {
+            let site = within(data, "current_site") ?? data
+            let doing = filled(words_at(data, "display_status")) ?? words_at(data, "status")
+            let task = filled(title) ?? filled(words_at(site, "page_title")) ?? "Browser"
+            let activity = words_at(data, "activity_title")
+            add_card(mut r, (task, activity), doing, page_at(site, "url"))
+        }
+        "local_map" | "marketplace_map" => if within(data, "typed_data") is .Some(map) {
+            r.text = words_at(map, "motivation")
+            each(map, "elements") { place => add_place(mut r, place) }
+        }
+        "external_link" => {
+            let target = page_at(data, "url")
+            let site = filled(words_at(data, "site_name")) ?? site_of(target)
+            let shown = (filled(title) ?? site.clone(), words_at(data, "description"))
+            add_card(mut r, shown, site, target)
+        }
+        "text_with_button" | "complimentary_subscription" => {
+            r.text = words_at(data, "text")
+            if within(data, "button") is .Some(button) { add_button(mut r, button) }
+            each(data, "secondary_buttons") { button => add_button(mut r, button) }
+        }
+        "internal_link_action_card" => {
+            r.text = headed(title, about)
+            let target = if within(data, "data") is .Some(d) { page_at(d, "url") } else { "" }
+            // Muse asks for a password with this one. That is nothing to type in here.
+            let is_password = words_at(data, "type") == "credentials_vault"
+            if is_password { add_card(mut r, ("Sign in", ""), ON_PHONE, "") } else {
+                add(mut r, .Open { label: "Open ${site_of(target)}", target })
+            }
+        }
+        _ => {}
+    }
+    assert r.extras.len() <= EXTRAS_COUNT_MAX
+}
+
+/// A line of a list. A flight has more to say, and can be booked by saying so.
+priv fn add_item(mut r: Reply, item: std.json.Cursor) {
+    let (title, about) = (words_at(item, "title"), words_at(item, "subtitle"))
+    let note = words_at(item, "tertiary_title")
+    let data = within(item, "data") ?? item
+    assert title.trim().len() == title.len()
+    let is_flight = words_at(item, "type") == "flight"
+    let flight: Option<std.json.Cursor> = if is_flight { within(data, "flight_data") } else {
+        .None
+    }
+    let .Some(f) = flight else {
+        let target = if words_at(item, "type") == "link" { page_at(data, "url") } else { "" }
+        return add_card(mut r, (title, about), note, target)
+    }
+    let lines: Vec<str> = if about.is_empty() { [] } else { [about] }
+    each(f, "slices") { leg =>
+        let from = "${words_at(leg, "from")} ${time_at(leg, "depart")}".trim().clone()
+        let to = "${words_at(leg, "to")} ${time_at(leg, "arrive")}".trim().clone()
+        let stops = match (try leg.opt_u64("stops")).ok() ?? .None {
+            .None => ""
+            .Some(0) => "nonstop"
+            .Some(1) => "1 stop"
+            .Some(count) => "$count stops"
+        }
+        let (time, cabin) = (words_at(leg, "duration"), words_at(leg, "cabin"))
+        lines.push(joined(["$from → $to", time, stops, cabin]))
+    }
+    let terms: Vec<str> = [note, words_at(f, "airline"), words_at(f, "price")]
+    if words_at(f, "refundable") == "yes" { terms.push("refundable") }
+    if words_at(f, "changeable") == "yes" { terms.push("changeable") }
+    assert lines.len() <= DETAILS_COUNT_MAX + 1
+    assert terms.len() <= 5
+    add_card(mut r, (title, std.text.join(lines, "\n")), joined(terms), page_at(f, "flight_link"))
+    add(mut r, .Say { label: words_at(f, "cta_text"), says: words_at(f, "response_message") })
+}
+
+priv fn time_at(leg: std.json.Cursor, key: str) -> str {
+    let .Some(time) = within(leg, key) else { return "" }
+    words_at(time, "short_timestamp_string")
+}
+
+/// Something on a map: a place, or what somebody nearby sells.
+priv fn add_place(mut r: Reply, place: std.json.Cursor) {
+    let title = filled(words_at(place, "name")) ?? words_at(place, "title")
+    let more: Vec<str> = [words_at(place, "category"), words_at(place, "description")]
+    let about = filled(joined(more)) ?? words_at(place, "subtitle")
+    let price = filled(words_at(place, "sale_price")) ?? words_at(place, "price")
+    assert more.len() == 2
+    assert !about.is_empty() || joined(more).is_empty()
+    add_card(mut r, (title, about), price, page_at(place, "url"))
+}
+

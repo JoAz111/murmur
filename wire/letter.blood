@@ -168,6 +168,13 @@ priv fn said_in(bytes: [u8]) -> Said fails { BadLetter } {
     for _ in 0..WRAPS_COUNT_MAX {
         let letter = read_letter(inner)?
         if letter.note is .Some(note) { return read_note(note)? }
+        if letter.rich is .Some(rich) && reply_of(rich) is .Some(reply) {
+            let is_empty = reply.text.is_empty() && reply.files.is_empty()
+            if is_empty { return .Nothing }
+            let answer = if rich.unified is .Some(u) { u.data.clone() ?? [] } else { [] }
+            let (extras, files) = (reply.extras.clone(), reply.files.clone())
+            return .Text { text: reply.text.clone(), around: Around { extras, files, answer } }
+        }
         if text_of(letter) is .Some(text) {
             let around = if letter.long_text is .Some(long) {
                 Around { link: card_in(long), ..to_around(long.context) }

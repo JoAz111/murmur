@@ -266,6 +266,7 @@ priv fn likely_height(c: core.state.Conversation, piece: Piece) -> f32 {
     if message.quote.is_some() { height += app.look.QUOTE_HEIGHT + 5.0 }
     if message.link.is_some() { height += app.look.LINK_HEIGHT + 5.0 }
     if !message.reactions.is_empty() { height += app.look.REACTION_BELOW }
+    height += std.num.min(message.extras.len(), EXTRAS_COUNT_SHOWN + 1).to_f32() * EXTRA_HEIGHT
     if message.content is .File { file } {
         return height + match file.kind {
             .Photo | .Video | .Gif => picture_size(file, app.look.PHOTO_SIDE_MAX).h

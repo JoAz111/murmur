@@ -1,0 +1,29 @@
+account ada 4912340000001
+account muse 1807055946647697
+link 1 ada
+link 2 ada
+keys 1
+keys 2
+wait 2
+change ada wasa_root_secret muse root-1
+wait 2
+replies 1 P1 first {"stream_event_row":{"event_name":"message","message_id":"m","display_text":"Which"},"inline_widgets":[{"kind":"option","id":"p","data":{"options":["Pears"]}}]}
+wait 2
+open 1 muse
+replies 1 P1 last {"stream_event_row":{"event_name":"message","message_id":"m","display_text":"Which one?"},"inline_widgets":[{"kind":"option","id":"p","data":{"options":["Pears","Plums"]}}]}
+wait 2
+open 1 muse
+replies 1 P2 first {"stream_event_row":{"event_name":"message","message_id":"m","display_text":"Two files:\n![a](sandbox:///files/a.pdf)\n![b](sandbox:///files/b.pdf)"},"file_metadata":{"sandbox:///files/a.pdf":{"url":"jarvis-media://1","filename":"a.pdf","encrypted_media":{"media_transport":"mmg","direct_path":"/v/a.pdf","media_key_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_enc_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","media_type":"document","mime_type":"application/pdf","file_length":12}},"sandbox:///files/b.pdf":{"url":"jarvis-media://1","filename":"b.pdf","encrypted_media":{"media_transport":"mmg","direct_path":"/v/b.pdf","media_key_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_enc_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","media_type":"document","mime_type":"application/pdf","file_length":12}}}}
+wait 2
+replies 1 P2 last {"stream_event_row":{"event_name":"message","message_id":"m","display_text":"Two files:\n![a](sandbox:///files/a.pdf)\n![b](sandbox:///files/b.pdf)\nDone."},"file_metadata":{"sandbox:///files/a.pdf":{"url":"jarvis-media://1","filename":"a.pdf","encrypted_media":{"media_transport":"mmg","direct_path":"/v/a.pdf","media_key_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_enc_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","media_type":"document","mime_type":"application/pdf","file_length":12}},"sandbox:///files/b.pdf":{"url":"jarvis-media://1","filename":"b.pdf","encrypted_media":{"media_transport":"mmg","direct_path":"/v/b.pdf","media_key_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","file_enc_sha256_b64":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","media_type":"document","mime_type":"application/pdf","file_length":12}}}}
+wait 2
+open 1 muse
+react 1 muse P2/1 👍
+read 1 muse P2/2
+wait 5
+star 1 muse P2/2 on
+wait 5
+forget 1 muse P2/1
+wait 5
+open 1 muse
+open 2 muse

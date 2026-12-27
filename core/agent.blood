@@ -60,6 +60,39 @@ priv fn decide(mut s: State, id: str, choice: wire.Choice) {
     send(mut s, .Decide { id: id.clone(), choice: choice.clone() })
 }
 
+/// Whether a click on something below this message says `text`.
+priv fn offers(message: core.chat.Message, text: str) -> bool {
+    message.extras.any { e => e is .Say { says, .. } && says == text }
+}
+
+/// What we chose of what the message `id` lets us choose. It is what we said after it, and before
+/// there was something else to choose.
+pub fn Conversation.choice_in(c: Conversation, id: str) -> Option<str> {
+    let at = c.messages.find_index({ m => m.id == id })?
+    assert at < c.messages.len()
+    for i in at + 1..c.messages.len() {
+        let message = c.messages[i]
+        if message.extras.any({ e => e is .Say { .. } }) { return .None }
+        let is_ours = message.author is .Me { .. }
+        let .Text { text } = message.content else { continue }
+        if !is_ours || !offers(c.messages[at], text) { continue }
+        assert !text.is_empty()
+        return .Some(text.clone())
+    }
+    .None
+}
+
+/// Only once, and only what the message really offers.
+priv fn say(mut s: State, id: str, about: str, text: str) {
+    let .Some(place) = place_of_open(s) else { return }
+    let .Some(c) = s.open else { return }
+    let .Some(message) = c.messages.find({ m => m.id == about }) else { return }
+    if !offers(message, text) || c.choice_in(about).is_some() { return }
+    assert !text.is_empty()
+    assert !id.is_empty()
+    put(mut s, place, id, .Text { text: text.clone() })
+}
+
 /// What Muse waits for in a chat. The first question comes first.
 pub fn State.asked_in(s: State, chat: wire.Address) -> Vec<wire.Approval> {
     let found = [a.approval.clone() for a in s.asked if a.chat == chat]

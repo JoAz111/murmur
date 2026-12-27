@@ -82,7 +82,7 @@ priv fn wish_about(
     is_on: bool,
 ) -> store.Wish needs { sql.Db } fails { sql.Error } {
     store.Wish {
-        kind, chat: chat.clone(), is_on, id: message.id.clone(),
+        kind, chat: chat.clone(), is_on, id: wire.whole_id(message.id),
         is_ours: message.author is .Me { .. },
         author: which_of(c, chat, message)?.author ?? "", sent_at: message.sent_at,
     }

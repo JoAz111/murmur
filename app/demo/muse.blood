@@ -40,6 +40,16 @@ pub fn Store.answer_as_muse(mut s: Store, now_ms: u64, chat: wire.Address, words
         s.later(now_ms + 500, .Arrived { chat: chat.clone(), name: "Muse", message, is_new: true })
         return
     }
+    if words.contains("dinner") || words.contains("rope") {
+        let extras = if words.contains("dinner") { dinner() } else { ropes() }
+        let text = if words.contains("dinner") { "What shall it be?" } else { "I found these." }
+        let message = core.chat.Message {
+            id: "reply${s.replies_count}", author: .Other { address: chat.clone(), name: "Muse" },
+            sent_at: core.chat.Second(START + now_ms / 1_000), content: .Text { text }, extras,
+        }
+        s.later(now_ms + 500, .Arrived { chat: chat.clone(), name: "Muse", message, is_new: true })
+        return
+    }
     for i in 0..MUSE_PIECES.len() {
         let at_ms = now_ms + 600 + i * 300
         let message = core.chat.Message {
@@ -51,6 +61,24 @@ pub fn Store.answer_as_muse(mut s: Store, now_ms: u64, chat: wire.Address, words
         let is_new = i == 0
         s.later(at_ms, .Arrived { chat: chat.clone(), name: "Muse", message, is_new })
     }
+}
+
+priv fn dinner() -> Vec<wire.Extra> {
+    [.Say { label: name.clone(), says: name.clone() } for name in ["Sushi", "Pizza", "Soup"]]
+}
+
+/// More than are shown at once.
+priv fn ropes() -> Vec<wire.Extra> {
+    let out: Vec<wire.Extra> = []
+    for metres in [30u64, 40, 50, 60, 70, 80, 90] {
+        out.push(.Card {
+            title: "Rope of $metres metres", about: "Rope Shop", note: "$$$metres",
+            target: "https://example.com/rope-$metres",
+        })
+    }
+    out.push(.Card { title: "Knots.pdf", about: "", note: "Only on your phone", target: "" })
+    out.push(.Open { label: "See all ropes", target: "https://example.com/ropes" })
+    out
 }
 
 /// What Muse wants to do.

@@ -79,7 +79,7 @@ priv fn find_quote(c: Client, chat: wire.Address, quote: Option<core.chat.Quote>
     let .Some(q) = quote else { return .None }
     let .Some(message) = store.message_of(chat, q.id)? else { return .None }
     let author = author_of(c, message)?
-    .Some(wire.Quote { id: q.id.clone(), author, text: q.text.clone() })
+    .Some(wire.Quote { id: wire.whole_id(q.id), author, text: q.text.clone() })
 }
 
 /// Who wrote a message, as WhatsApp's keys know them.
@@ -103,7 +103,7 @@ priv fn which_of(c: Client, chat: wire.Address, message: core.chat.Message) -> w
         author_of(c, message)? is .Some(who) { .Some(who.text()) } else { .None }
     wire.Which {
         chat: .Some(store.key_address(chat)?.text()), is_ours: .Some(is_ours),
-        id: .Some(message.id.clone()), author,
+        id: .Some(wire.whole_id(message.id)), author,
     }
 }
 

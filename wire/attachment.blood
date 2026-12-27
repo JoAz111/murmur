@@ -60,6 +60,26 @@ pub struct Around {
     /// When it is to vanish.
     pub timer: Option<Timer> = .None
     pub link: Option<LinkCard> = .None
+    /// What stands below the words of a bot, and the files that came with them.
+    pub extras: Vec<Extra> = []
+    pub files: Vec<Attachment> = []
+    /// The answer that all this was in, to keep it.
+    pub answer: Vec<u8> = []
+}
+
+/// The files of an answer are messages of their own here, called after the answer. WhatsApp only
+/// knows that one.
+pub fn part_id(id: str, number: u64) -> str ensures { r => r.starts_with(id) } {
+    assert number > 0
+    assert !id.is_empty()
+    "$id/$number"
+}
+
+/// What WhatsApp calls a message.
+pub fn whole_id(id: str) -> str ensures { r => id.starts_with(r) } {
+    let end = id.find("/") ?? id.len()
+    assert end <= id.len()
+    id[0..end].clone()
 }
 
 /// From here on, WhatsApp counts no further and only says that it was often.
@@ -167,7 +187,7 @@ priv fn from_sticker(m: StickerLetter) -> Option<(Attachment, Option<Context>)> 
 }
 
 /// Leaves out what is too large to keep.
-priv fn Attachment.checked(move a: Attachment) -> Attachment ensures {
+pub fn Attachment.checked(move a: Attachment) -> Attachment ensures {
     r => r.preview.len() <= PREVIEW_BYTES_MAX && r.waveform.len() <= WAVEFORM_BYTES_MAX
 } {
     if a.preview.len() > PREVIEW_BYTES_MAX { a.preview = [] }

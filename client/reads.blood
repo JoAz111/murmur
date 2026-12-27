@@ -11,7 +11,13 @@ priv const HIDES_READS: str = "hides_reads"
 priv fn tell_read(mut c: Client, chat: wire.Address, until: str) needs { sql.Db } fails {
     sql.Error
 } {
-    for u in store.read_until(chat, until)? { store.add_read(chat, u.author, u.id)? }
+    let last = ""
+    for u in store.read_until(chat, until)? {
+        // An answer and its files are one message for WhatsApp.
+        let id = wire.whole_id(u.id)
+        if id != last { store.add_read(chat, u.author, id)? }
+        last = id
+    }
     send_reads(mut c)?
 }
 
@@ -22,7 +28,7 @@ priv fn tell_played(mut c: Client, chat: wire.Address, id: str) needs { sql.Db }
     let .Some(message) = store.message_of(chat, id)? else { return }
     let .Other { address: who, .. } = message.author else { return }
     if !store.set_played(chat, id)? { return }
-    store.add_read(chat, who.text(), id, true)?
+    store.add_read(chat, who.text(), wire.whole_id(id), true)?
     tell_message(mut c, chat, id, false)?
     send_reads(mut c)?
 }

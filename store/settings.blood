@@ -209,7 +209,12 @@ pub fn remove_messages(chat: wire.Address, doomed: Doomed) -> Gone needs { sql.D
 } {
     let address = chat.text()
     let some = match doomed {
-        .One { id } => sql"id = $id"
+        .One { id } => {
+            // An answer goes with its files, which are called `$id/1` and so on. After `/` comes 0.
+            let whole = wire.whole_id(id)
+            let (first, after) = ("$whole/", "${whole}0")
+            sql"(id = $whole OR (id > $first AND id < $after))"
+        }
         .Until { at, keeps_stars } => if keeps_stars {
             sql"sent_at <= $at AND id NOT IN (SELECT id FROM stars WHERE chat = $address)"
         } else { sql"sent_at <= $at" }

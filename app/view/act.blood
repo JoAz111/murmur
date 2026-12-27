@@ -83,8 +83,17 @@ priv fn Desk.step_found(mut desk: Desk, is_down: bool) {
 }
 
 /// The part of [[act]] that belongs to the pages about a group and with the settings.
-priv fn Desk.turn_page(mut desk: Desk, move msg: Msg) {
+priv fn Desk.turn_page(mut desk: Desk, move msg: Msg) needs { std.sys.Random } {
     match move msg {
+        .Say { about, text } => {
+            desk.focus = .Some(field_id())
+            desk.talk.show_end()
+            let .Some(id) = new_id() else {
+                desk.writing.notice = NO_RANDOMNESS
+                return
+            }
+            core.state.update(mut desk.state, .Say { id, about, text })
+        }
         .OpenInfo => {
             desk.menu = .None
             desk.info = .Some(Reel<Fact> { is_at_end: false })

@@ -1,0 +1,59 @@
+says Hello *there*
+says Here it is.
+  
+  Anything else?
+  file: photo , 1234 bytes, 1080 by 1920, 0 s, preview of 3
+says nothing
+  file: document Route.pdf, 1234 bytes, 0 by 0, 0 s, preview of 0
+  file: audio , 1234 bytes, 0 by 0, 7 s, preview of 0
+says Look:
+  card: gone.png |  | Only on your phone | 
+says ```
+  ![a](sandbox:///files/a.png)
+  ```
+  ![a](https://example.com/a.png)
+says What shall it be?
+  [Sushi]
+  [Pizza]
+says Yes · No
+  [Yes]
+  [No]
+says Pick one
+  [One]
+  [Two]
+says Rope · Hook
+  card: Rope | Rope Shop | $40 | https://www.example.com/rope
+  card: Hook | Hooks | $5 | 
+says *Trips*
+  Two of them
+  card: By train | Slow | 3 h | https://example.com/t
+  card: By plane | AAA 9:00 → BBB 11:00 · 2 h · nonstop · Economy
+  BBB → AAA · 2 stops | Air Pear · $90 · refundable | https://example.com/f
+  [Book] says Book the flight for $90
+says Looking for ropes
+  card: Looking for ropes | Reads a page | Working | https://example.com/x
+says 1. Blue
+  2. Red
+  file: photo , 1234 bytes, 10 by 20, 0 s, preview of 0
+  file: photo , 1234 bytes, 0 by 0, 0 s, preview of 0
+says Close to you
+  card: Pear Bar | Bar · Quiet |  | 
+  card: Corner | Meet here |  | 
+says Pears
+  card: Pears | All about them | example.com | https://www.example.com/a?b#c
+says Ready?
+  [Go]
+  [Read] opens https://example.com
+says *Connect Mail*
+  So that I can read it
+  [Open agent.meta.ai] opens https://agent.meta.ai/connectors/connect/mail
+says *Sign in to Pears*
+  card: Sign in |  | Only on your phone | 
+says Pears are fruit.
+  card: Pear |  | example.org | https://en.example.org/Pear
+  card: Trick |  |  | 
+says Something new
+nothing
+something else
+says Pears.
+  card: Pear |  | example.org | https://example.org/p

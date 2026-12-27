@@ -32,9 +32,9 @@
   2 chats:
 > wait 2
   - 3EB0BFDAD2A473FE4F7750 to 1807055946647697@bot: msg pkmsg pkmsg
-  - Muse is told {"version":1,"type":"req","payload":{"method":"channel.bootstrap","params":{"sections":["agent.status","identity.updated","hitl.snapshot"]}}}, with root-1, by who shows 72
+  - Muse is told {"version":1,"type":"req","payload":{"method":"channel.bootstrap","params":{"sections":["agent.status","identity.updated","hitl.snapshot"]}}}, with root-1, by who shows 72 76 78 81 85
   - 3EB066DF4F4D099F67E3DF to 1807055946647697@bot: msg pkmsg pkmsg
-  - Muse is told {"version":1,"type":"req","payload":{"method":"channel.bootstrap","params":{"sections":["agent.status","identity.updated","hitl.snapshot"]}}}, with root-1, by who shows 72
+  - Muse is told {"version":1,"type":"req","payload":{"method":"channel.bootstrap","params":{"sections":["agent.status","identity.updated","hitl.snapshot"]}}}, with root-1, by who shows 72 76 78 81 85
   - receipt sender 3EB0BFDAD2A473FE4F7750 to 94912340000001:1@lid
   - receipt sender 3EB066DF4F4D099F67E3DF to 94912340000001:2@lid
 > muse 1 S9 {"version":1,"type":"event","payload":{"event":"agent.status","payload":{"activity_code":"search","activity_text":"Long over"},"ts_ms":1797638000000}}
@@ -64,7 +64,7 @@
   - receipt peer_msg L1 to 94912340000001@lid
 > decide 1 a1 allow_once
   - 3EB060180D29C151AE1543 to 1807055946647697@bot: msg msg pkmsg
-  - Muse is told {"version":1,"type":"req","payload":{"method":"hitl.approval.decide","params":{"approval_id":"a1","decision":"allow_once"}}}, with root-1, by who shows 72
+  - Muse is told {"version":1,"type":"req","payload":{"method":"hitl.approval.decide","params":{"approval_id":"a1","decision":"allow_once"}}}, with root-1, by who shows 72 76 78 81 85
   - receipt sender 3EB060180D29C151AE1543 to 94912340000001:1@lid
 > muse 1 R2 {"version":1,"type":"event","payload":{"event":"hitl.approval_record","payload":{"lifecycle":"decided","record":{"approval_id":"a1","decision":"allow_once"}}}}
   1 need not answer a1
@@ -97,7 +97,7 @@
 > wait 2
 > write 1 muse Q1 And now?
   - Q1 to 1807055946647697@bot: msg msg pkmsg
-  - Muse reads "And now?", with root-1, by who shows 72
+  - Muse reads "And now?", with root-1, by who shows 72 76 78 81 85
   1 sees Muse at work on: Thinking hard
   1 sees Muse at work on: 
   1 gets in 1807055946647697@bot (Nia): MQ1/1797638400/-/You said And now?.
@@ -148,7 +148,7 @@
   1 is 4912340000001@s.whatsapp.net ()
   1 is Connection.Online
   - 3EB04717D0D960B3D5DCB0 to 1807055946647697@bot: msg msg pkmsg
-  - Muse is told {"version":1,"type":"req","payload":{"method":"hitl.approval.decide","params":{"approval_id":"a2","decision":"deny"}}}, with root-1, by who shows 72
+  - Muse is told {"version":1,"type":"req","payload":{"method":"hitl.approval.decide","params":{"approval_id":"a2","decision":"deny"}}}, with root-1, by who shows 72 76 78 81 85
   1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
   - receipt sender 3EB04717D0D960B3D5DCB0 to 94912340000001:1@lid
   - is asked whether it still hears
