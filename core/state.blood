@@ -44,6 +44,10 @@ pub enum Msg {
     Describe { id: str, link: wire.LinkCard }
     /// Sends a file that is here already, with the draft as its caption.
     SendFile { id: str, file: core.chat.File }
+    /// We listen to a voice message.
+    Listen { id: str }
+    /// Whether we record something for the open chat. Has to be said again and again.
+    Speak { is_on: bool }
     /// Sends what was recorded in a chat.
     SendVoice { chat: wire.Address, id: str, file: core.chat.File }
     /// The next message answers this one, or none any more.
@@ -130,7 +134,7 @@ pub enum Effect {
     Fetch { chat: wire.Address, id: str }
     /// Gets the photo of a person or a group.
     Meet { who: wire.Address }
-    Type { chat: wire.Address, is_typing: bool }
+    Type { chat: wire.Address, doing: Doing }
     /// Finds out who is in a group, or about a person.
     FindMembers { chat: wire.Address }
     FindReaders { chat: wire.Address, id: str }
@@ -138,6 +142,8 @@ pub enum Effect {
     Appear { is_here: bool }
     /// Tells our other devices and the sender that everything up to this message was read.
     MarkRead { chat: wire.Address, until: str }
+    /// Somebody else spoke, and we listened.
+    Listen { chat: wire.Address, id: str }
     /// Sets after how long the messages of a chat vanish, for everybody in it.
     SetTimer { chat: wire.Address, seconds: u32 }
     /// Stores the chat as it is now, and tells our other devices.
@@ -213,7 +219,7 @@ pub enum News {
     /// Everybody else in the group, and how far a message of ours has come with them.
     Readers { chat: wire.Address, id: str, readers: Vec<Reader> }
     /// Somebody writes in a chat, or stopped.
-    Typing { chat: wire.Address, name: str, is_typing: bool }
+    Typing { chat: wire.Address, name: str, doing: Doing }
     /// Whether the person of a chat is there. Nothing if they do not let us know.
     Presence { chat: wire.Address, presence: Option<Presence> }
     /// Messages are gone without a trace, because somebody removed them on another device of ours.
@@ -263,7 +269,8 @@ pub struct Conversation {
     /// Who writes at the moment, and when we heard so.
     pub typist: Option<Typist> = .None
     /// When we last told the others that we write.
-    pub told_typing_at: u64 = 0
+    pub told: Doing = .Nothing
+    pub told_at: u64 = 0
     /// The message that a search found, to be shown first.
     pub target: Option<str> = .None
     pub sees_end: bool = false

@@ -327,7 +327,7 @@ priv fn inside(
             if m.picture is .Some(size) {
                 picture_part(mut v, desk, message.id, file, size, app.look.PHOTO_RADIUS)
             } else {
-                file_part(mut v, desk, message.id, file, width)
+                file_part(mut v, desk, message, file, width)
             }
         }
     }

@@ -16,6 +16,7 @@ pub fn migrations() -> Vec<sql.Migration> { [
     sql.Migration { version: 8, name: "stars", up: STARS },
     sql.Migration { version: 9, name: "ours", up: OURS },
     sql.Migration { version: 10, name: "blocked", up: BLOCKED },
+    sql.Migration { version: 11, name: "played", up: PLAYED },
 ] }
 
 priv const TABLES: str = "
@@ -161,6 +162,13 @@ UPDATE wishes SET is_ours = is_on, is_on = 1 WHERE kind = 'gone' AND is_ours = 0
 /// Who may not write to us.
 priv const BLOCKED: str = "
 ALTER TABLE chats ADD COLUMN is_blocked INTEGER NOT NULL DEFAULT 0;
+"
+
+/// Whether somebody listened to a voice message. Nobody needs to hear that about the old ones.
+priv const PLAYED: str = "
+ALTER TABLE messages ADD COLUMN is_played INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE reads ADD COLUMN is_played INTEGER NOT NULL DEFAULT 0;
+UPDATE messages SET is_played = 1 WHERE author IS NOT NULL;
 "
 
 priv const TABLE_NAMES: [str; 25] = [

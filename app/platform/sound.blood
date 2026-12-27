@@ -14,6 +14,8 @@ pub extern service Audio {
     @objc("alloc") fn alloc(of: Thing) -> Thing
     @objc("initWithContentsOfURL:error:")
     fn open(player: Thing, address: Thing, error: Option<std.ffi.Ptr<u8>>) -> Option<Thing>
+    @objc("setEnableRate:") fn allow_speed(player: Thing, is_on: bool)
+    @objc("setRate:") fn set_speed(player: Thing, times: f32)
     @objc("play") fn play(player: Thing) -> bool
     @objc("pause") fn pause(player: Thing)
     @objc("isPlaying") fn is_playing(player: Thing) -> bool
@@ -49,7 +51,14 @@ pub layer app.Sound.Mac: app.Sound needs { Audio } {
             now = .None
             let .Some(player) = load(path) else { return false }
             now = .Some(Loaded { player, path: path.clone() })
+            // Only counts if it is said before the start.
+            Audio.allow_speed(player, true)
             Audio.play(player)
+        }
+    }
+    fn set_speed(percent: u32) {
+        Shared.with_mutex<Option<Loaded>, ()>(loaded) { mut now =>
+            if now is .Some(l) { Audio.set_speed(l.player, percent.to_f32() / 100.0) }
         }
     }
     fn pause() {

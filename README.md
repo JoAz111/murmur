@@ -8,9 +8,9 @@ that the heart makes.
 
 **The bet:** messages, voice and video calls in under 30,000 lines of code. The check counts them.
 
-**Status:** early, and Mac only. Chats, groups, photos, files, voice messages to listen to, search,
-notifications and settings are written. They have only met an invented WhatsApp in our tests so far,
-never the real one. Calls and recording voice messages are still missing. See
+**Status:** early, and Mac only. Chats, groups, photos, files, voice messages, search, notifications
+and settings are written. Linking, reading and writing work with the real WhatsApp. Much of the rest
+has only met an invented one, in our tests. Calls are still missing. See
 [the architecture](docs/architecture.md).
 
 ## Before you use it

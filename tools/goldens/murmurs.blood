@@ -310,7 +310,7 @@ priv fn act(mut w: World, wires: Wires, words: Vec<str>, line: str) -> bool {
         "past" => send_past(mut w, at, words[2], words[3])
         "chats" => hand(mut w, wires, at, .Asked { effect: .LoadChats })
         _ => return begin(mut w.server, words) || act_on_shelf(mut w, wires, at, words) ||
-            act_on_line(mut w, wires, at, words)
+            act_on_line(mut w, wires, at, words) || act_on_voice(mut w, wires, at, words)
     }
     true
 }
@@ -363,7 +363,7 @@ priv fn show_news(news: core.state.News) -> str {
             out
         }
         .Presence { chat, presence } => "${chat.text()} ${show_seen(presence)}"
-        .Typing { chat, name, is_typing } => "$name writes in ${chat.text()}: $is_typing"
+        .Typing { chat, name, doing } => "$name in ${chat.text()}: ${doing.name()}"
         .Readers { id, readers, .. } => {
             let states = ["${r.who.name}: ${r.delivery.name()}" for r in readers]
             "$id, ${std.text.join(states, ", ")}"

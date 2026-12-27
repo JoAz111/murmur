@@ -27,7 +27,7 @@
   chat4
   open 4:
 > draft hm
-  asks to tell 4 that we write: true
+  asks to tell 4 what we do: typing
   chat2 new=1 last=C/102/-/hello
   chat1 new=2 last=B/101/-/second
   chatg3

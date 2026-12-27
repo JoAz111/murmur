@@ -46,6 +46,7 @@ pub fn Desk.record(mut desk: Desk) -> bool needs { app.Microphone, std.sys.Clock
             // A recorder that has stopped may say zero again.
             now.ms = std.num.max(now.ms, ms)
             if is_new { now.levels.push(loudness) }
+            core.state.update(mut desk.state, .Speak { is_on: true })
             // It stays as it is until somebody sends or deletes it.
             if ms >= RECORDING_MS_MAX { app.Microphone.pause() }
         }
@@ -58,6 +59,7 @@ pub fn Desk.record(mut desk: Desk) -> bool needs { app.Microphone, std.sys.Clock
 pub fn Desk.stop_recording(mut desk: Desk, is_sent: bool) needs { app.Microphone, app.Outside } {
     let .Some(now) = Option.take(mut desk.recording) else { return }
     desk.focus = .Some(field_id())
+    core.state.update(mut desk.state, .Speak { is_on: false })
     if !is_sent || now.ms < RECORDING_MS_MIN { return app.Microphone.drop() }
     let .Some(path) = app.Microphone.stop() else { return }
     let waveform = [level_at(now.levels, i, WAVEFORM_COUNT) for i in 0..WAVEFORM_COUNT]

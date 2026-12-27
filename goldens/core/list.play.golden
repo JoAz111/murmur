@@ -76,7 +76,7 @@
   chat3 new=1 last=A/100/-/early
   open 8:
 > draft Hello
-  asks to tell 8 that we write: true
+  asks to tell 8 what we do: typing
   chat1 pinned
   chat3 new=1 last=A/100/-/early
   open 8:

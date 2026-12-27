@@ -15,6 +15,18 @@ priv fn tell_read(mut c: Client, chat: wire.Address, until: str) needs { sql.Db 
     send_reads(mut c)?
 }
 
+/// We listened to a voice message. Only the first time counts.
+priv fn tell_played(mut c: Client, chat: wire.Address, id: str) needs { sql.Db } fails {
+    sql.Error
+} {
+    let .Some(message) = store.message_of(chat, id)? else { return }
+    let .Other { address: who, .. } = message.author else { return }
+    if !store.set_played(chat, id)? { return }
+    store.add_read(chat, who.text(), id, true)?
+    tell_message(mut c, chat, id, false)?
+    send_reads(mut c)?
+}
+
 /// Sends the oldest receipts, all at once, since a busy group needs one for everybody who wrote.
 /// WhatsApp confirms each of them. We ask it something after the last one instead of keeping count:
 /// its answer means that it heard everything before.
@@ -26,7 +38,8 @@ priv fn send_reads(mut c: Client) needs { sql.Db } fails { sql.Error } {
     let start = 0
     for end in 1..=reads.len() {
         let is_same = end < reads.len() && reads[end].chat == reads[start].chat &&
-            reads[end].author == reads[start].author
+            reads[end].author == reads[start].author &&
+            reads[end].is_played == reads[start].is_played
         if is_same { continue }
         send_read(mut c, reads[start..end])?
         start = end
@@ -42,7 +55,8 @@ priv fn send_read(mut c: Client, reads: [store.Read]) needs { sql.Db } fails { s
     // Without a word from WhatsApp, we rather say too little.
     let is_hidden = !is_group && store.kept(HIDES_READS)? != .Some([0])
     let to = if is_group { chat } else { store.key_address(chat)? }
-    let receipt = read_receipt(to, reads, if is_hidden { "read-self" } else { "read" }, c.now)
+    let kind = if reads[0].is_played { "played" } else { "read" }
+    let receipt = read_receipt(to, reads, if is_hidden { "$kind-self" } else { kind }, c.now)
     if is_group && wire.parse_address(reads[0].author) is .Some(who) {
         let by_hidden = if store.members_of(chat)? is .Some(m) { m.is_hidden } else { true }
         let known = address_in(by_hidden, who)?

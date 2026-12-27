@@ -37,6 +37,8 @@ pub enum Msg {
     /// Lets the person choose files for the next message.
     Attach
     Detach { index: u64 }
+    /// Plays voice messages at the next speed.
+    Quicken
     /// Records a voice message.
     Record
     /// Ends that, to send it or to forget it.
@@ -104,6 +106,8 @@ pub struct Desk {
     /// The message whose photo covers the window, or where a photo is that waits to be sent.
     pub viewed: Option<str> = .None
     pub voice: Option<Voice> = .None
+    /// How fast voice messages play. 100 is as they were spoken.
+    pub speed_percent: u32 = 100
     /// The files for the next message, and how many more are being made ready.
     pub tray: Vec<core.chat.File> = []
     pub packing_count: u64 = 0
@@ -150,6 +154,7 @@ pub enum Errand {
     Watch { path: str }
     Play { path: str }
     Pause
+    SetSpeed
     Record
     StopRecording { is_sent: bool }
     /// Does what the choices say now, and keeps them.

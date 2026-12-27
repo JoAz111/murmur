@@ -28,7 +28,7 @@ pub fn receive(mut s: State, move news: News) {
         }
         .Found { visit, hits, people } => take_hits(mut s, visit, hits, people)
         .Presence { chat, presence } => take_presence(mut s, chat, presence)
-        .Typing { chat, name, is_typing } => take_typist(mut s, chat, name, is_typing)
+        .Typing { chat, name, doing } => take_typist(mut s, chat, name, doing)
         .Readers { chat, id, readers } => take_readers(mut s, chat, id, readers)
         .Members { chat, members, about } => take_members(mut s, chat, members, about)
         .Removed { chat, ids } => remove(mut s, chat, ids)
@@ -251,7 +251,7 @@ priv fn take_message(mut s: State, chat: wire.Address, move message: core.chat.M
     let .Some(at) = s.find(chat) else { return }
     assert message.is_sound()
     refresh_last(mut s, at, message)
-    if message.author is .Other { .. } { take_typist(mut s, chat, "", false) }
+    if message.author is .Other { .. } { take_typist(mut s, chat, "", .Nothing) }
     if Option.take(mut s.open) is .Some(c) {
         if c.chat == chat { insert(mut c.messages, message) }
         s.open = .Some(c)

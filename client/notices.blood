@@ -133,6 +133,7 @@ priv fn take_receipt(mut c: Client, node: wire.Node) needs {
         for item in list.children() { if item.attribute("id") is .Some(i) { ids.push(i) } }
     }
     if is_ours {
+        if kind == "played" || kind == "played-self" { return take_played(mut c, chat, ids)? }
         if kind != "read" && kind != "read-self" { return }
         for i in ids { let _ = store.read_until(chat, i)? }
         tell(mut c, .ReadElsewhere { chat })
@@ -143,11 +144,20 @@ priv fn take_receipt(mut c: Client, node: wire.Node) needs {
         "read" | "played" => .Read
         _ => return
     }
+    // In a group, only WhatsApp's list of who read it could say who listened.
+    if kind == "played" && !is_group { take_played(mut c, chat, ids)? }
     for i in ids {
         // In a group, a message counts as read once everybody has read it.
         let reached = if is_group { store.mark(chat, i, device, delivery)? } else { delivery }
         deliver(mut c, chat, i, reached)?
     }
+}
+
+/// Somebody listened to voice messages, or we did on another device.
+priv fn take_played(mut c: Client, chat: wire.Address, ids: Vec<str>) needs { sql.Db } fails {
+    sql.Error
+} {
+    for id in ids { if store.set_played(chat, id)? { tell_message(mut c, chat, id, false)? } }
 }
 
 /// Something changed about a person, a group, or our own account.

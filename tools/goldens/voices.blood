@@ -1,0 +1,33 @@
+/// Voice messages in the samples of `murmurs.blood`: who records, writes and listens.
+namespace goldens
+
+/// `do M CHAT nothing|typing|recording` and `listen M CHAT ID`.
+priv fn act_on_voice(mut w: World, wires: Wires, at: u64, words: Vec<str>) -> bool {
+    if words[0] != "do" && words[0] != "listen" { return false }
+    let chat = chat_named(w.server, words[2])
+    let effect: core.state.Effect = if words[0] == "listen" {
+        .Listen { chat, id: words[3].clone() }
+    } else { .Type { chat, doing: core.state.Doing.from_name(words[3]) ?? .Nothing } }
+    hand(mut w, wires, at, .Asked { effect })
+    true
+}
+
+/// Tells the devices of the others in a chat what one of them does.
+priv fn pass_doing(mut s: Server, line: u64, node: wire.Node) {
+    let to = node.address("to") ?? return
+    let from = s.lines[line].phone ?? return
+    let us = device_at(s.phones[from], 0, true)
+    let circle = s.circles.find_index { x => x.address == to }
+    for other in 0..s.lines.len() {
+        let who = s.lines[other].phone ?? continue
+        if who == from { continue }
+        let attributes: Vec<wire.Attribute> = if circle is .Some(at) {
+            if !s.circles[at].members.contains(who) { continue }
+            [wire.address_attribute("from", to), wire.address_attribute("participant", us)]
+        } else {
+            if phone_of(s, to) != .Some(who) { continue }
+            [wire.address_attribute("from", us)]
+        }
+        send_to(mut s, other, wire.parent_node("chatstate", attributes, node.children()))
+    }
+}

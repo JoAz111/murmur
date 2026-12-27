@@ -170,7 +170,8 @@ priv fn talk_head(mut v: ui.View<Msg>, desk: Desk, chat: core.chat.Chat, width: 
 priv fn typing_label(desk: Desk, chat: core.chat.Chat) -> Option<str> {
     let .Some(c) = desk.state.open else { return .None }
     let .Some(typist) = c.typist else { return .None }
-    .Some(if chat.is_group() { "${typist.name} is typing…" } else { "typing…" })
+    let what = if typist.doing is .Recording { "recording audio…" } else { "typing…" }
+    .Some(if chat.is_group() { "${typist.name} is $what" } else { what })
 }
 
 /// Leads back to the newest message, and says how many came since.

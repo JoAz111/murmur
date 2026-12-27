@@ -23,6 +23,8 @@ pub fn update(mut s: State, move msg: Msg) {
         .Send { id, link } => send_draft(mut s, id, link)
         .Describe { id, link } => describe(mut s, id, link)
         .SendFile { id, file } => send_file(mut s, id, file)
+        .Listen { id } => listen(mut s, id)
+        .Speak { is_on } => tell_speaking(mut s, is_on)
         .SendVoice { chat, id, file } => send_voice(mut s, chat, id, file)
         .Reply { id } => reply(mut s, id)
         .React { id, emoji } => if chat_of_open(s) is .Some(chat) {
@@ -169,21 +171,6 @@ priv fn draft(mut s: State, move text: str) {
     s.chats[at].draft = text
     tell_typing(mut s, at)
     assert s.chats[at].draft.len() <= core.chat.TEXT_BYTES_MAX
-}
-
-/// Says that we write, but not at every letter, and that we stopped once the field is empty.
-priv fn tell_typing(mut s: State, at: u64) {
-    let .Some(c) = Option.take(mut s.open) else { return }
-    assert s.chats[at].address == c.chat
-    let now: u64 = s.now
-    let is_typing = !s.chats[at].draft.is_empty()
-    let is_told = c.told_typing_at > 0 && now < c.told_typing_at + TYPING_SECONDS_MIN
-    let has_news = if is_typing { !is_told } else { c.told_typing_at > 0 }
-    let chat = c.chat.clone()
-    if has_news { c.told_typing_at = if is_typing { now } else { 0 } }
-    s.open = .Some(c)
-    assert s.open.is_some()
-    if has_news { send(mut s, .Type { chat, is_typing }) }
 }
 
 priv fn send_draft(mut s: State, id: str, link: Option<wire.LinkCard>) {

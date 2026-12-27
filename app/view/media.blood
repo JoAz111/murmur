@@ -131,11 +131,12 @@ priv fn state_mark(mut v: ui.View<Msg>, look: app.look.Palette, file: core.chat.
 priv fn file_part(
     mut v: ui.View<Msg>,
     desk: Desk,
-    id: str,
+    message: core.chat.Message,
     file: core.chat.File,
     width: f32,
 ) {
     let look = desk.look
+    let id = message.id.clone()
     let clear = ui.Color.clear()
     let hit = v.style(ui.Style {
         font: ui.Font.sized(0.0, 0), radius: app.look.BUTTON_RADIUS, bg: .Some(clear),
@@ -152,14 +153,48 @@ priv fn file_part(
             }
             let room = width - app.look.FILE_BUTTON - 10.0
             if file.kind is .Voice {
-                let at_ms = if voice is .Some(playing) { playing.at_ms } else { 0 }
-                return waves(mut v, look, file, at_ms, room)
+                heard_mark(mut v, look, message)
+                let rest = room - HEARD_WIDTH - 10.0
+                let .Some(playing) = voice else { return waves(mut v, look, file, 0, rest) }
+                return waves(mut v, look, file, playing.at_ms, rest - SPEED_WIDTH - 10.0)
             }
             v.col("words", ui.Box { w: .Fixed(room), justify: .Center }) { mut v =>
                 line(mut v, "name", file.label(), room, app.look.NAME, look.text)
                 line(mut v, "about", about(file), room, app.look.SMALL, look.text_muted)
             }
         }
+        if file.kind is .Voice && desk.voice_of(id).is_some() { speed_button(mut v, desk) }
+    }
+}
+
+priv const HEARD_WIDTH: f32 = 12.0
+
+/// Blue once somebody listened to a voice message, and green while we did not yet.
+priv fn heard_mark(mut v: ui.View<Msg>, look: app.look.Palette, message: core.chat.Message) {
+    let color = if message.is_played { look.read } else if message.author is .Me { .. } {
+        look.text_muted
+    } else { look.accent }
+    symbol(mut v, "heard", "mic.fill", HEARD_WIDTH, 11.0, color)
+}
+
+priv const SPEED_WIDTH: f32 = 34.0
+
+/// How fast it plays, and faster with a click. It stands at the end of the line.
+priv fn speed_button(mut v: ui.View<Msg>, desk: Desk) {
+    let look = desk.look
+    let shape = v.style(ui.Style {
+        font: ui.Font { align: .Center, ..app.look.META }, corners: .Capsule,
+        color: .Some(look.text.color()), bg: .Some(look.selected.color()),
+        hover_bg: .Some(look.hover.color()), pressed_bg: .Some(look.selected.color()),
+        pad: ui.Insets.all(0.0),
+    })
+    let label = match desk.speed_percent {
+        150 => "1.5×"
+        200 => "2×"
+        _ => "1×"
+    }
+    v.row("speed", ui.Box { h: .Fill, align: .Center, justify: .End }) { mut v =>
+        v.button_box("hit", label, .Fixed(SPEED_WIDTH), .Fixed(22.0), shape, .Quicken)
     }
 }
 
@@ -173,8 +208,8 @@ priv fn pause_mark(mut v: ui.View<Msg>, look: app.look.Palette) {
     }
 }
 
-/// How many bars show how loud a voice message is.
-priv const BARS_COUNT: u64 = 36
+/// From one bar to the next, of those that show how loud a voice message is.
+priv const BAR_STEP: f32 = 5.0
 priv const BAR_WIDTH: f32 = 2.5
 priv const WAVES_HEIGHT: f32 = 26.0
 
@@ -191,11 +226,12 @@ priv fn waves(
     let whole_ms = std.num.max(file.seconds.to_u64() * 1_000, 1)
     let played = std.num.min(at_ms.to_f32() / whole_ms.to_f32(), 1.0)
     let (done, rest) = (look.accent.color(), look.text_muted.color())
+    let bars_count = std.num.max((width / BAR_STEP).to_u64(), 1)
     v.canvas_static("waves", ui.Size { w: width, h: WAVES_HEIGHT }) { mut c =>
-        for i in 0..BARS_COUNT {
-            let share = i.to_f32() / BARS_COUNT.to_f32()
+        for i in 0..bars_count {
+            let share = i.to_f32() / bars_count.to_f32()
             let level: f32 = if file.waveform.is_empty() { 0.1 } else {
-                file.waveform[i * file.waveform.len() / BARS_COUNT].to_f32() / 100.0
+                file.waveform[i * file.waveform.len() / bars_count].to_f32() / 100.0
             }
             let half = std.num.max(std.num.min(level, 1.0) * (WAVES_HEIGHT - 4.0) / 2.0, 0.6)
             let (x, middle) = (BAR_WIDTH + share * (width - 2.0 * BAR_WIDTH), WAVES_HEIGHT / 2.0)

@@ -135,6 +135,8 @@ writes these, and whoever works on a part asks before changing them.
   Pages come over HTTPS only, and never from the local network. `core/page.blood` reads them.
 - A voice message is recorded by the Mac and made into Opus by it. It only puts that into its own
   kind of file, so `wire/voice.blood` moves it into Ogg. Leaving the chat forgets the recording.
+- Whoever sent a voice message hears once that it was listened to. Without read receipts only groups
+  do, as with reading.
 - What others write is cut to a sensible size in `wire/bounds.blood`, before anything else sees it.
 - Unlinking deletes the messages, keys and files here. WhatsApp is told first if it can be reached,
   and gets five seconds to answer.

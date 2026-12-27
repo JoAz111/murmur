@@ -51,11 +51,15 @@ priv fn take_presence(mut c: Client, node: wire.Node) needs { sql.Db } fails { s
     tell(mut c, .Presence { chat: store.chat_address(from.account())?, presence })
 }
 
-priv fn show_typing(mut c: Client, chat: wire.Address, is_typing: bool) needs { sql.Db } fails {
-    sql.Error
-} {
+priv fn show_doing(mut c: Client, chat: wire.Address, doing: core.state.Doing) needs {
+    sql.Db
+} fails { sql.Error } {
     let to = store.key_address(chat)?
-    let state = wire.parent_node(if is_typing { "composing" } else { "paused" }, [], [])
+    let state = match doing {
+        .Nothing => wire.parent_node("paused", [], [])
+        .Typing => wire.parent_node("composing", [], [])
+        .Recording => wire.parent_node("composing", [wire.text_attribute("media", "audio")], [])
+    }
     send(mut c, wire.parent_node("chatstate", [wire.address_attribute("to", to)], [state]))
 }
 
@@ -63,7 +67,9 @@ priv fn take_typing(mut c: Client, node: wire.Node) needs { sql.Db } fails { sql
     let .Some(from) = node.address("from") else { return }
     let who = node.address("participant") ?? from.clone()
     if is_us(c, who) { return }
-    let is_typing = node.child("composing").is_some()
+    let doing: core.state.Doing = if node.child("composing") is .Some(how) {
+        if how.attribute("media") == .Some("audio") { .Recording } else { .Typing }
+    } else { .Nothing }
     let name = store.name_of(who)?
-    tell(mut c, .Typing { chat: store.chat_address(from)?, name, is_typing })
+    tell(mut c, .Typing { chat: store.chat_address(from)?, name, doing })
 }

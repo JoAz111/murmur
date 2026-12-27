@@ -143,11 +143,14 @@ priv fn take_past_letter(
         changes.push((from, .Reacted { id: id.clone(), emoji: r.text.clone() ?? "" }))
     }
     if past.keep is .Some(keep) && keep.kind == .Some(wire.KEPT) {
-        changes.push((envelope.clone(), .Kept { id, is_kept: true }))
+        changes.push((envelope.clone(), .Kept { id: id.clone(), is_kept: true }))
     }
     if said is .Edited { .. } | .Deleted { .. } | .Reacted { .. } {
         changes.push((envelope, said))
-    } else { let _ = apply(mut c, envelope, said)? }
+    } else {
+        let _ = apply(mut c, envelope, said)?
+        if past.delivery is .Some(.Played) { let _ = store.set_played(chat, id)? }
+    }
 }
 
 /// In a group, nobody can tell who wrote something without an author.

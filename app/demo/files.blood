@@ -123,6 +123,7 @@ pub layer app.Sound.Silent(seconds: u64): app.Sound {
         Shared.with_mutex<Option<u64>, ()>(started) { mut at => at = .Some(now_ns) }
         path.starts_with(DRAWN)
     }
+    fn set_speed(percent: u32) {}
     fn pause() { Shared.with_mutex<Option<u64>, ()>(started) { mut at => at = .None } }
     fn place_ms(now_ns: u64) -> Option<u64> {
         let from = Shared.with_mutex<Option<u64>, Option<u64>>(started) { mut at => at }

@@ -12,12 +12,12 @@
   chat2
   open 2:
 > draft  hello there 
-  asks to tell 2 that we write: true
+  asks to tell 2 what we do: typing
   chat1
   chat2 draft= hello there 
   open 2:
 > send M1
-  asks to tell 2 that we write: false
+  asks to tell 2 what we do: nothing
   asks to send 2 M1/1000/waiting/hello there
   chat2 last=M1/1000/waiting/hello there
   chat1
@@ -47,12 +47,12 @@
   chat1
   open 2: M1/1000/read/hello there
 > draft again
-  asks to tell 2 that we write: true
+  asks to tell 2 what we do: typing
   chat2 draft=again last=M1/1000/read/hello there
   chat1
   open 2: M1/1000/read/hello there
 > send M3
-  asks to tell 2 that we write: false
+  asks to tell 2 what we do: nothing
   asks to send 2 M3/2000/waiting/again
   chat2 last=M3/2000/waiting/again
   chat1
@@ -111,7 +111,7 @@
   chat1
   open 1:
 > draft And this
-  asks to tell 1 that we write: true
+  asks to tell 1 what we do: typing
   chat2 last=M3/2000/read/again
   chat1 draft=And this
   open 1:
@@ -121,7 +121,7 @@
   chat1 draft=And this last=F1/2000/waiting/hello forwarded
   open 1: F1/2000/waiting/hello forwarded
 > send F2
-  asks to tell 1 that we write: false
+  asks to tell 1 what we do: nothing
   asks to send 1 F2/2000/waiting/And this
   chat2 last=M3/2000/read/again
   chat1 last=F2/2000/waiting/And this
@@ -144,12 +144,12 @@
   chat1 last=F2/2000/waiting/And this
   open 2:
 > draft See example.com/a
-  asks to tell 2 that we write: true
+  asks to tell 2 what we do: typing
   chat2 draft=See example.com/a last=M3/2000/read/again
   chat1 last=F2/2000/waiting/And this
   open 2:
 > send-describe L1 example.com/a Boats
-  asks to tell 2 that we write: false
+  asks to tell 2 what we do: nothing
   asks to send 2 L1/2000/waiting/See example.com/a with a card “Boats”
   chat2 last=M3/2000/read/again
   chat1 last=F2/2000/waiting/And this
@@ -159,12 +159,12 @@
   chat1 last=F2/2000/waiting/And this
   open 2: L1/2000/waiting/See example.com/a with a card “Boats”
 > draft See example.com/b
-  asks to tell 2 that we write: true
+  asks to tell 2 what we do: typing
   chat2 draft=See example.com/b last=M3/2000/read/again
   chat1 last=F2/2000/waiting/And this
   open 2: L1/2000/waiting/See example.com/a with a card “Boats”
 > send-describe L2 example.com/a Elsewhere
-  asks to tell 2 that we write: false
+  asks to tell 2 what we do: nothing
   asks to send 2 L2/2000/waiting/See example.com/b
   chat2 last=M3/2000/read/again
   chat1 last=F2/2000/waiting/And this

@@ -209,9 +209,12 @@ priv fn hear(mut desk: app.view.Desk) -> bool needs { app.Sound, std.sys.Clock }
     let .Some(voice) = desk.voice else { return false }
     if !voice.is_playing { return false }
     let at_ms = app.Sound.place_ms(std.sys.Clock.now())
-    desk.voice = if at_ms is .Some(ms) {
-        .Some(app.view.Voice { id: voice.id.clone(), at_ms: ms })
-    } else { .None }
+    let id = voice.id.clone()
+    if at_ms is .Some(ms) { desk.voice = .Some(app.view.Voice { id, at_ms: ms }) } else {
+        desk.voice = .None
+        // Somebody who had more to say than fits is heard to the end.
+        if desk.state.next_voice(id) is .Some(next) { desk.open_file(next.id) }
+    }
     true
 }
 
@@ -253,10 +256,16 @@ priv fn run_errand(
             if opened.is_none() { desk.writing.notice = "The system did not open that link." }
         }
         .Watch { path } => app.Outside.give(.Watch { path })
-        .Play { path } => if !app.Sound.play(path, std.sys.Clock.now()) {
+        .Play { path } => if app.Sound.play(path, std.sys.Clock.now()) {
+            app.Sound.set_speed(desk.speed_percent)
+            if desk.voice is .Some(voice) {
+                core.state.update(mut desk.state, .Listen { id: voice.id.clone() })
+            }
+        } else {
             desk.voice = .None
             desk.writing.notice = "This Mac can’t play that. It takes macOS 15.4 or newer."
         }
+        .SetSpeed => app.Sound.set_speed(desk.speed_percent)
         .Pause => app.Sound.pause()
         .Record => {
             app.Sound.pause()

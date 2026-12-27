@@ -10,7 +10,8 @@ priv fn message_from(words: Vec<str>, line: str, now: u64) -> core.chat.Message 
     } else { .None }
     let content: core.chat.Content = if words[0] == "file" {
         .File { file: core.chat.File {
-            kind: .Document, name: words[4].clone(), state: .Here { path: words[4].clone() },
+            kind: if words[4].ends_with(".ogg") { .Voice } else { .Document },
+            name: words[4].clone(), state: .Here { path: words[4].clone() },
         } }
     } else { .Text { text: line[start..].clone() } }
     // Every `https://` link goes with an invented card.

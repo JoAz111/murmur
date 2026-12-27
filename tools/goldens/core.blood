@@ -172,6 +172,7 @@ priv fn show_message(m: core.chat.Message) -> str {
     if m.is_edited { out.push(" edited") }
     if m.is_forwarded { out.push(" forwarded") }
     if m.is_starred { out.push(" starred") }
+    if m.is_played { out.push(" played") }
     for r in m.reactions { out.push(" $r") }
     if !m.our_reaction.is_empty() { out.push(" ours ${m.our_reaction}") }
     out
@@ -201,7 +202,7 @@ priv fn show_effect(effect: core.state.Effect) -> str {
         .Star { chat, id, is_on } => "to mark $id of ${chat.user} with a star: $is_on"
         .React { chat, id, emoji } => "to react to $id for ${chat.user} with $emoji"
         .Fetch { chat, id } => "to fetch $id for ${chat.user}"
-        .Type { chat, is_typing } => "to tell ${chat.user} that we write: $is_typing"
+        .Type { chat, doing } => "to tell ${chat.user} what we do: ${doing.name()}"
         .Appear { is_here } => "to be seen: $is_here"
         .MarkRead { chat, until } => "to mark ${chat.user} as read until $until"
         .Block { who, is_blocked } => "to block ${who.user}: $is_blocked"
@@ -213,6 +214,7 @@ priv fn show_effect(effect: core.state.Effect) -> str {
         .Measure => "how much the files take"
         .ClearFiles => "to delete the files"
         .Unlink => "to leave"
+        .Listen { chat, id } => "to tell ${chat.user} that we heard $id"
     }
 }
 

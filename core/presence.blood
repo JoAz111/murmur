@@ -2,7 +2,11 @@
 namespace core.state
 
 @derive(Eq, Show)
-pub struct Typist { pub name: str, pub heard_at: u64 }
+pub struct Typist { pub name: str, pub doing: Doing, pub heard_at: u64 }
+
+/// What somebody does at the moment that ends in a message.
+@derive(Copy, Eq, Show, std.Name, std.FromName)
+pub enum Doing { Nothing, Typing, Recording }
 
 /// Whether somebody looks at WhatsApp, or when they last did.
 @derive(Copy, Eq, Show)
@@ -26,11 +30,13 @@ priv fn forget_presence(mut s: State) {
     assert s.open.is_some()
 }
 
-priv fn take_typist(mut s: State, chat: wire.Address, move name: str, is_typing: bool) {
+priv fn take_typist(mut s: State, chat: wire.Address, move name: str, doing: Doing) {
     let .Some(c) = Option.take(mut s.open) else { return }
     assert c.visit <= s.visit
     if c.chat == chat {
-        c.typist = if is_typing { .Some(Typist { name, heard_at: s.now }) } else { .None }
+        c.typist = if doing is .Nothing { .None } else {
+            .Some(Typist { name, doing, heard_at: s.now })
+        }
     }
     s.open = .Some(c)
     assert s.open.is_some()
@@ -44,4 +50,36 @@ priv fn forget_typist(mut s: State) {
     assert c.visit <= s.visit
     s.open = .Some(c)
     assert s.open.is_some()
+}
+
+/// Says that we write, or that we stopped once the field is empty.
+priv fn tell_typing(mut s: State, at: u64) {
+    assert at < s.chats.len()
+    assert place_of_open(s) == .Some(at)
+    tell_doing(mut s, if s.chats[at].draft.is_empty() { .Nothing } else { .Typing })
+}
+
+/// Says that we record a voice message, or that we stopped.
+priv fn tell_speaking(mut s: State, is_on: bool) {
+    let .Some(at) = place_of_open(s) else { return }
+    assert at < s.chats.len()
+    if is_on { return tell_doing(mut s, .Recording) }
+    tell_typing(mut s, at)
+    assert s.open.is_some()
+}
+
+/// Tells the other side, but not at every letter.
+priv fn tell_doing(mut s: State, doing: Doing) {
+    let .Some(c) = Option.take(mut s.open) else { return }
+    let now: u64 = s.now
+    let is_same = doing == c.told
+    let is_told = is_same && (doing is .Nothing || now < c.told_at + TYPING_SECONDS_MIN)
+    let chat = c.chat.clone()
+    if !is_told {
+        c.told = doing
+        c.told_at = now
+    }
+    s.open = .Some(c)
+    assert s.open.is_some()
+    if !is_told { send(mut s, .Type { chat, doing }) }
 }

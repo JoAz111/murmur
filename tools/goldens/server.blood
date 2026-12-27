@@ -148,6 +148,7 @@ priv fn Server.take(mut s: Server, line: u64, node: wire.Node) {
             hear_confirmation(mut s, line, node)
             pass_receipt(mut s, line, node)
         }
+        "chatstate" => pass_doing(mut s, line, node)
         "ack" => hear_confirmation(mut s, line, node)
         "presence" => if node.address("to") is .Some(who) { watch_phone(mut s, line, who) } else {
             let name = node.attribute("name") ?? ""

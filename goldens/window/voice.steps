@@ -33,3 +33,9 @@ look
 click Voice message
 wait 1000
 picture voice-played
+click 1×
+wait 200
+click 1.5×
+wait 200
+look
+picture voice-fast

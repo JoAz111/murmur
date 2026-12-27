@@ -109,6 +109,12 @@ priv fn Desk.turn_page(mut desk: Desk, move msg: Msg) {
             desk.shows_settings = false
             desk.focus = .Some(field_id())
         }
+        .Quicken => {
+            desk.speed_percent = if desk.speed_percent >= 200 { 100 } else {
+                desk.speed_percent + 50
+            }
+            desk.errand = .SetSpeed
+        }
         .Record => desk.errand = .Record
         .StopRecording { is_sent } => desk.errand = .StopRecording { is_sent }
         .DropCard => desk.drop_card()
@@ -289,7 +295,7 @@ priv fn Desk.show_message(mut desk: Desk, id: str) {
     core.state.update(mut desk.state, .OpenAt { chat, message: id.clone() })
 }
 
-priv fn Desk.open_file(mut desk: Desk, id: str) {
+pub fn Desk.open_file(mut desk: Desk, id: str) {
     let .Some(file) = desk.file_of(id) else { return }
     let .Here { path } = file.state else {
         return core.state.update(mut desk.state, .Fetch { id: id.clone() })

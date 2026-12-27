@@ -19,6 +19,7 @@ pub fn Store.ask_for_change(mut s: Store, now_ms: u64, move effect: core.state.E
             }
         }
         .Star { chat, id, is_on } => s.change(now_ms, chat, id) { mut m => m.is_starred = is_on }
+        .Listen { chat, id } => s.change(now_ms, chat, id) { mut m => m.is_played = true }
         .React { chat, id, emoji } => s.change(now_ms, chat, id) { mut m =>
             let old = m.our_reaction.clone()
             m.reactions.retain { r => r != old }

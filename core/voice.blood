@@ -1,8 +1,8 @@
-/// Voice messages that we record. The system takes a moment to make one, so another chat may be
-/// open by then.
+/// Voice messages: those that we record, and those that we listen to.
 namespace core.state
 
-/// Sends a voice message to the chat that it was recorded in.
+/// Sends a voice message to the chat that it was recorded in. The system takes a moment to make
+/// one, so another chat may be open by then.
 priv fn send_voice(mut s: State, chat: wire.Address, id: str, move file: core.chat.File) {
     assert !id.is_empty()
     assert file.kind is .Voice
@@ -15,4 +15,29 @@ priv fn send_voice(mut s: State, chat: wire.Address, id: str, move file: core.ch
     assert message.quote.is_none()
     take_message(mut s, chat, message.clone())
     send(mut s, .Send { chat: chat.clone(), message })
+}
+
+/// Whoever spoke hears that we listened, but only the first time.
+priv fn listen(mut s: State, id: str) {
+    let .Some(c) = s.open else { return }
+    let .Some(message) = c.messages.find({ m => m.id == id }) else { return }
+    if message.author is .Me { .. } || message.is_played { return }
+    if !(message.content is .File { file } && file.kind is .Voice) { return }
+    assert !id.is_empty()
+    assert s.find(c.chat).is_some()
+    send(mut s, .Listen { chat: c.chat.clone(), id: id.clone() })
+}
+
+/// The voice message right after `id`, if somebody else spoke on and we did not hear it yet.
+pub fn State.next_voice(s: State, id: str) -> Option<core.chat.Message> {
+    let .Some(c) = s.open else { return .None }
+    let at = c.messages.find_index({ m => m.id == id })? + 1
+    if at >= c.messages.len() { return .None }
+    let next = c.messages[at].clone()
+    assert next.id != id
+    if next.author is .Me { .. } || next.is_played { return .None }
+    let is_here = next.content is .File { file } && file.kind is .Voice &&
+        file.state is .Here { .. }
+    assert !next.id.is_empty()
+    if is_here { .Some(next) } else { .None }
 }

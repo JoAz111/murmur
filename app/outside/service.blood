@@ -76,6 +76,8 @@ pub service Drops {
 pub service Sound {
     /// Starts a file, or goes on where it was paused. Returns whether the system can play it.
     fn play(path: str, now_ns: u64) -> bool
+    /// How fast the file plays that was started last. 100 is as it was spoken.
+    fn set_speed(percent: u32)
     fn pause()
     /// How far it is, or nothing if no sound comes any more.
     fn place_ms(now_ns: u64) -> Option<u64>

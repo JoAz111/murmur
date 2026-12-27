@@ -1,0 +1,28 @@
+account ada 4912340000001
+account bo 4912340000002
+group 700 open Rowing ada bo
+link 1 ada
+link 2 bo
+link 3 ada
+write 1 bo A1 Can you hear me?
+do 1 bo typing
+do 1 bo recording
+do 1 bo nothing
+file 1 bo A2 one.ogg
+do 2 700 recording
+file 2 ada B1 two.ogg
+file 2 700 B2 three.ogg
+read 1 bo B1
+listen 1 bo B1
+listen 1 bo B1
+listen 1 700 B2
+listen 1 bo A2
+open 3 bo
+open 2 ada
+privacy 1 reads none
+file 2 ada B3 four.ogg
+offline 1
+listen 1 bo B3
+online 1
+wait 2
+open 3 bo

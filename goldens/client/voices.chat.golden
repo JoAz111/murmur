@@ -1,0 +1,125 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> group 700 open Rowing ada bo
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 chats: 700@g.us/Rowing/0
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> link 2 bo
+  2 is Connection.Unlinked
+  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
+  2 is Connection.Connecting
+  2 is Connection.Connecting
+  2 is 4912340000002@s.whatsapp.net ()
+  2 is Connection.Online
+  2 chats: 700@g.us/Rowing/0
+  2 is 4912340000002@s.whatsapp.net (), known: everyone everyone everyone
+> link 3 ada
+  3 is Connection.Unlinked
+  3 is Connection.Scanning { text: 2@abc,VpQlyAVliT6H5CEEednkHRGD3BU/cTUH5B8eF0D3Jnw=,LP5+4yrOk19AmNGIdjYzXSMAX1BUXjrzhRHo7veZ2j0=,Zq+1YlSGz1x+TfxIBUhr+GBgBM0BP8o1zFBED30hjYg=,7 }
+  3 is Connection.Connecting
+  3 is Connection.Connecting
+  3 is 4912340000001@s.whatsapp.net ()
+  3 is Connection.Online
+  3 chats: 700@g.us/Rowing/0
+  3 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> write 1 bo A1 Can you hear me?
+  - A1 to 94912340000002@lid: pkmsg pkmsg pkmsg pkmsg
+  1 A1 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Can you hear me?
+  3 gets in 4912340000002@s.whatsapp.net (+4912340000002): A1/1797638400/sent/Can you hear me?
+  - ada trusts bo
+  - receipt inactive A1 to 94912340000001:1@lid
+  - receipt sender A1 to 94912340000001:1@lid
+  3 A1 to 4912340000002@s.whatsapp.net is delivered
+  1 A1 to 4912340000002@s.whatsapp.net is delivered
+> do 1 bo typing
+  2 ada in 4912340000001@s.whatsapp.net: typing
+> do 1 bo recording
+  2 ada in 4912340000001@s.whatsapp.net: recording
+> do 1 bo nothing
+  2 ada in 4912340000001@s.whatsapp.net: nothing
+> file 1 bo A2 one.ogg
+  - A2 to 94912340000002@lid: pkmsg/ptt pkmsg/ptt pkmsg/ptt pkmsg/ptt
+  1 A2 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): A2/1797638400/-/[Voice message FileState.Away ]
+  3 gets in 4912340000002@s.whatsapp.net (+4912340000002): A2/1797638400/sent/[Voice message FileState.Away ]
+  - receipt inactive A2 to 94912340000001:1@lid
+  - receipt sender A2 to 94912340000001:1@lid
+  3 A2 to 4912340000002@s.whatsapp.net is delivered
+  1 A2 to 4912340000002@s.whatsapp.net is delivered
+> do 2 700 recording
+  3 +4912340000002 in 700@g.us: recording
+  1 +4912340000002 in 700@g.us: recording
+> file 2 ada B1 two.ogg
+  - B1 to 94912340000001@lid: msg/ptt pkmsg/ptt pkmsg/ptt pkmsg/ptt, since ada trusts
+  2 B1 to 4912340000001@s.whatsapp.net is sent
+  3 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/[Voice message FileState.Away ]
+  1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/[Voice message FileState.Away ]
+  - bo trusts ada
+  - receipt inactive B1 to 94912340000002:1@lid
+  - receipt inactive B1 to 94912340000002:1@lid
+  2 B1 to 4912340000001@s.whatsapp.net is delivered
+> file 2 700 B2 three.ogg
+  - B2 to 700@g.us: msg pkmsg pkmsg pkmsg skmsg
+  2 B2 to 700@g.us is sent
+  3 gets in 700@g.us (Rowing): B2/1797638400/-/[Voice message FileState.Away ]
+  1 gets in 700@g.us (Rowing): B2/1797638400/-/[Voice message FileState.Away ]
+  - receipt inactive B2 to 4912340000002:1@s.whatsapp.net
+  - receipt inactive B2 to 4912340000002:1@s.whatsapp.net
+  2 B2 to 700@g.us is delivered
+> read 1 bo B1
+  - receipt read B1 to 94912340000002@lid
+  - is asked whether it still hears
+  2 B1 to 4912340000001@s.whatsapp.net is read
+  3 read 4912340000002@s.whatsapp.net elsewhere
+> listen 1 bo B1
+  1 sees changed in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/[Voice message FileState.Away ] played
+  - receipt played B1 to 94912340000002@lid
+  - is asked whether it still hears
+  2 sees changed in 4912340000001@s.whatsapp.net (ada): B1/1797638400/read/[Voice message FileState.Here { path: two.ogg } ] played
+  3 sees changed in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/[Voice message FileState.Away ] played
+> listen 1 bo B1
+> listen 1 700 B2
+  1 sees changed in 700@g.us (Rowing): B2/1797638400/-/[Voice message FileState.Away ] played
+  - receipt played B2 to 4912340000002@s.whatsapp.net
+  - is asked whether it still hears
+  2 B2 to 700@g.us is read
+  3 sees changed in 700@g.us (Rowing): B2/1797638400/-/[Voice message FileState.Away ] played
+> listen 1 bo A2
+> open 3 bo
+  3 messages: A1/1797638400/delivered/Can you hear me? A2/1797638400/delivered/[Voice message FileState.Away ] B1/1797638400/-/[Voice message FileState.Away ] played
+> open 2 ada
+  2 messages: A1/1797638400/-/Can you hear me? A2/1797638400/-/[Voice message FileState.Away ] B1/1797638400/read/[Voice message FileState.Here { path: two.ogg } ] played
+> privacy 1 reads none
+  - ada: readreceipts for none
+  1 is 4912340000001@s.whatsapp.net (), known: nobody everyone everyone
+> file 2 ada B3 four.ogg
+  - B3 to 94912340000001@lid: msg/ptt pkmsg/ptt pkmsg/ptt pkmsg/ptt, since ada trusts
+  2 B3 to 4912340000001@s.whatsapp.net is sent
+  3 gets in 4912340000002@s.whatsapp.net (bo): B3/1797638400/-/[Voice message FileState.Away ]
+  1 gets in 4912340000002@s.whatsapp.net (bo): B3/1797638400/-/[Voice message FileState.Away ]
+  - receipt inactive B3 to 94912340000002:1@lid
+  - receipt inactive B3 to 94912340000002:1@lid
+  2 B3 to 4912340000001@s.whatsapp.net is delivered
+> offline 1
+  1 is Connection.Offline
+> listen 1 bo B3
+  1 sees changed in 4912340000002@s.whatsapp.net (bo): B3/1797638400/-/[Voice message FileState.Away ] played
+> online 1
+> wait 2
+  1 is Connection.Connecting
+  4 is Connection.Unlinked
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 is 4912340000001@s.whatsapp.net (), known: nobody everyone everyone
+  - receipt played-self B3 to 94912340000002@lid
+  - is asked whether it still hears
+  3 sees changed in 4912340000002@s.whatsapp.net (bo): B3/1797638400/-/[Voice message FileState.Away ] played
+> open 3 bo
+  3 messages: A1/1797638400/delivered/Can you hear me? A2/1797638400/delivered/[Voice message FileState.Away ] B1/1797638400/-/[Voice message FileState.Away ] played B3/1797638400/-/[Voice message FileState.Away ] played

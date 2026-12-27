@@ -16,6 +16,7 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
         .SetTimer { chat, seconds } => time_chat(mut c, chat, seconds)?
         .Block { who, is_blocked } => block(mut c, who, is_blocked)?
         .MarkRead { chat, until } => tell_read(mut c, chat, until)?
+        .Listen { chat, id } => tell_played(mut c, chat, id)?
         .Store { chat } => {
             store.save_chat(chat, c.now)?
             ask_settings(mut c)?
@@ -33,7 +34,7 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
             transfer(mut c, Transfer { chat: to, id: id.clone(), what: .Download })?
         }
         .Meet { who } => meet(mut c, who)?
-        .Type { chat, is_typing } => show_typing(mut c, chat, is_typing)?
+        .Type { chat, doing } => show_doing(mut c, chat, doing)?
         .FindMembers { chat } => {
             if is_person(chat) { ask_person(mut c, chat) } else { ask_members(mut c, chat) }
             tell_members(mut c, chat)?
