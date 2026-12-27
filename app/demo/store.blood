@@ -315,7 +315,10 @@ pub fn Store.send(mut s: Store, now_ms: u64, chat: wire.Address, message: core.c
     }
     if at == CLIMBERS_AT { s.write_together(now_ms, chat) }
     if chat.server is .Group { return }
-    if chat.server is .Bot { return s.answer_as_muse(now_ms, chat) }
+    if chat.server is .Bot {
+        let words = if message.content is .Text { text } { text.lower() } else { "" }
+        return s.answer_as_muse(now_ms, chat, words)
+    }
     s.replies_count += 1
     let reply = core.chat.Message {
         id: "reply${s.replies_count}",

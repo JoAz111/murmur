@@ -1,0 +1,45 @@
+works on 🔎 Searching the web, told at 1700000000123
+works on nothing, told at 5
+works on nothing, told at 0
+asks a1: Muse wants to send an email
+  Tell the climbers about Sunday
+  Why: You asked Muse to write to them.
+  To: climbers@example.com
+  Subject: Sunday
+  Text: Seven sharp.
+  Bring ropes.
+  Files: route.pdf
+  Map: https://example.com/map
+  Copies: one@example.com
+  Copies: two@example.com
+  Note: Muse left out a part of this.
+  [allow_once] Allow once
+  [allow_always] Always allow, for destination_domain
+  [deny] Deny
+asks a2: Muse needs your approval
+  Request: GET https://example.com
+  [allow_once] Allow once
+asks a3: Muse wants to buy ropes, a purchase
+  Shop: Rope Shop
+  Price: $40.00 USD
+  [deny] Cancel
+settled a1
+settled a4
+nothing
+nothing
+nothing
+nothing
+is called Muse
+nothing
+nothing
+nothing
+nothing
+{"version":1,"type":"req","payload":{"method":"channel.bootstrap","params":{"sections":["agent.status","identity.updated","hitl.snapshot"]}}}
+{"version":1,"type":"req","payload":{"method":"hitl.approval.decide","params":{"approval_id":"a1","decision":"allow_always","always_scope":"destination_domain"}}}
+{"version":1,"type":"req","payload":{"method":"hitl.approval.decide","params":{"approval_id":"a\"\\1","decision":"deny"}}}
+is called Pico, with 1234 bytes at /v/a
+is called Pico
+is called , with 1234 bytes at /v/a
+is called Pico
+is called Pico
+nothing

@@ -1,0 +1,21 @@
+chats 1
+online
+works searching
+works reading
+clock 1300
+clock 1301
+works writing
+works
+asks a1 allow_once deny
+asks a2 deny
+asks a1 allow_once deny
+decide a1 allow_always
+decide a3 deny
+decide a1 allow_once
+asks a1 allow_once deny
+settled a2
+asks a2 deny
+settled a4
+asks a4 allow_once
+works typing
+expired

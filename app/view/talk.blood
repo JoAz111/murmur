@@ -221,6 +221,13 @@ priv fn piece_row(
         .Typing => v.row("place", ui.Box { justify: .Center }) { mut v =>
             typing_row(mut v, desk, c.chat, is_group, column_width(width))
         }
+        .Asked { index } => {
+            let asked = desk.state.asked_in(c.chat)
+            if index >= asked.len() { return }
+            v.row("place", ui.Box { justify: .Center }) { mut v =>
+                approval_row(mut v, desk, c.chat, asked[index], column_width(width))
+            }
+        }
         .End => {
             let height = field_part_height(desk) + app.look.TALK_END
             v.spacer("end", .Fill, .Fixed(height))

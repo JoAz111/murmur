@@ -32,6 +32,10 @@ priv fn take_piece_file(mut c: Client, transfer: Transfer, piece: [u8]) needs {
 } fails { sql.Error } {
     forget_transfer(mut c, transfer)
     if transfer.what is .Settings { return take_settings_file(mut c, piece)? }
+    if transfer.what is .Face {
+        c.agent_face = .None
+        return keep_face(mut c, transfer.chat, transfer.id, piece)?
+    }
     assert transfer.what is .History
     store.remove_piece(transfer.id)?
     c.piece_at = .Some(c.beat)

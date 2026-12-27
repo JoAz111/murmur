@@ -1,0 +1,296 @@
+/// What Muse says beside its answers: what it is doing, and what it wants to do and must ask for.
+/// It is JSON, and nobody has written down how it looks. The names come from what WhatsApp's own
+/// page reads, as archived in `oxidezap/whatspec`.
+namespace wire
+
+/// One of the answers that Muse takes.
+@derive(Eq, Show)
+pub struct Choice {
+    /// What it is called for Muse, such as `allow_once`.
+    pub kind: str
+    pub label: str
+    /// For what it holds from now on, such as one website. Empty if it holds once.
+    pub scope: str = ""
+}
+
+@derive(Eq, Show)
+pub struct Detail { pub label: str, pub value: str }
+
+/// Something that Muse only does if the person lets it.
+@derive(Eq, Show)
+pub struct Approval {
+    pub id: str
+    pub question: str
+    pub purpose: str = ""
+    /// All that is known of it. Whoever answers has to see this.
+    pub details: Vec<Detail> = []
+    pub choices: Vec<Choice>
+    /// It costs money. Then the only choices are to refuse.
+    pub is_purchase: bool = false
+}
+
+@derive(Eq)
+pub enum AgentNote {
+    /// Empty when it does nothing any more. `told_at` is in milliseconds, or 0.
+    Works { on: str, told_at: u64 }
+    Asks { approval: Approval }
+    /// Somebody answered, here or elsewhere, or it is too late.
+    Settled { id: str }
+    /// What the person calls it, and how it looks. Either may be missing.
+    Named { name: str, face: Option<Locked> }
+    Nothing
+}
+
+/// More choices or details than this are no question that anybody could answer.
+priv const CHOICES_COUNT_MAX: u64 = 8
+priv const DETAILS_COUNT_MAX: u64 = 64
+/// What stands for its own name in its sentences.
+priv const OWN_NAME: str = "{assistant}"
+priv const PURCHASES: [str; 3] = ["browser_checkout", "shopify_checkout", "stripe_link_checkout"]
+
+/// Takes nothing but events. The answers to what we ask say nothing that we need.
+pub fn read_agent_note(data: [u8]) -> AgentNote {
+    if data.len > LETTER_BYTES_MAX { return .Nothing }
+    let whole = std.json.Cursor.new(data)
+    assert data.len <= LETTER_BYTES_MAX
+    if number_at(whole, "version") != 1 || words_at(whole, "type") != "event" { return .Nothing }
+    let .Some(outer) = within(whole, "payload") else { return .Nothing }
+    let .Some(body) = within(outer, "payload") else { return .Nothing }
+    match words_at(outer, "event") {
+        "agent.status" => {
+            let code = words_at(body, "activity_code")
+            let is_idle = code.is_empty() || code == "online"
+            let words = words_at(body, "activity_text")
+            let sign = words_at(body, "activity_emoji")
+            let on = if is_idle || words.is_empty() { "" } else { "$sign $words".trim().clone() }
+            .Works { on: clipped(on, NAME_BYTES_MAX), told_at: number_at(outer, "ts_ms") }
+        }
+        "hitl.approval_record" => read_approval(body)
+        "identity.updated" => read_identity(body)
+        _ => .Nothing
+    }
+}
+
+priv fn read_identity(body: std.json.Cursor) -> AgentNote {
+    let name = clipped(words_at(body, "name"), NAME_BYTES_MAX)
+    let face: Option<Locked> = .None
+    if within(body, "avatar") is .Some(avatar) && within(avatar, "secure_image") is .Some(image) {
+        face = read_secure_image(image)
+    }
+    if name.is_empty() && face.is_none() { return .Nothing }
+    assert name.len() <= NAME_BYTES_MAX
+    assert !name.is_empty() || face.is_some()
+    .Named { name, face }
+}
+
+/// A picture that is encrypted like the photo of a message, but told in JSON.
+priv fn read_secure_image(image: std.json.Cursor) -> Option<Locked> {
+    if words_at(image, "media_type") != "image" { return .None }
+    let names: [str; 3] = ["media_key_b64", "file_sha256_b64", "file_enc_sha256_b64"]
+    let keys: [Option<Vec<u8>>; 3] = [.None, .None, .None]
+    for i in 0..names.len {
+        keys[i] = (try std.enc.base64_decode_vec_with(
+            std.bytes.of_str(words_at(image, names[i])), .Standard, .Lenient)).ok()
+    }
+    let path = filled(words_at(image, "direct_path"))
+    let found = to_locked(.Photo, path, .Some(number_at(image, "file_length")), keys)
+    assert found.is_none() || path.is_some()
+    if found is .Some(file) { assert file.kind is .Photo }
+    found
+}
+
+/// The question may be wrapped, under one of three names.
+priv fn read_approval(body: std.json.Cursor) -> AgentNote {
+    let record = within(body, "record") ?? within(body, "approval_record")
+        ?? within(body, "approval") ?? body
+    let id = words_at(record, "approval_id")
+    if id.is_empty() || id.len() > ID_BYTES_MAX { return .Nothing }
+    let standing = filled(words_at(body, "lifecycle")) ?? words_at(record, "status")
+    let is_open = standing.is_empty() || standing == "pending"
+    if !is_open || !words_at(record, "decision").is_empty() { return .Settled { id } }
+    let (display, payload) = (within(record, "display"), within(record, "payload"))
+    let kind = if payload is .Some(p) { words_at(p, "type") } else { "" }
+    let is_purchase = PURCHASES[0..].any { p => p == kind }
+    let choices: Vec<Choice> = []
+    each(record, "decision_options") { option =>
+        let scope = if within(option, "label") is .Some(l) { words_at(l, "scope") } else { "" }
+        let one = Choice {
+            kind: words_at(option, "kind"), label: words_at(option, "label_text"), scope,
+        }
+        let is_whole = !one.kind.is_empty() && !one.label.is_empty()
+        if is_whole && (!is_purchase || one.kind.starts_with("deny")) { choices.push(one) }
+    }
+    for c in choices { assert !c.kind.is_empty() }
+    let has_choices = !choices.is_empty() || is_purchase
+    if !has_choices || choices.len() > CHOICES_COUNT_MAX { return .Nothing }
+    let (question, purpose): (str, str) = ("", "")
+    let details: Vec<Detail> = []
+    if display is .Some(shown) {
+        let asked = within(shown, "permission_question")
+        question = if asked is .Some(q) { words_at(q, "text") } else { "" }
+        purpose = words_at(shown, "purpose_summary")
+        add_detail(mut details, "Why", words_at(shown, "rich_explanation"))
+        each(shown, "detail_rows") { row =>
+            add_detail(mut details, words_at(row, "label"), words_at(row, "value"))
+        }
+        if within(shown, "request_preview_document") is .Some(preview) {
+            add_preview(mut details, preview)
+        }
+    }
+    if payload is .Some(p) { add_payload(mut details, p) }
+    if is_purchase { assert !choices.any { c => !c.kind.starts_with("deny") } }
+    if question.is_empty() { question = "$OWN_NAME needs your approval" }
+    assert details.len() <= DETAILS_COUNT_MAX
+    assert choices.len() <= CHOICES_COUNT_MAX
+    assert !question.is_empty()
+    assert !id.is_empty()
+    .Asks { approval: Approval {
+        id, question: clipped(question, QUOTE_BYTES_MAX),
+        purpose: clipped(purpose, QUOTE_BYTES_MAX), details, choices, is_purchase,
+    } }
+}
+
+/// What it would send, in blocks of a few kinds.
+priv fn add_preview(mut details: Vec<Detail>, preview: std.json.Cursor) {
+    each(preview, "blocks") { block =>
+        let label = words_at(block, "label")
+        add_detail(mut details, label, words_at(block, "text"))
+        each(block, "rows") { row =>
+            add_detail(mut details, words_at(row, "label"), words_at(row, "value"))
+        }
+        each(block, "items") { item =>
+            let plain = (try item.as_str()).ok()
+            let name = filled(words_at(item, "label")) ?? filled(label) ?? "Attached"
+            let more = "${words_at(item, "url")}${words_at(item, "file_name")}"
+            add_detail(mut details, name, plain ?? more)
+        }
+    }
+    let is_cut = (try preview.opt_bool("truncated")).ok() ?? .None
+    assert details.len() <= DETAILS_COUNT_MAX
+    if is_cut ?? false { add_detail(mut details, "Note", "Muse left out a part of this.") }
+}
+
+/// Where a purchase goes and what it costs, or what a tool would be told.
+priv fn add_payload(mut details: Vec<Detail>, payload: std.json.Cursor) {
+    for name in PURCHASES {
+        let .Some(cart) = within(payload, "${name}_payload") else { continue }
+        assert !name.is_empty()
+        let shop = if within(cart, "merchant") is .Some(m) { words_at(m, "name") } else {
+            words_at(cart, "merchant_url")
+        }
+        add_detail(mut details, "Shop", shop)
+        let price = "${words_at(cart, "amount")} ${words_at(cart, "currency")}"
+        add_detail(mut details, "Price", price)
+    }
+    // Without a preview, this is all that tells what it is about.
+    if is_known(details) { return }
+    for name in ["connector_payload", "network_payload", "device_payload"] {
+        let .Some(tool) = within(payload, name) else { continue }
+        add_detail(mut details, "Request", words_at(tool, "payload_preview"))
+    }
+    assert details.len() <= DETAILS_COUNT_MAX
+}
+
+priv fn is_known(details: Vec<Detail>) -> bool {
+    details.any { d => d.label != "Why" && d.label != "Note" }
+}
+
+/// Nobody may think that they have seen all of it when they have not.
+priv fn add_detail(mut details: Vec<Detail>, label: str, value: str) {
+    assert details.len() <= DETAILS_COUNT_MAX
+    if value.trim().is_empty() || details.len() == DETAILS_COUNT_MAX { return }
+    if details.len() + 1 == DETAILS_COUNT_MAX || value.len() > QUOTE_BYTES_MAX {
+        details.push(Detail { label: "Note", value: "There is more than fits here." })
+    }
+    if details.len() == DETAILS_COUNT_MAX { return }
+    details.push(Detail {
+        label: clipped(label, QUOTE_BYTES_MAX), value: clipped(value.trim(), QUOTE_BYTES_MAX),
+    })
+    assert !details.is_empty()
+}
+
+/// Its sentences leave a place for its name, since everybody may call it something else.
+pub fn Approval.by(a: Approval, name: str) -> Approval ensures { r => r.id == a.id } {
+    assert !name.is_empty()
+    let details = [
+        Detail { label: d.label.replace(OWN_NAME, name), value: d.value.replace(OWN_NAME, name) }
+        for d in a.details
+    ]
+    assert details.len() == a.details.len()
+    let question = a.question.replace(OWN_NAME, name)
+    Approval { question, purpose: a.purpose.replace(OWN_NAME, name), details, ..a.clone() }
+}
+
+/// Nothing in it is trusted to be there, or to be of the right kind.
+priv fn within(c: std.json.Cursor, key: str) -> Option<std.json.Cursor> {
+    assert !key.is_empty()
+    (try c.opt_field(key)).ok() ?? .None
+}
+
+priv fn words_at(c: std.json.Cursor, key: str) -> str {
+    assert !key.is_empty()
+    let found = (try c.opt_str(key)).ok() ?? .None
+    let words = (found ?? "").trim().clone()
+    assert words.trim().len() == words.len()
+    words
+}
+
+priv fn number_at(c: std.json.Cursor, key: str) -> u64 {
+    assert !key.is_empty()
+    let found = (try c.opt_u64(key)).ok() ?? .None
+    found ?? 0
+}
+
+/// Goes through a list, or through nothing if there is none.
+priv fn each(c: std.json.Cursor, key: str, take: |std.json.Cursor| -> ()) {
+    let list = within(c, key) ?? return
+    assert !list.at_end()
+    let count: u64 = 0
+    // Ends: each round takes one out of the bytes that are left, and there is a limit.
+    while (try list.next_elem()).ok() is .Some(.Some(item)) {
+        if count == DETAILS_COUNT_MAX { break }
+        count += 1
+        take(item)
+    }
+    assert count <= DETAILS_COUNT_MAX
+}
+
+@derive(std.Json)
+priv struct Decided {
+    approval_id: str, decision: str,
+    @std.Json(omit_empty: true) always_scope: str = "",
+}
+
+/// Asks Muse to say what it does and what it waits for, since we may have missed it.
+pub fn agent_greeting() -> str ensures { r => r.starts_with("{") } {
+    let sections = r#"["agent.status","identity.updated","hitl.snapshot"]"#
+    agent_request("channel.bootstrap", "{\"sections\":$sections}")
+}
+
+/// Answers a question of Muse.
+pub fn agent_decision(id: str, choice: Choice) -> str {
+    assert !id.is_empty()
+    assert !choice.kind.is_empty()
+    let (decision, always_scope) = (choice.kind.clone(), choice.scope.clone())
+    let params = Decided { approval_id: id.clone(), decision, always_scope }
+    agent_request("hitl.approval.decide", std.json.encode(params))
+}
+
+/// `params` is JSON already.
+priv fn agent_request(method: str, params: str) -> str ensures { r => r.len() > params.len() } {
+    assert !method.is_empty()
+    let body = "{\"method\":\"$method\",\"params\":$params}"
+    "{\"version\":1,\"type\":\"req\",\"payload\":$body}"
+}
+
+/// Something for Muse that is no message. `id` tells which answer belongs to it.
+pub fn agent_letter(request: str, id: str, milliseconds: u64) -> Vec<u8> {
+    assert !request.is_empty()
+    assert !id.is_empty()
+    let sync = AgentSync {
+        data: .Some(std.bytes.of_str(request)), milliseconds: .Some(milliseconds.to_i64()),
+        id: .Some(id.clone()),
+    }
+    let note = Note { kind: .Some(.Agent), agent: .Some(AgentCall { sync: .Some(sync) }) }
+    wire.proto.encode(Letter { note: .Some(note) })
+}

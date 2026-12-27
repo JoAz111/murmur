@@ -1,0 +1,61 @@
+> chats 1
+  asks for the chats
+  chat1
+> online
+  chat1
+> works searching
+  chat1
+  Muse is searching
+> works reading
+  chat1
+  Muse is reading
+> clock 1300
+  chat1
+  Muse is reading
+> clock 1301
+  chat1
+> works writing
+  chat1
+  Muse is writing
+> works
+  chat1
+> asks a1 allow_once deny
+  chat1
+  Muse asks a1
+> asks a2 deny
+  chat1
+  Muse asks a1
+  Muse asks a2
+> asks a1 allow_once deny
+  chat1
+  Muse asks a1
+  Muse asks a2
+> decide a1 allow_always
+  chat1
+  Muse asks a1
+  Muse asks a2
+> decide a3 deny
+  chat1
+  Muse asks a1
+  Muse asks a2
+> decide a1 allow_once
+  asks to tell Muse allow_once for a1
+  chat1
+  Muse asks a2
+> asks a1 allow_once deny
+  chat1
+  Muse asks a2
+> settled a2
+  chat1
+> asks a2 deny
+  chat1
+> settled a4
+  chat1
+> asks a4 allow_once
+  chat1
+> works typing
+  chat1
+  Muse is typing
+> expired
+  chat1
+  Muse is typing

@@ -31,7 +31,7 @@ priv fn link_page(mut v: ui.View<Msg>, desk: Desk) {
 priv fn scan_part(mut v: ui.View<Msg>, desk: Desk) {
     let look = desk.look
     title(mut v, look, "Link your phone")
-    words(mut v, "about", ABOUT, app.look.BODY, look.text_second)
+    words(mut v, "about", ABOUT, app.look.LINK_WIDTH, app.look.BODY, look.text_second)
     v.row("place", ui.Box {
         h: .Fixed(SCAN_SIDE + 32.0), align: .Center, justify: .Center,
     }) { mut v =>
@@ -76,11 +76,6 @@ priv fn title(mut v: ui.View<Msg>, look: app.look.Palette, text: str) {
     let style = ink(mut v, app.look.PAGE_TITLE, look.text)
     v.text("title", text, style)
     v.describe_heading()
-}
-
-priv fn words(mut v: ui.View<Msg>, key: str, text: str, font: ui.Font, color: app.look.Ink) {
-    let style = ink(mut v, font, color)
-    v.text_box(key, text, .Fixed(app.look.LINK_WIDTH), .Hug, style)
 }
 
 /// What to do on the phone, one after the other.

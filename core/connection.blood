@@ -1,0 +1,37 @@
+/// Where we stand with WhatsApp.
+namespace core.state
+
+@derive(Eq, Show)
+pub enum Connection {
+    Starting
+    /// No account yet, or our account was unlinked on the phone.
+    Unlinked
+    /// We asked for a picture. The state says this itself, the outside never does.
+    Asking
+    /// The text of a picture, to be scanned with the phone. A new one comes before it gets too old.
+    Scanning { text: str }
+    LinkFailed { why: LinkFailure }
+    Connecting
+    Online
+    Offline
+    /// Nothing gets better by waiting. The person has to do something.
+    Stopped { why: StopReason }
+}
+
+@derive(Copy, Eq, Show, std.Name)
+pub enum StopReason {
+    /// The system does not let us read our account.
+    NoKeychain
+    /// The key of our database is gone, or belongs to another computer.
+    NoKey
+    /// The database does not open, or gives errors.
+    NoStorage
+}
+
+/// Whether a phone has yet to be linked, so that there is nothing else to show.
+pub fn Connection.needs_phone(connection: Connection) -> bool {
+    connection is .Unlinked | .Asking | .Scanning { .. } | .LinkFailed { .. }
+}
+
+@derive(Copy, Eq, Show, std.Name)
+pub enum LinkFailure { Expired, Refused, NoNetwork, NoKeychain }

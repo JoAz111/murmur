@@ -89,6 +89,7 @@ pub enum NoteKind {
     @wire.proto.Protobuf(number: 5) History
     @wire.proto.Protobuf(number: 6) SettingsKeys
     @wire.proto.Protobuf(number: 14) Edit
+    @wire.proto.Protobuf(number: 35) Agent
 }
 
 /// `ProtocolMessage`: not a message of its own, but about others, or from phone to device.
@@ -102,6 +103,7 @@ pub struct Note {
     @wire.proto.Protobuf(number: 7) pub keys: Option<SettingsKeys> = .None
     @wire.proto.Protobuf(number: 14) pub letter: Option<Vec<u8>> = .None
     @wire.proto.Protobuf(number: 15) pub milliseconds: Option<u64> = .None
+    @wire.proto.Protobuf(number: 31) pub agent: Option<AgentCall> = .None
 }
 
 /// `KeepInChatMessage`: whether a message stays that would vanish. 1 is yes, and 2 not any more.

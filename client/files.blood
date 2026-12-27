@@ -46,11 +46,8 @@ priv fn order_transfers(mut c: Client) needs { sql.Db } fails { sql.Error } {
         if c.transfers[at].is_ordered { continue }
         c.transfers[at].is_ordered = true
         let t = c.transfers[at].clone()
-        if t.what is .History | .Settings {
-            let piece: Option<wire.Locked> = if t.what is .History {
-                store.piece_file(t.id)?
-            } else if c.steps.is_empty() { .None } else { c.steps[0].file.clone() }
-            let .Some(file) = piece else { continue }
+        if t.what is .History | .Settings | .Face {
+            let .Some(file) = piece_file(c, t)? else { continue }
             c.orders.push(.Download { transfer: t, file, name: "piece", hosts: hosts.clone() })
             continue
         }
@@ -66,6 +63,18 @@ priv fn order_transfers(mut c: Client) needs { sql.Db } fails { sql.Error } {
         let .Here { path } = shown.state else { continue }
         let kind = file.locked.kind
         c.orders.push(.Upload { transfer: t, path: path.clone(), kind, hosts: hosts.clone() })
+    }
+}
+
+/// Where something is that nobody has to store as a file.
+priv fn piece_file(c: Client, t: Transfer) -> Option<wire.Locked> needs { sql.Db } fails {
+    sql.Error
+} {
+    match t.what {
+        .History => store.piece_file(t.id)?
+        .Face => c.agent_face.clone()
+        .Settings => if c.steps.is_empty() { .None } else { c.steps[0].file.clone() }
+        .Upload | .Download => .None
     }
 }
 
@@ -143,6 +152,8 @@ priv fn fail_transfer(mut c: Client, transfer: Transfer) needs {
             store.fail_piece(id)?
             c.piece_at = .Some(c.beat + PIECE_WAIT_SECONDS)
         }
+        // It is told again at the next start.
+        .Face => c.agent_face = .None
         .Settings => fail_settings_file(mut c)?
     }
 }

@@ -253,9 +253,11 @@ priv fn chat_row(
         if is_muted { left -= app.look.SMALL_SYMBOL_SIDE + app.look.GAP }
         if chat.is_pinned { left -= app.look.SMALL_SYMBOL_SIDE + app.look.GAP }
         if chat.is_unread() { left -= count_width(mut v, chat) + app.look.GAP }
-        if typing_label(desk, chat) is .Some(text) { typing_line(mut v, look, text, left) } else {
-            preview(mut v, look, chat, !card.is_open, left)
-        }
+        if !s.asked_in(chat.address).is_empty() {
+            line(mut v, "asked", "Needs your approval", left, app.look.PREVIEW, look.accent)
+        } else if typing_label(desk, chat) is .Some(text) {
+            typing_line(mut v, look, text, left)
+        } else { preview(mut v, look, chat, !card.is_open, left) }
         v.space()
         let (side, size) = (app.look.SMALL_SYMBOL_SIDE, app.look.SMALL_SYMBOL_SIZE)
         if is_muted { symbol(mut v, "muted", "bell.slash", side, size, look.text_muted) }

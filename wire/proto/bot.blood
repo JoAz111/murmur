@@ -75,3 +75,15 @@ pub struct RichRow { @wire.proto.Protobuf(number: 1) pub cells: Vec<str> = [] }
 /// `AIRichResponseLatexMetadata`.
 @derive(Default, Eq, wire.proto.Protobuf)
 pub struct RichFormula { @wire.proto.Protobuf(number: 1) pub text: Option<str> = .None }
+
+/// `AIMetadataOperation`.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct AgentCall { @wire.proto.Protobuf(number: 1) pub sync: Option<AgentSync> = .None }
+
+/// `HatchMetadataSync`: what Muse and we tell each other beside the messages, as JSON.
+@derive(Default, Eq, wire.proto.Protobuf)
+pub struct AgentSync {
+    @wire.proto.Protobuf(number: 1) pub data: Option<Vec<u8>> = .None
+    @wire.proto.Protobuf(number: 2) pub milliseconds: Option<i64> = .None
+    @wire.proto.Protobuf(number: 3) pub id: Option<str> = .None
+}

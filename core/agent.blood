@@ -1,0 +1,75 @@
+/// What Muse is doing, and what it wants to be allowed.
+namespace core.state
+
+/// It says so again while it goes on. After so long without that, it is done.
+pub const WORK_SECONDS_MAX: u64 = 300
+pub const ASKED_COUNT_MAX: u64 = 32
+/// So many of those that were answered are remembered, since the question may come once more.
+priv const SETTLED_COUNT_MAX: u64 = 256
+
+@derive(Eq, Show)
+pub struct Work { pub chat: wire.Address, pub on: str, pub heard_at: u64 }
+
+@derive(Eq, Show)
+pub struct Asked { pub chat: wire.Address, pub approval: wire.Approval }
+
+/// Without words, it does nothing any more.
+priv fn take_work(mut s: State, move work: Work) {
+    assert work.heard_at <= s.now
+    s.work = if work.on.is_empty() { .None } else { .Some(work) }
+    if s.work is .Some(now) { assert !now.on.is_empty() }
+}
+
+priv fn forget_work(mut s: State) {
+    if s.work is .Some(work) {
+        assert !work.on.is_empty()
+        assert work.heard_at <= s.now
+        if s.now > work.heard_at + WORK_SECONDS_MAX { s.work = .None }
+    }
+}
+
+priv fn take_asked(mut s: State, move asked: Asked) {
+    assert !asked.approval.id.is_empty()
+    assert !asked.approval.choices.is_empty() || asked.approval.is_purchase
+    if s.settled.contains(asked.approval.id) { return }
+    let at = s.asked.find_index { a => a.approval.id == asked.approval.id }
+    if at is .Some(i) { s.asked[i] = asked } else if s.asked.len() < ASKED_COUNT_MAX {
+        s.asked.push(asked)
+    }
+    assert s.asked.len() <= ASKED_COUNT_MAX
+}
+
+/// It was answered, here or elsewhere.
+priv fn settle(mut s: State, id: str) {
+    s.asked.retain { a => a.approval.id != id }
+    assert !s.asked.any { a => a.approval.id == id }
+    if s.settled.contains(id) { return }
+    if s.settled.len() == SETTLED_COUNT_MAX { let _ = s.settled.try_remove(0) }
+    assert s.settled.len() < SETTLED_COUNT_MAX
+    s.settled.push(id.clone())
+    assert s.settled.len() <= SETTLED_COUNT_MAX
+}
+
+/// Gives the answer, if it is one of those that Muse offered.
+priv fn decide(mut s: State, id: str, choice: wire.Choice) {
+    let .Some(asked) = s.asked.find({ a => a.approval.id == id }) else { return }
+    if !asked.approval.choices.contains(choice) { return }
+    assert !s.settled.contains(id)
+    settle(mut s, id)
+    assert s.settled.contains(id)
+    send(mut s, .Decide { id: id.clone(), choice: choice.clone() })
+}
+
+/// What Muse waits for in a chat. The first question comes first.
+pub fn State.asked_in(s: State, chat: wire.Address) -> Vec<wire.Approval> {
+    let found = [a.approval.clone() for a in s.asked if a.chat == chat]
+    assert found.len() <= s.asked.len()
+    found
+}
+
+/// What Muse is doing, if this is the chat with it.
+pub fn State.work_in(s: State, chat: wire.Address) -> Option<str> {
+    let .Some(work) = s.work else { return .None }
+    assert !work.on.is_empty()
+    if work.chat == chat { .Some(work.on.clone()) } else { .None }
+}

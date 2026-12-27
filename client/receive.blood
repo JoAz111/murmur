@@ -182,6 +182,10 @@ priv fn take_plain(mut c: Client, envelope: Envelope, plain: [u8]) needs {
     if envelope.is_ours && letter.note is .Some(note) && envelope.is_peer {
         take_peer_note(mut c, envelope, note)?
     }
+    if letter.note is .Some(note) {
+        if note.agent is .Some(call) { return take_agent_call(mut c, envelope, call)? }
+    }
+    follow_progress(mut c, envelope, letter)
     if letter.copy is .Some(copy) {
         // Only our own devices can say what we wrote.
         if !envelope.is_ours { return }

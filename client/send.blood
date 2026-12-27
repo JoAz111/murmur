@@ -28,7 +28,9 @@ priv fn shape_of(letter: [u8]) -> Shape {
         .Edited { .. } => Shape { change: "1", is_quiet: true }
         // An admin deletes what somebody else wrote.
         .Deleted { author, .. } => Shape { change: if author.is_some() { "8" } else { "7" } }
-        .Text { .. } | .Timed { .. } | .Kept { .. } | .Unknown | .Nothing => Shape {}
+        .Text { .. } | .Timed { .. } | .Kept { .. } | .Unknown => Shape {}
+        // What we tell Muse beside the messages.
+        .Nothing => Shape { is_quiet: true }
     }
 }
 

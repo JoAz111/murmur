@@ -194,3 +194,17 @@ priv fn raised(mut v: ui.View<Msg>, look: app.look.Palette, radius: f32) -> ui.S
         shadow_alpha: if look.is_dark { 0.44 } else { 0.16 },
     })
 }
+
+/// Text in as many lines as it needs.
+priv fn words(
+    mut v: ui.View<Msg>,
+    key: str,
+    text: str,
+    width: f32,
+    font: ui.Font,
+    color: app.look.Ink,
+) {
+    if text.is_empty() { return }
+    let style = ink(mut v, font, color)
+    v.text_box(key, text, .Fixed(width), .Hug, style)
+}

@@ -1,0 +1,41 @@
+light
+wait 1000
+press cmd+n
+wait 400
+click Muse
+wait 400
+type Please email the climbers
+press enter
+wait 1200
+look
+picture approval-work
+wait 1050
+click Allow once
+picture approval-new
+wait 1000
+look
+picture approval
+click Theo Marchetti
+wait 500
+picture approval-list
+click Muse
+wait 1000
+click Allow once
+wait 100
+look
+wait 900
+look
+picture approval-done
+type Now buy a rope
+press enter
+leave
+wait 2100
+wait 2000
+notes
+return
+wait 1000
+look
+picture approval-buy
+click Cancel
+wait 1000
+picture approval-refused

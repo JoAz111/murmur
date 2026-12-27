@@ -75,7 +75,7 @@ priv fn play_line(mut s: core.state.State, line: str) -> bool {
         })
         "delivery" => play_delivery(mut s, w)
         "found" => play_found(mut s, w)
-        _ => return false
+        _ => return play_agent(mut s, w)
     }
     true
 }
@@ -212,6 +212,7 @@ priv fn show_effect(effect: core.state.Effect) -> str {
         .Link => "for a picture to scan"
         .Meet { who } => "for the photo of ${who.text()}"
         .SetPrivacy { what, reach } => "that ${reach.name()} may know ${what.name()}"
+        .Decide { id, choice } => "to tell Muse ${choice.kind} for $id"
         .Measure => "how much the files take"
         .ClearFiles => "to delete the files"
         .Unlink => "to leave"
@@ -253,6 +254,8 @@ priv fn show_state(s: core.state.State) -> str {
         if c.older is .Failed { out.push(" older failed") }
         out.push("\n")
     }
+    if s.work is .Some(work) { out.push("  Muse is ${work.on}\n") }
+    for a in s.asked { out.push("  Muse asks ${a.approval.id}\n") }
     if s.search is .Some(search) {
         for hit in search.hits { out.push("  hit ${hit.chat.user} ${show_message(hit.message)}\n") }
     }

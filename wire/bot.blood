@@ -115,22 +115,63 @@ priv fn rich_text(r: RichLetter) -> str {
 }
 
 /// The newer form of an answer: JSON with sections, and one or more things in each.
-priv fn unified_text(data: [u8]) -> str fails { std.json.Bad } {
-    let parts: Vec<str> = []
+priv fn each_primitive(data: [u8], take: |std.json.Cursor| -> ()) fails {
+    std.json.Bad
+} {
     let sections = std.json.Cursor.new(data).field("sections")?
     assert data.len > 0
+    assert data.len <= LETTER_BYTES_MAX
     // Ends: each round takes a section out of the bytes that are left.
     while sections.next_elem()? is .Some(section) {
         let .Some(model) = section.opt_field("view_model")? else { continue }
-        if model.opt_field("primitive")? is .Some(one) { parts.push(primitive_text(one)?) }
+        if model.opt_field("primitive")? is .Some(one) { take(one) }
         let .Some(found) = model.opt_field("primitives")? else { continue }
         let several = found
         // Ends: as above.
-        while several.next_elem()? is .Some(one) { parts.push(primitive_text(one)?) }
+        while several.next_elem()? is .Some(one) { take(one) }
     }
+}
+
+priv fn unified_text(data: [u8]) -> str fails { std.json.Bad } {
+    let parts: Vec<str> = []
+    each_primitive(data) { one => parts.push((try primitive_text(one)).ok() ?? "") }?
     parts.retain { p => !p.trim().is_empty() }
     assert parts.len() <= data.len
     std.text.join(parts, "\n\n")
+}
+
+/// What a bot says that it does while it writes an answer. Empty when it is done, and nothing if
+/// the answer does not say.
+pub fn progress_of(letter: Letter) -> Option<str> ensures {
+    r => (r ?? "").len() <= NAME_BYTES_MAX
+} {
+    let data = letter.rich.clone()?.unified?.data ?? []
+    let found: Option<str> = .None
+    let done = try each_primitive(data) { one =>
+        if words_at(one, "__typename") == PROGRESS && found.is_none() {
+            let is_going_on = (try one.opt_bool("is_in_progress")).ok() ?? .None
+            let title = words_at(one, "title")
+            found = .Some(if is_going_on ?? false { clipped(title, NAME_BYTES_MAX) } else { "" })
+        }
+    }
+    if done is .Err(_) { return .None }
+    found
+}
+
+priv const PROGRESS: str = "GenAIBotProgressStatusPrimitive"
+priv const THINKING: str = "GenAIBotThinkingStatusPrimitive"
+
+/// Whether an answer has nothing to read yet, but only says that there will be something.
+priv fn is_begun(r: RichLetter) -> bool {
+    if !r.parts.is_empty() { return false }
+    let .Some(unified) = r.unified else { return true }
+    let is_all = true
+    assert r.parts.is_empty()
+    let done = try each_primitive(unified.data.clone() ?? []) { one =>
+        let kind = words_at(one, "__typename")
+        if kind != PROGRESS && kind != THINKING { is_all = false }
+    }
+    done is .Ok(_) && is_all
 }
 
 /// Words, code or a formula. Of anything else there is nothing to read.

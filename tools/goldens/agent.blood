@@ -1,0 +1,90 @@
+/// What the invented Muse says beside its answers.
+namespace goldens
+
+/// `muse M ID JSON`, which Muse says in a message with this ID, `liar M ID JSON`, where
+/// our own phone claims it, `named M ID NAME PHOTO`, and `decide M ID KIND`.
+priv fn act_on_muse(
+    mut w: World,
+    wires: Wires,
+    at: u64,
+    words: Vec<str>,
+    line: str,
+) -> bool {
+    match words[0] {
+        "muse" => {
+            let start = words[0].len() + words[1].len() + words[2].len() + 3
+            say_as_muse(mut w.server, at, words[2], line[start..])
+        }
+        "liar" => {
+            let start = words[0].len() + words[1].len() + words[2].len() + 3
+            send_peer(mut w, at, words[2], wire.proto.encode(agent_note(line[start..])))
+        }
+        "named" => {
+            let photo = std.bytes.of_str(words[4])
+            let (file, sealed) = wire.lock_file(.Photo, [9; 32], photo)
+            let path = "/v/${words[4]}"
+            w.server.files.push((path.clone(), sealed))
+            say_as_muse(mut w.server, at, words[2], identity_of(words[3], file, path))
+        }
+        "decide" => {
+            let choice = wire.Choice { kind: words[3].clone(), label: "" }
+            let effect: core.state.Effect = .Decide { id: words[2].clone(), choice }
+            hand(mut w, wires, at, .Asked { effect })
+        }
+        _ => return false
+    }
+    true
+}
+
+/// A new name and picture, as JSON.
+priv fn identity_of(name: str, file: wire.Locked, path: str) -> str {
+    let keys = [("media_key_b64", file.key), ("file_sha256_b64", file.hash),
+        ("file_enc_sha256_b64", file.sealed_hash)]
+    let parts = ["\"${k.0}\":\"${std.enc.base64_str(k.1, .Standard)}\"" for k in keys]
+    let image = "{\"media_type\":\"image\",\"direct_path\":\"$path\",${std.text.join(parts, ",")}}"
+    let body = "{\"name\":\"$name\",\"avatar\":{\"secure_image\":$image}}"
+    let event = "{\"event\":\"identity.updated\",\"payload\":$body}"
+    "{\"version\":1,\"type\":\"event\",\"payload\":$event}"
+}
+
+priv fn agent_note(json: str) -> wire.Letter {
+    let sync = wire.AgentSync { data: .Some(std.bytes.of_str(json)) }
+    wire.Letter { note: .Some(wire.Note {
+        kind: .Some(.Agent), agent: .Some(wire.AgentCall { sync: .Some(sync) }),
+    }) }
+}
+
+/// Nobody asked anything, so it is sealed with the secret that all devices share.
+priv fn say_as_muse(mut s: Server, line: u64, id: str, json: str) {
+    let us = device_at(s.phones[s.lines[line].phone ?? 0], 0, true)
+    let muse = wire.Address { user: wire.MUSE, server: .Bot }
+    let lock = wire.BotLock { secret: MUSE_ROOT, id: id.clone(), us, bot: muse }
+    answer_question(mut s, line, lock, "", [("first", agent_note(json))])
+}
+
+/// `works WHAT`, or without it when that is over, `asks ID KIND...`, `settled ID` and
+/// `decide ID KIND`.
+priv fn play_agent(mut s: core.state.State, w: Vec<str>) -> bool {
+    let chat = person("1")
+    match w[0] {
+        "works" => {
+            let on = (w.get_view(1) ?? "").to_owned()
+            core.state.receive(mut s, .Works { chat, on })
+        }
+        "asks" => {
+            let choices = [choice_of(w[i]) for i in 2..w.len()]
+            let approval = wire.Approval { id: w[1].clone(), question: "?", choices }
+            core.state.receive(mut s, .Asks { chat, approval })
+        }
+        "settled" => core.state.receive(mut s, .Settled { id: w[1].clone() })
+        "decide" => {
+            core.state.update(mut s, .Decide { id: w[1].clone(), choice: choice_of(w[2]) })
+        }
+        _ => return false
+    }
+    true
+}
+
+priv fn choice_of(kind: str) -> wire.Choice {
+    wire.Choice { kind: kind.clone(), label: kind.clone() }
+}

@@ -1,0 +1,100 @@
+/// What Muse wants to be allowed: all that is known about it, and below that the answers that it
+/// offers.
+namespace app.view
+
+/// Nobody can mean a button that has only just come under the pointer.
+pub const APPROVAL_MS: u64 = 700
+priv const ON_PHONE: str = "It costs money, so you can only allow it on your phone."
+
+/// What is waited for before the buttons work. It starts over when there are other questions.
+pub fn Desk.approval_wait(desk: Desk, chat: wire.Address) -> Option<str> {
+    let asked = desk.state.asked_in(chat)
+    if asked.is_empty() { return .None }
+    .Some("approval ${std.text.join([a.id.clone() for a in asked], " ")}")
+}
+
+priv fn approval_row(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    chat: wire.Address,
+    approval: wire.Approval,
+    width: f32,
+) {
+    let look = desk.look
+    let most = std.num.min(width * app.look.BUBBLE_SHARE_MAX, app.look.LINK_WIDTH)
+    let inner = most - 2.0 * app.look.PAD
+    v.row("approval", ui.Box {
+        w: .Fixed(width), pad: spread(app.look.TAIL, app.look.RUN_GAP, 0.0, 0.0),
+    }) { mut v =>
+        let shape = v.style(ui.Style {
+            bg: .Some(look.theirs.color()), radius: app.look.BUBBLE_RADIUS,
+        })
+        v.col("card", ui.Box {
+            w: .Fixed(most), pad: ui.Insets.all(app.look.PAD), gap: app.look.GAP, style: shape,
+        }) { mut v =>
+            v.row("top", ui.Box { align: .Center, gap: 6.0 }) { mut v =>
+                let sign = if approval.is_purchase { "cart" } else { "hand.raised" }
+                symbol(mut v, "sign", sign, 16.0, app.look.PREVIEW_SIZE, look.accent)
+                let style = ink(mut v, app.look.SMALL_STRONG, look.accent)
+                let at = desk.state.find(chat)
+                let name = if at is .Some(i) { desk.state.chats[i].name.clone() } else { "Muse" }
+                let text = "$name needs your approval"
+                let title = fit(mut v, text, inner - 22.0, app.look.SMALL_STRONG)
+                v.text("title", title, style)
+            }
+            words(mut v, "question", approval.question, inner, app.look.NAME_NEW, look.text)
+            if !approval.purpose.is_empty() {
+                words(mut v, "purpose", approval.purpose, inner, app.look.BODY, look.text_second)
+            }
+            for i in 0..approval.details.len() {
+                let detail = approval.details[i]
+                v.col("detail$i", ui.Box { w: .Fixed(inner) }) { mut v =>
+                    let small = app.look.SMALL
+                    words(mut v, "label", detail.label, inner, small, look.text_muted)
+                    words(mut v, "value", detail.value, inner, app.look.PREVIEW, look.text)
+                }
+            }
+            if approval.is_purchase {
+                words(mut v, "phone", ON_PHONE, inner, app.look.SMALL, look.text_muted)
+            }
+            let is_ready = desk.approval_wait(chat) is .Some(name) && desk.waits.has_passed(name)
+            v.col("choices", ui.Box { w: .Fixed(inner), gap: 6.0 }) { mut v =>
+                for i in 0..approval.choices.len() {
+                    choice_button(mut v, look, i, approval, inner, is_ready)
+                }
+            }
+        }
+    }
+}
+
+/// The first one stands out, unless it refuses.
+priv fn choice_button(
+    mut v: ui.View<Msg>,
+    look: app.look.Palette,
+    index: u64,
+    approval: wire.Approval,
+    width: f32,
+    is_ready: bool,
+) {
+    let choice = approval.choices[index]
+    let is_refusal = choice.kind.starts_with("deny")
+    let is_main = index == 0 && !is_refusal
+    let (below, over) = if is_main { (look.green, look.on_green) } else if is_refusal {
+        (look.search, look.error)
+    } else { (look.search, look.text) }
+    let style = v.style(ui.Style {
+        font: ui.Font { align: .Center, ..app.look.NAME },
+        color: .Some(over.color()), radius: app.look.ROW_RADIUS,
+        bg: .Some(below.color()),
+        hover_bg: .Some((if is_main { look.green } else { look.selected }).color()),
+        pressed_bg: .Some((if is_main { look.green_pressed } else { look.selected }).color()),
+    })
+    let scope = if choice.scope.is_empty() { "" } else {
+        " (${choice.scope.replace("_", " ")})"
+    }
+    let label = fit(mut v, "${choice.label}$scope", width - 2.0 * app.look.PAD, app.look.NAME)
+    let msg: Msg = if is_ready {
+        .State(.Decide { id: approval.id.clone(), choice: choice.clone() })
+    } else { .CloseMenu }
+    v.button_box("choice$index", label, .Fixed(width), .Fixed(app.look.BUTTON_SIDE), style, msg)
+}

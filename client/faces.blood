@@ -22,6 +22,8 @@ priv fn meet(mut c: Client, who: wire.Address) needs { sql.Db } fails { sql.Erro
 }
 
 priv fn look_for_face(mut c: Client, who: wire.Address) needs { sql.Db } fails { sql.Error } {
+    // WhatsApp only has a picture that is the same for everybody.
+    if store.face_of(who)? is .Some(face) && face.id.starts_with(OWN_FACE) { return }
     let is_there = c.strangers.contains(who) || c.strangers.len() >= STRANGERS_COUNT_MAX
     if !is_there { c.strangers.push(who.clone()) }
     ask_faces(mut c)?

@@ -51,6 +51,7 @@ priv fn take_effect(mut c: Client, effect: core.state.Effect) needs {
             show_presence(mut c)?
         }
         .SetPrivacy { what, reach } => change_privacy(mut c, what, reach)?
+        .Decide { id, choice } => tell_agent(mut c, wire.agent_decision(id, choice))?
         .Measure => c.orders.push(.MeasureFiles)
         .ClearFiles => clear_files(mut c)?
         .Unlink => leave(mut c)?

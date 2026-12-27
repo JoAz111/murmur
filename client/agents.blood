@@ -1,0 +1,84 @@
+/// What Muse and we tell each other beside the messages: what it is doing, and what it may do.
+namespace client
+
+/// What it did so long ago is over, even if nobody said so.
+priv const WORK_MINUTES_MAX: u64 = 5
+
+priv fn muse() -> wire.Address { wire.Address { user: wire.MUSE, server: .Bot } }
+
+/// Only Muse itself can say this, and its messages are sealed with a secret that it shares with us.
+priv fn take_agent_call(mut c: Client, envelope: Envelope, call: wire.AgentCall) needs {
+    sql.Db
+} fails { sql.Error } {
+    let chat = muse()
+    if envelope.is_ours || envelope.sender.account() != chat { return }
+    let .Some(sync) = call.sync else { return }
+    match wire.read_agent_note(sync.data.clone() ?? []) {
+        .Works { on, told_at } => {
+            // They may come late, and in any order.
+            if told_at > 0 && told_at < c.agent_told_at { return }
+            c.agent_told_at = told_at
+            let is_over = told_at > 0 && told_at / 60_000 + WORK_MINUTES_MAX < c.now / 60
+            tell(mut c, .Works { chat, on: if is_over { "" } else { on } })
+        }
+        .Asks { approval } => {
+            tell(mut c, .Asks { chat, approval: approval.by(store.name_of(chat)?) })
+        }
+        .Settled { id } => tell(mut c, .Settled { id })
+        .Named { name, face } => {
+            // What the person calls it counts more than what WhatsApp does.
+            store.learn_name(chat, name, true)?
+            tell(mut c, .Chats { chats: store.load_chats(c.now)? })
+            if face is .Some(some) { take_agent_face(mut c, some)? }
+        }
+        .Nothing => trace(mut c, "Muse says something that we do not know")
+    }
+}
+
+/// The person gave it this picture. It comes once more at every start, so we may have it already.
+priv fn take_agent_face(mut c: Client, move face: wire.Locked) needs { sql.Db } fails {
+    sql.Error
+} {
+    let id = agent_face_id(face)
+    if store.face_of(muse())? is .Some(known) && known.id == id { return }
+    let is_coming = c.transfers.view_of().any { t => t.what is .Face }
+    if is_coming || face.size > core.state.FACE_BYTES_MAX { return }
+    c.agent_face = .Some(face)
+    c.transfers.push(Transfer { chat: muse(), id, what: .Face })
+    order_transfers(mut c)?
+}
+
+priv fn agent_face_id(face: wire.Locked) -> str {
+    let id = "$OWN_FACE${std.enc.hex_str(face.hash[0..16])}"
+    assert id.len() > OWN_FACE.len()
+    id
+}
+
+/// How the photos begin that do not come from where those of people do.
+priv const OWN_FACE: str = "own-"
+
+/// While it writes an answer, that says what it does too.
+priv fn follow_progress(mut c: Client, envelope: Envelope, letter: wire.Letter) {
+    if envelope.is_ours || envelope.sender.account() != muse() { return }
+    let now = wire.progress_of(letter)
+    if now.is_none() && !c.agent_writes { return }
+    let on = now ?? ""
+    c.agent_writes = !on.is_empty()
+    tell(mut c, .Works { chat: muse(), on })
+}
+
+/// Asks once what it waits for, since that may have come before this computer was linked.
+priv fn greet_agent(mut c: Client) needs { sql.Db, std.sys.Random } fails { sql.Error } {
+    if c.has_greeted { return }
+    c.has_greeted = true
+    if store.root_of(muse())?.is_some() { tell_agent(mut c, wire.agent_greeting())? }
+}
+
+priv fn tell_agent(mut c: Client, request: str) needs { sql.Db, std.sys.Random } fails {
+    sql.Error
+} {
+    let letter = wire.agent_letter(request, new_id(), c.now * 1_000)
+    let sealed = wire.letter_with_secret(letter, random_32(), muse())
+    store.enqueue(store.Parcel { id: new_id(), chat: muse(), letter: sealed })?
+    send_waiting(mut c)?
+}

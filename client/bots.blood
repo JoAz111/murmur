@@ -145,6 +145,7 @@ priv fn take_roots(mut c: Client, bot: wire.Address, setting: wire.RootsSetting)
         roots.push((store.BotRoot { id, secret }, epoch))
     }
     trace(mut c, "${roots.len()} shared secrets of a bot")
+    if store.root_of(bot)?.is_none() { c.has_greeted = false }
     store.set_roots(bot, roots)?
 }
 

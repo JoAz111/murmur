@@ -8,14 +8,22 @@ priv const PHOTO_WAIT_NS: u64 = 1_500_000_000
 
 /// A chat has one notification at most, so many messages at once are no flood.
 pub fn announce(mut desk: app.view.Desk, news: core.state.News, now_ns: u64) {
-    let .Arrived { chat, message, is_new: true, .. } = news else { return }
-    let .Other { name, address } = message.author else { return }
+    let (chat, name, address, summary) = match news {
+        .Arrived { chat, message, is_new: true, .. } => {
+            let .Other { name, address } = message.author else { return }
+            (chat.clone(), name.clone(), address.clone(), message.summary())
+        }
+        .Asks { chat, approval } => {
+            (chat.clone(), "", chat.clone(), approval.question.clone())
+        }
+        _ => return
+    }
     let .Some(at) = desk.state.find(chat) else { return }
     let row = desk.state.chats[at]
     let choices = desk.choices
     let is_quiet = row.is_muted(desk.state.now) || row.is_archived || !choices.notifies
     if desk.state.is_focused || is_quiet { return }
-    let whole = if choices.shows_text { message.summary() } else { "New message" }
+    let whole = if choices.shows_text { summary } else { "New message" }
     let text = whole[0..whole.floor_char_boundary(std.num.min(whole.len(), NOTE_BYTES_MAX))]
     let note = app.Note {
         chat: chat.text(), title: row.name.clone(),
@@ -65,7 +73,7 @@ pub fn follow_notes(mut desk: app.view.Desk) -> bool needs { ui.desktop.Host } {
     let left: Vec<wire.Address> = []
     for chat in desk.announced {
         let is_unread = desk.state.find(chat) is .Some(at) && desk.state.chats[at].is_unread()
-        if is_unread { left.push(chat.clone()) } else {
+        if is_unread || !desk.state.asked_in(chat).is_empty() { left.push(chat.clone()) } else {
             // One that is gone already is no loss.
             let _gone: Option<()> = try { ui.desktop.dismiss_notification(chat.text())? }
         }

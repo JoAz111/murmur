@@ -180,7 +180,7 @@ priv fn Desk.tell(mut desk: Desk, move msg: core.state.Msg) {
             if id.is_some() { desk.uncover_list() }
         }
         .Reply { .. } | .Edit { .. } | .React { .. } | .Delete { .. } | .Forget { .. } |
-            .Star { .. } => {
+            .Star { .. } | .Decide { .. } => {
             desk.focus = .Some(field_id())
         }
         .Toggle { chat, switch: .Archive } => {

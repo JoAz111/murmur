@@ -1,0 +1,223 @@
+wait 1000
+press cmd+n
+wait 400
+click Muse
+wait 400
+type Please email the climbers
+press enter
+wait 1200
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Muse | 14:41
+    M
+    🔎 Looking for the climbers
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+        Muse
+        M | ellipsis
+        🔎 Looking for the climbers…
+        Today
+        Please email the climbers | 14:41 | checkmark | checkmark
+        plus | Message | paperplane.fill
+picture approval-work
+wait 1050
+click Allow once
+picture approval-new
+wait 1000
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Muse | 14:41
+    M
+    Needs your approval
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+        M | Muse | ellipsis
+        Today
+        Please email the climbers
+        14:41 | checkmark | checkmark
+        hand.raised | Muse needs your approval
+        Muse wants to send an email
+        Tell the climbers when to meet on Sunday
+        To
+        climbers@example.com
+        Subject
+        Sunday
+        Text
+        Seven sharp at the usual place. / Who brings the long rope?
+        Allow once
+        Always allow (this task)
+        Deny
+        plus | Message | paperplane.fill
+picture approval
+click Theo Marchetti
+wait 500
+picture approval-list
+click Muse
+wait 1000
+click Allow once
+wait 100
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Muse | 14:41
+    M
+    checkmark | checkmark | Please email the climbers
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+        M | Muse | ellipsis
+        Today
+        Please email the climbers | 14:41 | checkmark | checkmark
+        plus | Message | paperplane.fill
+wait 900
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Muse | 14:41
+    M
+    Done.
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+        M | Muse | ellipsis
+        Today
+        Please email the climbers | 14:41 | checkmark | checkmark
+        Done. | 14:41
+        plus | Message | paperplane.fill
+picture approval-done
+type Now buy a rope
+press enter
+leave
+wait 2100
+wait 2000
+notes
+    Muse | Muse wants to buy a rope
+return
+wait 1000
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    Muse | 14:41
+    M
+    Needs your approval
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | 11:48
+    checkmark | checkmark
+    Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+        M | Muse | ellipsis
+        Today
+        Please email the climbers | 14:41 | checkmark | checkmark
+        Done. | 14:41
+        Now buy a rope | 14:41 | checkmark | checkmark
+        cart | Muse needs your approval
+        Muse wants to buy a rope
+        Shop
+        Rope Shop
+        Price
+        $40.00 USD
+        It costs money, so you can only allow it on your phone.
+        Cancel
+        plus | Message | paperplane.fill
+picture approval-buy
+click Cancel
+wait 1000
+picture approval-refused

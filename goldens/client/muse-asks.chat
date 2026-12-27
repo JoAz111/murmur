@@ -1,0 +1,34 @@
+account ada 4912340000001
+account muse 1807055946647697
+link 1 ada
+link 2 ada
+keys 1
+keys 2
+wait 2
+change ada wasa_root_secret muse root-1
+wait 2
+muse 1 S9 {"version":1,"type":"event","payload":{"event":"agent.status","payload":{"activity_code":"search","activity_text":"Long over"},"ts_ms":1797638000000}}
+muse 1 S1 {"version":1,"type":"event","payload":{"event":"agent.status","payload":{"activity_code":"search","activity_emoji":"🔎","activity_text":"Searching"},"ts_ms":1797638405000}}
+muse 1 S0 {"version":1,"type":"event","payload":{"event":"agent.status","payload":{"activity_code":"search","activity_text":"Too late"},"ts_ms":1797638401000}}
+muse 1 S2 {"version":1,"type":"event","payload":{"event":"agent.status","payload":{"activity_code":"online"},"ts_ms":1797638406000}}
+muse 1 R1 {"version":1,"type":"event","payload":{"event":"hitl.approval_record","payload":{"lifecycle":"pending","record":{"approval_id":"a1","display":{"permission_question":{"text":"{assistant} wants to send an email"}},"decision_options":[{"kind":"allow_once","label_text":"Allow once"},{"kind":"deny","label_text":"Deny"}]}}}}
+liar 1 L1 {"version":1,"type":"event","payload":{"event":"hitl.approval_record","payload":{"lifecycle":"pending","record":{"approval_id":"a9","display":{"permission_question":{"text":"{assistant} wants to send an email"}},"decision_options":[{"kind":"allow_once","label_text":"Allow once"},{"kind":"deny","label_text":"Deny"}]}}}}
+decide 1 a1 allow_once
+muse 1 R2 {"version":1,"type":"event","payload":{"event":"hitl.approval_record","payload":{"lifecycle":"decided","record":{"approval_id":"a1","decision":"allow_once"}}}}
+named 1 N1 Pico FIRST
+wait 2
+named 1 N2 Pico FIRST
+wait 2
+named 1 N3 Nia SECOND
+meet 1 muse
+wait 2
+write 1 muse Q1 And now?
+wait 2
+offline 1
+muse 1 R3 {"version":1,"type":"event","payload":{"event":"hitl.approval_record","payload":{"lifecycle":"pending","record":{"approval_id":"a2","display":{"permission_question":{"text":"{assistant} wants to send an email"}},"decision_options":[{"kind":"allow_once","label_text":"Allow once"},{"kind":"deny","label_text":"Deny"}]}}}}
+online 1
+wait 30
+offline 1
+decide 1 a2 deny
+online 1
+wait 90

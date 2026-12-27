@@ -1,0 +1,159 @@
+> account ada 4912340000001
+> account muse 1807055946647697
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 chats:
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> link 2 ada
+  2 is Connection.Unlinked
+  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
+  2 is Connection.Connecting
+  2 is Connection.Connecting
+  2 is 4912340000001@s.whatsapp.net ()
+  2 is Connection.Online
+  2 chats:
+  2 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> keys 1
+  - receipt peer_msg keys to 94912340000001@lid
+> keys 2
+  - receipt peer_msg keys to 94912340000001@lid
+> wait 2
+  3 is Connection.Unlinked
+  4 is Connection.Unlinked
+> change ada wasa_root_secret muse root-1
+  - all of regular_high
+  - all of regular_high
+  1 chats:
+  2 chats:
+> wait 2
+  - 3EB0BFDAD2A473FE4F7750 to 1807055946647697@bot: msg pkmsg pkmsg
+  - Muse is told {"version":1,"type":"req","payload":{"method":"channel.bootstrap","params":{"sections":["agent.status","identity.updated","hitl.snapshot"]}}}, with root-1
+  - 3EB066DF4F4D099F67E3DF to 1807055946647697@bot: msg pkmsg pkmsg
+  - Muse is told {"version":1,"type":"req","payload":{"method":"channel.bootstrap","params":{"sections":["agent.status","identity.updated","hitl.snapshot"]}}}, with root-1
+  - receipt sender 3EB0BFDAD2A473FE4F7750 to 94912340000001:1@lid
+  - receipt sender 3EB066DF4F4D099F67E3DF to 94912340000001:2@lid
+> muse 1 S9 {"version":1,"type":"event","payload":{"event":"agent.status","payload":{"activity_code":"search","activity_text":"Long over"},"ts_ms":1797638000000}}
+  1 sees Muse at work on: 
+  2 sees Muse at work on: 
+  - receipt inactive S9 to 1807055946647697@bot
+  - receipt inactive S9 to 1807055946647697@bot
+> muse 1 S1 {"version":1,"type":"event","payload":{"event":"agent.status","payload":{"activity_code":"search","activity_emoji":"🔎","activity_text":"Searching"},"ts_ms":1797638405000}}
+  1 sees Muse at work on: 🔎 Searching
+  2 sees Muse at work on: 🔎 Searching
+  - receipt inactive S1 to 1807055946647697@bot
+  - receipt inactive S1 to 1807055946647697@bot
+> muse 1 S0 {"version":1,"type":"event","payload":{"event":"agent.status","payload":{"activity_code":"search","activity_text":"Too late"},"ts_ms":1797638401000}}
+  - receipt inactive S0 to 1807055946647697@bot
+  - receipt inactive S0 to 1807055946647697@bot
+> muse 1 S2 {"version":1,"type":"event","payload":{"event":"agent.status","payload":{"activity_code":"online"},"ts_ms":1797638406000}}
+  1 sees Muse at work on: 
+  2 sees Muse at work on: 
+  - receipt inactive S2 to 1807055946647697@bot
+  - receipt inactive S2 to 1807055946647697@bot
+> muse 1 R1 {"version":1,"type":"event","payload":{"event":"hitl.approval_record","payload":{"lifecycle":"pending","record":{"approval_id":"a1","display":{"permission_question":{"text":"{assistant} wants to send an email"}},"decision_options":[{"kind":"allow_once","label_text":"Allow once"},{"kind":"deny","label_text":"Deny"}]}}}}
+  1 is asked a1: Muse wants to send an email
+  2 is asked a1: Muse wants to send an email
+  - receipt inactive R1 to 1807055946647697@bot
+  - receipt inactive R1 to 1807055946647697@bot
+> liar 1 L1 {"version":1,"type":"event","payload":{"event":"hitl.approval_record","payload":{"lifecycle":"pending","record":{"approval_id":"a9","display":{"permission_question":{"text":"{assistant} wants to send an email"}},"decision_options":[{"kind":"allow_once","label_text":"Allow once"},{"kind":"deny","label_text":"Deny"}]}}}}
+  - receipt peer_msg L1 to 94912340000001@lid
+> decide 1 a1 allow_once
+  - 3EB060180D29C151AE1543 to 1807055946647697@bot: msg msg pkmsg
+  - Muse is told {"version":1,"type":"req","payload":{"method":"hitl.approval.decide","params":{"approval_id":"a1","decision":"allow_once"}}}, with root-1
+  - receipt sender 3EB060180D29C151AE1543 to 94912340000001:1@lid
+> muse 1 R2 {"version":1,"type":"event","payload":{"event":"hitl.approval_record","payload":{"lifecycle":"decided","record":{"approval_id":"a1","decision":"allow_once"}}}}
+  1 need not answer a1
+  2 need not answer a1
+  - receipt inactive R2 to 1807055946647697@bot
+  - receipt inactive R2 to 1807055946647697@bot
+> named 1 N1 Pico FIRST
+  1 chats:
+  2 chats:
+  1 sees 1807055946647697@bot as own-267d3b81a9dcd937f3b46a17a57fc0ca: FIRST
+  - receipt inactive N1 to 1807055946647697@bot
+  2 sees 1807055946647697@bot as own-267d3b81a9dcd937f3b46a17a57fc0ca: FIRST
+  - receipt inactive N1 to 1807055946647697@bot
+> wait 2
+> named 1 N2 Pico FIRST
+  1 chats:
+  2 chats:
+  - receipt inactive N2 to 1807055946647697@bot
+  - receipt inactive N2 to 1807055946647697@bot
+> wait 2
+> named 1 N3 Nia SECOND
+  1 chats:
+  2 chats:
+  1 sees 1807055946647697@bot as own-84747dcd831c7131207a1042d74b60ac: SECOND
+  - receipt inactive N3 to 1807055946647697@bot
+  2 sees 1807055946647697@bot as own-84747dcd831c7131207a1042d74b60ac: SECOND
+  - receipt inactive N3 to 1807055946647697@bot
+> meet 1 muse
+  1 sees 1807055946647697@bot as own-84747dcd831c7131207a1042d74b60ac: SECOND
+> wait 2
+> write 1 muse Q1 And now?
+  - Q1 to 1807055946647697@bot: msg msg pkmsg
+  - Muse reads "And now?", with root-1
+  1 sees Muse at work on: Thinking hard
+  1 sees Muse at work on: 
+  1 gets in 1807055946647697@bot (Nia): MQ1/1797638400/-/You said And now?.
+
+```let a = 1```
+  1 sees changed in 1807055946647697@bot (Nia): MQ1/1797638400/-/See Pears https://example.com.
+
+```let a = 1```
+  1 Q1 to 1807055946647697@bot is sent
+  2 gets in 1807055946647697@bot (Nia): Q1/1797638400/sent/And now?
+  2 sees Muse at work on: Thinking hard
+  2 sees Muse at work on: 
+  2 gets in 1807055946647697@bot (Nia): MQ1/1797638400/-/You said And now?.
+
+```let a = 1```
+  2 sees changed in 1807055946647697@bot (Nia): MQ1/1797638400/-/See Pears https://example.com.
+
+```let a = 1```
+  - receipt inactive MQ1 to 1807055946647697@bot
+  - receipt inactive MQ1-inner to 1807055946647697@bot
+  - receipt inactive MQ1-last to 1807055946647697@bot
+  - receipt sender Q1 to 94912340000001:1@lid
+  - receipt inactive MQ1 to 1807055946647697@bot
+  - receipt inactive MQ1-inner to 1807055946647697@bot
+  - receipt inactive MQ1-last to 1807055946647697@bot
+> wait 2
+> offline 1
+  1 is Connection.Offline
+> muse 1 R3 {"version":1,"type":"event","payload":{"event":"hitl.approval_record","payload":{"lifecycle":"pending","record":{"approval_id":"a2","display":{"permission_question":{"text":"{assistant} wants to send an email"}},"decision_options":[{"kind":"allow_once","label_text":"Allow once"},{"kind":"deny","label_text":"Deny"}]}}}}
+  2 is asked a2: Nia wants to send an email
+  - receipt inactive R3 to 1807055946647697@bot
+> online 1
+> wait 30
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 is asked a2: Nia wants to send an email
+  - receipt inactive R3 to 1807055946647697@bot
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+  - is asked whether it still hears
+  - is asked whether it still hears
+> offline 1
+  1 is Connection.Offline
+> decide 1 a2 deny
+> online 1
+> wait 90
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  - 3EB04717D0D960B3D5DCB0 to 1807055946647697@bot: msg msg pkmsg
+  - Muse is told {"version":1,"type":"req","payload":{"method":"hitl.approval.decide","params":{"approval_id":"a2","decision":"deny"}}}, with root-1
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+  - receipt sender 3EB04717D0D960B3D5DCB0 to 94912340000001:1@lid
+  - is asked whether it still hears
+  - is asked whether it still hears
+  - is asked whether it still hears
+  - is asked whether it still hears
+  - is asked whether it still hears
+  - is asked whether it still hears

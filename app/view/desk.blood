@@ -209,8 +209,9 @@ pub fn Desk.refresh(mut desk: Desk) needs { std.sys.Clock } {
     desk.line_up_info()
     if desk.state.find(c.chat) is .Some(at) { desk.writing.follow(desk.state.chats[at].draft) }
     desk.follow_link()
-    let is_awaited = !desk.state.typists_in(c.chat).is_empty()
-    let (pieces, keys) = pieces_of(c, is_awaited)
+    let is_awaited = !desk.state.typists_in(c.chat).is_empty() ||
+        desk.state.work_in(c.chat).is_some()
+    let (pieces, keys) = pieces_of(c, is_awaited, desk.state.asked_in(c.chat))
     desk.talk.set(pieces, keys, .Rows) { piece => likely_height(c, piece) }
     if !(c.load is .Ready) { return }
     if !desk.is_placed {
@@ -280,6 +281,9 @@ pub fn Desk.waiting(desk: Desk) -> Vec<(str, u64)> {
     if s.connection is .Connecting { out.push((CONNECTING, 2_000)) }
     if s.search is .Some(search) && search.load is .Waiting { out.push((SEARCHING, 300)) }
     if s.open is .Some(c) && c.load is .Waiting { out.push((LOADING, 300)) }
+    if s.open is .Some(c) && desk.approval_wait(c.chat) is .Some(name) {
+        out.push((name, APPROVAL_MS))
+    }
     if desk.archived.is_some() { out.push((ARCHIVED, 6_000)) }
     if desk.card is .Some(card) && card.lookup is .Wanted {
         out.push((card.wait_name(), TYPING_MS))

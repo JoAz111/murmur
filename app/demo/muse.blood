@@ -18,8 +18,16 @@ priv fn people(query: str) -> Vec<core.state.Person> {
 }
 
 /// Muse writes in front of us: each piece has everything so far.
-pub fn Store.answer_as_muse(mut s: Store, now_ms: u64, chat: wire.Address) {
+pub fn Store.answer_as_muse(mut s: Store, now_ms: u64, chat: wire.Address, words: str) {
     s.replies_count += 1
+    if words.contains("email") || words.contains("buy") {
+        s.later(now_ms + 400, .Works { chat: chat.clone(), on: "🔎 Looking for the climbers" })
+        s.later(now_ms + 2_000, .Works { chat: chat.clone(), on: "" })
+        s.later(now_ms + 2_000, .Asks {
+            chat: chat.clone(), approval: approval(words.contains("buy")),
+        })
+        return
+    }
     for i in 0..MUSE_PIECES.len() {
         let at_ms = now_ms + 600 + i * 300
         let message = core.chat.Message {
@@ -31,4 +39,46 @@ pub fn Store.answer_as_muse(mut s: Store, now_ms: u64, chat: wire.Address) {
         let is_new = i == 0
         s.later(at_ms, .Arrived { chat: chat.clone(), name: "Muse", message, is_new })
     }
+}
+
+/// What Muse wants to do.
+priv fn approval(is_purchase: bool) -> wire.Approval {
+    if is_purchase {
+        return wire.Approval {
+            id: "rope", question: "Muse wants to buy a rope", is_purchase,
+            details: [
+                wire.Detail { label: "Shop", value: "Rope Shop" },
+                wire.Detail { label: "Price", value: "$$40.00 USD" },
+            ],
+            choices: [wire.Choice { kind: "deny", label: "Cancel" }],
+        }
+    }
+    wire.Approval {
+        id: "email", question: "Muse wants to send an email",
+        purpose: "Tell the climbers when to meet on Sunday",
+        details: [
+            wire.Detail { label: "To", value: "climbers@example.com" },
+            wire.Detail { label: "Subject", value: "Sunday" },
+            wire.Detail {
+                label: "Text", value: "Seven sharp at the usual place.\nWho brings the long rope?",
+            },
+        ],
+        choices: [
+            wire.Choice { kind: "allow_once", label: "Allow once" },
+            wire.Choice { kind: "allow_always", label: "Always allow", scope: "this_task" },
+            wire.Choice { kind: "deny", label: "Deny" },
+        ],
+    }
+}
+
+/// Muse does what it may, and says so.
+pub fn Store.obey(mut s: Store, now_ms: u64, choice: wire.Choice) {
+    let chat = wire.Address { user: wire.MUSE, server: .Bot }
+    s.replies_count += 1
+    let done = if choice.kind.starts_with("deny") { "All right, I won’t." } else { "Done." }
+    let message = core.chat.Message {
+        id: "reply${s.replies_count}", author: .Other { address: chat.clone(), name: "Muse" },
+        sent_at: core.chat.Second(START + now_ms / 1_000), content: .Text { text: done.clone() },
+    }
+    s.later(now_ms + 500, .Arrived { chat, name: "Muse", message, is_new: true })
 }

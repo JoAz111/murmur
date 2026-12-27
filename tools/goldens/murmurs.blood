@@ -209,7 +209,7 @@ priv fn obey(mut w: World, wires: Wires, at: u64, move order: client.Order) {
             for f in w.server.files { if f.0 == file.path { sealed = f.1.clone() } }
             let opened = try file.unlock(sealed)
             match move opened {
-                .Ok(plain) => if transfer.what is .History | .Settings {
+                .Ok(plain) => if transfer.what is .History | .Settings | .Face {
                     hand(mut w, wires, at, .PieceCame { transfer, piece: plain })
                 } else {
                     let path = "$name with ${std.text.from_utf8_lossy(plain)}"
@@ -312,7 +312,7 @@ priv fn act(mut w: World, wires: Wires, words: Vec<str>, line: str) -> bool {
         "chats" => hand(mut w, wires, at, .Asked { effect: .LoadChats })
         _ => return begin(mut w.server, words) || act_on_shelf(mut w, wires, at, words) ||
             act_on_line(mut w, wires, at, words) || act_on_voice(mut w, wires, at, words) ||
-            act_on_mood(mut w, wires, at, words)
+            act_on_mood(mut w, wires, at, words) || act_on_muse(mut w, wires, at, words, line)
     }
     true
 }
@@ -328,73 +328,4 @@ priv fn owner(s: Server, name: str) -> u64 {
 priv fn chat_named(s: Server, name: str) -> wire.Address {
     for circle in s.circles { if circle.address.user == name { return circle.address.clone() } }
     device_at(s.phones[owner(s, name)], 0, false)
-}
-
-priv fn show_news(news: core.state.News) -> str {
-    match news {
-        .Clock { .. } => "clock"
-        .Connection { connection } => "is $connection"
-        .Chats { chats } => {
-            let out = "chats:"
-            for c in chats {
-                out.push(" ${c.address.text()}/${c.name}/${c.unread_count}")
-                if c.is_marked_unread { out.push("/marked") }
-                if c.is_pinned { out.push("/pinned") }
-                if c.muted_until > 0 { out.push("/${muted_label(c)}") }
-                if c.is_archived { out.push("/archived") }
-                if c.is_blocked { out.push("/blocked") }
-                if c.timer_label() is .Some(after) { out.push("/after $after") }
-            }
-            out
-        }
-        .Messages { messages, has_older, .. } => {
-            let out = if has_older { "messages after older ones:" } else { "messages:" }
-            for m in messages { out.push(" ${show_message(m)}") }
-            out
-        }
-        .MessagesFailed { visit } => "messages failed $visit"
-        .Arrived { chat, name, message, is_new } => {
-            let how = if is_new { "gets" } else { "sees changed" }
-            "$how in ${chat.text()} ($name): ${show_message(message)}"
-        }
-        .Delivery { chat, id, delivery } => "$id to ${chat.text()} is ${delivery.name()}"
-        .ReadElsewhere { chat } => "read ${chat.text()} elsewhere"
-        .Found { hits, people, .. } => {
-            let out = "found ${hits.len()}"
-            for p in people { out.push(", ${p.name} ${p.address.text()}") }
-            out
-        }
-        .Presence { chat, presence } => "${chat.text()} ${show_seen(presence)}"
-        .Typing { chat, name, doing, .. } => "$name in ${chat.text()}: ${doing.name()}"
-        .Readers { id, readers, .. } => {
-            let states = ["${r.who.name}: ${r.delivery.name()}" for r in readers]
-            "$id, ${std.text.join(states, ", ")}"
-        }
-        .Members { chat, members, about } => {
-            let names = [
-                if p.is_admin { "${p.name} (admin)" } else { p.name.clone() } for p in members
-            ]
-            let words = if about.is_empty() { "" } else { ", about “$about”" }
-            "${chat.text()} has ${std.text.join(names, ", ")}$words"
-        }
-        .Removed { chat, ids } => {
-            "loses in ${chat.text()}: ${std.text.join(ids, " ")}"
-        }
-        .Account { account } => {
-            let .Some(ours) = account else { return "is nobody" }
-            let out = "is ${ours.address.text()} (${ours.name})"
-            if ours.privacy is .Some(p) {
-                out.push(", known: ${p.reads.name()} ${p.last_seen.name()} ${p.online.name()}")
-            }
-            out
-        }
-        .Space { bytes } => "keeps $bytes bytes of files"
-        .Face { face } => {
-            let photo = std.text.from_utf8_lossy(face.photo)
-            if photo.is_empty() { "sees no photo of ${face.who.text()}" } else {
-                "sees ${face.who.text()} as ${face.id}: $photo"
-            }
-        }
-        .FileFailed { id, .. } => "has no file for $id"
-    }
 }

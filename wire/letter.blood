@@ -193,6 +193,7 @@ priv fn said_in(bytes: [u8]) -> Said fails { BadLetter } {
         if words_of(inner)? is .Some(text) {
             return .Text { text, around: around_words(inner)? }
         }
+        if letter.rich is .Some(rich) && is_begun(rich) { return .Nothing }
         let .Some(next) = unwrap(letter) else {
             return if is_silent(inner)? { .Nothing } else { .Unknown }
         }
@@ -242,7 +243,7 @@ priv fn unwrap(letter: Letter) -> Option<Vec<u8>> {
 
 priv fn read_note(note: Note) -> Said fails { BadLetter } {
     let .Some(kind) = note.kind else { return .Nothing }
-    if kind is .History | .SettingsKeys { return .Nothing }
+    if kind is .History | .SettingsKeys | .Agent { return .Nothing }
     if kind is .Timer {
         let .Some(timer) = to_timer(note.timer_seconds, note.timer_set_at) else { return .Nothing }
         return .Timed { timer }

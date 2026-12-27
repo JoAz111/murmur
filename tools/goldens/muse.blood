@@ -12,6 +12,10 @@ priv const UNIFIED: str = r##"{"response_id":"r1","sections":[
 {"content":" = 1"}]},{"text":null,"strange":[1,{"a":[]}]}]}},{"other":7},
 {"view_model":{"primitive":{"text":"May be wrong","__typename":"GenAIMetadataTextPrimitive"}}}]}"##
 
+/// What stands there before the first word.
+priv const THINKS: str = r##"{"sections":[{"view_model":{"primitives":[{"is_in_progress":true,
+"__typename":"GenAIBotProgressStatusPrimitive","title":"Thinking hard"}]}}]}"##
+
 priv const MUSE_ROOT: [u8; 32] = [21; 32]
 
 /// `seal|open SECRET ID US BOT START BYTES`. We write the first, and the bot the second.
@@ -33,6 +37,42 @@ priv fn describe_bot(line: str) -> str fails { std.Malformed } {
         .Ok(plain) => std.enc.hex_str(plain)
         .Err(_) => "refused"
     }
+}
+
+/// What Muse says beside its answers, in JSON, or what we say to it: `greet`, or `decide ID KIND`
+/// with a scope or without.
+priv fn describe_asked(line: str) -> str {
+    if line == "greet" { return wire.agent_greeting() }
+    if line.starts_with("decide ") {
+        let words = line.split(" ")
+        let scope = (words.get_view(3) ?? "").to_owned()
+        let choice = wire.Choice { kind: words[2].clone(), label: "", scope }
+        return wire.agent_decision(words[1], choice)
+    }
+    match wire.read_agent_note(std.bytes.of_str(line)) {
+        .Nothing => "nothing"
+        .Settled { id } => "settled $id"
+        .Named { name, face } => {
+            let look = if face is .Some(f) { ", with ${f.size} bytes at ${f.path}" } else { "" }
+            "is called $name$look"
+        }
+        .Works { on, told_at } => {
+            "works on ${if on.is_empty() { "nothing" } else { on.clone() }}, told at $told_at"
+        }
+        .Asks { approval } => describe_approval(approval.by("Muse"))
+    }
+}
+
+priv fn describe_approval(a: wire.Approval) -> str {
+    let about = if a.is_purchase { ", a purchase" } else { "" }
+    let lines: Vec<str> = ["asks ${a.id}: ${a.question}$about"]
+    if !a.purpose.is_empty() { lines.push(a.purpose.clone()) }
+    for d in a.details { lines.push("${d.label}: ${d.value}") }
+    for c in a.choices {
+        let what = if c.scope.is_empty() { "" } else { ", for ${c.scope}" }
+        lines.push("[${c.kind}] ${c.label}$what")
+    }
+    std.text.join(lines, "\n").replace("\n", "\n  ")
 }
 
 /// What the phone tells its devices about Muse.
@@ -72,6 +112,11 @@ priv fn take_question(mut s: Server, line: u64, node: wire.Node) {
     let .Some((name, letter)) = unseal_question(plain, id, us, to) else {
         return s.log.push("Muse does not know what that is")
     }
+    if (try wire.read_letter(letter)).ok() is .Some(l) && l.note is .Some(note) &&
+        note.agent is .Some(call) && call.sync is .Some(sync) {
+        let told = std.text.from_utf8_lossy(sync.data.clone() ?? [])
+        return s.log.push("Muse is told $told, with $name")
+    }
     let .Ok(.Text { text, .. }) = try wire.read_said(letter) else {
         return s.log.push("Muse got something else, with $name")
     }
@@ -81,7 +126,9 @@ priv fn take_question(mut s: Server, line: u64, node: wire.Node) {
     let lock = wire.BotLock { secret, id: "M$id", us: us.clone(), bot: to.clone() }
     answer_question(mut s, line, lock, id, [
         // Before the first word, there is only a sign that it thinks.
-        ("first", wire.Letter { rich: .Some(wire.RichLetter {}) }),
+        ("first", wire.Letter { rich: .Some(wire.RichLetter {
+            unified: .Some(wire.UnifiedAnswer { data: .Some(std.bytes.of_str(THINKS)) }),
+        }) }),
         ("inner", wire.Letter { rich: .Some(wire.RichLetter { parts: [
             wire.RichPart { text: .Some("You said $text.") },
             wire.RichPart { code: .Some(wire.RichCode { pieces: [
@@ -118,6 +165,8 @@ priv fn answer_question(
     question: str,
     pieces: Vec<(str, wire.Letter)>,
 ) {
+    let about: Vec<wire.Attribute> = [wire.address_attribute("target_sender_jid", lock.us)]
+    if !question.is_empty() { about.push(wire.text_attribute("target_id", question)) }
     for (way, letter) in pieces {
         let start: [u8; 12] = [way.len().to_u8(); 12]
         let sealed = wire.proto.encode(wire.SealedAnswer {
@@ -138,10 +187,7 @@ priv fn answer_question(
                 wire.text_attribute("id", id), wire.text_attribute("t", "$POST_START"),
                 wire.address_attribute("from", lock.bot), wire.text_attribute("type", "text"),
             ], [
-                wire.parent_node("meta", [
-                    wire.text_attribute("target_id", question),
-                    wire.address_attribute("target_sender_jid", lock.us),
-                ], []), writing.clone(), body.clone(),
+                wire.parent_node("meta", about.clone(), []), writing.clone(), body.clone(),
             ]))
         }
     }

@@ -35,6 +35,7 @@ priv fn dots(mut v: ui.View<Msg>, d: Dots, color: app.look.Ink) {
 
 /// What somebody does in a chat at the moment, in words.
 priv fn typing_label(desk: Desk, chat: core.chat.Chat) -> Option<str> {
+    if desk.state.work_in(chat.address) is .Some(on) { return .Some(on) }
     let typists = desk.state.typists_in(chat.address)
     if typists.is_empty() { return .None }
     let last = typists[typists.len() - 1]
@@ -70,13 +71,15 @@ priv fn typing_row(
 ) {
     let look = desk.look
     let typists = desk.state.typists_in(chat)
-    if typists.is_empty() { return }
-    let last = typists[typists.len() - 1]
+    if typists.is_empty() && desk.state.work_in(chat).is_none() { return }
     v.row("typing", ui.Box {
         w: .Fixed(width), align: .End, gap: app.look.GAP - app.look.TAIL,
         pad: spread(0.0, app.look.RUN_GAP, 0.0, 0.0),
     }) { mut v =>
-        if is_group { avatar(mut v, desk, last.name, last.who, app.look.AVATAR_SMALL) }
+        if is_group && !typists.is_empty() {
+            let last = typists[typists.len() - 1]
+            avatar(mut v, desk, last.name, last.who, app.look.AVATAR_SMALL)
+        }
         let round = app.look.BUBBLE_RADIUS
         let radii = ui.CornerRadii {
             tl: round, tr: round, br: round, bl: app.look.BUBBLE_RADIUS_TAIL,

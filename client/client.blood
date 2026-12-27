@@ -9,7 +9,7 @@ namespace client
 /// A file of a message goes to a media server or comes from there, or a piece of history or of the
 /// shared settings comes.
 @derive(Copy, Eq, Show)
-pub enum Way { Upload, Download, History, Settings }
+pub enum Way { Upload, Download, History, Settings, Face }
 
 /// Something on its way.
 @derive(Eq)
@@ -122,6 +122,13 @@ pub struct Client {
     /// Those whose photos we should ask for.
     priv strangers: Vec<wire.Address> = []
     priv finding: Option<Finding> = .None
+    /// Whether Muse was asked what it waits for, and when it last said what it does.
+    priv has_greeted: bool = false
+    priv agent_told_at: u64 = 0
+    /// Whether an answer that it writes says what it does.
+    priv agent_writes: bool = false
+    /// The picture of Muse that is on its way.
+    priv agent_face: Option<wire.Locked> = .None
     priv has_bots: bool = false
     /// Whether somebody looks at the window.
     priv is_here: bool = false

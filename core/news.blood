@@ -8,6 +8,7 @@ pub fn receive(mut s: State, move news: News) {
         .Clock { now } => {
             s.now = now
             forget_typists(mut s)
+            forget_work(mut s)
             mark_open_read(mut s)
         }
         .Connection { connection } => connect(mut s, connection)
@@ -32,6 +33,12 @@ pub fn receive(mut s: State, move news: News) {
             let heard_at: u64 = s.now
             take_typist(mut s, Typist { chat, who, name, doing, heard_at })
         }
+        .Works { chat, on } => {
+            let heard_at: u64 = s.now
+            take_work(mut s, Work { chat, on, heard_at })
+        }
+        .Asks { chat, approval } => take_asked(mut s, Asked { chat, approval })
+        .Settled { id } => settle(mut s, id)
         .Readers { chat, id, readers } => take_readers(mut s, chat, id, readers)
         .Members { chat, members, about } => take_members(mut s, chat, members, about)
         .Removed { chat, ids } => remove(mut s, chat, ids)
@@ -51,7 +58,10 @@ priv fn connect(mut s: State, move connection: Connection) {
     // That is about the time before we asked.
     if connection is .Unlinked && s.connection is .Asking { return }
     assert !(connection is .Asking)
-    if !(connection is .Online) { forget_presence(mut s) }
+    if !(connection is .Online) {
+        forget_presence(mut s)
+        s.work = .None
+    }
     s.connection = connection
     assert s.chats.len() <= core.chat.CHATS_COUNT_MAX
 }
