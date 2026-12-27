@@ -1,8 +1,5 @@
 # Notices
 
-- `tools/check`, `tools/goldens`, `.githooks` and the CI file come from Atrium, and
-  `assets/icon/export.swift` from Lubdub. Both are ours, under the MIT licence.
-
 What we plan to port, and from where, is in `docs/architecture.md`. Licence texts go here in the same
 commit as the code.
 

@@ -10,7 +10,7 @@ WhatsApp yet.
   speakers, camera, video coding and notifications.
 - Under 30,000 lines.
 
-**Proposed, not decided.** These are the agent's choices, and wait for the owner: the list of what is
+**Proposed, not decided.** These may still change: the list of what is
 left out below, and starting on the Mac alone.
 
 **Left out:** channels, communities, business tools, payments, status posts, and registering a number. Murmur links to an account that a phone already has.
@@ -37,7 +37,7 @@ whatsapp-rust, before anything is left out.
 
 ## Shape
 
-As in Lubdub and Atrium: the state asks with an `Effect` and hears back with `News`. `core`, `wire`,
+The state asks with an `Effect` and hears back with `News`. `core`, `wire`,
 `crypt`, `cipher` and `call` never touch the network, the disk or the clock, so recorded data can
 test them. `client` gets its database, time and randomness handed in, so several of them can talk to
 each other in one sample.
@@ -168,7 +168,6 @@ writes these, and whoever works on a part asks before changing them.
 | whatsapp-rust v0.9.0 | Port `wire`, `crypt` and `call` from it, and reuse its test data | MIT, its Signal part also BSD-3-Clause |
 | whatspec | What the messages look like | Check before use |
 | whatsmeow | A second opinion on behaviour. Copy nothing | MPL-2.0, its Signal library GPL-3.0 |
-| whatsapp-egui | Our own earlier design for the window | Ours |
 
 Stay on v0.9.0. Versions up to 0.7.0 contain AGPL code. Its client layer, about sending, syncing and
 retrying, is not worth porting: we write our own.
@@ -204,5 +203,4 @@ Read in its source at v0.0.23, on 26 December 2026.
    is possible.
 3. **A chat app.** The window, chat list, history and search.
 4. **Everything but calls.** Groups, photos, files and voice notes.
-5. **Voice**, then **video**. The owner decided on 26 December 2026 that these wait until the rest is
-   done. What exists of the voice codec rests on the branch `agent/voice`.
+5. **Voice**, then **video**. These wait until the rest is done.
