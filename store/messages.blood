@@ -30,17 +30,16 @@ priv struct MessageRow {
     is_edited: bool
     is_starred: bool
     is_played: bool
-    reactions: Option<str>
-    our_reaction: Option<str>
+    is_felt: bool
 }
+
+@derive(sql.Row)
+priv struct ReactionRow { account: str, name: Option<str>, emoji: str }
 
 priv fn message_columns() -> sql.Query {
     sql"m.chat, m.id, m.author, n.name AS author_name, m.sent_at, m.kind, m.text, m.delivery,
         m.letter, m.path, m.is_edited, ${has_star()} AS is_starred, m.is_played,
-        (SELECT group_concat(r.emoji, ' ') FROM reactions r
-            WHERE r.chat = m.chat AND r.id = m.id) AS reactions,
-        (SELECT r.emoji FROM reactions r
-            WHERE r.chat = m.chat AND r.id = m.id AND r.account = '') AS our_reaction
+        (SELECT count(*) FROM reactions r WHERE r.chat = m.chat AND r.id = m.id) > 0 AS is_felt
         FROM messages m LEFT JOIN names n ON n.account = m.author"
 }
 
@@ -67,14 +66,31 @@ priv fn to_message(move row: MessageRow) -> core.chat.Message needs { sql.Db } f
         let address = stored_address(who)?
         .Other { name: row.author_name ?? plain_name(address), address }
     } else { .Me { delivery: to_delivery(row.delivery) } }
-    let reactions: Vec<str> = if row.reactions is .Some(all) { all.split(" ") } else { [] }
+    let reactions = if row.is_felt { reactions_to(row.chat, row.id)? } else { [] }
     core.chat.Message {
         id: row.id, author, sent_at: to_second(row.sent_at), content, reactions,
         quote: if around.quote is .Some(q) { .Some(to_quote(q)?) } else { .None },
         link: around.link.clone(), is_forwarded: around.forwards_count.is_some(),
         is_edited: row.is_edited, is_starred: row.is_starred, is_played: row.is_played,
-        our_reaction: row.our_reaction ?? "",
     }
+}
+
+/// The empty account is ours, and so the first.
+priv fn reactions_to(chat: str, id: str) -> Vec<core.chat.Reaction> needs { sql.Db } fails {
+    sql.Error
+} {
+    let rows = sql"SELECT r.account, n.name, r.emoji FROM reactions r
+        LEFT JOIN names n ON n.account = r.account
+        WHERE r.chat = $chat AND r.id = $id ORDER BY r.account".query_as<ReactionRow>()?
+    let out: Vec<core.chat.Reaction> = []
+    for row in move rows {
+        let who: Option<wire.Address> = if row.account.is_empty() { .None } else {
+            .Some(stored_address(row.account)?)
+        }
+        let name = row.name ?? if who is .Some(address) { plain_name(address) } else { "" }
+        out.push(core.chat.Reaction { who, name, emoji: row.emoji })
+    }
+    out
 }
 
 priv fn to_quote(quote: wire.Quote) -> core.chat.Quote needs { sql.Db } fails { sql.Error } {

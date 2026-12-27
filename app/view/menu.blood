@@ -68,7 +68,23 @@ priv fn offers(desk: Desk, subject: Subject) -> Vec<Offer> {
             let .Some(message) = c.messages.find({ m => m.id == id }) else { return [] }
             message_offers(desk, message)
         }
+        .Reactions { id } => {
+            let .Some(c) = desk.state.open else { return [] }
+            let .Some(message) = c.messages.find({ m => m.id == id }) else { return [] }
+            [reaction_offer(id, r) for r in message.reactions]
+        }
     }
+}
+
+/// A click takes ours back, and opens the chat with somebody else.
+priv fn reaction_offer(id: str, r: core.chat.Reaction) -> Offer {
+    let keys = r.emoji.clone()
+    let .Some(address) = r.who else {
+        let msg: Msg = .State(.React { id: id.clone(), emoji: "" })
+        return Offer { label: "You: click to remove", keys, msg }
+    }
+    let who = core.state.Person { address: address.clone(), name: r.name.clone() }
+    Offer { label: r.name.clone(), keys, msg: .State(.Begin { who }) }
 }
 
 /// Blocks the person of a chat, or not any more.
@@ -178,7 +194,7 @@ priv fn reactable(desk: Desk, subject: Subject) -> Option<core.chat.Message> {
 priv fn reaction_row(mut v: ui.View<Msg>, look: app.look.Palette, message: core.chat.Message) {
     v.row("reactions", ui.Box { h: .Fixed(REACTIONS_HEIGHT), align: .Center }) { mut v =>
         for i in 0..REACTIONS.len() {
-            let is_ours = message.our_reaction == REACTIONS[i]
+            let is_ours = message.our_reaction() == REACTIONS[i]
             let rest = if is_ours { look.selected.color() } else { ui.Color.clear() }
             let hit = v.style(ui.Style {
                 font: ui.Font { align: .Center, ..app.look.REACTION },
@@ -196,19 +212,31 @@ priv fn reaction_row(mut v: ui.View<Msg>, look: app.look.Palette, message: core.
 }
 
 priv const REACTIONS_HEIGHT: f32 = 36.0
+/// A longer list of people scrolls, and half a row shows that there are more.
+priv const PEOPLE_IN_SIGHT_MAX: f32 = 8.5
 
 priv fn menu_part(mut v: ui.View<Msg>, desk: Desk) {
     let .Some(menu) = desk.menu else { return }
     let .Some(button) = menu.place else { return }
     let look = desk.look
     let rows = offers(desk, menu.subject)
+    if rows.is_empty() { return }
     let message = reactable(desk, menu.subject)
     let above = if message.is_some() { REACTIONS_HEIGHT } else { 0.0 }
-    let height = rows.len().to_f32() * app.look.MENU_ROW_HEIGHT + 2.0 * app.look.MENU_PAD + above
+    let is_people = menu.subject is .Reactions { .. }
+    let count = rows.len().to_f32()
+    let shown = app.look.MENU_ROW_HEIGHT * if is_people {
+        std.num.min(count, PEOPLE_IN_SIGHT_MAX)
+    } else { count }
+    let height = shown + 2.0 * app.look.MENU_PAD + above
     let below = button.y + button.h + app.look.MENU_GAP
     // It goes above the button when there is no room below.
-    let y = if below + height <= v.height() { below } else { button.y - app.look.MENU_GAP - height }
-    let x = std.num.max(button.x + button.w - app.look.MENU_WIDTH, app.look.GAP)
+    let y = if below + height <= v.height() { below } else {
+        std.num.max(button.y - app.look.MENU_GAP - height, app.look.GAP)
+    }
+    let x = if is_people {
+        std.num.min(button.x, desk.width - app.look.MENU_WIDTH - app.look.GAP)
+    } else { std.num.max(button.x + button.w - app.look.MENU_WIDTH, app.look.GAP) }
     let over = v.style(ui.Style { bg: .Some(ui.Color.clear()), overlay: true, blocks_input: true })
     v.stack("menu", ui.Box { h: .Fill, style: over }) { mut v =>
         v.key(.Escape, ui.Mods {}, .CloseMenu)
@@ -221,7 +249,9 @@ priv fn menu_part(mut v: ui.View<Msg>, desk: Desk) {
                 w: .Fixed(app.look.MENU_WIDTH), pad: ui.Insets.all(app.look.MENU_PAD), style: panel,
             }) { mut v =>
                 if message is .Some(m) { reaction_row(mut v, look, m) }
-                for i in 0..rows.len() { offer_row(mut v, look, "offer$i", rows[i]) }
+                v.scroll("offers", ui.Box { h: .Fixed(shown) }) { mut v =>
+                    for i in 0..rows.len() { offer_row(mut v, look, "offer$i", rows[i]) }
+                }
             }
         }
     }
@@ -238,7 +268,10 @@ priv fn offer_row(mut v: ui.View<Msg>, look: app.look.Palette, key: str, offer: 
         pad: ui.Insets.xy(9.0, 4.0),
     })
     v.stack(key, ui.Box { h: .Fixed(app.look.MENU_ROW_HEIGHT) }) { mut v =>
-        v.button_box("hit", offer.label, .Fill, .Fill, hit, offer.msg.clone())
+        // A name can be long.
+        let taken = 2.0 * app.look.MENU_PAD + 24.0 + v.measure_text(offer.keys, app.look.PREVIEW)
+        let label = fit(mut v, offer.label, app.look.MENU_WIDTH - taken, app.look.PREVIEW)
+        v.button_box("hit", label, .Fill, .Fill, hit, offer.msg.clone())
         v.row("keys", ui.Box {
             h: .Fill, align: .Center, justify: .End, pad: ui.Insets.xy(9.0, 0.0),
         }) { mut v =>

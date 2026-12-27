@@ -92,10 +92,17 @@ pub struct Message {
     pub is_starred: bool = false
     /// Whether whoever got this voice message listened to it.
     pub is_played: bool = false
-    /// The emojis of everybody, one for each.
-    pub reactions: Vec<str> = []
-    /// The one among them that is ours, or empty.
-    pub our_reaction: str = ""
+    /// One of each person at most, and ours first.
+    pub reactions: Vec<Reaction> = []
+}
+
+/// An emoji on a message. `who` is missing when it is ours.
+@derive(Eq, Show)
+pub struct Reaction { pub who: Option<wire.Address>, pub name: str, pub emoji: str }
+
+/// The emoji that we put on it, or an empty one.
+pub fn Message.our_reaction(m: Message) -> str {
+    if m.reactions.find({ r => r.who.is_none() }) is .Some(ours) { ours.emoji.clone() } else { "" }
 }
 
 @derive(Eq, Show)

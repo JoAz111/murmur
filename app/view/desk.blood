@@ -75,6 +75,8 @@ pub enum Pane { List, Talk, Info }
 pub enum Subject {
     Chat { chat: wire.Address }
     Message { id: str }
+    /// Who reacted to a message, and how.
+    Reactions { id: str }
 }
 
 /// An open menu, below the button that opened it.

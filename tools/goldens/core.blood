@@ -173,8 +173,9 @@ priv fn show_message(m: core.chat.Message) -> str {
     if m.is_forwarded { out.push(" forwarded") }
     if m.is_starred { out.push(" starred") }
     if m.is_played { out.push(" played") }
-    for r in m.reactions { out.push(" $r") }
-    if !m.our_reaction.is_empty() { out.push(" ours ${m.our_reaction}") }
+    for r in m.reactions {
+        out.push(if r.who.is_some() { " ${r.emoji} of ${r.name}" } else { " ours ${r.emoji}" })
+    }
     out
 }
 

@@ -202,8 +202,13 @@ priv fn filled_messages() -> Vec<(u64, core.chat.Message)> {
         let message = message_of("file$i", (PHOTOS_AT, row.0, 0, row.1, ""), .Read)
         message.content = row.2.clone()
         if i == 0 {
-            message.reactions = ["❤️", "👍"]
-            message.our_reaction = "❤️"
+            message.reactions = [
+                core.chat.Reaction { who: .None, name: "", emoji: "❤️" },
+                core.chat.Reaction {
+                    who: .Some(address_of(PHOTOS_AT)), name: SEEDS[PHOTOS_AT].name.clone(),
+                    emoji: "👍",
+                },
+            ]
         }
         if i == 1 {
             let text = "The harbour last night"

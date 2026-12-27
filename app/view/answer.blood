@@ -63,21 +63,20 @@ priv fn reactions_part(
 
 priv const EMOJIS_COUNT_MAX: u64 = 4
 
-/// Each emoji once, and how many people reacted. A click takes ours back, or joins
-/// the first one.
+/// Each emoji once, and how many people reacted. A click shows who.
 priv fn reaction_capsule(
     mut v: ui.View<Msg>,
     look: app.look.Palette,
     message: core.chat.Message,
 ) {
     let kinds: Vec<str> = []
-    for emoji in message.reactions {
-        if !kinds.contains(emoji) && kinds.len() < EMOJIS_COUNT_MAX { kinds.push(emoji.clone()) }
+    for r in message.reactions {
+        if kinds.contains(r.emoji) || kinds.len() >= EMOJIS_COUNT_MAX { continue }
+        kinds.push(r.emoji.clone())
     }
     let count = message.reactions.len()
     let label = std.text.join(kinds, " ")
     if count > 1 { label.push(" $count") }
-    let is_ours = !message.our_reaction.is_empty()
     let style = v.style(ui.Style {
         font: ui.Font { align: .Center, ..app.look.SMALL },
         color: .Some(look.text_second.color()),
@@ -90,9 +89,11 @@ priv fn reaction_capsule(
     })
     let width = v.measure_text(label, app.look.SMALL) + 16.0
     let (w, h) = (ui.Sizing.Fixed(width), ui.Sizing.Fixed(app.look.REACTION_HEIGHT))
-    let emoji = if is_ours { "" } else { kinds[0].clone() }
-    let msg: Msg = .State(.React { id: message.id.clone(), emoji })
-    v.button_box("emojis", label, w, h, style, msg)
+    v.stack("felt", ui.Box { w, h }) { mut v =>
+        let subject: Subject = .Reactions { id: message.id.clone() }
+        let msg: Msg = .OpenMenu(Menu { subject, button: v.scope_id() })
+        v.button_box("emojis", label, .Fill, .Fill, style, msg)
+    }
 }
 
 /// How much room the things above the field take.
