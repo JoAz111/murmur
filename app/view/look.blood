@@ -67,6 +67,7 @@ pub const FILE_HEIGHT: f32 = 42.0
 pub const FILE_BUTTON: f32 = 36.0
 pub const QUOTE_PAD: f32 = 6.0
 pub const QUOTE_HEIGHT: f32 = 44.0
+pub const LINK_HEIGHT: f32 = 64.0
 pub const REACTION_HEIGHT: f32 = 22.0
 /// How far the reactions hang out of a bubble.
 pub const REACTION_BELOW: f32 = 17.0

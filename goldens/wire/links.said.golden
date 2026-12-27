@@ -1,0 +1,16 @@
+whole: See https://example.com/hut
+    The hut, Open all year, 3 bytes, leads to https://example.com/hut
+bare: See example.com
+    Example, , 0 bytes, leads to https://example.com
+mail: Ask bo@example.com
+    Bo, , 0 bytes, leads to mailto:bo@example.com
+mail-to: mailto:bo@example.com
+    Bo, , 0 bytes, leads to mailto:bo@example.com
+other-link: See example.com
+    Example, , 0 bytes, leads to nowhere
+part-of-it: See example.com
+    Example, , 0 bytes, leads to nowhere
+no-link: See the hut
+    The hut, , 0 bytes, leads to nowhere
+untitled: See example.com
+unlinked: See that

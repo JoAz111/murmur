@@ -243,6 +243,7 @@ priv fn likely_height(c: core.state.Conversation, piece: Piece) -> f32 {
     if message.content is .Unknown { return height + app.look.LINE_HEIGHT }
     if count > 1 { return height + album_size(count, app.look.PHOTO_SIDE_MAX).h }
     if message.quote.is_some() { height += app.look.QUOTE_HEIGHT + 5.0 }
+    if message.link.is_some() { height += app.look.LINK_HEIGHT + 5.0 }
     if !message.reactions.is_empty() { height += app.look.REACTION_BELOW }
     if message.content is .File { file } {
         return height + match file.kind {

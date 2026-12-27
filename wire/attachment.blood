@@ -38,6 +38,17 @@ pub fn to_timer(seconds: Option<u32>, set_at: Option<i64>) -> Option<Timer> {
     .Some(Timer { seconds: seconds?, set_at: since.to_u64() })
 }
 
+/// What a page says about itself, as whoever sent the link found it. They may have made it up.
+@derive(Eq, Show)
+pub struct LinkCard {
+    /// As it stands in the text.
+    pub link: str
+    pub title: str
+    pub about: str = ""
+    /// A small JPEG, or nothing.
+    pub preview: Vec<u8> = []
+}
+
 /// What comes along with a text or a file.
 @derive(Eq)
 pub struct Around {
@@ -48,6 +59,7 @@ pub struct Around {
     pub forwards_count: Option<u32> = .None
     /// When it is to vanish.
     pub timer: Option<Timer> = .None
+    pub link: Option<LinkCard> = .None
 }
 
 /// From here on, WhatsApp counts no further and only says that it was often.

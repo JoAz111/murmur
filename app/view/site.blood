@@ -1,0 +1,52 @@
+/// What the page behind a link is about, above the text that the link is in.
+namespace app.view
+
+/// A page that may be shown.
+priv struct Site {
+    card: wire.LinkCard
+    /// Where a click leads. That is where the link in the text leads too, whatever the card says.
+    target: str
+    host: str
+}
+
+priv const SITE_WIDTH: f32 = 300.0
+
+/// The page of a message, if the link to it really stands in the text.
+priv fn site_of(message: core.chat.Message, text: str) -> Option<Site> {
+    let card = message.link.clone()?
+    let target = core.prose.target_of(text, card.link)?
+    let .Ok(url) = try http.parse_url(target) else { return .None }
+    .Some(Site { card, target, host: url.host.clone() })
+}
+
+priv fn site_part(mut v: ui.View<Msg>, desk: Desk, id: str, site: Site, width: f32) {
+    let look = desk.look
+    let shape = v.style(ui.Style {
+        bg: .Some(look.veil.color()), radius: app.look.BUTTON_RADIUS, clip_children: true,
+    })
+    let side = app.look.LINK_HEIGHT
+    v.stack("site", ui.Box { w: .Fixed(width), h: .Fixed(side), style: shape }) { mut v =>
+        let clear = ui.Color.clear()
+        let hit = v.style(ui.Style {
+            font: ui.Font.sized(0.0, 0), bg: .Some(clear), hover_bg: .Some(clear),
+            pressed_bg: .Some(look.veil.color()),
+        })
+        let opens: Msg = .Browse { link: site.target.clone() }
+        v.button_box("open", "Open ${site.host}", .Fill, .Fill, hit, opens)
+        v.row("parts", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+            v.decorative()
+            let image = desk.pictures.find(preview_key(id))
+            if image is .Some(picture) {
+                v.image("image", ui.Size { w: side, h: side }, picture)
+            } else { v.spacer("edge", .Fixed(0.0), .Fill) }
+            v.col("words", ui.Box { h: .Fill, justify: .Center }) { mut v =>
+                let room = width - 20.0 - if image.is_some() { side } else { 0.0 }
+                line(mut v, "title", site.card.title, room, app.look.SMALL_STRONG, look.text)
+                if !site.card.about.is_empty() {
+                    line(mut v, "about", site.card.about, room, app.look.SMALL, look.text_muted)
+                }
+                line(mut v, "host", site.host, room, app.look.SMALL, look.accent)
+            }
+        }
+    }
+}

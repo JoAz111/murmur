@@ -1,0 +1,25 @@
+wait 1000
+press cmd+f
+type Ruth
+wait 500
+press enter
+wait 800
+look
+    Chats | star | gearshape | square.and.pencil
+    Ruth | magnifyingglass
+    Chats
+    Ruth Amsel | 9 November
+    R
+    More of them are on example.com/har…
+        Ruth Amsel
+        R | ellipsis
+        last seen today at 11:41
+        9 November
+        Such a lovely picture of the harbour | 11:00
+        Thank you ❤️ | 11:05 | checkmark | checkmark
+        The harbour at night
+        Forty pictures of boats, lamps and one very patient…
+        example.com
+        More of them are on | example.com/harbour | if you like | 11:10
+        plus | Message | paperplane.fill
+picture link-card

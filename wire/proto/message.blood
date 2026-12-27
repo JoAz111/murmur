@@ -54,6 +54,11 @@ pub struct GroupKey {
 @derive(Default, Eq, wire.proto.Protobuf)
 pub struct LongText {
     @wire.proto.Protobuf(number: 1) pub text: Option<str> = .None
+    /// The link in the text that the rest is about.
+    @wire.proto.Protobuf(number: 2) pub link: Option<str> = .None
+    @wire.proto.Protobuf(number: 5) pub about: Option<str> = .None
+    @wire.proto.Protobuf(number: 6) pub title: Option<str> = .None
+    @wire.proto.Protobuf(number: 16) pub preview: Option<Vec<u8>> = .None
     @wire.proto.Protobuf(number: 17) pub context: Option<Context> = .None
 }
 

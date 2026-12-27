@@ -50,7 +50,11 @@ priv fn show_bytes(bytes: [u8]) -> str {
 priv fn describe_said(line: str) -> str fails { std.Malformed } {
     let parts = line.split(" ")
     let said = match try wire.read_said(std.enc.hex_decode_vec(parts[1])?) {
-        .Ok(.Text { text, .. }) => text.clone()
+        .Ok(.Text { text, around }) => if around.link is .Some(card) {
+            let size = card.preview.len()
+            let target = core.prose.target_of(text, card.link) ?? "nowhere"
+            "$text\n${card.title}, ${card.about}, $size bytes, leads to $target"
+        } else { text.clone() }
         .Ok(.File { file, .. }) => "a file ${file.caption}"
         .Ok(.Nothing) => "nothing to show"
         .Ok(.Unknown) => "unknown"

@@ -1,0 +1,9 @@
+light
+wait 1000
+press cmd+f
+type Ruth
+wait 500
+press enter
+wait 800
+look
+picture link-card

@@ -118,6 +118,9 @@ pub layer app.Sound.Silent(seconds: u64): app.Sound {
 pub const VOICE_SECONDS: u32 = 7
 priv const LOUDNESS: [u8; 16] = [4, 18, 40, 66, 52, 30, 74, 92, 60, 34, 12, 48, 80, 55, 26, 8]
 
+/// The chat with a link in it.
+priv const LINK_AT: u64 = 26
+
 /// What was sent apart from text: the chat, by whom, how many days ago, when, and what.
 priv fn filled_messages() -> Vec<(u64, core.chat.Message)> {
     let voice = core.chat.File {
@@ -166,6 +169,13 @@ priv fn filled_messages() -> Vec<(u64, core.chat.Message)> {
         }
         out.push((PHOTOS_AT, message))
     }
+    let words = "More of them are on example.com/harbour if you like"
+    let message = message_of("link", (LINK_AT, "", 40, 1_110, words), .Read)
+    message.link = .Some(wire.LinkCard {
+        link: "example.com/harbour", title: "The harbour at night", preview: thumbnail(HARBOUR),
+        about: "Forty pictures of boats, lamps and one very patient heron",
+    })
+    out.push((LINK_AT, message))
     out
 }
 

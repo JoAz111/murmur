@@ -73,6 +73,8 @@ pub struct Message {
     pub sent_at: Second
     pub content: Content
     pub quote: Option<Quote> = .None
+    /// What the page behind a link in the text is about.
+    pub link: Option<wire.LinkCard> = .None
     pub is_edited: bool = false
     /// Whether somebody passed it on, and did not write it.
     pub is_forwarded: bool = false

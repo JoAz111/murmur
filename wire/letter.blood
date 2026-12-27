@@ -141,6 +141,16 @@ pub fn key_letter(group: Address, key: [u8]) -> Vec<u8> ensures { r => r.len() >
     wire.proto.encode(Letter { group_key: .Some(shared) })
 }
 
+/// Nothing without a title, since there would be nothing to show.
+priv fn card_in(long: LongText) -> Option<LinkCard> {
+    let (link, title) = (long.link.clone() ?? "", long.title.clone() ?? "")
+    if link.is_empty() || title.trim().is_empty() { return .None }
+    let (about, preview) = (long.about.clone() ?? "", long.preview.clone() ?? [])
+    assert title.len() <= LETTER_BYTES_MAX
+    assert about.len() <= LETTER_BYTES_MAX
+    .Some(LinkCard { link, title, about, preview })
+}
+
 /// What the message in `bytes` says, however it is wrapped.
 pub fn read_said(bytes: [u8]) -> Said fails { BadLetter } {
     let inner = bytes.to_vec()
@@ -148,9 +158,9 @@ pub fn read_said(bytes: [u8]) -> Said fails { BadLetter } {
         let letter = read_letter(inner)?
         if letter.note is .Some(note) { return read_note(note)? }
         if text_of(letter) is .Some(text) {
-            let around = if letter.long_text is .Some(long) { to_around(long.context) } else {
-                Around {}
-            }
+            let around = if letter.long_text is .Some(long) {
+                Around { link: card_in(long), ..to_around(long.context) }
+            } else { Around {} }
             return .Text { text, around }
         }
         if attachment_of(letter) is .Some((file, context)) {

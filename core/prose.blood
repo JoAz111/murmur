@@ -74,6 +74,20 @@ pub fn plain(text: str) -> str ensures { r => r.len() <= 2 * text.len() } {
     out
 }
 
+/// Where `link` leads if it is a link in the text.
+pub fn target_of(text: str, link: str) -> Option<str> {
+    if link.is_empty() || !text.contains(link) { return .None }
+    assert link.len() <= text.len()
+    for line in read(text) {
+        for span in line.spans {
+            if span.text != link || span.link.is_empty() { continue }
+            assert span.link.len() >= link.len()
+            return .Some(span.link.clone())
+        }
+    }
+    .None
+}
+
 /// Whether nothing in it needs more than one kind of letters.
 pub fn is_plain(lines: Vec<Line>) -> bool {
     for line in lines {

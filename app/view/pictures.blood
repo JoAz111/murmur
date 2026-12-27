@@ -125,10 +125,18 @@ pub fn Desk.jobs(mut desk: Desk) -> Vec<app.Job> {
     for row in desk.files_in_sight() {
         let (id, file) = (row.0.clone(), row.1.clone())
         if !(file.kind is .Photo | .Video | .Gif | .Sticker) { continue }
-        ask_preview(mut desk.pictures, mut jobs, id, file)
+        ask_preview(mut desk.pictures, mut jobs, id, file.preview)
         if file.state is .Here { path } && desk.pictures.need(path) {
             let source: app.Source = .File { path: path.clone() }
             jobs.push(.Paint { key: path.clone(), source, side: BUBBLE_SIDE })
+        }
+    }
+    if desk.state.open is .Some(c) {
+        for index in desk.messages_in_sight() {
+            let message = c.messages[index]
+            if message.link is .Some(card) {
+                ask_preview(mut desk.pictures, mut jobs, message.id, card.preview)
+            }
         }
     }
     for id in desk.photos_near_viewed() {
@@ -146,7 +154,7 @@ pub fn Desk.jobs(mut desk: Desk) -> Vec<app.Job> {
     }
     for i in 0..desk.tray.len() {
         let file = desk.tray[i].clone()
-        ask_preview(mut desk.pictures, mut jobs, tray_id(file), file)
+        ask_preview(mut desk.pictures, mut jobs, tray_id(file), file.preview)
         if file.kind is .Photo && file.state is .Here { path } && desk.pictures.need(path) {
             let source: app.Source = .File { path: path.clone() }
             jobs.push(.Paint { key: path.clone(), source, side: BUBBLE_SIDE })
@@ -173,11 +181,11 @@ priv fn ask_preview(
     mut pictures: Pictures,
     mut jobs: Vec<app.Job>,
     id: str,
-    file: core.chat.File,
+    preview: Vec<u8>,
 ) {
     let key = preview_key(id)
-    if file.preview.is_empty() || !pictures.need(key) { return }
-    let source: app.Source = .Bytes { bytes: file.preview.clone() }
+    if preview.is_empty() || !pictures.need(key) { return }
+    let source: app.Source = .Bytes { bytes: preview.clone() }
     jobs.push(.Paint { key, source, side: PREVIEW_SIDE })
 }
 

@@ -74,6 +74,7 @@ priv struct Shape {
     /// Whether there is more to see, or less.
     fold: Option<bool> = .None
     quote: Option<core.chat.Quote> = .None
+    site: Option<Site> = .None
     file: Option<core.chat.File> = .None
     /// More than one photo or video, instead of a file.
     album: Vec<core.chat.Message> = []
@@ -144,6 +145,7 @@ priv fn content(
                 }
             }
             let is_open = desk.unfolded is .Some(id) && id == message.id
+            shape.site = site_of(message, text)
             shape.text = if is_open { text.clone() } else { shorten(text) }
             if is_open || shape.text.len() < text.len() { shape.fold = .Some(is_open) }
         }
@@ -224,6 +226,7 @@ priv fn measure(
     let author = v.measure_text(shape.author, app.look.SMALL_STRONG)
     let quote = if shape.quote is .Some(q) { quote_width(mut v, q) } else { 0.0 }
     m.width = std.num.max(m.width, std.num.min(std.num.max(author, quote), inner))
+    if shape.site.is_some() { m.width = std.num.max(m.width, std.num.min(SITE_WIDTH, inner)) }
     if shape.is_forwarded {
         let label = v.measure_text(FORWARDED, app.look.META) + app.look.SMALL_SYMBOL_SIDE + 4.0
         m.width = std.num.max(m.width, std.num.min(label, inner))
@@ -305,6 +308,12 @@ priv fn inside(
         v.row("answers", ui.Box { pad: spread(space, 0.0, space, 5.0) }) { mut v =>
             let show: Msg = .ShowMessage { id: quote.id.clone() }
             quote_part(mut v, look, quote, width + 2.0 * (pad - space), .Some(show))
+        }
+    }
+    if shape.site is .Some(site) {
+        let space = app.look.QUOTE_PAD
+        v.row("site", ui.Box { pad: spread(space, 0.0, space, 5.0) }) { mut v =>
+            site_part(mut v, desk, message.id, site, width + 2.0 * (pad - space))
         }
     }
     if !shape.album.is_empty() {
