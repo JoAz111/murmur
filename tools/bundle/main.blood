@@ -128,9 +128,10 @@ priv fn build(o: Options) -> str needs { std.sys.Fs, std.sys.Process } fails {
     std.sys.write_text("$DRAFT/Contents/Info.plist", about(version))?
     let is_local = !o.published && std.sys.Fs.exists(ICON_LOCAL)?
     draw_icon(if is_local { ICON_LOCAL } else { ICON }, resources)?
+    // Without `-u`, Blood takes it that the version we pin already runs, and uses the usual one.
     let _ = run("/usr/bin/env", [
-        "MACOSX_DEPLOYMENT_TARGET=$SYSTEM_MIN", "blood", "build", "app.main", "--release", "-o",
-        "$DRAFT/Contents/MacOS/murmur",
+        "-u", "BLOOD_TOOLCHAIN_ACTIVE", "MACOSX_DEPLOYMENT_TARGET=$SYSTEM_MIN",
+        "blood", "build", "app.main", "--release", "-o", "$DRAFT/Contents/MacOS/murmur",
     ])?
     std.sys.write_text(RIGHTS, rights())?
     let signer = identity()?
