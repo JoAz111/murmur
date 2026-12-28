@@ -70,7 +70,7 @@ such as connected apps, permissions and scheduled tasks. Those pages are next.
 
 You need a Mac with macOS 15 or later, and Xcode 26.
 
-1. [Install Blood](https://github.com/anomalyco/blood#get-started), version 0.0.23.
+1. [Install Blood](https://github.com/anomalyco/blood#get-started), version 0.0.25.
 2. Get Murmur and make the app, which takes a few minutes:
 
    ```sh

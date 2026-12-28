@@ -44,7 +44,7 @@ priv const DRAWINGS: [(str, str, u32, u32); 3] = [
 
 /// The code of a drawing, and its size.
 priv fn drawing(path: str) -> Option<(str, u32, u32)> {
-    for row in DRAWINGS { if row.0 == path { return .Some((row.1, row.2, row.3)) } }
+    for row in DRAWINGS { if row.0 == path { return .Some((row.1.clone(), row.2, row.3)) } }
     .None
 }
 
@@ -206,7 +206,7 @@ priv fn filled_messages() -> Vec<(u64, core.chat.Message)> {
     let out: Vec<(u64, core.chat.Message)> = []
     for i in 0..rows.len() {
         let row = rows[i]
-        let message = message_of("file$i", (PHOTOS_AT, row.0, 0, row.1, ""), .Read)
+        let message = message_of("file$i", (PHOTOS_AT, row.0.clone(), 0, row.1.clone(), ""), .Read)
         message.content = row.2.clone()
         if i == 0 {
             message.reactions = [

@@ -145,14 +145,12 @@ priv fn serve(w: Wires, mut who: Identity) needs {
             c.news.push(.Clock { now: store.to_second(now) })
             carry(mut c, w, mut who, mut number)?
         }
-        match w.events.recv_timeout(SECOND_NS) {
-            .Ok(event) => {
-                let is_late = event.number != ALWAYS && event.number != number
-                if !is_late { c.take(event.what)? }
-            }
-            .Err(.Timeout) => {}
-            .Err(.Closed) => return
-        }
+        let got = w.events.recv_timeout(SECOND_NS)
+        if got is .Err(.Closed) { return }
+        // With both failures as cases of one `match`, Blood 0.0.25 takes the event for borrowed.
+        let .Ok(event) = move got else { continue }
+        let is_late = event.number != ALWAYS && event.number != number
+        if !is_late { c.take(event.what)? }
     }
 }
 

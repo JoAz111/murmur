@@ -174,7 +174,7 @@ retrying, is not worth porting: we write our own.
 
 ## What Blood brings, and what it lacks
 
-Read in its source at v0.0.23, on 26 December 2026.
+Read in its source at v0.0.23, on 26 December 2026. We build with v0.0.25.
 
 | We need | Blood has |
 |---|---|
