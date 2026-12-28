@@ -1,0 +1,58 @@
+light
+wait 1000
+click Noa Lindqvist
+wait 500
+hold 20 Should I bring the small tent or the blue one? The small one is lighter, but the
+pull 60 zip sticks and it might rain
+picture select-lines
+release
+marked
+press cmd+c
+marked
+hold 0 I found a place by the river that opens at eight
+pull 50 I found a place by the river that opens at eight
+release
+marked
+right I found a place by the river that opens at eight
+look
+picture select-menu
+press escape
+marked
+click Fine, convinced
+marked
+hold 25 They have the good bread. You will survive very well
+release
+hold 25 They have the good bread. You will survive very well
+release
+marked
+hold 25 They have the good bread. You will survive very well
+release
+marked
+type still typing
+marked
+look
+hold 90 The blue one please, I don’t trust that zip
+pull 10 The blue one please, I don’t trust that zip
+release
+marked
+click Today
+marked
+right Vera Lindgren
+look
+picture select-chat-menu
+press escape
+click טיול לגליל ⛺️
+wait 500
+hold 100 מתי אתם מגיעים?
+pull 55 מתי אתם מגיעים?
+release
+marked
+picture select-rtl
+click Theo Marchetti
+wait 500
+hold 0 All of the
+pull 90 weekend
+release
+marked
+right weekend
+look

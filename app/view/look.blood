@@ -195,6 +195,8 @@ pub struct Palette {
     pub accent: Ink
     /// The same behind selected text.
     pub marked: Ink
+    /// The same behind the words of a message, which can be green already.
+    pub swept: Ink
     /// WhatsApp's green, to fill things with. `on_green` can be read on it.
     pub green: Ink = Ink { rgb: 0x18e15f }
     pub green_pressed: Ink = Ink { rgb: 0x12c552 }
@@ -236,6 +238,7 @@ pub const LIGHT: Palette = Palette {
     read: Ink { rgb: 0x0b62c4 },
     accent: Ink { rgb: 0x0a7234 },
     marked: Ink { rgb: 0x18e15f, alpha: 0.35 },
+    swept: Ink { rgb: 0x3b82f6, alpha: 0.35 },
     quiet_count: Ink { rgb: 0x6b6b70 },
     on_quiet_count: Ink { rgb: 0xffffff },
     error: Ink { rgb: 0xb3261e },
@@ -264,6 +267,7 @@ pub const DARK: Palette = Palette {
     read: Ink { rgb: 0x6cc6ff },
     accent: Ink { rgb: 0x18e15f },
     marked: Ink { rgb: 0x18e15f, alpha: 0.35 },
+    swept: Ink { rgb: 0x3b82f6, alpha: 0.35 },
     quiet_count: Ink { rgb: 0x8e8e94 },
     on_quiet_count: Ink { rgb: 0x1c1c1e },
     error: Ink { rgb: 0xff8a80 },

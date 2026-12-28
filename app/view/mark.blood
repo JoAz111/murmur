@@ -1,0 +1,266 @@
+/// Marks words of a message with the mouse, to copy them. Blood has that only for a field.
+namespace app.view
+
+/// One line of a message, and where each letter of it is.
+pub struct MarkedLine { start: u64, end: u64, parts: Vec<WrittenLine> }
+
+/// What is marked, in one message at a time.
+pub struct Mark {
+    pub id: str
+    /// The words as they are drawn, without the marks for bold and the like.
+    pub text: str
+    /// What the message said. Once it says something else, nothing of it is marked.
+    said: str
+    pub selection: ui.FieldSelection
+    is_dragging: bool = true
+    lines: Vec<MarkedLine>
+}
+
+/// The button went down on a text. Only the window can tell on which letter.
+pub struct Touch {
+    id: str
+    strips: Vec<Strip>
+    width: f32
+    x: f32
+    y: f32
+    clicks_count: u32
+    /// With Shift, what is marked only grows or shrinks.
+    extends: bool
+}
+
+/// One step of marking.
+pub enum MarkStep {
+    /// The button went down on words, moves on, and is let go.
+    Touch(Touch)
+    Sweep { x: f32, y: f32 }
+    LetGo
+    /// Nothing is marked any more.
+    Forget
+    Copy
+    /// The pointer came over words, or left them.
+    Hover { is_over_words: bool }
+}
+
+/// All lines as one text.
+priv fn text_of(strips: Vec<Strip>) -> str {
+    let text = ""
+    for i in 0..strips.len() {
+        if i > 0 && strips[i].is_first { text.push("\n") }
+        for piece in strips[i].pieces { text.push(piece.text) }
+    }
+    text
+}
+
+/// Finds out where the letters are, the way that `strips_part` draws them.
+priv fn marked_lines(window: ui.Window, strips: Vec<Strip>, width: f32) -> Vec<MarkedLine> needs {
+    ui.WindowHost
+} {
+    let lines: Vec<MarkedLine> = []
+    let at: u64 = 0
+    for i in 0..strips.len() {
+        let strip = strips[i]
+        if i > 0 && strip.is_first { at += 1 }
+        let line = MarkedLine { start: at, end: at, parts: [] }
+        let indent = indent_of(strip.kind)
+        let pen = if strip.is_right { width - indent } else { indent }
+        for piece in strip.pieces {
+            if strip.is_right { pen -= piece.width }
+            let is_right = starts_right(piece.text)
+            // In a line from the right, the blanks behind a piece are always at its left.
+            let words = piece.text.trim_end()
+            let gap = if strip.is_right && !is_right {
+                line_width(window, piece.text, piece.style) - line_width(window, words, piece.style)
+            } else { 0.0 }
+            let room = Room { left: pen + gap, width: piece.width, is_right }
+            line.parts.push(written_line(window, piece.text, at, font_of(piece.style), room))
+            at += piece.text.len()
+            if !strip.is_right { pen += piece.width }
+        }
+        line.end = at
+        lines.push(line)
+    }
+    lines
+}
+
+priv fn line_width(window: ui.Window, text: str, style: core.prose.Style) -> f32 needs {
+    ui.WindowHost
+} {
+    width_of(window, std.bytes.of_str(text), font_of(style))
+}
+
+/// The place in the text that is nearest to a point.
+priv fn nearest_in(lines: Vec<MarkedLine>, x: f32, y: f32) -> u64 {
+    if lines.is_empty() || y < 0.0 { return 0 }
+    let row = (y / app.look.LINE_HEIGHT).to_u64()
+    if row >= lines.len() { return lines[lines.len() - 1].end }
+    let best = lines[row].start
+    let least = f32.INFINITY
+    for part in lines[row].parts {
+        for i in 0..part.stops.len() {
+            let distance = std.f32.abs(part.places[i] - x)
+            if distance < least {
+                least = distance
+                best = part.stops[i]
+            }
+        }
+    }
+    best
+}
+
+/// Takes in where the button went down. Returns whether there was something to do.
+pub fn Desk.lay_touch(mut desk: Desk, window: ui.Window) -> bool needs { ui.WindowHost } {
+    let .Some(touch) = Option.take(mut desk.touch) else { return false }
+    let text = text_of(touch.strips)
+    let lines = marked_lines(window, touch.strips, touch.width)
+    let at = nearest_in(lines, touch.x, touch.y)
+    let bytes = std.bytes.of_str(text)
+    let (from, to) = match touch.clicks_count {
+        1 => (at, at)
+        2 => ui.edit_run(bytes.view_of(), 0, bytes.len(), at)
+        // The third one takes the whole paragraph.
+        _ => {
+            let start = try { text[0..at].rfind("\n")? + 1 } catch { std.NotFound { .. } => 0 }
+            let length = text[at..text.len()].find("\n") ?? text.len() - at
+            (start, at + length)
+        }
+    }
+    let anchor = from
+    if touch.extends && desk.mark is .Some(old) && old.id == touch.id && old.text == text {
+        anchor = old.selection.anchor
+    }
+    let selection = ui.FieldSelection { anchor, caret: to }
+    let said = desk.words_of(touch.id)
+    desk.mark = .Some(Mark { id: touch.id.clone(), text, said, selection, lines })
+    true
+}
+
+/// What a message of the open chat says.
+priv fn Desk.words_of(desk: Desk, id: str) -> str {
+    let .Some(c) = desk.state.open else { return "" }
+    let .Some(message) = c.messages.find({ m => m.id == id }) else { return "" }
+    message.words() ?? ""
+}
+
+/// Lets go of the words of a message that was changed or deleted.
+pub fn Desk.follow_mark(mut desk: Desk) {
+    if desk.mark is .Some(mark) && desk.words_of(mark.id) != mark.said { desk.mark = .None }
+}
+
+/// None of this changes what the state knows.
+pub fn Desk.step_mark(mut desk: Desk, move step: MarkStep) {
+    match move step {
+        .Touch(touch) => {
+            // The keys stay with the field, and only one thing is marked at a time.
+            desk.focus = .Some(field_id())
+            let caret = desk.writing.selection.caret
+            desk.writing.selection = ui.FieldSelection { anchor: caret, caret }
+            desk.touch = .Some(touch)
+        }
+        .Sweep { x, y } => if desk.mark is .Some(mark) {
+            let selection = mark.selection
+            selection.caret = nearest_in(mark.lines, x, y)
+            desk.mark = .Some(Mark { selection, ..mark.clone() })
+        }
+        // A click that marked nothing leaves nothing behind.
+        .LetGo => if desk.marked().is_none() { desk.mark = .None } else if desk.mark is .Some(m) {
+            desk.mark = .Some(Mark { is_dragging: false, ..m.clone() })
+        }
+        .Forget => {
+            desk.mark = .None
+            desk.focus = .Some(field_id())
+        }
+        .Copy => {
+            desk.menu = .None
+            if desk.marked() is .Some(text) { desk.errand = .Copy { text, is_cut: false } }
+        }
+        .Hover { is_over_words } => desk.is_over_words = is_over_words
+    }
+}
+
+/// The words that are marked, or nothing.
+pub fn Desk.marked(desk: Desk) -> Option<str> {
+    let .Some(mark) = desk.mark else { return .None }
+    if mark.selection.empty() { return .None }
+    .Some(mark.text[mark.selection.start()..mark.selection.end()].clone())
+}
+
+/// The words of a message, which can be marked.
+priv fn words_part(
+    mut v: ui.View<Msg>,
+    desk: Desk,
+    message: core.chat.Message,
+    shape: Shape,
+    m: Measure,
+) {
+    let look = desk.look
+    if m.strips.is_empty() {
+        let words = ink(mut v, shape.font, shape.color)
+        return v.text_box("text", "${shape.text}${m.blank}", .Fixed(m.width), .Hug, words)
+    }
+    let is_marked = desk.mark is .Some(now) && now.id == message.id && now.text == text_of(m.strips)
+    let mark: Option<Mark> = if is_marked { desk.mark.clone() } else { .None }
+    strips_part(mut v, look, m.strips, m.width, shape.color, mark)
+    v.on_input { move e =>
+        swept(desk, message.id, m.strips, m.width, shape.album.is_empty(), e)
+    }
+}
+
+/// What the mouse does over the words of a message. What stands below several photos has no menu,
+/// since that would be about one of them.
+priv fn swept(
+    desk: Desk,
+    id: str,
+    strips: Vec<Strip>,
+    width: f32,
+    is_alone: bool,
+    e: ui.InputEvent,
+) -> ui.Reply<Msg> {
+    let is_ours = desk.mark is .Some(now) && now.id == id && now.is_dragging
+    match e.kind {
+        .Down { button: .Left, clicks } if !e.mods.ctrl => .Send(.Mark(.Touch(Touch {
+            id: id.clone(), strips: strips.clone(), width, x: e.x, y: e.y,
+            clicks_count: clicks, extends: e.mods.shift,
+        })))
+        .Move if is_ours => .Send(.Mark(.Sweep { x: e.x, y: e.y }))
+        .Move if !desk.is_over_words => .Send(.Mark(.Hover { is_over_words: true }))
+        .Leave if desk.is_over_words => .Send(.Mark(.Hover { is_over_words: false }))
+        .Up { .. } | .Cancel if is_ours => .Send(.Mark(.LetGo))
+        _ => {
+            let subject: Subject = .Message { id: id.clone() }
+            pointed(desk, if is_alone { .Some(subject) } else { .None }, .Talk, e)
+        }
+    }
+}
+
+/// What the mouse does over a row, which may have a menu. A click beside the words lets go of them.
+priv fn pointed(
+    desk: Desk,
+    move about: Option<Subject>,
+    pane: Pane,
+    e: ui.InputEvent,
+) -> ui.Reply<Msg> {
+    let .Down { button, .. } = e.kind else { return rolled(e, pane) }
+    if button is .Right || (button is .Left && e.mods.ctrl) {
+        let .Some(subject) = about else { return .Pass }
+        if offers(desk, subject).is_empty() { return .Pass }
+        let place = ui.Rect.new(e.rect.x + e.x, e.rect.y + e.y, 0.0, 0.0)
+        return .Send(.OpenMenu(Menu { subject, button: ui.Id.none(), place: .Some(place) }))
+    }
+    // In the list, the same click opens a chat.
+    let lets_go = button is .Left && pane is .Talk && desk.mark.is_some()
+    if lets_go { .Send(.Mark(.Forget)) } else { .Pass }
+}
+
+/// Lays a color behind the letters of a line that are marked.
+priv fn marked_part(mut v: ui.View<Msg>, look: app.look.Palette, mark: Mark, row: u64) {
+    if row >= mark.lines.len() { return }
+    let (from, to) = (mark.selection.start(), mark.selection.end())
+    let line = mark.lines[row]
+    for part in line.parts {
+        if part.end <= from || part.start >= to { continue }
+        for (left, right) in part.covered(from, to) {
+            let at = ui.Rect.new(left, 0.0, right - left, app.look.LINE_HEIGHT)
+            let _ = v.paint_rect(ui.PaintRect { at, fill: look.swept.color() })
+        }
+    }
+}

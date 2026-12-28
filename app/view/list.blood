@@ -228,6 +228,9 @@ priv fn card_row(
             }
         }
     }
+    if card.opens is .Open { .. } {
+        v.on_input { move e => pointed(desk, .Some(.Chat { chat: card.chat.clone() }), .List, e) }
+    }
 }
 
 priv fn chat_row(

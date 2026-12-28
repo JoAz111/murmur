@@ -24,6 +24,8 @@ pub enum Msg {
     OpenMenu(Menu)
     CloseMenu
     Copy { text: str }
+    /// Something about the words of a message that are marked.
+    Mark(MarkStep)
     /// Leads to a message that another one answers.
     ShowMessage { id: str }
     /// Gets a file, and then shows or plays it.
@@ -98,6 +100,9 @@ pub struct Desk {
     /// The page about the open group, if it covers the conversation.
     pub info: Option<Reel<Fact>> = .None
     pub writing: Writing = Writing {}
+    pub touch: Option<Touch> = .None
+    pub mark: Option<Mark> = .None
+    pub is_over_words: bool = false
     pub waits: Waits = Waits {}
     /// The visit that `talk` and `writing` belong to.
     visit: u64 = 0
@@ -210,6 +215,7 @@ pub fn Desk.refresh(mut desk: Desk) needs { std.sys.Clock } {
     }
     if c.visit != desk.visit { desk.turn_to(c.visit, c.chat) }
     desk.line_up_info()
+    desk.follow_mark()
     if desk.state.find(c.chat) is .Some(at) { desk.writing.follow(desk.state.chats[at].draft) }
     desk.follow_link()
     let is_awaited = !desk.state.typists_in(c.chat).is_empty() ||
@@ -257,6 +263,8 @@ priv fn Desk.turn_to(mut desk: Desk, visit: u64, chat: wire.Address) {
     desk.seen_id = ""
     desk.unfolded = .None
     desk.menu = .None
+    desk.mark = .None
+    desk.is_over_words = false
     desk.viewed = .None
     desk.info = .None
     desk.tray = []

@@ -75,6 +75,7 @@ priv fn field_part(mut v: ui.View<Msg>, desk: Desk, width: f32) {
             }) { mut v =>
                 v.stack("sheet", ui.Box { h: .Fixed(text_height(w)) }) { mut v =>
                     marks(mut v, look, w)
+                    written_words(mut v, look, w)
                     text_part(mut v, desk)
                 }
             }
@@ -124,13 +125,13 @@ priv fn text_part(mut v: ui.View<Msg>, desk: Desk) {
     let clear = ui.Color.clear()
     let style = v.style(ui.Style {
         font: app.look.BODY,
-        color: .Some((if text.is_empty() { look.text_muted } else { look.text }).color()),
+        // On a Mac, Blood writes lines closer together than they are high. So [[written_words]]
+        // draws them.
+        color: .Some(if text.is_empty() { look.text_muted.color() } else { clear }),
         bg: .Some(clear),
         hover_bg: .Some(clear),
         pressed_bg: .Some(clear),
         pad: spread(app.look.FIELD_PAD_X, app.look.FIELD_PAD_Y, 0.0, app.look.FIELD_PAD_Y),
-        // The system puts each of several lines on its side by itself, but not a single one.
-        text_align: if w.lines.len() == 1 && w.is_right() { .Some(.Right) } else { .None },
     })
     let spec = ui.FieldSpec { h: .Fill, style }
     let (name, rev) = ("Message", w.doc.rev())
@@ -143,13 +144,32 @@ priv fn text_part(mut v: ui.View<Msg>, desk: Desk) {
     }
 }
 
+/// What is written, each line where the caret looks for it.
+priv fn written_words(mut v: ui.View<Msg>, look: app.look.Palette, w: Writing) {
+    let font = ui.Font { align: .Left, ..app.look.BODY }
+    let (first, end) = w.sighted()
+    for i in first..end {
+        let line = w.lines[i]
+        if line.text.is_empty() { continue }
+        let top = app.look.FIELD_PAD_Y + i.to_f32() * app.look.LINE_HEIGHT
+        v.row("line$i", ui.Box {
+            pad: spread(app.look.FIELD_PAD_X + line.left, top, 0.0, 0.0),
+        }) { mut v =>
+            v.decorative()
+            let style = ink(mut v, font, look.text)
+            v.text("words", line.text, style)
+        }
+    }
+}
+
 /// The selection, and the caret.
 priv fn marks(mut v: ui.View<Msg>, look: app.look.Palette, w: Writing) {
     if !w.is_focused { return }
     let (from, to) = (w.selection.start(), w.selection.end())
     if from < to && w.composed.is_empty() {
         let style = fill(mut v, look.marked)
-        for i in 0..w.lines.len() {
+        let (first, end) = w.sighted()
+        for i in first..end {
             let line = w.lines[i]
             if line.start >= to || line.end < from { continue }
             let covered = line.covered(from, to)

@@ -52,7 +52,12 @@ pub fn turn(
     }
     let width = app.view.writing_width(desk.width)
     let is_laid = false
-    let _ = r.with_window(ui.app.MAIN) { mut w => is_laid = desk.writing.lay_out(w, width) }
+    let pointer: ui.PointerCursor = if desk.is_over_words { .Text } else { .Default }
+    let _ = r.with_window(ui.app.MAIN) { mut w =>
+        is_laid = desk.writing.lay_out(w, width)
+        if desk.lay_touch(w) { is_laid = true }
+        let _ = w.set_cursor(pointer)
+    }
     if is_laid { r.invalidate(ui.app.MAIN) }
     let is_there = r.next(
         mut desk,
@@ -242,7 +247,10 @@ priv fn run_errand(
         .Copy { text, is_cut } => {
             let is_copied = false
             let _ = r.with_window(ui.app.MAIN) { mut w => is_copied = w.clipboard_write(text) }
-            if !is_copied { desk.writing.notice = "The system did not take the copy." }
+            if !is_copied {
+                desk.writing.notice = "The system did not take the copy."
+                r.invalidate(ui.app.MAIN)
+            }
             if is_copied && is_cut { next = .Some("") }
         }
         .Paste => {
@@ -322,6 +330,9 @@ priv fn settle(
     if is_focused != desk.writing.is_focused { has_moved = true }
     desk.writing.is_focused = is_focused
     if show_caret(mut desk.writing, mut slot.session.scene) { has_moved = true }
+    let top = slot.session.scene.scroll_of(app.view.field_scroll_id())
+    if top != desk.writing.top { has_moved = true }
+    desk.writing.top = top
     r.restore_slot(at, move slot)
     has_moved
 }

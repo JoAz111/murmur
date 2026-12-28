@@ -1,0 +1,31 @@
+light
+wait 1000
+click Theo Marchetti
+wait 500
+type The harbour was quiet that morning, and nobody had expected the boats to be back before no
+type on, so we walked along the wall and counted the gulls instead. By the time the first sail came ro
+type und the point we had given up on breakfast, and the coffee in the flask was cold.
+press shift+enter
+type קמפינג ליד Dan River בשעה עשר וחצי, ואחר כך נוסעים כולם יחד לאכול צהריים אצל אילה ב-Rosh Pin
+type na, אם לא יורד גשם ואם מישהו זוכר להביא את המפתחות של הרכב.
+press shift+enter
+type In the end it did not matter much to anybody, since the day was long and the wind was ki
+type nd, and there was always another harbour to walk to before the evening came.
+look
+picture long-draft-end
+press up
+press up
+press up
+press up
+press up
+type XX
+look
+picture long-draft-edit
+press shift+up
+press shift+up
+press shift+up
+wait 100
+picture long-draft-marked
+press cmd+a
+wait 100
+picture long-draft-all

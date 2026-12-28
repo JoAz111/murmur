@@ -1,0 +1,116 @@
+wait 1000
+click Theo Marchetti
+wait 500
+type The harbour was quiet that morning, and nobody had expected the boats to be back before no
+type on, so we walked along the wall and counted the gulls instead. By the time the first sail came ro
+type und the point we had given up on breakfast, and the coffee in the flask was cold.
+press shift+enter
+type קמפינג ליד Dan River בשעה עשר וחצי, ואחר כך נוסעים כולם יחד לאכול צהריים אצל אילה ב-Rosh Pin
+type na, אם לא יורד גשם ואם מישהו זוכר להביא את המפתחות של הרכב.
+press shift+enter
+type In the end it did not matter much to anybody, since the day was long and the wind was ki
+type nd, and there was always another harbour to walk to before the evening came.
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | ellipsis
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Theo Marchetti
+        ellipsis
+        last seen today at 11:41
+        11:31
+        arrow.down
+        0:42
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        The harbour was quiet that morning, and nobody had expected the boats to be back before
+        noon, so we walked along the wall and counted the gulls instead. By the time the first sail came
+        round the point we had given up on breakfast, and the coffee in the flask was cold.
+        קמפינג ליד Dan River בשעה עשר וחצי, ואחר כך נוסעים כולם יחד לאכול צהריים אצל אילה ב-Rosh
+        ‏Pinna, אם לא יורד גשם ואם מישהו זוכר להביא את המפתחות של הרכב.
+        In the end it did not matter much to anybody, since the day was long and the wind was kind, and
+        plus | there was always another harbour to walk to before the evening came. | paperplane.fill
+picture long-draft-end
+press up
+press up
+press up
+press up
+press up
+type XX
+look
+    Chats | star | gearshape | square.and.pencil
+    Search | magnifyingglass
+    All | Unread 7 | Groups
+    archivebox | Archived | 2
+    Noa Lindqvist | 14:32
+    And the stove, if there’s room | pin.fill | 2
+    טיול לגליל ⛺️ | 14:40
+    ט
+    דפנה: מתי אתם מגיעים? | 4
+    Sunday climbers | 14:20
+    Idris: Who has the long rope? | 12
+    Vera Lindgren | 13:05
+    Tell me when you’re back | 2
+    Theo Marchetti | ellipsis
+    checkmark | checkmark | Sent you the address
+    Flat 4B | 10:15
+    F
+    Priya: The plumber comes at… | bell.slash | 38
+    Office 3rd floor, printers & keys | 9:14
+    O
+    Yael Ben-Ami: Can’t be shown here
+    كريم الحداد | 9:13
+    ك
+    🎉🎉
+    Amira Haddad | Yesterday
+    Draft: | see you at the station then?
+        Theo Marchetti
+        ellipsis
+        last seen today at 11:41
+        11:31
+        arrow.down
+        0:42
+        +1
+        All of the | weekend | 11:40 | checkmark | checkmark
+        Where do I have to go? | 11:40
+        Sent you the address | 11:48 | checkmark | checkmark
+        The harbour was quiet that morning, and nobody had expected the boats to be back before
+        noon, so we walked along the wall and counted the gulls instead. By tXXhe time the first sail
+        came round the point we had given up on breakfast, and the coffee in the flask was cold.
+        קמפינג ליד Dan River בשעה עשר וחצי, ואחר כך נוסעים כולם יחד לאכול צהריים אצל אילה ב-Rosh
+        ‏Pinna, אם לא יורד גשם ואם מישהו זוכר להביא את המפתחות של הרכב.
+        In the end it did not matter much to anybody, since the day was long and the wind was kind, and
+        plus | there was always another harbour to walk to before the evening came. | paperplane.fill
+picture long-draft-edit
+press shift+up
+press shift+up
+press shift+up
+wait 100
+picture long-draft-marked
+press cmd+a
+wait 100
+picture long-draft-all

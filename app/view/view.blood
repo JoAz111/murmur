@@ -79,6 +79,7 @@ priv fn keys(mut v: ui.View<Msg>, desk: Desk) {
         }
     }
     v.key(.Char { ch: 'o' }, COMMAND, .Attach)
+    if desk.marked().is_some() { v.key(.Char { ch: 'c' }, COMMAND, .Mark(.Copy)) }
     if s.open is .Some(c) {
         let seeks: Msg = .Seek(.Within { chat: c.chat.clone(), trove: .All })
         v.key(.Char { ch: 'f' }, SHIFT_COMMAND, seeks)
@@ -88,6 +89,7 @@ priv fn keys(mut v: ui.View<Msg>, desk: Desk) {
         v.key(.Enter, ui.Mods {}, .StopRecording { is_sent: true })
         return v.key(.Escape, ui.Mods {}, .StopRecording { is_sent: false })
     }
+    if desk.marked().is_some() { return v.key(.Escape, ui.Mods {}, .Mark(.Forget)) }
     let is_answering = s.open is .Some(c) && (c.reply.is_some() || c.editing.is_some())
     let is_covering = s.open.is_some() && side_width(desk.width).is_none()
     let back: core.state.Msg = if is_answering { .Reply { id: .None } } else if s.search.is_some() {

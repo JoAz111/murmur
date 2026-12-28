@@ -49,7 +49,10 @@ priv fn bubble_row(
         if !is_mine { message_menu(mut v, desk, subject.clone(), is_shown) }
     }
     // Blood only notices the pointer over what takes input. The wheel then ends here too.
-    v.on_input { move e => rolled(e, .Talk) }
+    v.on_input { move e =>
+        let subject: Subject = .Message { id: message.id.clone() }
+        pointed(desk, if is_album { .None } else { .Some(subject) }, .Talk, e)
+    }
 }
 
 /// The button beside a bubble. Its room is always there, so that nothing moves when it comes.
@@ -213,7 +216,6 @@ priv fn measure(
         inner = size.w + 2.0 * (app.look.PHOTO_PAD - app.look.BUBBLE_PAD_X)
         m.width = inner
     }
-    if is_beside { m.blank = blank_of(mut v, room, shape.font) }
     let extra = if is_beside { room } else { 0.0 }
     let prose = core.prose.read(shape.text)
     let widest = widest_line(mut v, shape.text, inner, shape.font, extra)
@@ -228,6 +230,12 @@ priv fn measure(
         m.width = std.num.max(m.width, std.num.min(strips_width(m.strips, extra), inner))
     } else if has_text {
         m.width = std.num.max(m.width, widest)
+        if shape.font == app.look.BODY {
+            let (text, width) = (shape.text.clone(), v.measure_text(shape.text, shape.font))
+            let piece = Stretch { text, width, style: core.prose.Style {}, link: "" }
+            let is_right = starts_right(shape.text)
+            m.strips = [Strip { pieces: [piece], width, kind: .Plain, is_first: true, is_right }]
+        } else if is_beside { m.blank = blank_of(mut v, room, shape.font) }
     }
     let author = v.measure_text(shape.author, app.look.SMALL_STRONG)
     let quote = if shape.quote is .Some(q) { quote_width(mut v, q) } else { 0.0 }
@@ -340,11 +348,7 @@ priv fn inside(
     if !shape.text.is_empty() {
         let above: f32 = if m.picture.is_some() || shape.file.is_some() { 5.0 } else { 0.0 }
         v.row("words", ui.Box { pad: spread(pad, above, pad, 0.0) }) { mut v =>
-            if !m.strips.is_empty() {
-                return strips_part(mut v, look, m.strips, width, shape.color)
-            }
-            let words = ink(mut v, shape.font, shape.color)
-            v.text_box("text", "${shape.text}${m.blank}", .Fixed(width), .Hug, words)
+            words_part(mut v, desk, message, shape, m)
         }
     }
     if shape.fold is .Some(is_open) {

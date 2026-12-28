@@ -14,9 +14,9 @@ priv fn runs_of(
     window: ui.Window,
     line: Vec<u8>,
     stops: Vec<u64>,
-    is_right: bool,
+    font: ui.Font,
+    room: Room,
     start: u64,
-    left: f32,
 ) -> Vec<WrittenRun> needs { ui.WindowHost } {
     let levels: Vec<u8> = []
     for i in 1..stops.len() {
@@ -30,17 +30,14 @@ priv fn runs_of(
         }
         levels.push(letter.finish())
     }
-    ui.tokens.bidi_resolve_implicit_in_place(mut levels, is_right)
+    ui.tokens.bidi_resolve_implicit_in_place(mut levels, room.is_right)
     let found: Vec<ui.tokens.BidiRun> = []
     ui.tokens.bidi_coalesce_and_reorder(levels.view_of(), mut found)
     let out: Vec<WrittenRun> = []
-    let pen = left
+    let pen = room.left
     for run in found {
         let (from, to) = (stops[run.start], stops[run.start + run.len])
-        let width = ui.WindowHost.measure_text(
-            window.core.host_handle(), line[from..to], app.look.TEXT_SIZE,
-            app.look.REGULAR.to_u64(), [],
-        )
+        let width = width_of(window, line[from..to], font)
         out.push(WrittenRun {
             start: start + from, end: start + to, left: pen, right: pen + width,
             is_right: run.is_rtl(),
@@ -48,6 +45,12 @@ priv fn runs_of(
         pen += width
     }
     out
+}
+
+priv fn width_of(window: ui.Window, text: [u8], font: ui.Font) -> f32 needs { ui.WindowHost } {
+    ui.WindowHost.measure_text(
+        window.core.host_handle(), text, font.size_pt, font.face.to_u64(), [],
+    )
 }
 
 /// What a selection covers of a line. That is several pieces where the direction changes in it.

@@ -24,8 +24,11 @@ priv fn seen(mut stage: Stage) -> Vec<Sight> {
         // Scrolled out of sight.
         if clip.h > 0.0 && (middle < clip.y || middle > clip.y + clip.h) { continue }
         let text = std.text.from_utf8_lossy([decl.bytes[j] for j in from..from + count])
-        // The label of a button without a visible one has no size.
-        let is_drawn = !(decl.kind[i] is .Button) || decl.style_of(i).font.size_pt > 0.0
+        // The label of a button without a visible one has no size, and what is written in the field
+        // has no color, since the window draws each line of it by itself.
+        let style = decl.style_of(i)
+        let is_drawn = (!(decl.kind[i] is .Button) || style.font.size_pt > 0.0) &&
+            style.color != .Some(ui.Color.clear())
         out.push(Sight { text, place, is_drawn })
     }
     stage.runner.restore_slot(at, move slot)

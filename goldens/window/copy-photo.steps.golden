@@ -47,11 +47,11 @@ look
         Reply | The harbour last night
         Forward… | Wow, that light | Edited | 11:09 | checkmark | checkmark
         Star
-        play.fill | mic.fill | Copy photo | 0:07
-        Save to Downloads | 11:12
+        play.fill | mic.fill | Copy | 0:07
+        Copy photo | 11:12
+        Save to Downloads
         Save as…
-        Delete…
-        ↓
+        Delete… | ↓
         plus | Message | mic
 picture copy-menu
 click Copy photo

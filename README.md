@@ -100,6 +100,7 @@ open out/Murmur.app --args --demo
 | ⌥ ⌘ ↑ and ⌥ ⌘ ↓ | Previous or next chat |
 | ⌘ ↓ | To the newest message |
 | ⌘ O | Attach files |
+| ⌘ C | Copy the words that you marked in a message with the mouse |
 | ⇧ ⌘ A | Archived chats |
 | ⌘ + and ⌘ − | Larger or smaller |
 | ⌘ , | Settings |

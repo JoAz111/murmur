@@ -1,5 +1,5 @@
-/// The field for a message. Blood draws and wraps its text and keeps its history, but on a desktop
-/// it takes no keys for more than one line, and shows no caret. This adds those two.
+/// The field for a message. Blood wraps its text and keeps its history, but on a desktop it takes
+/// no keys for more than one line, and shows no caret. This adds those two.
 namespace app.view
 
 /// One step of writing.
@@ -18,6 +18,8 @@ pub enum Stroke {
 
 /// A line as it is broken on the screen.
 pub struct WrittenLine {
+    /// What is drawn. A mark that nobody sees leads it where its direction is not clear.
+    pub text: str
     pub start: u64
     pub end: u64
     /// Where a caret can stand, and how far from the left that is.
@@ -26,6 +28,8 @@ pub struct WrittenLine {
     /// Whether it starts at the right, as Hebrew and Arabic do.
     pub is_right: bool
     pub runs: Vec<WrittenRun>
+    /// Where the first thing that is drawn begins.
+    pub left: f32
 }
 
 pub struct Writing {
@@ -36,6 +40,8 @@ pub struct Writing {
     is_dragging: bool = false
     /// Where the caret was when the field last scrolled to it.
     pub shown_caret: u64 = 0
+    /// How far the field is scrolled.
+    pub top: f32 = 0.0
     /// Why the last step was refused.
     pub notice: str = ""
     pub lines: Vec<WrittenLine> = []
@@ -155,7 +161,9 @@ pub fn Writing.lay_out(mut w: Writing, window: ui.Window, width: f32) -> bool ne
         for i in first..std.num.max(next, first + 1) {
             let start = if i == first { from } else { starts[i] }
             let stop = if i + 1 < next { starts[i + 1] } else { end }
-            w.lines.push(written_line(window, text, start, stop, width))
+            let is_right = starts_right(paragraph)
+            let room = Room { left: 0.0, width, is_right }
+            w.lines.push(written_line(window, text[start..stop], start, app.look.BODY, room))
         }
         from = end + 1
     }
@@ -164,14 +172,28 @@ pub fn Writing.lay_out(mut w: Writing, window: ui.Window, width: f32) -> bool ne
     true
 }
 
+/// These say which way a line goes, and are not seen.
+priv const TO_LEFT: str = "\u{200f}"
+priv const TO_RIGHT: str = "\u{200e}"
+
+/// Where a line has to fit, and which way its paragraph goes.
+@derive(Copy)
+priv struct Room { left: f32, width: f32, is_right: bool }
+
+/// Lays out one line that begins at `start`. It goes the way of its paragraph, also where it was
+/// broken before a word that goes the other way.
 priv fn written_line(
     window: ui.Window,
-    text: str,
+    words: str,
     start: u64,
-    end: u64,
-    width: f32,
+    font: ui.Font,
+    room: Room,
 ) -> WrittenLine needs { ui.WindowHost } {
-    let line = std.bytes.of_str(text[start..end])
+    let is_right = room.is_right
+    let mark = if starts_right(words) == is_right { "" } else if is_right { TO_LEFT } else {
+        TO_RIGHT
+    }
+    let line = std.bytes.of_str(words)
     let stops: Vec<u64> = [0]
     let at: u64 = 0
     // Ends: every round moves `at` forward, up to the end of the line.
@@ -179,18 +201,26 @@ priv fn written_line(
         at = std.num.max(ui.next_utf8_cluster(line.view_of(), at, line.len()), at + 1)
         stops.push(at)
     }
+    let text = "$mark$words"
     let places: Vec<f32> = []
     let count = ui.host_field_offsets(
-        window.core.host_handle(), line, app.look.TEXT_SIZE, app.look.REGULAR.to_u64(),
-        stops, mut places,
+        window.core.host_handle(), std.bytes.of_str(text), font.size_pt, font.face.to_u64(),
+        [mark.len() + s for s in stops], mut places,
     )
     if count != stops.len() { places = Vec.filled(stops.len(), 0.0) }
-    let is_right = places[0] > places[places.len() - 1]
-    let left = if is_right { width - places[0] } else { 0.0 }
-    let runs = runs_of(window, line, stops, is_right, start, left)
+    let wide: f32 = 0.0
+    for place in places { wide = std.num.max(wide, place) }
+    let left = room.left + if is_right { room.width - wide } else { 0.0 }
+    let runs = runs_of(window, line, stops, font, Room { left, ..room }, start)
+    // The system draws no blanks at the end, which is at the left in a line from the right.
+    let shown = words.trim_end().len()
+    let first = left + wide
+    for i in 0..stops.len() {
+        if stops[i] <= shown { first = std.num.min(first, left + places[i]) }
+    }
     WrittenLine {
-        start, end, stops: [start + s for s in stops], places: [left + p for p in places], is_right,
-        runs,
+        text: text[0..mark.len() + shown].clone(), left: first, start, end: start + words.len(),
+        stops: [start + s for s in stops], places: [left + p for p in places], is_right, runs,
     }
 }
 
@@ -199,6 +229,14 @@ pub fn Writing.line_of(w: Writing, at: u64) -> u64 {
     let found: u64 = 0
     for i in 0..w.lines.len() { if w.lines[i].start <= at { found = i } }
     found
+}
+
+/// The lines in sight, and as many above and below, so that a turn of the wheel shows no gap.
+pub fn Writing.sighted(w: Writing) -> (u64, u64) {
+    let above = std.num.max(w.top - app.look.FIELD_HEIGHT_MAX, 0.0) / app.look.LINE_HEIGHT
+    let count = 3.0 * app.look.FIELD_HEIGHT_MAX / app.look.LINE_HEIGHT
+    let first = std.num.min(above.to_u64(), w.lines.len())
+    (first, std.num.min(first + count.to_u64(), w.lines.len()))
 }
 
 pub fn WrittenLine.place(line: WrittenLine, at: u64) -> f32 {

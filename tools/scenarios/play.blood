@@ -6,6 +6,9 @@
 ///     type words      letters, one after the other
 ///     click 2 Star    the second thing from the top that says so
 ///     hover Stripe
+///     right Stripe    a click with the right button
+///     hold 20 Words   puts the button down at 20% of the width of what says so
+///     pull 80 Words   moves the pointer there, and `release` lets the button go
 ///     scroll -300     two fingers on a trackpad over the messages. Up is less than 0
 ///     choose demo/hills  what the person picks when next asked for a file
 ///     drag            holds files over the window, and `drop demo/hills` lets one go
@@ -13,6 +16,7 @@
 ///     answer          a click on the newest notification
 ///     wait 1500       so many milliseconds go by
 ///     notes           writes down the notifications
+///     marked          writes down which words of a message are marked
 ///     desktop         writes down what was copied, and what the person was asked to save
 ///     look            writes down what can be read
 ///     measure 2 Photo writes down how wide and high the second thing is that says so
@@ -64,6 +68,8 @@ priv fn play(path: str, script: str, pictures: str) -> str needs { ui.WindowHost
             out.push("$step\n")
             if step == "notes" { out.push(notes()) } else if step == "desktop" {
                 out.push(desktop())
+            } else if step == "marked" {
+                out.push("    ${(stage.desk.marked() ?? "nothing").replace("\n", " / ")}\n")
             } else if step == "look" {
                 out.push(look(mut stage))
             } else if step.starts_with("measure ") {
@@ -198,6 +204,15 @@ priv fn act(mut stage: Stage, path: str, step: str) needs {
             let (wide, high) = ((sides[0] * 16).to_i32(), (sides[1] * 16).to_i32())
             post(mut stage, ui.engine.EV_RESIZE, 0, wide, high)
         }
+        _ => steer(mut stage, path, step)?
+    }
+}
+
+/// Does one step with the mouse or a trackpad.
+priv fn steer(mut stage: Stage, path: str, step: str) needs { ui.WindowHost } fails { Wrong } {
+    let at = step.find(" ") ?? step.len()
+    let rest = step[at..step.len()].trim().clone()
+    match step[0..at] {
         "scroll" => {
             let distance = std.num.parse_i64(rest) ?? 0
             point(mut stage, stage.desk.width - 200.0, stage.desk.height / 2.0)
@@ -213,8 +228,40 @@ priv fn act(mut stage: Stage, path: str, step: str) needs {
             post(mut stage, ui.engine.EV_DOWN, 0, a, b)
             post(mut stage, ui.engine.EV_UP, 0, a, b)
         }
+        "right" => {
+            let place = named(mut stage, path, rest)?
+            press_at(mut stage, place, 50, .Some(true), RIGHT)
+            press_at(mut stage, place, 50, .Some(false), RIGHT)
+        }
+        "hold" | "pull" => {
+            let space = rest.find(" ") ?? rest.len()
+            let percent = std.num.parse_u64(rest[0..space]) ?? 0
+            let place = named(mut stage, path, rest[space..rest.len()])?
+            let is_down: Option<bool> = if step.starts_with("hold") { .Some(true) } else { .None }
+            press_at(mut stage, place, percent, is_down, 0)
+        }
+        "release" => post(mut stage, ui.engine.EV_UP, 0, 0, 0)
         _ => fail Wrong { why: "$path: no such step: $step" }
     }
+}
+
+/// How the system says that it was the right button.
+priv const RIGHT: u32 = 1u32 << ui.engine.BUTTON_SHIFT
+
+/// Moves the pointer to so much of the width of `place`, and puts the button down there or lets it
+/// go, if that is said.
+priv fn press_at(
+    mut stage: Stage,
+    place: ui.Rect,
+    percent: u64,
+    is_down: Option<bool>,
+    button: u32,
+) needs { ui.WindowHost } {
+    let (x, y) = (place.x + place.w * percent.to_f32() / 100.0, place.y + place.h / 2.0)
+    point(mut stage, x, y)
+    let .Some(goes_down) = is_down else { return }
+    let kind = if goes_down { ui.engine.EV_DOWN } else { ui.engine.EV_UP }
+    post(mut stage, kind, button, (x * 16.0).to_i32(), (y * 16.0).to_i32())
 }
 
 /// Where the thing is that says `what`. Without a number in front, the first one is meant.

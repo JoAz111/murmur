@@ -139,6 +139,10 @@ priv fn message_offers(desk: Desk, message: core.chat.Message) -> Vec<Offer> {
         return ways
     }
     let out: Vec<Offer> = []
+    let has_marked = desk.mark is .Some(mark) && mark.id == id && desk.marked().is_some()
+    if has_marked {
+        out.push(Offer { label: "Copy selected text", keys: "⌘C", msg: .Mark(.Copy) })
+    }
     if is_out(message) {
         out.push(Offer { label: "Reply", msg: .State(.Reply { id: .Some(id.clone()) }) })
     }
@@ -153,8 +157,10 @@ priv fn message_offers(desk: Desk, message: core.chat.Message) -> Vec<Offer> {
     }
     let now: u64 = desk.state.now
     let age = now.saturating_sub(message.sent_at)
-    if message.content is .Text { text } {
-        out.push(Offer { label: "Copy", msg: .Copy { text: text.clone() } })
+    let words = message.words() ?? ""
+    if !words.is_empty() {
+        let label = if has_marked { "Copy whole message" } else { "Copy" }
+        out.push(Offer { label, msg: .Copy { text: words.clone() } })
     }
     let links = core.prose.links_in(message.words() ?? "")
     if !links.is_empty() {
@@ -240,7 +246,8 @@ priv fn menu_part(mut v: ui.View<Msg>, desk: Desk) {
     let y = if below + height <= v.height() { below } else {
         std.num.max(button.y - app.look.MENU_GAP - height, app.look.GAP)
     }
-    let x = if is_people {
+    // At the pointer it opens to the right, and below a button it ends where that ends.
+    let x = if is_people || button.w == 0.0 {
         std.num.min(button.x, desk.width - app.look.MENU_WIDTH - app.look.GAP)
     } else { std.num.max(button.x + button.w - app.look.MENU_WIDTH, app.look.GAP) }
     let over = v.style(ui.Style { bg: .Some(ui.Color.clear()), overlay: true, blocks_input: true })
@@ -288,8 +295,7 @@ priv fn offer_row(mut v: ui.View<Msg>, look: app.look.Palette, key: str, offer: 
     }
 }
 
-/// The button that opens a menu, where the right mouse button would be used in other programs.
-/// Blood does not hand that button to an app.
+/// The button that opens a menu, for those who do not think of the right mouse button.
 priv fn menu_button(
     mut v: ui.View<Msg>,
     look: app.look.Palette,

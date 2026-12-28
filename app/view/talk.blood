@@ -24,7 +24,7 @@ priv fn talk(mut v: ui.View<Msg>, desk: Desk, width: f32) needs { std.sys.Clock 
         v.col("pane", ui.Box { h: .Fill, justify: .End }) { mut v =>
             messages(mut v, desk, c, s.chats[at].is_group(), width)
         }
-        v.on_input { move e => rolled(e, .Talk) }
+        v.on_input { move e => pointed(desk, .None, .Talk, e) }
         talk_head(mut v, desk, s.chats[at], width)
         if c.load is .Ready && !desk.talk.is_near_end() { end_button(mut v, desk) }
         if s.chats[at].is_blocked { blocked_part(mut v, desk, s.chats[at], width) } else {

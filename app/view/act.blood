@@ -5,6 +5,7 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
     match move msg {
         // Moving over the rows changes none of them.
         .Roll { pane, distance } => return desk.roll(pane, distance)
+        .Mark(step) => return desk.step_mark(step)
         .ShowEnd => {
             desk.talk.show_end()
             desk.look_at_end()
@@ -28,6 +29,8 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
         .StepFound { is_down } => desk.step_found(is_down)
         .OpenMenu(menu) => {
             desk.page = .None
+            // A right click takes the keys along.
+            if menu.place.is_some() { desk.focus = .Some(field_id()) }
             desk.menu = .Some(menu)
         }
         .CloseMenu => desk.menu = .None
@@ -52,11 +55,8 @@ pub fn act(mut desk: Desk, move msg: Msg) needs { std.sys.Clock, std.sys.Random 
             desk.menu = .None
             desk.errand = .Copy { text, is_cut: false }
         }
-        .UndoArchive => {
-            let .Some(chat) = Option.take(mut desk.archived) else { return }
-            core.state.update(mut desk.state, .Toggle { chat, switch: .Archive })
-        }
         .Unfold { id } => {
+            desk.mark = .None
             let is_whole = desk.unfolded is .Some(open) && open == id
             desk.unfolded = if is_whole { .None } else { .Some(id) }
         }
@@ -82,7 +82,8 @@ priv fn Desk.step_found(mut desk: Desk, is_down: bool) {
     desk.list.show_row(rows[desk.found])
 }
 
-/// The part of [[act]] that belongs to the pages about a group and with the settings.
+/// The part of [[act]] that belongs to the pages about a group and with the settings, and to what
+/// has a button of its own.
 priv fn Desk.turn_page(mut desk: Desk, move msg: Msg) needs { std.sys.Random } {
     match move msg {
         .Say { about, choice } => {
@@ -125,6 +126,10 @@ priv fn Desk.turn_page(mut desk: Desk, move msg: Msg) needs { std.sys.Random } {
             desk.errand = .SetSpeed
         }
         .Record => desk.errand = .Record
+        .UndoArchive => {
+            let .Some(chat) = Option.take(mut desk.archived) else { return }
+            core.state.update(mut desk.state, .Toggle { chat, switch: .Archive })
+        }
         .CopyPhoto { path } => {
             desk.menu = .None
             desk.errand = .CopyPhoto { path }
@@ -157,9 +162,11 @@ pub fn Desk.write(mut desk: Desk, move stroke: Stroke) {
         .Cut if is_marked => {
             desk.errand = .Copy { text: desk.writing.selected(), is_cut: true }
         }
+        .Copy => if desk.marked() is .Some(text) { desk.errand = .Copy { text, is_cut: false } }
         .Paste => desk.errand = .Paste
         _ => {}
     }
+    if !(stroke is .Copy) { desk.mark = .None }
     desk.writing.step(stroke)
     desk.named = 0
     if !desk.writing.doc.text().contains("@") { desk.unnamed = .None }

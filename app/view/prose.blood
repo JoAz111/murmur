@@ -3,10 +3,10 @@
 namespace app.view
 
 /// What stands in one line and looks the same.
-priv struct Stretch { text: str, width: f32, style: core.prose.Style, link: str }
+pub struct Stretch { text: str, width: f32, style: core.prose.Style, link: str }
 
 /// One line as it is drawn.
-priv struct Strip {
+pub struct Strip {
     pieces: Vec<Stretch> = []
     width: f32 = 0.0
     kind: core.prose.Kind
@@ -146,6 +146,7 @@ priv fn strips_part(
     strips: Vec<Strip>,
     width: f32,
     color: app.look.Ink,
+    mark: Option<Mark>,
 ) {
     v.col("text", ui.Box { w: .Fixed(width) }) { mut v =>
         for i in 0..strips.len() {
@@ -159,6 +160,7 @@ priv fn strips_part(
                     spread(indent, 0.0, 0.0, 0.0)
                 },
             }) { mut v =>
+                if mark is .Some(marked) { marked_part(mut v, look, marked, i) }
                 marks_part(mut v, look, strip, width, color)
                 let count = strip.pieces.len()
                 for at in 0..count {

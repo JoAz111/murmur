@@ -232,7 +232,7 @@ priv fn about_card(mut v: ui.View<Msg>, look: app.look.Palette, about: str, widt
     v.col("about", ui.Box { pad: ui.Insets.xy(pad, app.look.PAD), style: card }) { mut v =>
         let room = width - 2.0 * pad
         let strips = strips_of(mut v, core.prose.read(about), room)
-        strips_part(mut v, look, strips, room, look.text)
+        strips_part(mut v, look, strips, room, look.text, .None)
     }
 }
 
