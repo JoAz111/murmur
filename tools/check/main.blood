@@ -65,8 +65,10 @@ priv fn blood_passes(args: Vec<str>) -> bool needs { std.sys.Process, std.sys.St
     std.sys.IoError
 } {
     std.sys.Stdio.write_out("\n== blood ${std.text.join(args, " ")}\n")?
-    let command = std.sys.command("blood")
-    command.args = args.clone()
+    // Without this, Blood takes it that the version we pin already runs, and uses the usual one.
+    let command = std.sys.command("env")
+    command.args = ["-u", "BLOOD_TOOLCHAIN_ACTIVE", "blood"]
+    command.args.append_move(args.clone())
     command.timeout_ns = STEP_LIMIT_NS
     let output = std.sys.Process.run_status(command)?
     std.sys.Stdio.write_out(output.stdout)?
