@@ -6,6 +6,9 @@ namespace client
 priv const TRIES_COUNT_MAX: u64 = 5
 priv const MISSED_COUNT_MAX: u64 = 256
 
+/// A message that we could not decrypt, and how often we asked for it again.
+priv struct Missed { id: str, count: u64 }
+
 /// What is written on the outside of a message.
 priv struct Envelope {
     id: str
@@ -25,6 +28,8 @@ priv struct Envelope {
     /// Whom another device of ours wrote to.
     recipient: Option<wire.Address>
     sent_at: u64
+    /// Whether a bot sealed it with the secret that it shares with us.
+    has_secret: bool = false
     /// How far it got, if it is ours.
     delivery: core.chat.Delivery = .Sent
 }
@@ -74,6 +79,7 @@ priv fn take_message(mut c: Client, node: wire.Node) needs {
     if wire.company_name(node) is .Some(name) && !envelope.is_ours {
         store.learn_name(envelope.sender, name, false)?
     }
+    if must_wait(mut c, envelope.sender, node)? { return }
     let failure: Option<crypt.Failure> = .None
     let sealed_count: u64 = 0
     for part in node.children() {
@@ -81,7 +87,10 @@ priv fn take_message(mut c: Client, node: wire.Node) needs {
         sealed_count += 1
         if part.attribute("type") == .Some("msmsg") {
             match open_answer(mut c, envelope, node, part)? {
-                .Some(plain) => take_plain(mut c, envelope, plain)?
+                .Some(plain) => {
+                    let whole = Envelope { has_secret: true, ..envelope.clone() }
+                    take_plain(mut c, whole, plain)?
+                }
                 // The secret came to another device. Nobody would send this again.
                 .None => arrive(mut c, envelope, .Unknown)?
             }
@@ -140,6 +149,7 @@ priv fn open_sealed(
     if needed is .Err(why) { return .Err(why) }
     let keys = crypt.OwnKeys { account: signal_account(account) }
     if needed is .Ok(.Some(which)) {
+        if !is_theirs(c, sender, which.identity, node)? { return .Err(.BadSignature) }
         if which.signed == wire.SIGNED_KEY_ID {
             keys.signed = .Some(crypt.PreKey { id: which.signed, pair: account.device.signed_key })
         }
@@ -155,11 +165,7 @@ priv fn open_sealed(
     match move opened {
         .Err(why) => .Err(why)
         .Ok(result) => {
-            if result.new_identity is .Some(identity) && sender.device != 0 {
-                let phone = store.load_session(sender.account())?.identity()
-                let proof = wire.child_bytes(node, "device-identity") ?? []
-                if !wire.is_vouched(proof, identity, phone) { return .Err(.BadSignature) }
-            }
+            if result.new_identity is .Some(key) { meet_phone(mut c, sender, key)? }
             store.save_session(sender, session)?
             if result.used_pre_key is .Some(id) { store.remove_pre_key(id)? }
             .Ok(result.plain)
@@ -316,6 +322,9 @@ priv fn failure_code(why: crypt.Failure) -> str {
 priv fn take_peer_note(mut c: Client, envelope: Envelope, note: wire.Note) needs {
     sql.Db, std.sys.Random
 } fails { sql.Error } {
-    if note.history is .Some(notice) { take_history_notice(mut c, envelope.id, notice)? }
+    // Only the phone knows the past. The keys may come from any device of ours.
+    if note.history is .Some(notice) && envelope.sender.device == 0 {
+        take_history_notice(mut c, envelope.id, notice)?
+    }
     if note.keys is .Some(keys) { take_settings_keys(mut c, keys)? }
 }

@@ -8,7 +8,7 @@ priv fn write(mut c: Client, chat: wire.Address, message: core.chat.Message) nee
 } fails { sql.Error } {
     let to = store.chat_address(chat)?
     // It failed before, and is tried again as it was.
-    if store.sent_letter(message.id)? is .Some(letter) {
+    if store.letter_of(message.id)? is .Some(letter) {
         let _ = store.set_delivery(to, message.id, .Waiting)?
         store.enqueue(store.Parcel { id: message.id.clone(), chat: to, letter })?
         return send_waiting(mut c)?

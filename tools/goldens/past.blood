@@ -156,24 +156,29 @@ priv fn send_past(mut w: World, at: u64, what: str, way: str) {
 priv fn send_peer(mut w: World, at: u64, id: str, letter: [u8]) {
     let .Some(owner) = w.server.lines[at].phone else { return }
     let phone = w.server.phones[owner]
-    let device = device_at(phone, w.server.lines[at].device, true)
-    let number = device_at(phone, w.server.lines[at].device, false)
-    let keys = wire.parent_node("user", [], keys_of(mut w.server, number))
-    let session = crypt.Session.new()
-    let own = crypt.Account { identity: phone.keys.identity, registration: phone.keys.registration }
-    let seed = 900 + w.server.lines[at].one_time.len() * 2
-    let random = [first_32(std.rand.stream_bytes(seed, 32)),
-        first_32(std.rand.stream_bytes(seed + 1, 32))]
-    let .Some(bundle) = client.read_bundle(keys) else { return }
-    let started = try session.start(own, bundle, random)
-    assert started is .Ok(_)
-    let .Ok(sealed) = try session.encrypt(wire.pad(letter, 3)) else { return }
-    assert sealed.is_introduction
+    let .Some(sealed) = seal_as(mut w, at, phone.keys, letter) else { return }
     send_to(mut w.server, at, wire.parent_node("message", [
         wire.text_attribute("id", id), wire.text_attribute("t", "${w.now}"),
         wire.text_attribute("type", "protocol"), wire.text_attribute("category", "peer"),
-        wire.address_attribute("from", device.account()),
-    ], [wire.Node { tag: "enc", attributes: [
+        wire.address_attribute("from", device_at(phone, 0, true)),
+    ], [sealed]))
+}
+
+/// What whoever has the keys `own` would write to this device alone, without ever having met it.
+priv fn seal_as(mut w: World, at: u64, own: wire.Device, letter: [u8]) -> Option<wire.Node> {
+    let phone = w.server.phones[w.server.lines[at].phone?]
+    let number = device_at(phone, w.server.lines[at].device, false)
+    let keys = wire.parent_node("user", [], keys_of(mut w.server, number))
+    let session = crypt.Session.new()
+    let account = crypt.Account { identity: own.identity, registration: own.registration }
+    let seed = 900 + w.server.lines[at].one_time.len() * 2
+    let random = [first_32(std.rand.stream_bytes(seed, 32)),
+        first_32(std.rand.stream_bytes(seed + 1, 32))]
+    let started = try session.start(account, client.read_bundle(keys)?, random)
+    assert started is .Ok(_)
+    let .Ok(sealed) = try session.encrypt(wire.pad(letter, 3)) else { return .None }
+    assert sealed.is_introduction
+    .Some(wire.Node { tag: "enc", attributes: [
         wire.text_attribute("v", "2"), wire.text_attribute("type", "pkmsg"),
-    ], content: .Bytes { bytes: sealed.bytes } }]))
+    ], content: .Bytes { bytes: sealed.bytes } })
 }

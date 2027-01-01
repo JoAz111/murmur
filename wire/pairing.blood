@@ -8,6 +8,7 @@ priv const ACCOUNT_MARK: [u8; 2] = [6, 0]
 priv const DEVICE_MARK: [u8; 2] = [6, 1]
 /// For a business that lets Meta run its phone.
 priv const HOSTED_MARK: [u8; 2] = [6, 5]
+priv const HOSTED_DEVICE_MARK: [u8; 2] = [6, 6]
 priv const HOSTED: i32 = 1
 /// With a longer one the picture would be too fine for a phone.
 priv const REFERENCE_BYTES_MAX: u64 = 512
@@ -163,20 +164,28 @@ priv fn server_query(id: str, kind: str, move nodes: Vec<Node>) -> Node requires
     Node { tag: "iq", attributes, content }
 }
 
-/// Whether `proof` shows that the device with the key `identity` belongs to an account. Anybody
-/// who sends us their first message from a computer brings one. `phone` is the key of the account's
-/// phone, if we know it. Often the proof leaves that key out, and then nobody can check it before
-/// we have met the phone: the word of WhatsApp's server has to do.
-pub fn is_vouched(proof: [u8], identity: [u8; 32], phone: Option<[u8; 32]>) -> bool {
+/// Whether `proof` shows that the device with the key `identity` belongs to the account whose phone
+/// has the key `phone`: the phone signed that, and so did the device. Without it, the server could
+/// add a device of its own to anybody. `is_hosted` when Meta runs that device for a company.
+pub fn is_vouched(proof: [u8], identity: [u8; 32], phone: [u8; 32], is_hosted: bool) -> bool {
     let signed = (try decode_signed_word(proof)).ok() ?? return false
     if signed.details.is_empty() { return false }
-    let named = to_key(signed.account)
-    if named is .Some(a) && phone is .Some(b) && a != b { return false }
-    let account = named ?? phone ?? return true
+    // Often the proof leaves the key of the phone out.
+    if !signed.account.is_empty() && signed.account.view_of() != phone { return false }
     let details = (try decode_device_details(signed.details)).ok() ?? return false
     let message = (if details.kind == HOSTED { HOSTED_MARK } else { ACCOUNT_MARK }).to_vec()
     message.push_bytes(signed.details)
     message.push_bytes(identity)
     assert message.len() == ACCOUNT_MARK.len() + signed.details.len() + identity.len()
-    is_signed_by(account, message, signed.account_signature)
+    if !is_signed_by(phone, message, signed.account_signature) { return false }
+    let theirs = (if is_hosted { HOSTED_DEVICE_MARK } else { DEVICE_MARK }).to_vec()
+    theirs.push_bytes(message.view_range(ACCOUNT_MARK.len(), message.len()))
+    theirs.push_bytes(phone)
+    assert theirs.len() == message.len() + phone.len()
+    is_signed_by(identity, theirs, signed.device_signature)
+}
+
+/// The key of our own phone, which it gave us when it linked us.
+pub fn Account.phone_key(account: Account) -> Option<[u8; 32]> {
+    to_key((try decode_signed_word(account.proof)).ok()?.account)
 }

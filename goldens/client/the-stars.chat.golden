@@ -27,8 +27,8 @@
 > write 2 ada B1 Remember this
   - B1 to 94912340000001@lid: pkmsg pkmsg pkmsg
   2 B1 to 4912340000001@s.whatsapp.net is sent
-  1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/Remember this
   - bo trusts ada
+  1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/Remember this
   - receipt inactive B1 to 94912340000002:1@lid
   2 B1 to 4912340000001@s.whatsapp.net is delivered
 > write 2 ada B2 It had a star before it came

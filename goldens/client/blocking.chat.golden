@@ -31,9 +31,9 @@
 > write 3 ada B1 Hi
   - B1 to 94912340000001@lid: pkmsg pkmsg pkmsg pkmsg
   3 B1 to 4912340000001@s.whatsapp.net is sent
+  - bo trusts ada
   1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/Hi
   2 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/Hi
-  - bo trusts ada
   - receipt inactive B1 to 94912340000002:1@lid
   - receipt inactive B1 to 94912340000002:1@lid
   3 B1 to 4912340000001@s.whatsapp.net is delivered

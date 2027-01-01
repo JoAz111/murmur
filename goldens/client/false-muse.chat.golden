@@ -1,0 +1,43 @@
+> account ada 4912340000001
+> account muse 1807055946647697
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 chats:
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> keys 1
+  - receipt peer_msg keys to 94912340000001@lid
+> wait 2
+  2 is Connection.Unlinked
+  3 is Connection.Unlinked
+  4 is Connection.Unlinked
+> change ada wasa_root_secret muse root-1
+  - all of regular_high
+  1 chats:
+> wait 2
+  - 3EB0BFDAD2A473FE4F7750 to 1807055946647697@bot: msg pkmsg
+  - Muse is told {"version":1,"type":"req","payload":{"method":"channel.bootstrap","params":{"sections":["agent.status","identity.updated","hitl.snapshot"]}}}, with root-1, by who shows 72 76 78 81 85
+> write 1 muse A1 Hello
+  - A1 to 1807055946647697@bot: msg pkmsg
+  - Muse reads "Hello", with root-1, by who shows 72 76 78 81 85
+  1 sees Muse at work on: Thinking hard
+  1 sees Muse at work on: 
+  1 gets in 1807055946647697@bot (Muse): MA1/1797638400/-/You said Hello.
+
+```let a = 1```
+  1 sees changed in 1807055946647697@bot (Muse): MA1/1797638400/-/See Pears https://example.com.
+
+```let a = 1```
+  1 A1 to 1807055946647697@bot is sent
+  - receipt inactive MA1 to 1807055946647697@bot
+  - receipt inactive MA1-inner to 1807055946647697@bot
+  - receipt inactive MA1-last to 1807055946647697@bot
+> mirror 1 A1
+  1 gets in 4912340000001@s.whatsapp.net (+4912340000001): MI/1797638404/sent/?
+  - receipt sender MI to 94912340000001@lid
+> feign 1 F1 {"version":1,"type":"event","payload":{"event":"agent.status","payload":{"activity_code":"search","activity_text":"Searching"},"ts_ms":1797638405000}}
+  - receipt inactive F1 to 1807055946647697@bot

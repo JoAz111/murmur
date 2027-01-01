@@ -27,14 +27,14 @@ pub struct Node {
     pub content: Content
 }
 
-/// The attribute `key` as text, whichever way it was sent.
+/// The attribute `key` as text, whichever way it was sent. An empty one says nothing.
 pub fn Node.attribute(node: Node, key: str) -> Option<str> {
     assert !node.tag.is_empty()
     assert !key.is_empty()
     for a in node.attributes {
         if a.key != key { continue }
         return match a.value {
-            .Text { text } => .Some(text.clone())
+            .Text { text } => if text.is_empty() { .None } else { .Some(text.clone()) }
             .Address { address } => .Some(address.text())
         }
     }

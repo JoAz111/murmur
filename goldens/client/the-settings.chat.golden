@@ -31,8 +31,8 @@
 > write 2 ada B1 Hello Ada
   - B1 to 94912340000001@lid: pkmsg pkmsg pkmsg
   2 B1 to 4912340000001@s.whatsapp.net is sent
-  1 gets in 4912340000002@s.whatsapp.net (bo of the book): B1/1797638400/-/Hello Ada
   - bo trusts ada
+  1 gets in 4912340000002@s.whatsapp.net (bo of the book): B1/1797638400/-/Hello Ada
   - receipt inactive B1 to 94912340000002:1@lid
   2 B1 to 4912340000001@s.whatsapp.net is delivered
 > write 2 ada B2 Are you there?
@@ -58,8 +58,8 @@
 > write 4 ada C1 Hi
   - C1 to 94912340000001@lid: pkmsg pkmsg pkmsg
   4 C1 to 4912340000001@s.whatsapp.net is sent
-  1 gets in 4912340000003@s.whatsapp.net (cy of the book): C1/1797638400/-/Hi
   - cy trusts ada
+  1 gets in 4912340000003@s.whatsapp.net (cy of the book): C1/1797638400/-/Hi
   - receipt inactive C1 to 94912340000003:1@lid
   4 C1 to 4912340000001@s.whatsapp.net is delivered
 > change ada mute 700
@@ -173,11 +173,11 @@
 > write 2 ada B3 One more
   - B3 to 94912340000001@lid: pkmsg pkmsg pkmsg pkmsg
   2 B3 to 4912340000001@s.whatsapp.net is sent
-  3 gets in 4912340000002@s.whatsapp.net (bo of the book): B3/1797638400/-/One more
   1 gets in 4912340000002@s.whatsapp.net (bo of the book): B3/1797638400/-/One more
-  - receipt inactive B3 to 94912340000002:1@lid
+  3 gets in 4912340000002@s.whatsapp.net (bo of the book): B3/1797638400/-/One more
   - receipt inactive B3 to 94912340000002:1@lid
   2 B3 to 4912340000001@s.whatsapp.net is delivered
+  - receipt inactive B3 to 94912340000002:1@lid
 > change ada clearChat bo
   - 1 new in regular_high
   1 loses in 4912340000002@s.whatsapp.net: B2 B3
@@ -201,9 +201,9 @@
   - G1 to 700@g.us: pkmsg pkmsg pkmsg pkmsg pkmsg pkmsg skmsg
   2 G1 to 700@g.us is sent
   3 gets in 700@g.us (Rowing): G1/1797638400/-/Who rows?
-  4 gets in 700@g.us (Rowing): G1/1797638400/-/Who rows?
   1 gets in 700@g.us (Rowing): G1/1797638400/-/Who rows?
   - receipt inactive G1 to 94912340000002:1@lid
+  4 gets in 700@g.us (Rowing): G1/1797638400/-/Who rows?
   - receipt inactive G1 to 94912340000002:1@lid
   - receipt inactive G1 to 94912340000002:1@lid
   2 G1 to 700@g.us is delivered

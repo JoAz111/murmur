@@ -1,0 +1,7 @@
+account ada 4912340000001
+account bo 4912340000002
+link 1 ada
+link 2 bo
+haunt ada
+haunt bo
+write 1 bo A1 Nobody else may read this

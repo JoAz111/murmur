@@ -41,6 +41,8 @@ priv fn open_answer(mut c: Client, envelope: Envelope, node: wire.Node, part: wi
     let .Bytes { bytes } = part.content else { return .None }
     let .Ok(answer) = try wire.read_answer(bytes) else { return .None }
     let bot = envelope.sender.account()
+    // We do not answer ourselves.
+    if envelope.is_ours { return .None }
     let meta = node.child("meta") ?? wire.parent_node("meta", [], [])
     let secrets: Vec<[u8; 32]> = []
     if meta.attribute("target_id") is .Some(about) {

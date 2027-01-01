@@ -40,8 +40,37 @@ pub fn hold_back(id: str) needs { sql.Db } fails { sql.Error } {
     let _ = sql"DELETE FROM outbox WHERE id = $id AND is_sent = 0".exec()?
 }
 
-pub fn sent_letter(id: str) -> Option<Vec<u8>> needs { sql.Db } fails { sql.Error } {
+/// Remembers who was in the group when this left for it.
+pub fn set_readers(id: str, accounts: Vec<wire.Address>) needs { sql.Db } fails { sql.Error } {
+    let names = [key_address(a)?.text() for a in accounts]
+    let readers = std.text.join(names, " ")
+    let _ = sql"UPDATE outbox SET readers = $readers WHERE id = $id".exec()?
+}
+
+pub fn letter_of(id: str) -> Option<Vec<u8>> needs { sql.Db } fails { sql.Error } {
     sql"SELECT letter FROM outbox WHERE id = $id".scalar_opt<Vec<u8>>()?
+}
+
+@derive(sql.Row)
+priv struct SentRow { letter: Vec<u8>, readers: str }
+
+/// What left for `chat`, if it was for `reader` too. Anybody may say that they could not read it.
+pub fn sent_letter(chat: wire.Address, id: str, reader: wire.Address) -> Option<Vec<u8>> needs {
+    sql.Db
+} fails { sql.Error } {
+    let (address, who) = (chat.text(), reader.account())
+    let row = sql"SELECT letter, readers FROM outbox WHERE id = $id AND chat = $address"
+        .query_opt<SentRow>()? ?? return .None
+    let is_reader = is_us(who)? || if chat.server is .Group {
+        row.readers.split(" ").contains(key_address(who)?.text())
+    } else { chat_address(who)? == chat }
+    if is_reader { .Some(row.letter) } else { .None }
+}
+
+/// Nobody gets it any more.
+pub fn forget_sent(chat: wire.Address, id: str) needs { sql.Db } fails { sql.Error } {
+    let address = chat.text()
+    let _ = sql"DELETE FROM outbox WHERE id = $id AND chat = $address AND is_sent = 1".exec()?
 }
 
 /// The file of a message is on the server now, so it can leave.

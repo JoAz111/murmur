@@ -27,6 +27,18 @@ priv fn describe_stored() -> str needs { sql.Db } fails { sql.Error } {
     for w in store.load_wishes(100)? {
         out.push("wish ${w.kind.name()} ${w.id}, on ${w.is_on}, ours ${w.is_ours}\n")
     }
+    let chats = [wire.Address { user: "4912340000002", server: .Phone },
+        wire.Address { user: "700", server: .Group }]
+    for number in ["4912340000002", "4912340000003"] {
+        let reader = wire.Address { user: number.clone(), server: .Phone }
+        for chat in chats {
+            for id in ["S1", "S2", "S3"] {
+                if store.sent_letter(chat, id, reader)?.is_some() {
+                    out.push("$number may ask for $id to ${chat.text()} again\n")
+                }
+            }
+        }
+    }
     for name in ["regular_high", "regular"] {
         out.push("$name ${store.load_collection(name)?.version}\n")
     }

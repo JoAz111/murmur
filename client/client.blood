@@ -56,12 +56,6 @@ priv struct Question {
     asked_at: u64
 }
 
-/// A message of ours that left, and that WhatsApp has not confirmed yet.
-priv struct Flying { chat: wire.Address, id: str, sent_at: u64 }
-
-/// A message that we could not decrypt, and how often we asked for it again.
-priv struct Missed { id: str, count: u64 }
-
 priv struct Linking {
     device: wire.Device
     /// The phone proves with it that it saw the picture.
@@ -103,6 +97,9 @@ pub struct Client {
     priv questions_count: u64 = 0
     priv flying: Vec<Flying> = []
     priv missed: Vec<Missed> = []
+    /// Messages that wait for the key of a phone, and the phones that we asked about.
+    priv held: Vec<Held> = []
+    priv met: Vec<wire.Address> = []
     /// Devices that nobody can write to, since they have left no keys.
     priv barren: Vec<wire.Address> = []
     priv hosts: Option<wire.MediaHosts> = .None
@@ -267,6 +264,9 @@ priv fn forget_line(mut c: Client) {
         if q.topic is .Face { who } { c.strangers.push(who.clone()) }
     }
     c.flying = []
+    // WhatsApp sends these again, since we never said that they came.
+    c.held = []
+    c.met = []
 }
 
 /// Ends the connection.

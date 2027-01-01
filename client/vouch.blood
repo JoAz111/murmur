@@ -1,0 +1,90 @@
+/// Which devices belong to whom. WhatsApp's server says it, but it could add one of its own and
+/// read along. So a computer only counts with the word of the phone that linked it, and for that we
+/// have to know the key of the phone. After `wacore/src/adv.rs` and `src/message/receive.rs` in
+/// whatsapp-rust v0.9.0.
+namespace client
+
+/// So many messages wait until we know who they are from.
+priv const HELD_COUNT_MAX: u64 = 256
+/// The device that Meta runs for a company.
+priv const HOSTED_DEVICE: u16 = 99
+
+/// A message from a device that `phone` has to vouch for.
+priv struct Held { phone: wire.Address, node: wire.Node }
+
+/// The key of somebody's phone. Ours gave us its own when it linked us, and never gets another one
+/// without unlinking us.
+priv fn phone_key_of(c: Client, who: wire.Address) -> Option<[u8; 32]> needs { sql.Db } fails {
+    sql.Error
+} {
+    if c.account is .Some(account) && is_us(c, who) { return account.phone_key() }
+    store.phone_key(who)?
+}
+
+/// Whether the device may have the key `identity`. `node` is where the word of its phone would be.
+priv fn is_theirs(c: Client, device: wire.Address, identity: [u8; 32], node: wire.Node) -> bool
+    needs { sql.Db } fails { sql.Error }
+{
+    let phone = phone_key_of(c, device)?
+    if device.device == 0 {
+        // Anybody may get a new phone, apart from ourselves.
+        return !is_us(c, device) || phone == .Some(identity)
+    }
+    if store.load_session(device)?.identity() == .Some(identity) { return true }
+    let .Some(key) = phone else { return false }
+    let proof = wire.child_bytes(node, "device-identity") ?? []
+    wire.is_vouched(proof, identity, key, device.device == HOSTED_DEVICE)
+}
+
+/// The phone of somebody showed its key. Call it before the session with that phone changes.
+priv fn meet_phone(mut c: Client, who: wire.Address, key: [u8; 32]) needs { sql.Db } fails {
+    sql.Error
+} {
+    if who.device != 0 || is_us(c, who) { return }
+    if store.set_phone_key(who, key)? { trace(mut c, "somebody has a new phone key") }
+}
+
+/// Keeps a message from a computer that we cannot place, and asks for the key of its phone. Returns
+/// whether it has to wait for that.
+priv fn must_wait(mut c: Client, sender: wire.Address, node: wire.Node) -> bool needs {
+    sql.Db
+} fails { sql.Error } {
+    if sender.device == 0 || is_us(c, sender) { return false }
+    let phone = store.key_address(sender.account())?
+    if c.met.contains(phone) || c.held.len() >= HELD_COUNT_MAX { return false }
+    for part in node.children() {
+        let .Bytes { bytes } = part.content else { continue }
+        if part.tag != "enc" || part.attribute("type") != .Some("pkmsg") { continue }
+        let sealed = crypt.Sealed { is_introduction: true, bytes: bytes.clone() }
+        let .Ok(.Some(hello)) = try crypt.needed_keys(sealed) else { continue }
+        if is_theirs(c, sender, hello.identity, node)? { continue }
+        c.held.push(Held { phone, node: node.clone() })
+        ask_phones(mut c)
+        return true
+    }
+    false
+}
+
+/// Asks for the keys of the phones that messages wait for.
+priv fn ask_phones(mut c: Client) {
+    let is_waiting = waits_for(c) { topic => topic is .Phones { .. } }
+    if is_waiting || c.held.is_empty() { return }
+    let phones: Vec<wire.Address> = []
+    for held in c.held { if !phones.contains(held.phone) { phones.push(held.phone.clone()) } }
+    let users = [wire.parent_node("user", [wire.address_attribute("jid", p)], []) for p in phones]
+    let keys = wire.parent_node("identity", [], users)
+    question(mut c, "encrypt", "get", whatsapp(), [keys], .Phones { phones })
+}
+
+/// Goes on with the messages that waited. Those that still cannot be placed are refused.
+priv fn take_phones(mut c: Client, answer: wire.Node, asked: Vec<wire.Address>) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    for user in users_in(answer) {
+        let .Some(address) = user.address("jid") else { continue }
+        if !asked.contains(address) { continue }
+        if wire.child_key(user, "identity") is .Some(key) { meet_phone(mut c, address, key)? }
+    }
+    for phone in asked { c.met.push(phone.clone()) }
+    for held in move std.mem.take(mut c.held) { take_message(mut c, held.node)? }
+}

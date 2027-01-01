@@ -46,8 +46,8 @@ The Pear answers Q1 of : Are you open? [Coming], as Pick.Button { id: yes-1 } [N
 > pick 1 shop S1 A1 button yes-1 0 Coming
   - A1 to 94912340000002@lid: msg/buttons_response pkmsg/buttons_response pkmsg/buttons_response
   1 A1 to 4912340000002@s.whatsapp.net is sent
-  2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Coming answers S1 of : quoted
   - ada trusts shop
+  2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Coming answers S1 of : quoted
   - receipt inactive A1 to 94912340000001:1@lid
   1 A1 to 4912340000002@s.whatsapp.net is delivered
 > pick 1 shop S1 A2 row s-s 0 Small

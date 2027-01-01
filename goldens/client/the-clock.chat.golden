@@ -26,8 +26,8 @@
 > write 1 bo A0 Before
   - A0 to 94912340000002@lid: pkmsg pkmsg pkmsg
   1 A0 to 4912340000002@s.whatsapp.net is sent
-  2 gets in 4912340000001@s.whatsapp.net (ada): A0/1797638400/-/Before
   - ada trusts bo
+  2 gets in 4912340000001@s.whatsapp.net (ada): A0/1797638400/-/Before
   - receipt inactive A0 to 94912340000001:1@lid
   1 A0 to 4912340000002@s.whatsapp.net is delivered
 > asked 1

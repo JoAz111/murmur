@@ -27,6 +27,27 @@ pub fn save_session(device: wire.Address, session: crypt.Session) needs { sql.Db
         ON CONFLICT(account, device) DO UPDATE SET record = excluded.record".exec()?
 }
 
+/// The key of somebody's phone. It signs which other devices are theirs.
+pub fn phone_key(who: wire.Address) -> Option<[u8; 32]> needs { sql.Db } fails { sql.Error } {
+    let phone = key_address(who.account())?
+    let account = phone.text()
+    let found = sql"SELECT key FROM phone_keys WHERE account = $account".scalar_opt<Vec<u8>>()?
+    if found.is_none() { load_session(phone)?.identity() } else { wire.to_32(found) }
+}
+
+/// Returns whether they had another key before. Then their other devices have to show a new word.
+pub fn set_phone_key(who: wire.Address, key: [u8; 32]) -> bool needs { sql.Db } fails {
+    sql.Error
+} {
+    let before = phone_key(who)?
+    let (account, bytes) = (key_address(who.account())?.text(), key.to_vec())
+    let _ = sql"INSERT INTO phone_keys(account, key) VALUES($account, $bytes)
+        ON CONFLICT(account) DO UPDATE SET key = excluded.key".exec()?
+    if before is .None || before == .Some(key) { return false }
+    let _ = sql"DELETE FROM sessions WHERE account = $account AND device > 0".exec()?
+    true
+}
+
 /// The key that `device` encrypts for a group with, or our own if there is no device.
 pub fn load_group_key(chat: wire.Address, device: Option<wire.Address>) -> crypt.Group needs {
     sql.Db

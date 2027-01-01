@@ -97,15 +97,22 @@ pub fn Session.encrypt(mut session: Session, plain: [u8]) -> Sealed fails { Fail
 
 /// The pre-keys that a message was made for.
 @derive(Copy, Eq, Show)
-pub struct NeededKeys { pub signed: u32, pub one_time: Option<u32> }
+pub struct NeededKeys {
+    pub signed: u32
+    pub one_time: Option<u32>
+    /// Who says to have written it. Only decrypting it proves that.
+    pub identity: [u8; 32]
+}
 
-/// Which pre-keys to look up before decrypting. None for a message without an introduction.
+/// What to look up before decrypting. None for a message without an introduction.
 pub fn needed_keys(message: Sealed) -> Option<NeededKeys> fails { Failure } {
     if !message.is_introduction { return .None }
     let hello = read_introduction(message.bytes)?
     assert hello.letter.len < message.bytes.len()
     assert message.bytes.len() <= MESSAGE_BYTES_MAX + 1
-    .Some(NeededKeys { signed: hello.signed_id, one_time: hello.pre_key_id })
+    .Some(NeededKeys {
+        signed: hello.signed_id, one_time: hello.pre_key_id, identity: hello.identity.bytes,
+    })
 }
 
 /// Decrypts a message from this device. `random` has to be new each time.

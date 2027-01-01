@@ -1,0 +1,8 @@
+account ada 4912340000001
+account bo 4912340000002
+link 1 ada
+link 2 bo
+write 1 bo A1 Hello
+write 2 ada B1 Hello
+pose 1 bo 0 N1 I have a new phone
+open 1 bo

@@ -13,6 +13,8 @@ priv struct Phone {
     /// What it is called as a company, if it is one.
     company: Option<str> = .None
     is_untold: bool = false
+    /// Whether the server says that they have one device more than they know of.
+    is_haunted: bool = false
     /// `here`, when they were there last, or `deny`.
     seen: str = "deny"
     /// The lines that want to hear when that changes, and by which address they asked.
@@ -32,21 +34,37 @@ priv fn new_phone(name: str, number: str, seed: u64) -> Phone {
     Phone { name: name.clone(), number: number.clone(), hidden: "9$number", keys, privacy }
 }
 
-/// The phone's word that a device belongs to the account.
-priv fn vouch(mut p: Phone, guest: [u8; 32], secret: [u8; 32]) -> wire.Node {
-    p.devices_count += 1
+/// The word of a phone with the keys `phone` that `guest` is its device `number`. With the keys of
+/// the guest, it has the signature of both.
+priv fn word_for(
+    phone: wire.Device,
+    number: u16,
+    guest: [u8; 32],
+    keys: Option<wire.Device> = .None,
+) -> Vec<u8> {
     let details = proto.Writer.new()
     details.present_uint32(1, 77)
-    details.present_uint32(3, p.devices_count.to_u32())
+    details.present_uint32(3, number.to_u32())
     let said = details.finish()
     let signed: Vec<u8> = [6, 0]
     signed.push_bytes(said)
     signed.push_bytes(guest)
     let word = proto.Writer.new()
     word.present_bytes(1, said)
-    word.present_bytes(2, p.keys.identity.public)
-    word.present_bytes(3, cipher.sign(p.keys.identity.private, signed, [9; 64]))
-    let inner = word.finish()
+    word.present_bytes(2, phone.identity.public)
+    word.present_bytes(3, cipher.sign(phone.identity.private, signed, [9; 64]))
+    if keys is .Some(own) {
+        signed[1] = 1
+        signed.push_bytes(phone.identity.public)
+        word.present_bytes(4, cipher.sign(own.identity.private, signed, [9; 64]))
+    }
+    word.finish()
+}
+
+/// The phone's word that a device belongs to the account.
+priv fn vouch(mut p: Phone, guest: [u8; 32], secret: [u8; 32]) -> wire.Node {
+    p.devices_count += 1
+    let inner = word_for(p.keys, p.devices_count, guest)
     let outer = proto.Writer.new()
     outer.present_bytes(1, inner)
     outer.present_bytes(2, std.crypto.hmac_sha256(secret, inner))

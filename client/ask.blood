@@ -31,6 +31,8 @@ priv enum Topic {
     /// Who of these is a company, and what it is called.
     Companies
     Bundles { devices: Vec<wire.Address> }
+    /// The keys of these phones.
+    Phones { phones: Vec<wire.Address> }
     /// What others may know of us.
     Privacy
     SetPrivacy
@@ -140,11 +142,13 @@ priv fn ask_bundles(mut c: Client, devices: Vec<wire.Address>) {
 priv fn take_bundles(mut c: Client, answer: wire.Node, asked: Vec<wire.Address>) needs {
     sql.Db, std.sys.Random
 } fails { sql.Error } {
-    let users = if answer.child("list") is .Some(list) { list.children() } else { [] }
-    for user in users {
-        let .Some(address) = user.address("jid") else { continue }
-        if !asked.contains(address) { continue }
-        start_session(mut c, address, user)?
+    // The phones first, since they vouch for the others.
+    for is_phone in [true, false] {
+        for user in users_in(answer) {
+            let .Some(address) = user.address("jid") else { continue }
+            if (address.device == 0) != is_phone || !asked.contains(address) { continue }
+            start_session(mut c, address, user)?
+        }
     }
     for device in asked {
         if store.load_session(device)?.can_encrypt() || c.barren.contains(device) { continue }
@@ -159,11 +163,11 @@ priv fn start_session(mut c: Client, device: wire.Address, node: wire.Node) -> b
 } fails { sql.Error } {
     let .Some(bundle) = read_bundle(node) else { return false }
     let .Some(account) = c.account else { return false }
-    // Another device of theirs has to prove that the phone knows it.
-    if wire.child_bytes(node, "device-identity") is .Some(proof) {
-        let phone = store.load_session(device.account())?.identity()
-        if !wire.is_vouched(proof, bundle.identity, phone) { return false }
+    if !is_theirs(c, device, bundle.identity, node)? {
+        trace(mut c, "keys of a device that no phone vouches for")
+        return false
     }
+    meet_phone(mut c, device, bundle.identity)?
     let session = store.load_session(device)?
     if session.identity() is .Some(known) && known != bundle.identity { session.archive() }
     let started = try session.start(signal_account(account), bundle, [random_32(), random_32()])

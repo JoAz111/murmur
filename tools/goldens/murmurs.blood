@@ -13,7 +13,8 @@
 /// `find M WORDS`, who can be written to, `trace M`, what happened since the last time,
 /// `wait SECONDS`, `sleep DAYS`, `back SECONDS`, which sets the clock back, `doubt`, after which
 /// the next message says nothing about an admin, and `spoil`, which breaks the next one on its way.
-/// Who has the number of Muse is Muse. More are in `shelf.blood`, for settings, and `pace.blood`.
+/// Who has the number of Muse is Muse. More are in `shelf.blood`, for settings, `pace.blood`, and
+/// `cheats.blood`, for a server that lies.
 namespace goldens
 
 priv const MURMURS_COUNT: u64 = 4
@@ -315,7 +316,7 @@ priv fn act(mut w: World, wires: Wires, words: Vec<str>, line: str) -> bool {
         _ => return begin(mut w.server, words) || act_on_shelf(mut w, wires, at, words) ||
             act_on_line(mut w, wires, at, words) || act_on_voice(mut w, wires, at, words) ||
             act_on_mood(mut w, wires, at, words) || act_on_muse(mut w, wires, at, words, line) ||
-            act_on_company(mut w, wires, at, words)
+            act_on_company(mut w, wires, at, words) || act_on_cheat(mut w, at, words)
     }
     true
 }

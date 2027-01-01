@@ -41,6 +41,7 @@ pub fn learn_pair(a: wire.Address, b: wire.Address) needs { sql.Db } fails { sql
     let to_hidden = Move { from: phone.clone(), to: hidden.clone() }
     for table in [
         "sessions", "group_keys", "key_holders", "devices", "members", "marks", "trust",
+        "phone_keys",
     ] {
         to_hidden.apply(table, "account")?
     }

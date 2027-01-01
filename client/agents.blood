@@ -11,7 +11,7 @@ priv fn take_agent_call(mut c: Client, envelope: Envelope, call: wire.AgentCall)
     sql.Db
 } fails { sql.Error } {
     let chat = muse()
-    if envelope.is_ours || envelope.sender.account() != chat { return }
+    if !envelope.has_secret || envelope.sender.account() != chat { return }
     let .Some(sync) = call.sync else { return }
     match wire.read_agent_note(sync.data.clone() ?? []) {
         .Works { on, told_at } => {

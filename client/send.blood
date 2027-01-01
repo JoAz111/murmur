@@ -9,6 +9,9 @@ priv const FLYING_COUNT_MAX: u64 = 32
 /// The version of WhatsApp's encryption.
 priv const SEALED_VERSION: str = "2"
 
+/// A message of ours that left, and that WhatsApp has not confirmed yet.
+priv struct Flying { chat: wire.Address, id: str, sent_at: u64 }
+
 /// How the outside of a message looks. The server cannot read what is inside, but it wants to know
 /// what kind of thing that is.
 priv struct Shape {
@@ -196,6 +199,7 @@ priv fn group_message(mut c: Client, parcel: store.Parcel) -> Option<wire.Node> 
     let accounts = members.accounts
     let own = store.key_address(account.address)?
     if !accounts.contains(own.account()) { accounts.push(own.account()) }
+    store.set_readers(parcel.id, accounts)?
     let .Some(devices) = devices_for(mut c, accounts)? else { return .None }
     let holders = store.holders_of(chat)?
     let lacking = [d.clone() for d in devices if !holders.contains(d)]
@@ -277,7 +281,9 @@ priv fn deliver(
     tell(mut c, .Delivery { chat: chat.clone(), id: id.clone(), delivery })
 }
 
-/// A device could not decrypt a message of ours, and wants it again. It may bring new keys.
+/// A device could not decrypt a message of ours, and wants it again. It may bring new keys. Only
+/// those get it whom it was for, and not with a key that came after they had it: the server could
+/// otherwise collect what was said before.
 priv fn send_again(mut c: Client, receipt: wire.Node, chat: wire.Address, device: wire.Address)
     needs { sql.Db, std.sys.Random } fails { sql.Error }
 {
@@ -285,8 +291,12 @@ priv fn send_again(mut c: Client, receipt: wire.Node, chat: wire.Address, device
     let id = retry.attribute("id") ?? return
     let count = std.num.parse_u64(retry.attribute("count") ?? "") ?? 1
     if count >= TRIES_COUNT_MAX || !may_resend(mut c, chat) { return }
+    let .Some(letter) = store.sent_letter(chat, id, device)? else { return }
     if receipt.child("keys") is .Some(keys) {
+        let before = phone_key_of(c, device)?
         if !start_session(mut c, device, keys)? { return }
+        let is_new = before.is_some() && before != phone_key_of(c, device)?
+        if is_new && (chat.server is .Group || store.has_arrived(chat, id)?) { return }
     } else if count > 1 {
         // It has lost our session. Without new keys from it, we have to fetch some.
         let session = store.load_session(device)?
@@ -294,7 +304,6 @@ priv fn send_again(mut c: Client, receipt: wire.Node, chat: wire.Address, device
         store.save_session(device, session)?
     }
     if chat.server is .Group { store.remove_holder(chat, device)? }
-    let .Some(letter) = store.sent_letter(id)? else { return }
     let shape = shape_of(letter)
     if reachable(mut c, [device.clone()])?.is_none() { return }
     let plain = if is_us(c, device) && !is_us(c, chat) && chat.server != .Group {

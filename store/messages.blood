@@ -210,6 +210,7 @@ pub fn delete_message(chat: wire.Address, id: str, author: Option<wire.Address>)
     if count == 0 { return false }
     let _ = sql"DELETE FROM reactions WHERE chat = $address AND id = $id".exec()?
     let _ = set_star(chat, id, false)?
+    forget_sent(chat, id)?
     true
 }
 
@@ -224,6 +225,13 @@ pub fn set_delivery(chat: wire.Address, id: str, delivery: core.chat.Delivery) -
         WHERE chat = $address AND id = $id AND author IS NULL
         AND (delivery < $rank OR (delivery = $waiting AND $rank = 0))".exec()?
     count > 0
+}
+
+/// Whether the other one has a message of ours.
+pub fn has_arrived(chat: wire.Address, id: str) -> bool needs { sql.Db } fails { sql.Error } {
+    let (address, rank) = (chat.text(), core.chat.Delivery.Delivered.rank())
+    sql"SELECT count(*) FROM messages WHERE chat = $address AND id = $id AND delivery >= $rank"
+        .scalar<i64>()? > 0
 }
 
 /// A file came, and is at `path` now.

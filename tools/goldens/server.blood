@@ -15,6 +15,8 @@ priv struct Line {
     /// Its keys: the question it uploaded them with.
     keys: Option<wire.Node> = .None
     one_time: Vec<wire.Node> = []
+    /// The word of its phone, which it signed too.
+    proof: Option<wire.Node> = .None
     /// Not delivered yet.
     waiting: Vec<wire.Node> = []
     /// Delivered, but it has not said so yet.
@@ -192,7 +194,8 @@ priv fn Server.take_query(mut s: Server, line: u64, node: wire.Node) {
     let id = node.attribute("id") ?? ""
     let kind = node.attribute("type") ?? ""
     if kind == "result" {
-        if node.child("pair-device-sign").is_some() {
+        if node.child("pair-device-sign") is .Some(sign) {
+            s.lines[line].proof = sign.child("device-identity")
             // Linked. The device has to come back with its name.
             let why = wire.text_attribute("code", "515")
             send_to(mut s, line, wire.parent_node("stream:error", [why], []))
@@ -284,6 +287,7 @@ priv fn Server.take_keys(mut s: Server, line: u64, node: wire.Node) -> Vec<wire.
         s.lines[line].keys = .Some(node.clone())
         return []
     }
+    if node.child("identity") is .Some(asked) { return [phone_keys_in(s, asked)] }
     let .Some(asked) = node.child("key") else { return [] }
     let users: Vec<wire.Node> = []
     for user in asked.children() {
@@ -296,23 +300,24 @@ priv fn Server.take_keys(mut s: Server, line: u64, node: wire.Node) -> Vec<wire.
 
 priv fn keys_of(mut s: Server, address: wire.Address) -> Vec<wire.Node> {
     let .Some(at) = phone_of(s, address) else { return [] }
-    if address.device == 0 {
-        let keys = s.phones[at].keys
-        return [
-            wire.bytes_node("identity", keys.identity.public),
-            wire.parent_node("skey", [], [
-                wire.bytes_node("id", [0, 0, 1]), wire.bytes_node("value", keys.signed_key.public),
-                wire.bytes_node("signature", keys.signature),
-            ]),
-        ]
-    }
+    if address.device == 0 { return bundle_of(s.phones[at].keys) }
+    if address.device == GHOST && s.phones[at].is_haunted { return ghost_keys() }
     let line = s.lines.find_index { l => l.phone == .Some(at) && l.device == address.device }
         ?? return []
     let .Some(keys) = s.lines[line].keys else { return [] }
     let nodes = [n.clone() for n in keys.children() if n.tag == "identity" || n.tag == "skey"]
     if s.lines[line].one_time.try_remove(0) is .Some(key) { nodes.push(key) }
+    if s.lines[line].proof is .Some(proof) { nodes.push(proof.clone()) }
     nodes
 }
+
+priv fn bundle_of(keys: wire.Device) -> Vec<wire.Node> { [
+    wire.bytes_node("identity", keys.identity.public),
+    wire.parent_node("skey", [], [
+        wire.bytes_node("id", [0, 0, 1]), wire.bytes_node("value", keys.signed_key.public),
+        wire.bytes_node("signature", keys.signature),
+    ]),
+] }
 
 priv fn phone_of(s: Server, address: wire.Address) -> Option<u64> {
     s.phones.find_index { p => p.number == address.user || p.hidden == address.user }
@@ -327,6 +332,9 @@ priv fn Server.find_devices(s: Server, node: wire.Node) -> Vec<wire.Node> {
         let .Some(at) = phone_of(s, address) else { continue }
         let devices = [wire.parent_node("device", [wire.text_attribute("id", "$n")], [])
             for n in 0..s.phones[at].devices_count.to_u64() + 1]
+        if s.phones[at].is_haunted {
+            devices.push(wire.parent_node("device", [wire.text_attribute("id", "$GHOST")], []))
+        }
         let hidden = wire.address_attribute("val", device_at(s.phones[at], 0, true))
         users.push(wire.parent_node("user", [wire.address_attribute("jid", address)], [
             wire.parent_node("devices", [], [

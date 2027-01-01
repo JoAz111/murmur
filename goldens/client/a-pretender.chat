@@ -1,0 +1,15 @@
+account ada 4912340000001
+account bo 4912340000002
+account cy 4912340000003
+link 1 ada
+link 2 bo
+write 2 ada B1 I am the real one
+pose 1 bo 5 F1 I am a false computer of Bo
+renew 1 bo
+pose 1 bo 5 F2 I still am
+pose 1 cy 5 F3 I am a false computer of somebody new
+pose 1 ada 0 F4 I am a false phone of Ada
+renew 1 ada
+pose 1 ada 0 F5 I still am
+pose 1 ada 6 F6 I am a false computer of Ada
+write 2 ada B2 Still the real one

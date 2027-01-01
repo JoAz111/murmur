@@ -25,6 +25,7 @@ priv fn tick(mut c: Client, now: u64) needs { sql.Db, std.sys.Random } fails { s
     drop_unanswered(mut c)
     ask_waiting(mut c)
     ask_changed(mut c)
+    ask_phones(mut c)
     fetch_piece(mut c)?
     ask_settings(mut c)?
     send_reads(mut c)?

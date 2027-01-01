@@ -224,7 +224,7 @@ pub fn remove_messages(chat: wire.Address, doomed: Doomed) -> Gone needs { sql.D
     let paths: Vec<str> = []
     for one in gone {
         if lone_path(chat, one)? is .Some(path) { paths.push(path) }
-        let _ = sql"DELETE FROM outbox WHERE id = $one AND is_sent = 1".exec()?
+        forget_sent(chat, one)?
         let _ = sql"DELETE FROM messages WHERE chat = $address AND id = $one".exec()?
         let _ = sql"DELETE FROM reactions WHERE chat = $address AND id = $one".exec()?
         let _ = sql"DELETE FROM marks WHERE chat = $address AND id = $one".exec()?

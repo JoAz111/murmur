@@ -1,0 +1,54 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> account cy 4912340000003
+> group 120363000000000001 hidden Walkers ada bo
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 chats: 120363000000000001@g.us/Walkers/0
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> link 2 bo
+  2 is Connection.Unlinked
+  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
+  2 is Connection.Connecting
+  2 is Connection.Connecting
+  2 is 4912340000002@s.whatsapp.net ()
+  2 is Connection.Online
+  2 chats: 120363000000000001@g.us/Walkers/0
+  2 is 4912340000002@s.whatsapp.net (), known: everyone everyone everyone
+> write 1 bo A1 Only for Bo
+  - A1 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  1 A1 to 4912340000002@s.whatsapp.net is sent
+  - ada trusts bo
+  2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Only for Bo
+  - receipt inactive A1 to 94912340000001:1@lid
+  1 A1 to 4912340000002@s.whatsapp.net is delivered
+> want 1 bo A1
+> write 1 120363000000000001 G1 Only for the walkers
+  - G1 to 120363000000000001@g.us: pkmsg pkmsg pkmsg skmsg
+  1 G1 to 120363000000000001@g.us is sent
+  2 gets in 120363000000000001@g.us (Walkers): G1/1797638400/-/Only for the walkers
+  - receipt inactive G1 to 94912340000001:1@lid
+  1 G1 to 120363000000000001@g.us is delivered
+> want 1 120363000000000001 G1
+> nag 1 bo A1 1
+  - A1 to 94912340000002:1@lid: pkmsg#1
+  2 sees changed in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Only for Bo
+  - receipt inactive A1 to 94912340000001:1@lid
+> delete 1 bo A1
+  1 sees changed in 4912340000002@s.whatsapp.net (+4912340000002): A1/1797638400/delivered/!
+  - 3EB024A25EF370EC0562B6 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  2 sees changed in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/!
+  - receipt inactive 3EB024A25EF370EC0562B6 to 94912340000001:1@lid
+> nag 1 bo A1 1
+> write 1 bo A2 He has this one
+  - A2 to 94912340000002@lid: pkmsg pkmsg pkmsg
+  1 A2 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): A2/1797638400/-/He has this one
+  - receipt inactive A2 to 94912340000001:1@lid
+  1 A2 to 4912340000002@s.whatsapp.net is delivered
+> wants 1 bo A2

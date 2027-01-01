@@ -31,11 +31,11 @@
 > write 1 bo A1 Can you hear me?
   - A1 to 94912340000002@lid: pkmsg pkmsg pkmsg pkmsg
   1 A1 to 4912340000002@s.whatsapp.net is sent
-  2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Can you hear me?
   3 gets in 4912340000002@s.whatsapp.net (+4912340000002): A1/1797638400/sent/Can you hear me?
   - ada trusts bo
-  - receipt inactive A1 to 94912340000001:1@lid
+  2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Can you hear me?
   - receipt sender A1 to 94912340000001:1@lid
+  - receipt inactive A1 to 94912340000001:1@lid
   3 A1 to 4912340000002@s.whatsapp.net is delivered
   1 A1 to 4912340000002@s.whatsapp.net is delivered
 > do 1 bo typing
@@ -59,12 +59,12 @@
 > file 2 ada B1 two.ogg
   - B1 to 94912340000001@lid: msg/ptt pkmsg/ptt pkmsg/ptt pkmsg/ptt, since ada trusts
   2 B1 to 4912340000001@s.whatsapp.net is sent
-  3 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/[Voice message FileState.Away ]
   1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/[Voice message FileState.Away ]
   - bo trusts ada
-  - receipt inactive B1 to 94912340000002:1@lid
+  3 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/[Voice message FileState.Away ]
   - receipt inactive B1 to 94912340000002:1@lid
   2 B1 to 4912340000001@s.whatsapp.net is delivered
+  - receipt inactive B1 to 94912340000002:1@lid
 > file 2 700 B2 three.ogg
   - B2 to 700@g.us: msg pkmsg pkmsg pkmsg skmsg
   2 B2 to 700@g.us is sent

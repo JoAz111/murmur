@@ -1,0 +1,122 @@
+/// What a WhatsApp that lies may try, or somebody that it helps. None of it may work.
+///
+/// `haunt NAME`: it says that they have another device, `want M CHAT ID`: somebody who is in no
+/// chat asks for a message that M wrote, and brings keys, `wants M CHAT ID`: somebody does in the
+/// name of who it was for, `pose M NAME DEVICE ID TEXT`: a message
+/// from a device of theirs that nobody vouched for, `renew M NAME`: it says that they have new
+/// keys, `feign M ID JSON`: something that only Muse may say, without its secret, `mirror M ID`: an
+/// answer of a bot that is ourselves, and `hollow M TAG KEY [INSIDE]`: something with an empty word
+/// in it.
+namespace goldens
+
+/// The number of a device that only the server knows of.
+priv const GHOST: u16 = 7
+
+/// Keys that belong to nobody here.
+priv fn false_keys(seed: u64) -> wire.Device { new_phone("nobody", "1", 5_000 + seed).keys }
+
+/// It has no word from a phone to show.
+priv fn ghost_keys() -> Vec<wire.Node> { bundle_of(false_keys(1)) }
+
+/// The keys of the phones alone, without which nobody can tell which devices are theirs.
+priv fn phone_keys_in(s: Server, asked: wire.Node) -> wire.Node {
+    let users: Vec<wire.Node> = []
+    for user in asked.children() {
+        let .Some(address) = user.address("jid") else { continue }
+        let .Some(at) = phone_of(s, address) else { continue }
+        users.push(wire.parent_node("user", [wire.address_attribute("jid", address)], [
+            wire.bytes_node("identity", s.phones[at].keys.identity.public),
+        ]))
+    }
+    wire.parent_node("list", [], users)
+}
+
+/// Somebody with the address `who` says that they could not read a message.
+priv fn ask_for(chat: wire.Address, who: wire.Address, id: str) -> wire.Node {
+    let attributes: Vec<wire.Attribute> = [
+        wire.text_attribute("id", id), wire.text_attribute("type", "retry"),
+    ]
+    if chat.server is .Group {
+        attributes.push(wire.address_attribute("from", chat))
+        attributes.push(wire.address_attribute("participant", who))
+    } else { attributes.push(wire.address_attribute("from", who)) }
+    wire.parent_node("receipt", attributes, [
+        wire.parent_node("retry", [
+            wire.text_attribute("id", id), wire.text_attribute("count", "1"),
+        ], []),
+        wire.parent_node("keys", [], bundle_of(false_keys(2))),
+    ])
+}
+
+priv fn message_of(
+    now: u64,
+    id: str,
+    from: wire.Address,
+    move parts: Vec<wire.Node>,
+) -> wire.Node {
+    wire.parent_node("message", [
+        wire.text_attribute("id", id), wire.text_attribute("t", "$now"),
+        wire.text_attribute("type", "text"), wire.address_attribute("from", from),
+    ], parts)
+}
+
+priv fn act_on_cheat(mut w: World, at: u64, words: Vec<str>) -> bool {
+    let stranger = wire.Address { user: "94912340000666", server: .Hidden }
+    match words[0] {
+        "haunt" => w.server.phones[owner(w.server, words[1])].is_haunted = true
+        "want" => {
+            let asked = ask_for(chat_named(w.server, words[2]), stranger, words[3])
+            send_to(mut w.server, at, asked)
+        }
+        "wants" => {
+            let who = device_at(w.server.phones[owner(w.server, words[2])], 0, true)
+            send_to(mut w.server, at, ask_for(who, who, words[3]))
+        }
+        "pose" => {
+            let number = (std.num.parse_u64(words[3]) ?? 0).to_u16()
+            let who = device_at(w.server.phones[owner(w.server, words[2])], number, true)
+            let letter = wire.text_letter(std.text.join(words[5..words.len()].to_vec(), " "),
+                wire.Around {})
+            let keys = false_keys(3)
+            let .Some(sealed) = seal_as(mut w, at, keys, letter) else { return false }
+            let proof = word_for(keys, number, keys.identity.public, .Some(keys.clone()))
+            let parts: Vec<wire.Node> = [sealed, wire.bytes_node("device-identity", proof)]
+            send_to(mut w.server, at, message_of(w.now, words[4], who, parts))
+        }
+        "feign" => {
+            let note = agent_note(std.text.join(words[3..words.len()].to_vec(), " "))
+            let .Some(sealed) = seal_as(mut w, at, false_keys(3), wire.proto.encode(note)) else {
+                return false
+            }
+            let muse = wire.Address { user: wire.MUSE, server: .Bot }
+            send_to(mut w.server, at, message_of(w.now, words[2], muse, [sealed]))
+        }
+        "mirror" => {
+            let us = device_at(w.server.phones[w.server.lines[at].phone ?? 0], 0, true)
+            let sealed = wire.bytes_node("enc", wire.proto.encode(wire.SealedAnswer {
+                start: .Some([1u8; 12].to_vec()), sealed: .Some([2u8; 40].to_vec()),
+            }))
+            sealed.attributes.push(wire.text_attribute("type", "msmsg"))
+            let meta = wire.parent_node("meta", [wire.text_attribute("target_id", words[2])], [])
+            send_to(mut w.server, at, message_of(w.now, "MI", us, [meta, sealed]))
+        }
+        "renew" => send_to(mut w.server, at, wire.parent_node("notification", [
+            wire.text_attribute("id", "renew"), wire.text_attribute("type", "encrypt"),
+            wire.address_attribute("from",
+                device_at(w.server.phones[owner(w.server, words[2])], 0, true)),
+        ], [wire.parent_node("identity", [], [])]))
+        "hollow" => {
+            let empty = wire.Attribute { key: words[3].clone(), value: .Text { text: "" } }
+            let from = wire.address_attribute("from", wire.Address { user: "", server: .Phone })
+            let attributes: Vec<wire.Attribute> = [from]
+            if words[2] == "iq" { attributes.push(wire.text_attribute("type", "get")) }
+            let inside: Vec<wire.Node> = []
+            if words.get_view(4) is .Some(tag) {
+                inside.push(wire.parent_node(tag.to_owned(), [empty], []))
+            } else { attributes.push(empty) }
+            send_to(mut w.server, at, wire.parent_node(words[2], attributes, inside))
+        }
+        _ => return false
+    }
+    true
+}

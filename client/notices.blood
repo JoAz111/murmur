@@ -112,6 +112,7 @@ priv fn take_query(mut c: Client, node: wire.Node) needs {
         .Settings { names } => take_settings(mut c, node, names)?
         .Share { name, patch, wishes } => take_share(mut c, node, name, patch, wishes)?
         .Bundles { devices } => if is_answer { take_bundles(mut c, node, devices)? }
+        .Phones { phones } => if !is_busy { take_phones(mut c, node, phones)? }
     }
 }
 
@@ -199,6 +200,8 @@ priv fn take_notice(mut c: Client, node: wire.Node) needs {
             if node.child("count").is_some() { take_key_count(mut c, node)? }
             // Somebody installed WhatsApp again, so the old keys are worth nothing.
             if node.child("identity").is_some() {
+                // To notice when the next key is another one.
+                if store.phone_key(from)? is .Some(key) { meet_phone(mut c, from, key)? }
                 let session = store.load_session(from)?
                 session.archive()
                 store.save_session(from, session)?

@@ -43,14 +43,14 @@
 > write 1 bo A1 Now you may see me
   - A1 to 94912340000002@lid: pkmsg pkmsg pkmsg pkmsg
   1 A1 to 4912340000002@s.whatsapp.net is sent
-  2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Now you may see me
   3 gets in 4912340000002@s.whatsapp.net (Bo Boat): A1/1797638400/sent/Now you may see me
   - ada trusts bo
-  - receipt inactive A1 to 94912340000001:1@lid
+  2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Now you may see me
   - receipt sender A1 to 94912340000001:1@lid
+  - asks for 4912340000001@s.whatsapp.net, knows nothing, since ada trusts
+  - receipt inactive A1 to 94912340000001:1@lid
   3 A1 to 4912340000002@s.whatsapp.net is delivered
   1 A1 to 4912340000002@s.whatsapp.net is delivered
-  - asks for 4912340000001@s.whatsapp.net, knows nothing, since ada trusts
   2 sees 4912340000001@s.whatsapp.net as friends: photo at https://pps.whatsapp.net/v/friends.jpg?a=b
 > write 1 bo A2 Only once a week
   - A2 to 94912340000002@lid: pkmsg pkmsg pkmsg pkmsg
@@ -64,12 +64,12 @@
 > write 2 ada B1 Thank you
   - B1 to 94912340000001@lid: msg pkmsg pkmsg pkmsg, since ada trusts
   2 B1 to 4912340000001@s.whatsapp.net is sent
-  3 gets in 4912340000002@s.whatsapp.net (Bo Boat): B1/1797638400/-/Thank you
   1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/Thank you
   - bo trusts ada
-  - receipt inactive B1 to 94912340000002:1@lid
+  3 gets in 4912340000002@s.whatsapp.net (Bo Boat): B1/1797638400/-/Thank you
   - receipt inactive B1 to 94912340000002:1@lid
   2 B1 to 4912340000001@s.whatsapp.net is delivered
+  - receipt inactive B1 to 94912340000002:1@lid
 > sleep 7
   1 is Connection.Offline
   2 is Connection.Offline

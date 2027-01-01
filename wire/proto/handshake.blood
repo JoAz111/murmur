@@ -147,6 +147,7 @@ priv struct SignedWord {
     details: Vec<u8> = []
     account: Vec<u8> = []
     account_signature: Vec<u8> = []
+    device_signature: Vec<u8> = []
 }
 
 priv fn decode_signed_word(data: [u8]) -> SignedWord fails { proto.Error } {
@@ -158,6 +159,7 @@ priv fn decode_signed_word(data: [u8]) -> SignedWord fails { proto.Error } {
             1 => m.details = r.bytes(data, f)?
             2 => m.account = r.bytes(data, f)?
             3 => m.account_signature = r.bytes(data, f)?
+            4 => m.device_signature = r.bytes(data, f)?
             _ => {}
         }
     }

@@ -41,8 +41,8 @@
 > write 2 120363000000000001 B1 I do
   - B1 to 120363000000000001@g.us: msg pkmsg pkmsg pkmsg pkmsg skmsg
   2 B1 to 120363000000000001@g.us is sent
-  3 gets in 120363000000000001@g.us (Walkers): B1/1797638400/-/I do
   1 gets in 120363000000000001@g.us (Walkers): B1/1797638400/-/I do
+  3 gets in 120363000000000001@g.us (Walkers): B1/1797638400/-/I do
   - receipt inactive B1 to 94912340000002:1@lid
   - receipt inactive B1 to 94912340000002:1@lid
   2 B1 to 120363000000000001@g.us is delivered

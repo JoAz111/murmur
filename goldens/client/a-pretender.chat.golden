@@ -1,0 +1,48 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> account cy 4912340000003
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 chats:
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> link 2 bo
+  2 is Connection.Unlinked
+  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
+  2 is Connection.Connecting
+  2 is Connection.Connecting
+  2 is 4912340000002@s.whatsapp.net ()
+  2 is Connection.Online
+  2 chats:
+  2 is 4912340000002@s.whatsapp.net (), known: everyone everyone everyone
+> write 2 ada B1 I am the real one
+  - B1 to 94912340000001@lid: pkmsg pkmsg pkmsg
+  2 B1 to 4912340000001@s.whatsapp.net is sent
+  - bo trusts ada
+  1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/I am the real one
+  - receipt inactive B1 to 94912340000002:1@lid
+  2 B1 to 4912340000001@s.whatsapp.net is delivered
+> pose 1 bo 5 F1 I am a false computer of Bo
+  - receipt retry F1 to 94912340000002:5@lid
+> renew 1 bo
+> pose 1 bo 5 F2 I still am
+  - receipt retry F2 to 94912340000002:5@lid
+> pose 1 cy 5 F3 I am a false computer of somebody new
+  - receipt retry F3 to 94912340000003:5@lid
+> pose 1 ada 0 F4 I am a false phone of Ada
+  - receipt retry F4 to 94912340000001@lid
+> renew 1 ada
+> pose 1 ada 0 F5 I still am
+  - receipt retry F5 to 94912340000001@lid
+> pose 1 ada 6 F6 I am a false computer of Ada
+  - receipt retry F6 to 94912340000001:6@lid
+> write 2 ada B2 Still the real one
+  - B2 to 94912340000001@lid: pkmsg pkmsg pkmsg
+  2 B2 to 4912340000001@s.whatsapp.net is sent
+  1 gets in 4912340000002@s.whatsapp.net (bo): B2/1797638400/-/Still the real one
+  - receipt inactive B2 to 94912340000002:1@lid
+  2 B2 to 4912340000001@s.whatsapp.net is delivered

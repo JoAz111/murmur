@@ -40,8 +40,8 @@
 > write 3 700 C1 Something ruder
   - C1 to 700@g.us: msg pkmsg pkmsg pkmsg pkmsg skmsg
   3 C1 to 700@g.us is sent
-  1 gets in 700@g.us (Rowing): C1/1797638400/-/Something ruder
   2 gets in 700@g.us (Rowing): C1/1797638400/-/Something ruder
+  1 gets in 700@g.us (Rowing): C1/1797638400/-/Something ruder
   - receipt inactive C1 to 94912340000003:1@lid
   - receipt inactive C1 to 94912340000003:1@lid
   3 C1 to 700@g.us is delivered

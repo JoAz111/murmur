@@ -1,0 +1,10 @@
+account ada 4912340000001
+account muse 1807055946647697
+link 1 ada
+keys 1
+wait 2
+change ada wasa_root_secret muse root-1
+wait 2
+write 1 muse A1 Hello
+mirror 1 A1
+feign 1 F1 {"version":1,"type":"event","payload":{"event":"agent.status","payload":{"activity_code":"search","activity_text":"Searching"},"ts_ms":1797638405000}}

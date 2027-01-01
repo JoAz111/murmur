@@ -54,6 +54,7 @@ pub fn BotLock.open(l: BotLock, author: Address, start: [u8], sealed: [u8]) -> V
     BadLetter
 } {
     if start.len != START_BYTES || sealed.len > LETTER_BYTES_MAX { fail BadLetter {} }
+    if l.id.contains("\0") { fail BadLetter {} }
     let number: [u8; 12] = [0; 12]
     let count = std.slice.copy_bytes(mut number, start)
     assert count == START_BYTES
