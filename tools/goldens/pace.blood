@@ -4,8 +4,9 @@
 /// `flap on|off` ends each connection as soon as somebody is in, `kick M CODE` ends one,
 /// `ping M ID|-` wants to know whether M is still there, mostly without a number to answer to,
 /// `stir M COUNT` tells of changes in as many groups, and `asked M` says what came from M since
-/// the last time. `nag M CHAT ID COUNT` has as many devices in there ask for a message again, and
-/// `rush M CHAT COUNT` writes as many messages at once.
+/// the last time. `nag M CHAT ID COUNT` has as many devices in there ask for a message again,
+/// `rush M CHAT COUNT` writes as many messages at once, and `starve M COUNT` says as often that no
+/// keys of M are left.
 namespace goldens
 
 priv struct Mood {
@@ -52,6 +53,13 @@ priv fn act_on_mood(mut w: World, wires: Wires, at: u64, words: Vec<str>) -> boo
     match words[0] {
         "busy" => w.server.mood = Mood {
             space: words[1].clone(), code: words[2].clone(), seconds: words[3].clone(),
+        }
+        "starve" => for number in 0..std.num.parse_u64(words[2]) ?? 0 {
+            let none_left = wire.parent_node("count", [wire.text_attribute("value", "0")], [])
+            send_to(mut w.server, at, wire.parent_node("notification", [
+                wire.text_attribute("id", "starve$number"), wire.text_attribute("type", "encrypt"),
+                wire.address_attribute("from", wire.Address { user: "", server: .Phone }),
+            ], [none_left]))
         }
         "calm" => w.server.mood = Mood {}
         "flap" => w.server.mood.is_flapping = words[1] == "on"

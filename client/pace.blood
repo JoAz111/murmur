@@ -14,6 +14,8 @@ priv const LETTERS_COUNT_BURST: u64 = 30
 /// So many messages again in each chat for those who could not read them, and so many a minute.
 priv const RESENDS_COUNT_BURST: u64 = 20
 priv const RESENDS_COUNT_MINUTE: u64 = 10
+/// So often an hour we make new keys for others to begin with. Each time there are hundreds.
+priv const UPLOADS_COUNT_HOUR: u64 = 3
 priv const KEYS_COUNT_MAX: u64 = 1_024
 priv const CHANGED_COUNT_MAX: u64 = 512
 
@@ -35,6 +37,7 @@ priv struct Pace {
     questions: ratelimit.Limiter
     letters: ratelimit.Limiter
     resends: ratelimit.KeyedLimiter<str>
+    uploads: ratelimit.Limiter
     /// What makes no sense more than once a minute.
     repeats: ratelimit.KeyedLimiter<str>
     connections: schedule.Driver
@@ -51,6 +54,9 @@ priv fn new_pace() -> Pace fails { ratelimit.Error } {
             rate: ratelimit.Rate.per_minute(RESENDS_COUNT_MINUTE), burst: RESENDS_COUNT_BURST,
             max_keys: KEYS_COUNT_MAX,
         })?
+        uploads: ratelimit.Limiter.new(ratelimit.Config {
+            rate: ratelimit.Rate.per_hour(UPLOADS_COUNT_HOUR), burst: UPLOADS_COUNT_HOUR,
+        })
         repeats: ratelimit.KeyedLimiter.new<str>(ratelimit.KeyedConfig {
             rate: ratelimit.Rate.per_minute(1), burst: 1, max_keys: KEYS_COUNT_MAX,
         })?

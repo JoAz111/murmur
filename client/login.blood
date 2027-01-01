@@ -165,7 +165,10 @@ priv fn take_key_count(mut c: Client, answer: wire.Node) needs {
 } fails { sql.Error } {
     let .Some(count) = answer.child("count") else { return }
     let left = std.num.parse_u64(count.attribute("value") ?? "") ?? return
-    if left < PRE_KEYS_COUNT_MIN { upload_keys(mut c, PRE_KEYS_COUNT - left)? }
+    let is_waiting = waits_for(c) { topic => topic is .UploadKeys }
+    if left >= PRE_KEYS_COUNT_MIN || is_waiting { return }
+    if !c.pace.uploads.allow(schedule.secs(c.beat)) { return }
+    upload_keys(mut c, PRE_KEYS_COUNT - left)?
 }
 
 /// Leaves keys on the server, with which others can write to us first.
