@@ -209,6 +209,7 @@ priv fn Server.take_query(mut s: Server, line: u64, node: wire.Node) {
     let space = node.attribute("xmlns") ?? ""
     s.lines[line].tally.questions_count += 1
     if refuse(s, id, space) is .Some(refusal) { return send_to(mut s, line, refusal) }
+    if refuse_outlaws(s, id, node) is .Some(refusal) { return send_to(mut s, line, refusal) }
     let answer: Vec<wire.Node> = match space {
         "md" => s.take_link(line, node)
         "encrypt" => s.take_keys(line, node)

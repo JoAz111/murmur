@@ -35,6 +35,11 @@ pub fn mark_sent(id: str) needs { sql.Db } fails { sql.Error } {
         AND place < (SELECT max(place) FROM outbox) - $SENT_COUNT_MAX".exec()?
 }
 
+/// Whether it still has to leave.
+pub fn is_waiting(id: str) -> bool needs { sql.Db } fails { sql.Error } {
+    sql"SELECT is_sent = 0 FROM outbox WHERE id = $id".scalar_opt<bool>()? ?? false
+}
+
 /// It is not to leave any more.
 pub fn hold_back(id: str) needs { sql.Db } fails { sql.Error } {
     let _ = sql"DELETE FROM outbox WHERE id = $id AND is_sent = 0".exec()?

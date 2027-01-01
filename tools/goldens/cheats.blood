@@ -6,7 +6,8 @@
 /// from a device of theirs that nobody vouched for, `renew M NAME`: it says that they have new
 /// keys, `feign M ID JSON`: something that only Muse may say, without its secret, `mirror M ID`: an
 /// answer of a bot that is ourselves, `heavy M NAME ID table|file`: a message as large as one can
-/// be, and `hollow M TAG KEY [INSIDE]`: something with an empty word
+/// be, `outlaw NAME`: it refuses every question for keys that is about them, whoever else it is
+/// about, and `hollow M TAG KEY [INSIDE]`: something with an empty word
 /// in it.
 namespace goldens
 
@@ -18,6 +19,18 @@ priv fn false_keys(seed: u64) -> wire.Device { new_phone("nobody", "1", 5_000 + 
 
 /// It has no word from a phone to show.
 priv fn ghost_keys() -> Vec<wire.Node> { bundle_of(false_keys(1)) }
+
+priv fn refuse_outlaws(s: Server, id: str, node: wire.Node) -> Option<wire.Node> {
+    let asked = node.child("key") ?? node.child("identity")?
+    for user in asked.children() {
+        let .Some(address) = user.address("jid") else { continue }
+        let .Some(at) = phone_of(s, address) else { continue }
+        if !s.phones[at].is_outlaw { continue }
+        let why = wire.parent_node("error", [wire.text_attribute("code", "400")], [])
+        return .Some(query_from_server(id, "error", [why]))
+    }
+    .None
+}
 
 /// The keys of the phones alone, without which nobody can tell which devices are theirs.
 priv fn phone_keys_in(s: Server, asked: wire.Node) -> wire.Node {
@@ -82,6 +95,7 @@ priv fn message_of(
 priv fn act_on_cheat(mut w: World, at: u64, words: Vec<str>) -> bool {
     let stranger = wire.Address { user: "94912340000666", server: .Hidden }
     match words[0] {
+        "outlaw" => w.server.phones[owner(w.server, words[1])].is_outlaw = true
         "haunt" => w.server.phones[owner(w.server, words[1])].is_haunted = true
         "want" => {
             let asked = ask_for(chat_named(w.server, words[2]), stranger, words[3])

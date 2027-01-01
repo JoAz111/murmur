@@ -106,6 +106,9 @@ docs/             this file
   stays silent is left alone for longer each time, and so is WhatsApp as a whole after a lost
   connection. Media servers get as long as their `Retry-After` says. An invented WhatsApp that has
   had enough counts what it hears in `goldens/client/too-much.chat`.
+- WhatsApp may refuse a whole question for keys because of one person in it, without saying who. Then
+  we ask about half as many, until that one stands alone and the others go on without them.
+  `goldens/client/outlaw.chat` shows it.
 - Closing the window hides Murmur, as cmd+H does, so that messages still arrive. cmd+Q quits.
 
 What may use what. `package.blood` holds everyone to it.

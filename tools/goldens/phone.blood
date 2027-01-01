@@ -15,6 +15,8 @@ priv struct Phone {
     is_untold: bool = false
     /// Whether the server says that they have one device more than they know of.
     is_haunted: bool = false
+    /// Whether the server refuses every question for their keys.
+    is_outlaw: bool = false
     /// `here`, when they were there last, or `deny`.
     seen: str = "deny"
     /// The lines that want to hear when that changes, and by which address they asked.

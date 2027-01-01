@@ -111,8 +111,11 @@ priv fn take_query(mut c: Client, node: wire.Node) needs {
         }
         .Settings { names } => take_settings(mut c, node, names)?
         .Share { name, patch, wishes } => take_share(mut c, node, name, patch, wishes)?
-        .Bundles { devices } => if is_answer { take_bundles(mut c, node, devices)? }
-        .Phones { phones } => if !is_busy { take_phones(mut c, node, phones)? }
+        .Bundles { devices } => if is_answer { take_bundles(mut c, node, devices)? } else if
+            !is_busy { take_refusal(mut c, devices)? }
+        .Phones { phones } => if is_answer || (!is_busy && ask_fewer(mut c, phones.len())) {
+            take_phones(mut c, node, phones)?
+        } else if !is_busy { ask_phones(mut c) }
     }
 }
 

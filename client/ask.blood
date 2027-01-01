@@ -133,8 +133,12 @@ priv fn ask_bundles(mut c: Client, devices: Vec<wire.Address>) {
     let is_waiting = waits_for(c) { topic => topic is .Bundles { .. } }
     if is_waiting || devices.is_empty() { return }
     let some = devices.clone()
-    some.truncate(ACCOUNTS_COUNT_MAX)
-    let users = [wire.parent_node("user", [wire.address_attribute("jid", d)], []) for d in some]
+    some.truncate(c.pace.keys_count)
+    let users = [
+        wire.parent_node("user", [
+            wire.address_attribute("jid", d), wire.text_attribute("reason", "identity"),
+        ], []) for d in some
+    ]
     let keys = wire.parent_node("key", [], users)
     question(mut c, "encrypt", "get", whatsapp(), [keys], .Bundles { devices: some })
 }
@@ -142,6 +146,7 @@ priv fn ask_bundles(mut c: Client, devices: Vec<wire.Address>) {
 priv fn take_bundles(mut c: Client, answer: wire.Node, asked: Vec<wire.Address>) needs {
     sql.Db, std.sys.Random
 } fails { sql.Error } {
+    ask_more(mut c)
     // The phones first, since they vouch for the others.
     for is_phone in [true, false] {
         for user in users_in(answer) {
@@ -154,6 +159,14 @@ priv fn take_bundles(mut c: Client, answer: wire.Node, asked: Vec<wire.Address>)
         if store.load_session(device)?.can_encrypt() || c.barren.contains(device) { continue }
         c.barren.push(device.clone())
     }
+    send_waiting(mut c)?
+}
+
+/// WhatsApp gives no keys for one of these devices, so the others go without it.
+priv fn take_refusal(mut c: Client, asked: Vec<wire.Address>) needs {
+    sql.Db, std.sys.Random
+} fails { sql.Error } {
+    if ask_fewer(mut c, asked.len()) { for device in asked { c.barren.push(device.clone()) } }
     send_waiting(mut c)?
 }
 

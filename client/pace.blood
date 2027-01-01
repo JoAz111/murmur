@@ -41,6 +41,9 @@ priv struct Pace {
     /// What makes no sense more than once a minute.
     repeats: ratelimit.KeyedLimiter<str>
     connections: schedule.Driver
+    /// So many keys we ask for at once. WhatsApp refuses a whole question because of a single one,
+    /// and does not say which, so fewer are asked about until it stands alone.
+    keys_count: u64 = ACCOUNTS_COUNT_MAX
     rests: Vec<Rest> = []
 }
 
@@ -124,6 +127,18 @@ priv fn rest(mut c: Client, space: str, seconds: u64) {
     trace(mut c, "leaves $space alone")
 }
 
+/// A question for so many keys was refused. Returns whether that says something about a single one.
+priv fn ask_fewer(mut c: Client, count: u64) -> bool {
+    c.pace.keys_count = if count > 1 { count / 2 } else { ACCOUNTS_COUNT_MAX }
+    assert c.pace.keys_count > 0
+    count <= 1
+}
+
+priv fn ask_more(mut c: Client) {
+    c.pace.keys_count = std.num.min(c.pace.keys_count * 2, ACCOUNTS_COUNT_MAX)
+    assert c.pace.keys_count > 0
+}
+
 /// Learns from an answer whether that part of WhatsApp has had enough. Returns whether it has.
 priv fn heed(mut c: Client, question: Question, answer: wire.Node) -> bool {
     if answer.attribute("type") == .Some("result") {
@@ -135,7 +150,7 @@ priv fn heed(mut c: Client, question: Question, answer: wire.Node) -> bool {
     let seconds = (try std.num.parse_u64(error.attribute("backoff") ?? "")).ok()
     let is_busy = seconds.is_some() || code == 429 || code >= 500
     // A message needs these, so we ask until there is an answer.
-    let is_needed = question.topic is .Devices { .. } | .Bundles { .. }
+    let is_needed = question.topic is .Devices { .. }
     let wait = seconds ?? if code == 429 { REST_SECONDS } else { 0 }
     if is_busy || is_needed { rest(mut c, question.space, wait) }
     is_busy

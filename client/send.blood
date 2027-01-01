@@ -49,8 +49,11 @@ priv fn send_waiting(mut c: Client) needs { sql.Db, std.sys.Random } fails { sql
         let node = if parcel.chat.server is .Group { group_message(mut c, parcel)? } else {
             direct_message(mut c, parcel)?
         }
-        // Something is missing, and was asked for. Those after it wait too, to stay in order.
-        let .Some(ready) = node else { return }
+        let .Some(ready) = node else {
+            // Something is missing, and was asked for. Those after it wait too, to stay in order.
+            if store.is_waiting(parcel.id)? { return }
+            continue
+        }
         let is_allowed = c.pace.letters.allow(schedule.secs(c.beat))
         assert is_allowed
         c.flying.push(Flying { chat: parcel.chat.clone(), id: parcel.id.clone(), sent_at: c.beat })
@@ -151,6 +154,15 @@ priv fn message_node(
     node
 }
 
+/// Nobody there could read this, so it does not leave.
+priv fn fail_parcel(mut c: Client, parcel: store.Parcel) -> Option<wire.Node> needs {
+    sql.Db
+} fails { sql.Error } {
+    store.mark_sent(parcel.id)?
+    deliver(mut c, parcel.chat, parcel.id, .Failed)?
+    .None
+}
+
 /// A message to one person: encrypted for each of their devices, and as a copy for each of ours.
 priv fn direct_message(mut c: Client, parcel: store.Parcel) -> Option<wire.Node> needs {
     sql.Db, std.sys.Random
@@ -162,13 +174,16 @@ priv fn direct_message(mut c: Client, parcel: store.Parcel) -> Option<wire.Node>
     let .Some(devices) = devices_for(mut c, [chat.clone(), own.clone()])? else { return .None }
     let .Some(ready) = reachable(mut c, devices)? else { return .None }
     let to = store.key_address(chat)?
+    if !ready.view_of().any({ d => d.account() == to }) && !is_us(c, chat) {
+        // The person may try again, and then we ask for their keys once more.
+        c.barren.retain { d => d.account() != to }
+        return fail_parcel(mut c, parcel)?
+    }
     let copy = wire.copy_letter(letter, to)
     let .Some(theirs) = letter_to(c, chat, parcel.id, letter)? else {
         if seek_root(mut c, chat)? { return .None }
         // It would not understand us.
-        store.mark_sent(parcel.id)?
-        deliver(mut c, chat, parcel.id, .Failed)?
-        return .None
+        return fail_parcel(mut c, parcel)?
     }
     let (parts, has_introduction): (Vec<wire.Node>, bool) = ([], false)
     for device in ready {

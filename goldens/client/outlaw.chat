@@ -1,0 +1,21 @@
+account ada 4912340000001
+account bo 4912340000002
+account cem 4912340000003
+account dora 4912340000004
+group 120363000000000001 hidden Walkers ada bo cem dora
+link 1 ada
+link 2 cem
+link 3 bo
+link 4 dora
+outlaw bo
+write 1 bo A1 Nobody can encrypt this
+write 1 cem A2 But you hear me
+wait 60
+write 1 120363000000000001 A3 And the others here do too
+wait 60
+asked 1
+offline 1
+write 3 ada B1 Nobody can tell who this is
+write 4 ada D1 But they can tell me
+online 1
+wait 30

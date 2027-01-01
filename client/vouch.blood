@@ -75,12 +75,14 @@ priv fn ask_phones(mut c: Client) {
     if is_waiting || c.held.is_empty() { return }
     let phones: Vec<wire.Address> = []
     for held in c.held { if !phones.contains(held.phone) { phones.push(held.phone.clone()) } }
+    phones.truncate(c.pace.keys_count)
     let users = [wire.parent_node("user", [wire.address_attribute("jid", p)], []) for p in phones]
     let keys = wire.parent_node("identity", [], users)
     question(mut c, "encrypt", "get", whatsapp(), [keys], .Phones { phones })
 }
 
-/// Goes on with the messages that waited. Those that still cannot be placed are refused.
+/// Goes on with the messages that waited for these phones. Those that still cannot be placed are
+/// refused.
 priv fn take_phones(mut c: Client, answer: wire.Node, asked: Vec<wire.Address>) needs {
     sql.Db, std.sys.Random
 } fails { sql.Error } {
@@ -91,5 +93,8 @@ priv fn take_phones(mut c: Client, answer: wire.Node, asked: Vec<wire.Address>) 
         if wire.child_key(user, "identity") is .Some(key) { meet_phone(mut c, address, key, now)? }
     }
     for phone in asked { c.met.push(phone.clone()) }
-    for held in move std.mem.take(mut c.held) { take_message(mut c, held.node)? }
+    for held in move std.mem.take(mut c.held) {
+        if c.met.contains(held.phone) { take_message(mut c, held.node)? } else { c.held.push(held) }
+    }
+    ask_phones(mut c)
 }
