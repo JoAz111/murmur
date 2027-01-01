@@ -81,6 +81,7 @@ priv fn act_on_line(mut w: World, wires: Wires, at: u64, words: Vec<str>) -> boo
         "trace" => {
             for text in move std.mem.take(mut w.traces[at]) { w.out.push("  $text\n") }
         }
+        "status" => send_status(mut w.server, at, words)
         "spoil" => w.server.is_spoiling = true
         "doubt" => w.server.is_doubting = true
         "sleep" => {

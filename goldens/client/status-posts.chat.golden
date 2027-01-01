@@ -1,0 +1,56 @@
+> account ada 4912340000001
+> account bo 4912340000002
+> link 1 ada
+  1 is Connection.Unlinked
+  1 is Connection.Scanning { text: 2@abc,468rCDEykQRRTizsBIflJ4Uw5ZqVHIYWR7RyN7Bw/j4=,tBpDShEjr8vn3LbZr77dt+cIC6lVjtekPvW3gEZhDRE=,zHnZYPpvWr8aKTWLCa35MEHA8Yoa4a/fP0TtspHh1OM=,7 }
+  1 is Connection.Connecting
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  1 chats:
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+> link 2 bo
+  2 is Connection.Unlinked
+  2 is Connection.Scanning { text: 2@abc,vYPhaPQklmXZoT8Qt9bTk7dnAgRe+BWUv6hwFX5wlWE=,vxrpo6iDML5Toa/SAhepkX/oHjOvlj9T5jdfgD/dNXs=,FIWe4cYUUBylbfXPHtoi/XIjJrk5Bc3K1M5VHBuQoYg=,7 }
+  2 is Connection.Connecting
+  2 is Connection.Connecting
+  2 is 4912340000002@s.whatsapp.net ()
+  2 is Connection.Online
+  2 chats:
+  2 is 4912340000002@s.whatsapp.net (), known: everyone everyone everyone
+> status 1 bo S1
+  - status S1 of 94912340000002@lid is confirmed to status@broadcast
+> write 2 ada B1 This comes right behind a status
+  - B1 to 94912340000001@lid: pkmsg pkmsg pkmsg
+  2 B1 to 4912340000001@s.whatsapp.net is sent
+  1 gets in 4912340000002@s.whatsapp.net (bo): B1/1797638400/-/This comes right behind a status
+  - bo trusts ada
+  - receipt inactive B1 to 94912340000002:1@lid
+  2 B1 to 4912340000001@s.whatsapp.net is delivered
+> offline 1
+  1 is Connection.Offline
+> status 1 bo S2
+> status 1 bo S3
+> write 2 ada B2 And this behind two more
+  - B2 to 94912340000001@lid: pkmsg pkmsg pkmsg
+  2 B2 to 4912340000001@s.whatsapp.net is sent
+> online 1
+> wait 2
+  3 is Connection.Unlinked
+  4 is Connection.Unlinked
+  1 is Connection.Connecting
+  1 is 4912340000001@s.whatsapp.net ()
+  1 is Connection.Online
+  - status S2 of 94912340000002@lid is confirmed to status@broadcast
+  1 is 4912340000001@s.whatsapp.net (), known: everyone everyone everyone
+  - status S3 of 94912340000002@lid is confirmed to status@broadcast
+  1 gets in 4912340000002@s.whatsapp.net (bo): B2/1797638400/-/And this behind two more
+  - receipt inactive B2 to 94912340000002:1@lid
+  2 B2 to 4912340000001@s.whatsapp.net is delivered
+> write 1 bo A1 Both are here
+  - A1 to 94912340000002@lid: msg pkmsg pkmsg, since bo trusts
+  1 A1 to 4912340000002@s.whatsapp.net is sent
+  2 gets in 4912340000001@s.whatsapp.net (ada): A1/1797638400/-/Both are here
+  - ada trusts bo
+  - receipt inactive A1 to 94912340000001:1@lid
+  1 A1 to 4912340000002@s.whatsapp.net is delivered

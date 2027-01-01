@@ -58,13 +58,14 @@ priv struct Server {
 }
 
 priv fn send_to(mut s: Server, to: u64, node: wire.Node) {
-    if s.lines[to].channel.is_none() {
+    let is_mail = node.tag is "message" | "receipt" | "notification" | "status"
+    // As the real one does, it holds back everything behind a status post that nobody confirmed.
+    let is_held = is_mail && s.lines[to].unconfirmed.view_of().any { n => n.tag == "status" }
+    if s.lines[to].channel.is_none() || is_held {
         s.lines[to].waiting.push(node.clone())
         return
     }
-    if node.tag == "message" || node.tag == "receipt" || node.tag == "notification" {
-        s.lines[to].unconfirmed.push(node.clone())
-    }
+    if is_mail { s.lines[to].unconfirmed.push(node.clone()) }
     let .Some(channel) = Option.take(mut s.lines[to].channel) else { return }
     let framed: Option<Vec<u8>> = try { wire.to_frame(channel.seal(wire.encode_node(node))?)? }
     s.lines[to].channel = .Some(channel)
@@ -79,6 +80,27 @@ priv fn hear_confirmation(mut s: Server, line: u64, node: wire.Node) {
         n.tag == tag && n.attribute("id") == .Some(id.clone())
     }
     if at is .Some(known) { let _ = s.lines[line].unconfirmed.try_remove(known) }
+    if tag != "status" { return }
+    let (to, who) = (node.address("to"), node.address("participant"))
+    s.log.push("status $id of ${shown_address(who)} is confirmed to ${shown_address(to)}")
+    for held in move std.mem.take(mut s.lines[line].waiting) { send_to(mut s, line, held) }
+}
+
+priv fn shown_address(address: Option<wire.Address>) -> str {
+    if address is .Some(known) { known.text() } else { "nobody" }
+}
+
+/// `status M NAME ID`: somebody posts a status, which is none of our business.
+priv fn send_status(mut s: Server, to: u64, words: Vec<str>) {
+    let author = device_at(s.phones[owner(s, words[2])], 0, true)
+    let sealed = wire.bytes_node("enc", b"nobody reads this")
+    sealed.attributes.push(wire.text_attribute("type", "skmsg"))
+    send_to(mut s, to, wire.parent_node("status", [
+        wire.text_attribute("id", words[3]), wire.text_attribute("t", "$POST_START"),
+        wire.text_attribute("type", "text"),
+        wire.address_attribute("from", wire.Address { user: "status", server: .Broadcast }),
+        wire.address_attribute("participant", author),
+    ], [sealed]))
 }
 
 /// A connection starts, or starts again. What was not confirmed on the last one comes again.

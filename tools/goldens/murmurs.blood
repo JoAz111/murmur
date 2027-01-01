@@ -8,6 +8,7 @@
 /// `react M CHAT ID EMOJI`, `edit M CHAT ID WORD`, `delete M CHAT ID`, `fetch M CHAT ID`,
 /// `read M CHAT ID`, `open M CHAT`, `chats M`, `past M WHAT WAY`, `offline M`, `online M`,
 /// `privacy M reads|last|online REACH`, `clear M`, `unlink M`,
+/// `status M NAME ID`, a status post of somebody,
 /// `face CHAT ID|none|secret|friends|busy|far`, what the photo is, `meet M CHAT`, who shows it,
 /// `find M WORDS`, who can be written to, `trace M`, what happened since the last time,
 /// `wait SECONDS`, `sleep DAYS`, `back SECONDS`, which sets the clock back, `doubt`, after which

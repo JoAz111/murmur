@@ -15,6 +15,9 @@ priv fn take_node(mut c: Client, node: wire.Node) needs {
         "receipt" => take_receipt(mut c, node)?
         "notification" => take_notice(mut c, node)?
         "call" => acknowledge(mut c, node)
+        // We do not show what people post as their status, but WhatsApp has to hear that it came.
+        // Until then it holds back every message behind it, and after 50 minutes it hangs up.
+        "status" => acknowledge(mut c, node)
         "ack" => take_answer(mut c, node)?
         "ib" => take_word(mut c, node)
         "chatstate" => take_typing(mut c, node)?

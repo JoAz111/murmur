@@ -1,0 +1,13 @@
+account ada 4912340000001
+account bo 4912340000002
+link 1 ada
+link 2 bo
+status 1 bo S1
+write 2 ada B1 This comes right behind a status
+offline 1
+status 1 bo S2
+status 1 bo S3
+write 2 ada B2 And this behind two more
+online 1
+wait 2
+write 1 bo A1 Both are here
