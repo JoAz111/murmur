@@ -96,7 +96,8 @@ pub fn sealed_letter(l: BotLock, name: str, start: [u8; 12], letter: [u8]) -> Ve
 /// The secret in a message, if there is one for the answer of a bot.
 pub fn secret_of(letter: Letter) -> Option<[u8; 32]> { to_32(letter.context.clone()?.secret) }
 
-/// All parts of a long answer as one text.
+/// All parts of a long answer as one text. A table of empty cells gets longer as text, so this is
+/// cut before anything relies on how long it is.
 priv fn rich_text(r: RichLetter) -> str {
     let parts: Vec<str> = []
     for part in r.parts {
@@ -119,7 +120,7 @@ priv fn rich_text(r: RichLetter) -> str {
         if enveloped(data) is .Some(reply) { return reply.text.clone() }
         return (try unified_text(data)).ok() ?? ""
     }
-    std.text.join(parts, "\n\n")
+    clipped(std.text.join(parts, "\n\n"), TEXT_BYTES_MAX)
 }
 
 /// The newer form of an answer: JSON with sections, and one or more things in each.

@@ -24,7 +24,7 @@ priv fn hit_row(
         },
     }
     card_row(mut v, desk, card, width) { mut v, room =>
-        let text = around(hit.message.summary(), query)
+        let text = around(hit.message.summary(wire.TEXT_BYTES_MAX), query)
         let whole = match hit.message.author {
             .Other { name, .. } if hit.chat.server is .Group && !is_within => "$name: $text"
             _ => text

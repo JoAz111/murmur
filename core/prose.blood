@@ -146,14 +146,59 @@ priv fn start_of(whole: str) -> (Kind, str, Style) {
     (.Plain, whole.clone(), Style {})
 }
 
+/// What was found out about a line already. Somebody may send one with thousands of marks, and to
+/// look through the rest of it for each of them would take seconds.
+priv struct Known {
+    /// Where each mark last ends something, by `MARKS`.
+    ends: Vec<Option<u64>>
+    /// Where the word that we are in ends, and how often it was no link.
+    word_end: u64 = 0
+    tries_count: u64 = 0
+}
+
+priv const MARKS: [str; 7] = ["`", "*", "_", "~", "**", "__", "~~"]
+/// So often a link may begin within a word.
+priv const TRIES_COUNT_MAX: u64 = 16
+/// No name is longer.
+priv const NAME_BYTES_MAX: u64 = 1_024
+
+priv fn known_of(line: str) -> Known {
+    let ends = [last_end(line, mark) for mark in MARKS]
+    assert ends.len() == MARKS.len
+    Known { ends }
+}
+
+/// Where `mark` last ends something, if it does anywhere.
+priv fn last_end(line: str, mark: str) -> Option<u64> ensures { r => (r ?? 0) <= line.len() } {
+    assert !mark.is_empty()
+    assert mark.len() <= 2
+    let found: Option<u64> = .None
+    let at = line.find(mark) ?? return .None
+    // Ends: `at` grows in every round.
+    while at < line.len() {
+        if mark == "`" || is_end(line, at, mark.len()) { found = .Some(at) }
+        at = line.find_from(mark, at + 1) ?? return found
+    }
+    found
+}
+
+/// Whether `mark` ends something after `from`, with at least one letter before it.
+priv fn Known.closes_later(known: Known, mark: str, from: u64) -> bool {
+    assert known.ends.len() == MARKS.len
+    let index = MARKS[0..].find_index { m => m == mark } ?? return false
+    assert index < known.ends.len()
+    known.ends[index] is .Some(last) && last > from
+}
+
 priv fn spans_of(line: str, first: Style, mut fence: Fence) -> Vec<Span> {
     assert !line.contains("\n")
     let spans: Vec<Span> = []
     let style = Style { is_code: fence.is_open, ..first }
     let (from, at): (u64, u64) = (0, 0)
+    let known = known_of(line)
     // Ends: `at` grows in every round.
     while at < line.len() {
-        if !style.is_code && link_at(line, at) is .Some((end, link)) {
+        if !style.is_code && link_at(line, at, mut known) is .Some((end, link)) {
             add(mut spans, line[from..at].clone(), style, "")
             add(mut spans, line[at..end].clone(), style, link)
             from = end
@@ -168,7 +213,7 @@ priv fn spans_of(line: str, first: Style, mut fence: Fence) -> Vec<Span> {
             from = at
             continue
         }
-        let (size, next) = mark_at(line, at, style, mut fence)
+        let (size, next) = mark_at(line, at, style, mut fence, known)
         if next != style {
             add(mut spans, line[from..at].clone(), style, "")
             from = at + size
@@ -190,7 +235,8 @@ priv fn add(mut spans: Vec<Span>, move text: str, style: Style, move link: str) 
 /// Where the name that starts at `at` ends.
 priv fn name_at(line: str, at: u64) -> Option<u64> {
     if !line.matches_at(at, NAME_START) { return .None }
-    let end = line.find_from(NAME_END, at) ?? return .None
+    let most = line.floor_char_boundary(std.num.min(at + NAME_BYTES_MAX, line.len()))
+    let end = at + (line[at..most].find(NAME_END) ?? return .None)
     assert end >= at + NAME_START.len()
     // Within a name there is no other, and no fence that somebody would wait for.
     if line[at..end].contains(FENCE) { .None } else { .Some(end) }
@@ -198,7 +244,13 @@ priv fn name_at(line: str, at: u64) -> Option<u64> {
 
 /// How many bytes to go on from `at`, and how the text looks after them. A mark that begins or
 /// ends nothing is ordinary text.
-priv fn mark_at(line: str, at: u64, style: Style, mut fence: Fence) -> (u64, Style) {
+priv fn mark_at(
+    line: str,
+    at: u64,
+    style: Style,
+    mut fence: Fence,
+    known: Known,
+) -> (u64, Style) {
     assert at < line.len()
     if line.matches_at(at, FENCE) {
         assert fence.left_count > 0
@@ -210,15 +262,16 @@ priv fn mark_at(line: str, at: u64, style: Style, mut fence: Fence) -> (u64, Sty
     }
     let mark = line.byte(at)
     if mark == '`' && !fence.is_open {
-        let is_whole = style.is_code || closes_later(line, at + 1, "`")
+        let is_whole = style.is_code || known.closes_later("`", at + 1)
         return (1, Style { is_code: is_whole && !style.is_code, ..style })
     }
     let is_mark = mark == '*' || mark == '_' || mark == '~'
     if !is_mark || style.is_code { return (1, style) }
     let size: u64 = if at + 1 < line.len() && line.byte(at + 1) == mark { 2 } else { 1 }
     let is_on = match mark { '*' => style.is_bold, '_' => style.is_italic, _ => style.is_struck }
+    let whole = line[at..at + size].clone()
     let is_real = if is_on { is_end(line, at, size) } else {
-        is_start(line, at, size) && closes_later(line, at + size, line[at..at + size])
+        is_start(line, at, size) && known.closes_later(whole, at + size)
     }
     if !is_real { return (size, style) }
     (size, match mark {
@@ -245,21 +298,8 @@ priv fn is_end(line: str, at: u64, size: u64) -> bool {
     at + size == line.len() || !std.text.is_ascii_alnum(line.byte(at + size))
 }
 
-/// Whether `mark` ends something after `from`, with at least one letter before it.
-priv fn closes_later(line: str, from: u64, mark: str) -> bool {
-    assert !mark.is_empty()
-    assert from <= line.len()
-    let at = line.find_from(mark, from + 1) ?? return false
-    // Ends: `at` grows in every round.
-    while at < line.len() {
-        if mark == "`" || is_end(line, at, mark.len()) { return true }
-        at = line.find_from(mark, at + 1) ?? return false
-    }
-    false
-}
-
 /// The link that starts at `at`: where it ends, and where it leads.
-priv fn link_at(line: str, at: u64) -> Option<(u64, str)> {
+priv fn link_at(line: str, at: u64, mut known: Known) -> Option<(u64, str)> {
     assert at < line.len()
     if !std.text.is_ascii_alnum(line.byte(at)) { return .None }
     if at > 0 {
@@ -267,8 +307,14 @@ priv fn link_at(line: str, at: u64) -> Option<(u64, str)> {
         let is_within = std.text.is_ascii_alnum(before) || before == '@' || before == '.'
         if is_within || before == '/' { return .None }
     }
-    let end = trimmed(line, at, line.skip_bytes(at) { b => !is_blank(b) && !ends_link(b) })
-    if end - at > LINK_BYTES_MAX { return .None }
+    if at >= known.word_end {
+        known.word_end = line.skip_bytes(at) { b => !is_blank(b) && !ends_link(b) }
+        known.tries_count = 0
+    }
+    known.tries_count += 1
+    let is_likely = known.word_end - at <= LINK_BYTES_MAX && known.tries_count <= TRIES_COUNT_MAX
+    if !is_likely { return .None }
+    let end = trimmed(line, at, known.word_end)
     let word = line[at..end]
     let lower = word.lower()
     for scheme in ["https://", "http://", "mailto:"] {
@@ -299,15 +345,17 @@ priv fn encoded(link: str) -> str ensures { r => r.len() <= 3 * link.len() } {
 
 /// Without what belongs to the sentence around a link and not to the link.
 priv fn trimmed(line: str, from: u64, to: u64) -> u64 ensures { r => r >= from && r <= to } {
-    let end = to
+    let (end, opened_count) = (to, line[from..to].count("("))
+    let closed_count = line[from..to].count(")")
     // Ends: `end` shrinks in every round but the last.
     while end > from {
         let last = line.byte(end - 1)
-        let is_open = line[from..end].count(")") <= line[from..end].count("(")
-        let is_part = if last == ')' { is_open } else {
+        let is_part = if last == ')' { closed_count <= opened_count } else {
             !".,;:!?'\"*_~]".contains(std.text.from_scalar(last.to_u32()))
         }
         if is_part { break }
+        // An opening one is always part of it, so their number stays.
+        if last == ')' { closed_count -= 1 }
         end -= 1
     }
     end

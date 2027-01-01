@@ -160,7 +160,7 @@ priv fn show_message(m: core.chat.Message) -> str {
         .Other { .. } => "-"
     }
     let what = match m.content {
-        .Text { text } => text.clone()
+        .Text { text } => if text.len() < 2_000 { text.clone() } else { "${text.len()} bytes" }
         .File { file } => "[${file.label()} ${file.state} ${file.caption}]"
         .Deleted => "!"
         .Unknown => "?"
@@ -281,6 +281,28 @@ priv fn describe_address(line: str) -> str {
 }
 
 /// Every stretch of a text with how it looks. A line of `---` separates the samples.
+/// Far more than reading the longest message takes, and far less than reading it again for each
+/// letter in it does.
+priv const READING_MS_MAX: u64 = 250
+
+/// Each line of the sample, again and again until it is as long as a message can be. Nobody may
+/// stop the window with one.
+priv fn time_prose(text: str) -> str needs { std.sys.Clock } {
+    let out = ""
+    for piece in text.lines() {
+        let long = ""
+        // Ends: the text grows in every round.
+        while long.len() + piece.len() <= wire.TEXT_BYTES_MAX { long.push(piece) }
+        let start = std.sys.Clock.now()
+        let lines = core.prose.read(long)
+        let passed_ms = (std.sys.Clock.now() - start) / 1_000_000
+        assert !lines.is_empty()
+        let is_quick = passed_ms <= READING_MS_MAX
+        out.push(if is_quick { "$piece is quick\n" } else { "$piece takes $passed_ms ms\n" })
+    }
+    out
+}
+
 priv fn show_prose(text: str) -> str {
     let out = ""
     for sample in text.split("\n---\n") {

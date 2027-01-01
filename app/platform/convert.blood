@@ -48,6 +48,15 @@ pub fn show(path: str) -> bool needs { std.sys.Process } {
     can_run("/usr/bin/open", ["-R", path.clone()], PHOTO_NS_MAX)
 }
 
+/// Says that a file came from somebody else. The system then asks before it opens a program, and
+/// looks for known bad ones, as with what a browser gets.
+pub fn mark_received(path: str) -> bool needs { std.sys.Process } {
+    if std.os.target() != .MacOs { return false }
+    let mark = "0081;00000000;Murmur;"
+    let arguments: Vec<str> = ["-w", "com.apple.quarantine", mark, path.clone()]
+    can_run("/usr/bin/xattr", arguments, PHOTO_NS_MAX)
+}
+
 priv fn can_run(program: str, arguments: Vec<str>, wait_ns: u64) -> bool needs { std.sys.Process } {
     let command = std.sys.command(program)
     for argument in arguments { std.sys.arg(mut command, argument) }

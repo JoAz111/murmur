@@ -8,14 +8,32 @@ priv const QUOTE_BYTES_MAX: u64 = 4_096
 priv const NAME_BYTES_MAX: u64 = 1_024
 priv const ID_BYTES_MAX: u64 = 128
 priv const LINK_BYTES_MAX: u64 = 2_048
+priv const EMOJI_BYTES_MAX: u64 = 64
+/// The whole answer of a bot, which we keep beside its words. We write a little around it.
+priv const ANSWER_BYTES_MAX: u64 = LETTER_BYTES_MAX / 2
 
-priv fn clipped(text: str, bytes_max: u64) -> str ensures { r => r.len() <= bytes_max } {
+/// As much of the beginning as there is room for.
+pub fn clipped(text: str, bytes_max: u64) -> str ensures { r => r.len() <= bytes_max } {
     if text.len() <= bytes_max { return text.clone() }
     let end = text.floor_char_boundary(bytes_max)
     assert end <= bytes_max
     // No letter is longer than four bytes.
     assert end + 4 > bytes_max
     text[0..end].clone()
+}
+
+/// Without the signs that turn around how the rest is shown. With them, the name of a program could
+/// look like that of a picture.
+priv fn unturned(name: str) -> str ensures { r => r.len() <= name.len() } {
+    let out = ""
+    for letter in name.chars() {
+        let is_turn = letter == '\u{200e}' || letter == '\u{200f}' ||
+            letter >= '\u{202a}' && letter <= '\u{202e}' ||
+            letter >= '\u{2066}' && letter <= '\u{2069}'
+        if !is_turn { out.push_char(letter) }
+    }
+    assert out.is_empty() || !name.is_empty()
+    out
 }
 
 priv fn bounded(said: Said) -> Said {
@@ -25,8 +43,16 @@ priv fn bounded(said: Said) -> Said {
         }
         .File { file, around } => .File {
             file: Attachment {
+                locked: Locked {
+                    // Nobody can get a file without one, and then the window says so.
+                    path: if file.locked.path.len() > LINK_BYTES_MAX { "" } else {
+                        file.locked.path.clone()
+                    }
+                    ..file.locked.clone()
+                }
                 caption: clipped(file.caption, TEXT_BYTES_MAX),
-                name: clipped(file.name, NAME_BYTES_MAX), mime: clipped(file.mime, NAME_BYTES_MAX),
+                name: unturned(clipped(file.name, NAME_BYTES_MAX)),
+                mime: clipped(file.mime, NAME_BYTES_MAX),
                 ..file.clone()
             }
             around: bounded_around(around)
@@ -34,12 +60,14 @@ priv fn bounded(said: Said) -> Said {
         .Edited { id, text, around } => .Edited {
             id: id.clone(), text: clipped(text, TEXT_BYTES_MAX), around: bounded_around(around),
         }
+        .Reacted { emoji, .. } if emoji.len() > EMOJI_BYTES_MAX => .Nothing
         _ => said.clone()
     }
 }
 
 priv fn bounded_around(around: Around) -> Around {
     let next = around.clone()
+    if next.answer.len() > ANSWER_BYTES_MAX { next.answer = [] }
     if around.quote is .Some(q) {
         assert !q.id.is_empty()
         let quote = Quote { text: clipped(q.text, QUOTE_BYTES_MAX), ..q.clone() }

@@ -67,18 +67,18 @@
   1 A2 to 4912340000002@s.whatsapp.net is delivered
 > fetch 2 ada A2
   2 sees changed in 4912340000001@s.whatsapp.net (ada): A2/1797638400/-/[map.pdf FileState.Here { path: map.pdf with map.pdf } ]
-> file 2 120363000000000001 B2 plan.pdf
+> file 2 120363000000000001 B2 plan‮fdp.app
   - B2 to 120363000000000001@g.us: msg pkmsg pkmsg skmsg
   2 B2 to 120363000000000001@g.us is sent
-  1 gets in 120363000000000001@g.us (Walkers): B2/1797638400/-/[plan.pdf FileState.Away ]
+  1 gets in 120363000000000001@g.us (Walkers): B2/1797638400/-/[planfdp.app FileState.Away ]
   - receipt inactive B2 to 94912340000002:1@lid
   2 B2 to 120363000000000001@g.us is delivered
 > fetch 1 120363000000000001 B2
-  1 sees changed in 120363000000000001@g.us (Walkers): B2/1797638400/-/[plan.pdf FileState.Here { path: plan.pdf with plan.pdf } ]
+  1 sees changed in 120363000000000001@g.us (Walkers): B2/1797638400/-/[planfdp.app FileState.Here { path: planfdp.app with plan‮fdp.app } ]
 > react 1 120363000000000001 B2 👍
-  1 sees changed in 120363000000000001@g.us (Walkers): B2/1797638400/-/[plan.pdf FileState.Here { path: plan.pdf with plan.pdf } ] ours 👍
+  1 sees changed in 120363000000000001@g.us (Walkers): B2/1797638400/-/[planfdp.app FileState.Here { path: planfdp.app with plan‮fdp.app } ] ours 👍
   - 3EB0A5FE733F6779A0A4B0 to 120363000000000001@g.us: msg pkmsg pkmsg skmsg
-  2 sees changed in 120363000000000001@g.us (Walkers): B2/1797638400/delivered/[plan.pdf FileState.Here { path: plan.pdf } ] 👍 of ada
+  2 sees changed in 120363000000000001@g.us (Walkers): B2/1797638400/delivered/[planfdp.app FileState.Here { path: plan‮fdp.app } ] 👍 of ada
   - receipt inactive 3EB0A5FE733F6779A0A4B0 to 94912340000001:1@lid
 > fetch 1 120363000000000001 B9
   1 has no file for B9

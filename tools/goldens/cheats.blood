@@ -5,7 +5,8 @@
 /// name of who it was for, `pose M NAME DEVICE ID TEXT`: a message
 /// from a device of theirs that nobody vouched for, `renew M NAME`: it says that they have new
 /// keys, `feign M ID JSON`: something that only Muse may say, without its secret, `mirror M ID`: an
-/// answer of a bot that is ourselves, and `hollow M TAG KEY [INSIDE]`: something with an empty word
+/// answer of a bot that is ourselves, `heavy M NAME ID table|file`: a message as large as one can
+/// be, and `hollow M TAG KEY [INSIDE]`: something with an empty word
 /// in it.
 namespace goldens
 
@@ -46,6 +47,24 @@ priv fn ask_for(chat: wire.Address, who: wire.Address, id: str) -> wire.Node {
         ], []),
         wire.parent_node("keys", [], bundle_of(false_keys(2))),
     ])
+}
+
+/// Both get longer when they are written again: each empty cell by what stands between two of them,
+/// and the name of a file because it goes there twice.
+priv fn heaviest(what: str) -> Vec<u8> {
+    if what == "table" {
+        let row = wire.RichRow { cells: ["" for _ in 0..4_000] }
+        let table = wire.RichTable { rows: [row.clone() for _ in 0..130] }
+        return wire.proto.encode(wire.Letter { rich: .Some(wire.RichLetter {
+            parts: [wire.RichPart { table: .Some(table) }],
+        }) })
+    }
+    let hash: Option<Vec<u8>> = .Some([1u8; 32].to_vec())
+    wire.proto.encode(wire.Letter { document: .Some(wire.DocumentLetter {
+        path: .Some(std.text.repeat("v", wire.LETTER_BYTES_MAX - 1_400)), key: hash.clone(),
+        hash: hash.clone(), sealed_hash: hash, size: .Some(5),
+        name: .Some(std.text.repeat("n", 1_024)),
+    }) })
 }
 
 priv fn message_of(
@@ -90,6 +109,15 @@ priv fn act_on_cheat(mut w: World, at: u64, words: Vec<str>) -> bool {
             }
             let muse = wire.Address { user: wire.MUSE, server: .Bot }
             send_to(mut w.server, at, message_of(w.now, words[2], muse, [sealed]))
+        }
+        "heavy" => {
+            let phone = w.server.phones[owner(w.server, words[2])]
+            let letter = heaviest(words[4])
+            assert letter.len() > wire.LETTER_BYTES_MAX - 16_384
+            assert letter.len() <= wire.LETTER_BYTES_MAX
+            let .Some(sealed) = seal_as(mut w, at, phone.keys, letter) else { return false }
+            let from = device_at(phone, 0, true)
+            send_to(mut w.server, at, message_of(w.now, words[3], from, [sealed]))
         }
         "mirror" => {
             let us = device_at(w.server.phones[w.server.lines[at].phone ?? 0], 0, true)

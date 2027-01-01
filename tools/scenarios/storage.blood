@@ -55,7 +55,8 @@ priv fn readable_in(folder: str) -> str needs { std.sys.Fs } fails { std.sys.IoE
 }
 
 priv fn describe_storage(folder: str) -> str needs {
-    app.platform.Blocks, app.platform.Enclave, std.sys.Clock, std.sys.Fs, std.sys.Random
+    app.platform.Blocks, app.platform.Enclave, std.sys.Clock, std.sys.Fs, std.sys.Process,
+    std.sys.Random,
 } fails { std.sys.IoError, Wrong } {
     let _old: Option<()> = try { std.sys.Fs.remove_tree(folder)? }
     std.sys.Fs.make_dir_all(folder)?
@@ -67,7 +68,8 @@ priv fn describe_storage(folder: str) -> str needs {
 }
 
 priv fn seal_all(folder: str) -> str needs {
-    app.platform.Blocks, app.platform.Enclave, std.sys.Clock, std.sys.Fs, std.sys.Random
+    app.platform.Blocks, app.platform.Enclave, std.sys.Clock, std.sys.Fs, std.sys.Process,
+    std.sys.Random,
 } fails { std.sys.IoError, sql.Error } {
     let bytes: Vec<u8> = []
     for i in 0u64..app.outside.SECRET_BYTES { bytes.push((i * 7 % 251).to_u8()) }
@@ -122,7 +124,7 @@ priv fn start_again(path: str) -> str needs {
 
 /// The same for a file.
 priv fn seal_file(folder: str, secret: app.outside.Secret) -> str needs {
-    std.sys.Fs, std.sys.Random
+    std.sys.Fs, std.sys.Process, std.sys.Random
 } fails { std.sys.IoError } {
     let safe = app.outside.Safe.new(folder, secret)
     let own = std.path.join(safe.folder, "0123")
@@ -138,6 +140,13 @@ priv fn seal_file(folder: str, secret: app.outside.Secret) -> str needs {
     app.studio.save_as(safe, path, copy)?
     let is_like = std.sys.Fs.read(copy)? == std.bytes.of_str(WORDS)
     out.push("saved elsewhere: ${if is_like { "the same" } else { "something else" }}\n")
+    let asked = std.sys.command("/usr/bin/xattr")
+    std.sys.arg(mut asked, "-p")
+    std.sys.arg(mut asked, "com.apple.quarantine")
+    std.sys.arg(mut asked, copy)
+    let marks: Option<std.sys.Output> = try { std.sys.Process.run_status(asked)? }
+    let is_marked = marks is .Some(m) && m.status is .Code { code: 0 }
+    out.push("marked as from somebody else: $is_marked\n")
     let place = std.path.join(own, std.sys.Fs.list(own)?[0].name)
     let changed = std.sys.Fs.read(place)?
     changed[20] = changed[20] ^ 1

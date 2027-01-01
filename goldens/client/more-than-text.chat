@@ -13,7 +13,7 @@ delete 1 bo A1
 edit 2 ada A1 Mine
 file 1 bo A2 map.pdf
 fetch 2 ada A2
-file 2 120363000000000001 B2 plan.pdf
+file 2 120363000000000001 B2 plan‮fdp.app
 fetch 1 120363000000000001 B2
 react 1 120363000000000001 B2 👍
 fetch 1 120363000000000001 B9

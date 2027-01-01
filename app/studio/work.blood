@@ -16,6 +16,8 @@ pub fn run(
     results: std.sync.Channel<app.Done>,
     places: Places,
 ) needs { std.sys.Clock, std.sys.Fs, std.sys.Process, std.sys.Random, http.Client } {
+    sweep_all(open_folder(places.folder))
+    defer { sweep_all(open_folder(places.folder)) }
     // Ends: the channel closes when the window is gone.
     loop {
         match jobs.recv_timeout(SWEEP_NS) {

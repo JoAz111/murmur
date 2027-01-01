@@ -231,13 +231,16 @@ pub fn Message.can_change(message: Message) -> bool {
     is_out && message.words().is_some()
 }
 
-/// A message in one line.
-pub fn Message.summary(message: Message) -> str {
+/// More than fits in one line, or in a notification.
+priv const SUMMARY_BYTES_MAX: u64 = 1_024
+
+/// How a message begins, without its marks. Only whoever looks for words in it needs all of it.
+pub fn Message.summary(message: Message, bytes_max: u64 = SUMMARY_BYTES_MAX) -> str {
     assert !message.id.is_empty()
     match message.content {
-        .Text { text } => core.prose.plain(text)
+        .Text { text } => core.prose.plain(wire.clipped(text, bytes_max))
         .File { file } => if file.caption.is_empty() { file.label() } else {
-            core.prose.plain(file.caption)
+            core.prose.plain(wire.clipped(file.caption, bytes_max))
         }
         .Deleted => "Message deleted"
         .Unknown => "Can’t be shown here"

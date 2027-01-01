@@ -11,6 +11,11 @@ priv const SAME_NAMES_COUNT_MAX: u64 = 100
 /// Where these are, and everything that is still being made.
 pub fn open_folder(folder: str) -> str { std.path.join(folder, "open") }
 
+/// Deletes all of them. Nobody looks at anything when Murmur starts or ends.
+priv fn sweep_all(folder: str) needs { std.sys.Fs } {
+    let _ = (try std.sys.Fs.remove_tree(folder)).ok()
+}
+
 /// Deletes the copies that nobody needs any more.
 priv fn sweep(folder: str) needs { std.sys.Clock, std.sys.Fs } {
     let found: Option<Vec<std.sys.DirEntry>> = try { std.sys.Fs.list(folder)? }
@@ -25,7 +30,7 @@ priv fn sweep(folder: str) needs { std.sys.Clock, std.sys.Fs } {
 
 /// Puts a copy into `folder`, and returns where. It never takes the place of another file.
 priv fn lay_out(safe: app.outside.Safe, path: str, folder: str) -> str needs {
-    std.sys.Fs
+    std.sys.Fs, std.sys.Process
 } fails { Unfit, std.sys.IoError } {
     let name = (try std.path.file_name(path)).ok() ?? fail Unfit.Unreadable
     let bytes = safe.get(path)?
@@ -34,7 +39,7 @@ priv fn lay_out(safe: app.outside.Safe, path: str, folder: str) -> str needs {
         let start = if number == 1 { "" } else { "$number " }
         let to = std.path.join(folder, "$start$name")
         if !std.sys.Fs.exists(to)? {
-            std.sys.Fs.write_atomic(to, bytes)?
+            hand_over(bytes, to)?
             return to
         }
         if std.sys.Fs.stat(to)?.len == bytes.len() && std.sys.Fs.read(to)? == bytes { return to }
@@ -67,10 +72,18 @@ priv fn first_picture(safe: app.outside.Safe, path: str, open: str) -> Vec<u8> n
 }
 
 /// Puts a copy where the person wants it. The system has asked about what was there before.
-pub fn save_as(safe: app.outside.Safe, path: str, to: str) needs { std.sys.Fs } fails {
+pub fn save_as(safe: app.outside.Safe, path: str, to: str) needs {
+    std.sys.Fs, std.sys.Process
+} fails { std.sys.IoError } {
+    hand_over(safe.get(path)?, to)?
+}
+
+/// A disk that cannot keep the mark gets the file all the same, since the person chose it.
+priv fn hand_over(bytes: [u8], to: str) needs { std.sys.Fs, std.sys.Process } fails {
     std.sys.IoError
 } {
-    std.sys.Fs.write_atomic(to, safe.get(path)?)?
+    std.sys.Fs.write_atomic(to, bytes)?
+    let _ = app.platform.mark_received(to)
 }
 
 /// Puts a copy into the person's downloads, and shows it there.
