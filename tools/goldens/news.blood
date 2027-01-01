@@ -68,6 +68,7 @@ priv fn show_stored(c: core.chat.Chat) -> str {
     if c.muted_until > 0 { out.push("/${muted_label(c)}") }
     if c.is_archived { out.push("/archived") }
     if c.is_blocked { out.push("/blocked") }
+    if c.new_keys_at > 0 { out.push("/new keys at ${c.new_keys_at}") }
     if c.timer_label() is .Some(after) { out.push("/after $after") }
     out
 }

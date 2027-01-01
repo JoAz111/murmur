@@ -167,7 +167,8 @@ priv fn start_session(mut c: Client, device: wire.Address, node: wire.Node) -> b
         trace(mut c, "keys of a device that no phone vouches for")
         return false
     }
-    meet_phone(mut c, device, bundle.identity)?
+    let now = c.now
+    meet_phone(mut c, device, bundle.identity, now)?
     let session = store.load_session(device)?
     if session.identity() is .Some(known) && known != bundle.identity { session.archive() }
     let started = try session.start(signal_account(account), bundle, [random_32(), random_32()])

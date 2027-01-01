@@ -165,7 +165,10 @@ priv fn open_sealed(
     match move opened {
         .Err(why) => .Err(why)
         .Ok(result) => {
-            if result.new_identity is .Some(key) { meet_phone(mut c, sender, key)? }
+            if result.new_identity is .Some(key) {
+                let at = std.num.parse_u64(node.attribute("t") ?? "") ?? c.now
+                meet_phone(mut c, sender, key, at)?
+            }
             store.save_session(sender, session)?
             if result.used_pre_key is .Some(id) { store.remove_pre_key(id)? }
             .Ok(result.plain)

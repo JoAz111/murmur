@@ -1,0 +1,7 @@
+light
+size 1000 1100
+wait 1000
+click Jonas Weber
+wait 500
+look
+picture new-keys

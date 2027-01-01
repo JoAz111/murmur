@@ -23,6 +23,8 @@ pub enum Piece {
     Day(u64)
     /// Above the first new message.
     Divider { count: u64 }
+    /// This person has other keys from here on.
+    NewKeys
     /// One message, or `count` that stand in one bubble: an album, or what cannot be shown.
     Message { index: u64, count: u64, run: Run }
     /// Somebody writes the next one.
@@ -128,6 +130,7 @@ pub fn Desk.found_rows(desk: Desk) -> Vec<u64> {
 priv fn pieces_of(
     c: core.state.Conversation,
     is_awaited: bool,
+    new_keys_at: u64,
     asked: Vec<wire.Approval>,
 ) -> (Vec<Piece>, Vec<str>) needs { std.sys.Clock } {
     let pieces: Vec<Piece> = []
@@ -144,11 +147,13 @@ priv fn pieces_of(
     // Whether each message starts a run. There is one more, so that the last one ends there.
     let starts = [starts_run(c, days, index) for index in 0..count + 1]
     let has_words = false
+    let tells_keys = is_in_sight(c, new_keys_at)
     for index in 0..count {
         let message = c.messages[index]
         let words = tile_of(message) is .Some(file) && !file.caption.is_empty()
-        let joins = !starts[index] && (joins_album(c.messages[index - 1], message, has_words) ||
-            (is_closed(c.messages[index - 1]) && is_closed(message)))
+        let is_new = tells_keys && message.sent_at >= new_keys_at
+        let joins = !starts[index] && !is_new &&
+            joins_bubble(c.messages[index - 1], message, has_words)
         if joins &&
             pieces[pieces.len() - 1] is .Message { index: first, count: before, run } {
             has_words = has_words || words
@@ -162,6 +167,11 @@ priv fn pieces_of(
             pieces.push(.Day(days[index]))
             keys.push("day ${days[index]}")
         }
+        if is_new {
+            tells_keys = false
+            pieces.push(.NewKeys)
+            keys.push("keys")
+        }
         if c.divider is .Some(divider) && divider.before == message.id {
             pieces.push(.Divider { count: divider.count })
             keys.push("new")
@@ -169,6 +179,10 @@ priv fn pieces_of(
         let is_last = starts[index + 1]
         pieces.push(.Message { index, count: 1, run: Run { is_first: starts[index], is_last } })
         keys.push("message ${message.id}")
+    }
+    if tells_keys {
+        pieces.push(.NewKeys)
+        keys.push("keys")
     }
     if is_awaited {
         pieces.push(.Typing)
@@ -181,6 +195,21 @@ priv fn pieces_of(
     pieces.push(.End)
     keys.push("end")
     (pieces, keys)
+}
+
+/// Whether something from that time belongs here, and not above a message that is not here yet.
+priv fn is_in_sight(c: core.state.Conversation, at: u64) -> bool {
+    let first_at: u64 = c.messages[0].sent_at
+    at > 0 && (c.older is .Nothing || first_at < at)
+}
+
+/// Whether a message stands in one bubble with the one before it.
+priv fn joins_bubble(
+    before: core.chat.Message,
+    message: core.chat.Message,
+    has_words: bool,
+) -> bool {
+    joins_album(before, message, has_words) || (is_closed(before) && is_closed(message))
 }
 
 /// Whether nothing is known of a message but that it came. Many of those say no more than one.
@@ -252,7 +281,7 @@ priv const APPROVAL_HEIGHT: f32 = 320.0
 priv fn likely_height(c: core.state.Conversation, piece: Piece) -> f32 {
     let (index, count, run) = match piece {
         .Start => return app.look.HEAD_HEIGHT
-        .Older | .Day(_) | .Divider { .. } => return app.look.DAY_HEIGHT
+        .Older | .Day(_) | .Divider { .. } | .NewKeys => return app.look.DAY_HEIGHT
         .Typing => return typing_height()
         .Asked { .. } => return APPROVAL_HEIGHT
         .End => return app.look.FIELD_HEIGHT_MIN + app.look.FIELD_BELOW + app.look.TALK_END

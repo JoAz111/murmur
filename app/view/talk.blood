@@ -211,6 +211,10 @@ priv fn piece_row(
             let text = if count == 1 { "1 new message" } else { "$count new messages" }
             capsule(mut v, look, "new", text, look.accent)
         }
+        .NewKeys => middle(mut v) { mut v =>
+            let why = if c.chat.server is .Bot { "" } else { ", as with a new phone" }
+            capsule(mut v, look, "keys", "New security code$why", look.text_second)
+        }
         .Message { index, count, run } => {
             if index + count > c.messages.len() { return }
             let some = c.messages[index..index + count]

@@ -48,6 +48,15 @@ pub fn set_phone_key(who: wire.Address, key: [u8; 32]) -> bool needs { sql.Db } 
     true
 }
 
+/// Notes in the chat with somebody that they have new keys, if there is such a chat. It goes below
+/// everything that was written with the old ones, whatever time the server claims. Returns whether
+/// there is one.
+pub fn note_new_keys(who: wire.Address, at: u64) -> bool needs { sql.Db } fails { sql.Error } {
+    let address = chat_address(who)?.text()
+    sql"UPDATE chats SET new_keys_at = max(last_at + 1, $at)
+        WHERE address = $address AND last_id IS NOT NULL".exec()? > 0
+}
+
 /// The key that `device` encrypts for a group with, or our own if there is no device.
 pub fn load_group_key(chat: wire.Address, device: Option<wire.Address>) -> crypt.Group needs {
     sql.Db

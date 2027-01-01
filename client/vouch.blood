@@ -36,12 +36,16 @@ priv fn is_theirs(c: Client, device: wire.Address, identity: [u8; 32], node: wir
     wire.is_vouched(proof, identity, key, device.device == HOSTED_DEVICE)
 }
 
-/// The phone of somebody showed its key. Call it before the session with that phone changes.
-priv fn meet_phone(mut c: Client, who: wire.Address, key: [u8; 32]) needs { sql.Db } fails {
-    sql.Error
-} {
-    if who.device != 0 || is_us(c, who) { return }
-    if store.set_phone_key(who, key)? { trace(mut c, "somebody has a new phone key") }
+/// The phone of somebody showed its key. Call it before the session with that phone changes. If it
+/// is another one than before, the chat says so: it may also be somebody who reads along.
+priv fn meet_phone(mut c: Client, who: wire.Address, key: [u8; 32], at: u64) needs {
+    sql.Db
+} fails { sql.Error } {
+    if who.device != 0 || is_us(c, who) || !store.set_phone_key(who, key)? { return }
+    trace(mut c, "somebody has a new phone key")
+    if store.note_new_keys(who, std.num.min(at, c.now))? {
+        tell(mut c, .Chats { chats: store.load_chats(c.now)? })
+    }
 }
 
 /// Keeps a message from a computer that we cannot place, and asks for the key of its phone. Returns
@@ -80,10 +84,11 @@ priv fn ask_phones(mut c: Client) {
 priv fn take_phones(mut c: Client, answer: wire.Node, asked: Vec<wire.Address>) needs {
     sql.Db, std.sys.Random
 } fails { sql.Error } {
+    let now = c.now
     for user in users_in(answer) {
         let .Some(address) = user.address("jid") else { continue }
         if !asked.contains(address) { continue }
-        if wire.child_key(user, "identity") is .Some(key) { meet_phone(mut c, address, key)? }
+        if wire.child_key(user, "identity") is .Some(key) { meet_phone(mut c, address, key, now)? }
     }
     for phone in asked { c.met.push(phone.clone()) }
     for held in move std.mem.take(mut c.held) { take_message(mut c, held.node)? }

@@ -109,7 +109,7 @@ priv fn open_store(is_linked: bool, opened_ns: u64) -> Store {
                 muted_until: if seed.is_muted { core.chat.MUTED_ALWAYS } else { 0 },
                 is_archived: seed.is_archived,
                 is_led: seed.is_led,
-                draft: seed.draft.clone(),
+                new_keys_at: seed.new_keys_at, draft: seed.draft.clone(),
             },
             messages,
         })

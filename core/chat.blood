@@ -137,6 +137,8 @@ pub struct Chat {
     pub is_blocked: bool = false
     /// After how long a message vanishes. With 0 it stays.
     pub timer_seconds: u32 = 0
+    /// When this person last got new keys, as with a new phone. 0 if they never did.
+    pub new_keys_at: u64 = 0
     pub draft: str = ""
 }
 

@@ -201,7 +201,8 @@ priv fn take_notice(mut c: Client, node: wire.Node) needs {
             // Somebody installed WhatsApp again, so the old keys are worth nothing.
             if node.child("identity").is_some() {
                 // To notice when the next key is another one.
-                if store.phone_key(from)? is .Some(key) { meet_phone(mut c, from, key)? }
+                let now = c.now
+                if store.phone_key(from)? is .Some(key) { meet_phone(mut c, from, key, now)? }
                 let session = store.load_session(from)?
                 session.archive()
                 store.save_session(from, session)?

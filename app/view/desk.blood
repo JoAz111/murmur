@@ -216,11 +216,15 @@ pub fn Desk.refresh(mut desk: Desk) needs { std.sys.Clock } {
     if c.visit != desk.visit { desk.turn_to(c.visit, c.chat) }
     desk.line_up_info()
     desk.follow_mark()
-    if desk.state.find(c.chat) is .Some(at) { desk.writing.follow(desk.state.chats[at].draft) }
+    let new_keys_at: u64 = 0
+    if desk.state.find(c.chat) is .Some(at) {
+        desk.writing.follow(desk.state.chats[at].draft)
+        new_keys_at = desk.state.chats[at].new_keys_at
+    }
     desk.follow_link()
     let is_awaited = !desk.state.typists_in(c.chat).is_empty() ||
         desk.state.work_in(c.chat).is_some()
-    let (pieces, keys) = pieces_of(c, is_awaited, desk.state.asked_in(c.chat))
+    let (pieces, keys) = pieces_of(c, is_awaited, new_keys_at, desk.state.asked_in(c.chat))
     desk.talk.set(pieces, keys, .Rows) { piece => likely_height(c, piece) }
     if !(c.load is .Ready) { return }
     if !desk.is_placed {

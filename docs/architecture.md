@@ -121,6 +121,23 @@ What may use what. `package.blood` holds everyone to it.
 | `client` | `store`, `core`, `wire`, `crypt` |
 | `app` | all of them, and the system |
 
+## Who we believe
+
+WhatsApp's server carries everything, and could try to read along. So its word is not enough
+(`client/vouch.blood`):
+
+- A phone is known by its key. Ours gave us its own when it linked us, and never gets another one.
+- A computer only counts with a signature from its phone, and one of its own. Without them nothing is
+  encrypted for it, and what it writes is refused.
+- When we do not know the phone, its message waits until we have asked for the key.
+- Somebody else may get a new phone. Then the computers of the old one do not count any more, and the
+  chat says "New security code". That is all we can do: the first key of anybody comes from the
+  server, as in every WhatsApp, and we cannot compare codes yet.
+- Nobody gets an old message again unless it went to them, with the keys that they had then.
+- What only Muse or our phone may say has to come from them, and Muse has to know our secret.
+- Not checked: the signature below WhatsApp's list of devices. The server could bring back a computer
+  that was linked once and is not any more.
+
 ## The seams
 
 Where parts meet, one side can be right and the other too, and the whole still wrong. So one owner

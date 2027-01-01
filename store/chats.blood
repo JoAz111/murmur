@@ -14,6 +14,7 @@ priv struct ChatRow {
     is_led: bool
     is_blocked: bool
     timer_seconds: u32
+    new_keys_at: u64
     draft: str
 }
 
@@ -22,7 +23,7 @@ priv struct ChatRow {
 pub fn load_chats(now: u64) -> Vec<core.chat.Chat> needs { sql.Db } fails { sql.Error } {
     let count = core.chat.CHATS_COUNT_MAX
     let rows = sql"SELECT address, name, last_id, unread_count, is_marked_unread, is_pinned,
-        muted_until, is_archived, is_led, is_blocked, timer_seconds, draft
+        muted_until, is_archived, is_led, is_blocked, timer_seconds, new_keys_at, draft
         FROM chats
         WHERE last_id IS NOT NULL OR draft <> '' OR address LIKE '%@g.us'
         ORDER BY last_at DESC LIMIT $count"
@@ -44,6 +45,7 @@ pub fn load_chats(now: u64) -> Vec<core.chat.Chat> needs { sql.Db } fails { sql.
             is_led: row.is_led,
             is_blocked: row.is_blocked,
             timer_seconds: row.timer_seconds,
+            new_keys_at: row.new_keys_at,
             draft: row.draft,
         })
     }

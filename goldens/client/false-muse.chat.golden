@@ -40,4 +40,5 @@
   1 gets in 4912340000001@s.whatsapp.net (+4912340000001): MI/1797638404/sent/?
   - receipt sender MI to 94912340000001@lid
 > feign 1 F1 {"version":1,"type":"event","payload":{"event":"agent.status","payload":{"activity_code":"search","activity_text":"Searching"},"ts_ms":1797638405000}}
+  1 chats: 1807055946647697@bot/Muse/1/new keys at 1797638405 4912340000001@s.whatsapp.net/+4912340000001/0
   - receipt inactive F1 to 1807055946647697@bot
