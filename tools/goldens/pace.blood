@@ -2,6 +2,7 @@
 ///
 /// `busy SPACE CODE SECONDS|-` refuses every question about that, `calm` answers them again,
 /// `flap on|off` ends each connection as soon as somebody is in, `kick M CODE` ends one,
+/// `ping M ID|-` wants to know whether M is still there, mostly without a number to answer to,
 /// `stir M COUNT` tells of changes in as many groups, and `asked M` says what came from M since
 /// the last time. `nag M CHAT ID COUNT` has as many devices in there ask for a message again, and
 /// `rush M CHAT COUNT` writes as many messages at once.
@@ -55,6 +56,15 @@ priv fn act_on_mood(mut w: World, wires: Wires, at: u64, words: Vec<str>) -> boo
         "calm" => w.server.mood = Mood {}
         "flap" => w.server.mood.is_flapping = words[1] == "on"
         "kick" => end_line(mut w.server, at, words[2])
+        "ping" => {
+            w.server.lines[at].is_pinged = true
+            let attributes: Vec<wire.Attribute> = [
+                wire.text_attribute("type", "get"), wire.text_attribute("xmlns", "urn:xmpp:ping"),
+                wire.address_attribute("from", wire.Address { user: "", server: .Phone }),
+            ]
+            if words[2] != "-" { attributes.push(wire.text_attribute("id", words[2])) }
+            send_to(mut w.server, at, wire.parent_node("iq", attributes, []))
+        }
         "stir" => for number in 0..std.num.parse_u64(words[2]) ?? 0 {
             let group = wire.Address { user: "${900_000 + number}", server: .Group }
             send_to(mut w.server, at, wire.parent_node("notification", [

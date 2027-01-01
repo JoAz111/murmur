@@ -48,6 +48,17 @@ priv fn acknowledge(mut c: Client, node: wire.Node) {
     send(mut c, wire.parent_node("ack", attributes, []))
 }
 
+/// WhatsApp wants to know whether we are still there, and hangs up after some seconds of silence.
+/// It mostly gives its question no number, and then the answer has none either.
+priv fn answer_ping(mut c: Client, node: wire.Node) {
+    let attributes: Vec<wire.Attribute> = [
+        wire.address_attribute("to", node.address("from") ?? whatsapp()),
+        wire.text_attribute("type", "result"),
+    ]
+    if node.attribute("id") is .Some(id) { attributes.push(wire.text_attribute("id", id)) }
+    send(mut c, wire.parent_node("iq", attributes, []))
+}
+
 /// A question from WhatsApp, or an answer to one of ours.
 priv fn take_query(mut c: Client, node: wire.Node) needs {
     sql.Db, std.sys.Random
@@ -56,11 +67,7 @@ priv fn take_query(mut c: Client, node: wire.Node) needs {
     if node.child("pair-success").is_some() { return take_pairing(mut c, node)? }
     let id = node.attribute("id") ?? ""
     let kind = node.attribute("type") ?? ""
-    if kind == "get" {
-        // It wants to know whether we are still there.
-        if wire.acknowledge(node) is .Some(answer) { send(mut c, answer) }
-        return
-    }
+    if kind == "get" { return answer_ping(mut c, node) }
     let at = c.questions.find_index { q => q.id == id } ?? return
     let question = c.questions.try_remove(at) ?? return
     let is_answer = kind == "result"

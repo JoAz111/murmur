@@ -19,6 +19,8 @@ priv struct Line {
     waiting: Vec<wire.Node> = []
     /// Delivered, but it has not said so yet.
     unconfirmed: Vec<wire.Node> = []
+    /// Whether it was asked if it is still there. The real one hangs up without an answer.
+    is_pinged: bool = false
     /// Bytes for it.
     sent: Vec<Vec<u8>> = []
     tally: Heard = Heard {}
@@ -194,6 +196,10 @@ priv fn Server.take_query(mut s: Server, line: u64, node: wire.Node) {
             // Linked. The device has to come back with its name.
             let why = wire.text_attribute("code", "515")
             send_to(mut s, line, wire.parent_node("stream:error", [why], []))
+        } else if s.lines[line].is_pinged {
+            s.lines[line].is_pinged = false
+            let to = shown_address(node.address("to"))
+            s.log.push("line ${line + 1} answers the ping ${node.attribute("id") ?? "-"} to $to")
         }
         return
     }
